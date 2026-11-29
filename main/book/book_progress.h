@@ -2,12 +2,13 @@
  * SPDX-FileCopyrightText: 2026 mindreset
  * SPDX-License-Identifier: Apache-2.0
  *
- * 按书籍路径保存 NVS 进度，不依赖 UI 或 SD。
- * Per-path NVS reading progress, independent of UI and SD.
+ * 按书籍路径保存阅读进度，存在 TF 卡 .treader/progress.bin，不依赖 UI。
+ * Per-path reading progress stored in .treader/progress.bin on the TF card, independent of UI.
  *
- * 冻结：文件大小不同不恢复；失败返回调用方并告警，不擦除其他记录。
+ * 冻结：文件大小不同不恢复；失败返回调用方并告警；除了超过上限挤掉最久没读的一本，不擦除其他记录。
  * 为无 RTC 的最近阅读排序，v2 使用持久序号；v1 保留续读但排序置零。
- * Frozen: do not restore changed file sizes; report and warn on failures, never erase other records.
+ * Frozen: do not restore changed file sizes; report and warn on failures; never erase other records except evicting the
+ * book read longest ago when over the limit.
  * Recent ordering without an RTC uses persistent v2 sequences; v1 retains resume data with order zero.
  */
 #pragma once
@@ -17,6 +18,12 @@
 #include <stdint.h>
 #include "esp_err.h"
 #include "book_store.h"
+
+/// 卡上最多记这么多本，满了挤掉最久没读的。/ Books kept on the card; when full the one read longest ago goes.
+#define BOOK_PROGRESS_LIMIT 1000
+
+/// 主机测试用：换存放目录和上限并丢掉内存表。/ Host tests: change the folder and limit and drop the table.
+void book_progress_set_dir(const char* dir, int limit);
 
 /// 调用方须串行化所有进度写入与遗忘；HTTP 退出并 join 后才交回阅读页。
 /// Callers serialize progress writes and forget operations; HTTP stops and joins before returning to reading.
@@ -54,8 +61,8 @@ esp_err_t book_progress_save(const char* path, const book_progress_t* progress);
 esp_err_t book_progress_clear(const char* path);
 /// 清除此路径进度及匹配的 last；任一步失败返回错误，允许幂等重试，保留碰撞记录。
 /// Forget this path's progress and matching last; return any failure, allow idempotent retries, preserve colliding records.
-/// 有效路径在首次 NVS 操作前使对应待保存监视失效，失败也不回写旧文件进度。
-/// Invalidate matching pending watches before any NVS operation so failures cannot restore an old file's progress.
+/// 有效路径在读写卡之前使对应待保存监视失效，失败也不回写旧文件进度。
+/// Invalidate matching pending watches before touching the card so failures cannot restore an old file's progress.
 esp_err_t book_progress_forget(const char* path);
 /// 读取最后一本的路径；失败输出空串。/ Read the last book path; output an empty string on failure.
 bool book_progress_last_path(char* out, size_t cap);

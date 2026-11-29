@@ -3,6 +3,11 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## 2026-11-29 · Treader 1.2.21
+
+- 书的阅读进度改存 TF 卡上的 `.treader/progress.bin`，不再占设备内部的设置区（NVS）：以前每读一本新书就在 NVS 里多一条、从不清理，读的书多了会把它写满，连 Wi-Fi、密码这些设置也存不进去。现在和漫画进度一样一张表，最多记 1000 本，满了挤掉最久没读的。升级后第一次打开书库时自动把旧进度搬到卡上（没插卡就下次再搬），续读位置和“最近读过”的顺序都不变。进度跟着卡走：换一张卡就是那张卡上的进度；`.treader` 文件夹删了会丢书的阅读进度。
+  Book reading progress now lives in `.treader/progress.bin` on the TF card instead of the device's internal settings area (NVS): every new book used to add an entry there that was never pruned, and enough books filled it until even Wi-Fi and PIN settings could not be saved. It is now one table like comic progress, holding up to 1000 books and dropping the one read longest ago when full. The first time the library opens after upgrading, old progress moves to the card (or next time, if no card is in), keeping resume positions and the "recent" order. Progress follows the card: another card has its own; deleting the `.treader` folder loses book progress.
+
 ## 2026-11-28 · Treader 1.2.20
 
 - 修复 1.2.19 里小红书、微博、X 看大图时“存为壁纸”存不了：大图已经放进缓存包，存壁纸还按原来的文件路径去读。
