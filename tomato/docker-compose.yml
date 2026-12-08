@@ -17,8 +17,11 @@ services:
       - downloader
 
   downloader:
-    # 官方镜像，固定版本号，验证过再升级。/ The official image, pinned; upgrade only after checking.
-    image: zhongbai233/tomato-novel-downloader-webui:${DOWNLOADER_VERSION:-v2.4.18-musl}
+    # 官方镜像，默认跟最新版：每次 up 都先拉一次，要固定版本在 .env 里设 DOWNLOADER_VERSION（如 v2.5.1-musl）。
+    # The official image, following the latest release: every up pulls first; set DOWNLOADER_VERSION in .env (e.g.
+    # v2.5.1-musl) to pin one.
+    image: zhongbai233/tomato-novel-downloader-webui:${DOWNLOADER_VERSION:-latest-musl}
+    pull_policy: always
     container_name: tomato-downloader
     restart: unless-stopped
     # 书存在 /data/books（宿主机 data/downloader/books）：下载器默认存到工作目录。
@@ -30,6 +33,10 @@ services:
       # 网页放在 /webui 下，由 hub 转发（要先登录面板）。/ The web page lives under /webui, forwarded by the hub
       # behind the panel sign-in.
       TOMATO_WEB_BASE_PATH: /webui
+      # v2.5.0 起只认白名单里的 Host：hub 按服务名 downloader 来连，要放进去。不带端口，逗号分隔。
+      # Since v2.5.0 only listed Host names are accepted; the hub connects by the service name downloader, so list
+      # it. No ports, comma-separated.
+      TOMATO_WEB_ALLOWED_HOSTS: downloader
     volumes:
       - ./data/downloader:/data
     # 不对外开端口：只给 hub 用；密码由 hub 管。/ No published ports: only the hub talks to it, and the hub owns the

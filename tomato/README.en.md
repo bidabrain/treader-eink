@@ -48,7 +48,7 @@ curl -fsSL -o .env https://raw.githubusercontent.com/bidabrain/treader-eink/main
 docker compose up -d
 ```
 
-Two images are downloaded: `ghcr.io/bidabrain/treader-tomato` (the panel, built automatically by this repository's GitHub Actions) and the official `zhongbai233/tomato-novel-downloader-webui` (pinned version; change it with `DOWNLOADER_VERSION` in `.env`). All data lives in `data/` in the same folder: `data/hub` holds the panel settings and `data/downloader` holds the downloader's configuration and books.
+Two images are downloaded: `ghcr.io/bidabrain/treader-tomato` (the panel, built automatically by this repository's GitHub Actions) and the official `zhongbai233/tomato-novel-downloader-webui` (`latest-musl` by default, following the latest release and pulled on every `docker compose up -d`; pin a version such as `v2.5.1-musl` with `DOWNLOADER_VERSION` in `.env`). All data lives in `data/` in the same folder: `data/hub` holds the panel settings and `data/downloader` holds the downloader's configuration and books.
 
 > If you previously ran the official downloader on its own with `docker run`: stop it first with `docker rm -f` (otherwise port 18423 conflicts). To keep using your existing books, copy the books from the directory it mounted into `data/downloader/books`.
 >
@@ -86,13 +86,14 @@ The downloader runs on the compose internal network, has no password of its own 
 ## Maintenance
 
 ```bash
-docker compose pull && docker compose up -d   # upgrade (change the downloader version in .env)
+docker compose pull && docker compose up -d   # upgrade (the downloader follows the latest release; pin it in .env)
 docker compose logs -f hub                    # panel logs
 docker compose logs -f downloader             # downloader logs
 docker compose down                           # stop (data stays in data/)
 ```
 
 - **Forgot the panel password**: delete `data/hub/auth.json`, run `docker restart tomato-hub`, then open the panel and set it again.
+- **Host allowlist**: since v2.5.0 the downloader only accepts host names on its allowlist (`TOMATO_WEB_ALLOWED_HOSTS`). The compose file already lists `downloader` (the name the panel connects with), and the panel rewrites the browser's origin to it when forwarding the downloader web UI, so nothing needs configuring. Only if you bypass the panel and reach the downloader directly under another domain do you add that domain (without a port) to this variable in the compose file.
 - **Download format**: the device needs TXT. If you change it to EPUB in the downloader web UI's configuration, device downloads will get EPUB; change it back to TXT or "每次询问" (Ask every time).
 
 ## Layout

@@ -16,6 +16,7 @@ import time
 from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -33,6 +34,8 @@ DEVICE_RE = re.compile(r"^(api/(search|jobs|library|updates|status|preview|histo
 # 转发时去掉的头（逐跳头，和我们自己的密码头）。/ Headers dropped when forwarding (hop-by-hop, and our password).
 HOP = {"host", "connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade", "proxy-authorization",
        "proxy-authenticate", "content-length", "x-tomato-password", "cookie", "cf-connecting-ip"}
+
+_UPSTREAM_ORIGIN = "{0.scheme}://{0.netloc}".format(urlsplit(config.UPSTREAM))
 
 log: deque[str] = deque(maxlen=300)
 _client: httpx.AsyncClient | None = None
@@ -102,6 +105,14 @@ async def guard(request: Request, call_next):
 async def _forward(request: Request, upstream_path: str) -> Response:
     url = f"{config.UPSTREAM}/{upstream_path.lstrip('/')}"
     headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP}
+    # 下载器 v2.5.0 起写请求要 Origin 和它看到的 Host（downloader）一致。浏览器同源发来的改写成下载器的；
+    # 跨站的原样转，让下载器拒掉。
+    # Since v2.5.0 the downloader wants a write request's Origin to match the Host it sees (downloader). Rewrite a
+    # same-origin browser Origin to the downloader's; forward cross-site ones unchanged so the downloader rejects them.
+    origin = request.headers.get("origin")
+    if origin is not None and urlsplit(origin).netloc == request.headers.get("host", "").lower():
+        headers = {k: v for k, v in headers.items() if k.lower() != "origin"}
+        headers["Origin"] = _UPSTREAM_ORIGIN
     body = await request.body()
     req = _client.build_request(request.method, url, params=request.query_params, headers=headers, content=body)
     try:

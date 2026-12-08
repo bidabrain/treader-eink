@@ -16,7 +16,7 @@ DATA = Path(os.environ.get("DATA_DIR", "/data"))
 CONFIG_PATH = DATA / "config.json"
 AUTH_PATH = DATA / "auth.json"
 PORT = int(os.environ.get("PORT", "18423"))
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 # 下载器的地址（带它的子路径 /webui）。/ The downloader's address, including its /webui base path.
 UPSTREAM = os.environ.get("TOMATO_UPSTREAM", "http://downloader:18423/webui").rstrip("/")
 WEBUI_PREFIX = "/webui"

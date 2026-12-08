@@ -48,7 +48,7 @@ curl -fsSL -o .env https://raw.githubusercontent.com/bidabrain/treader-eink/main
 docker compose up -d
 ```
 
-会下载两个镜像：`ghcr.io/bidabrain/treader-tomato`（面板，由本仓库的 GitHub Actions 自动构建）和官方的 `zhongbai233/tomato-novel-downloader-webui`（固定版本，在 `.env` 的 `DOWNLOADER_VERSION` 改）。所有数据在同一文件夹的 `data/` 里：`data/hub` 是面板设置，`data/downloader` 是下载器的配置和书。
+会下载两个镜像：`ghcr.io/bidabrain/treader-tomato`（面板，由本仓库的 GitHub Actions 自动构建）和官方的 `zhongbai233/tomato-novel-downloader-webui`（默认 `latest-musl` 跟最新版，每次 `docker compose up -d` 都会先拉一次；要固定版本在 `.env` 的 `DOWNLOADER_VERSION` 填，如 `v2.5.1-musl`）。所有数据在同一文件夹的 `data/` 里：`data/hub` 是面板设置，`data/downloader` 是下载器的配置和书。
 
 > 以前用 `docker run` 单独跑过官方下载器的：先 `docker rm -f` 停掉它（不然 18423 端口冲突）。原来的书要接着用，把它挂载的目录里的书拷到 `data/downloader/books`。
 >
@@ -86,13 +86,14 @@ docker compose up -d
 ## 日常维护
 
 ```bash
-docker compose pull && docker compose up -d   # 升级（下载器版本在 .env 里改）
+docker compose pull && docker compose up -d   # 升级（下载器默认跟最新版，要固定在 .env 里改）
 docker compose logs -f hub                    # 看面板日志
 docker compose logs -f downloader             # 看下载器日志
 docker compose down                           # 停止（数据保留在 data/）
 ```
 
 - **忘记面板密码**：删除 `data/hub/auth.json`，`docker restart tomato-hub`，再打开面板重新设置。
+- **Host 白名单**：下载器 v2.5.0 起只接受白名单里的主机名（`TOMATO_WEB_ALLOWED_HOSTS`）。compose 里已经放了 `downloader`（面板按这个名字连它），面板转发下载器网页时也会把浏览器的来源改成它，不用自己配。只有自己绕过面板、用别的域名直接访问下载器时，才需要把那个域名（不带端口）加进 compose 里的这个变量。
 - **下载格式**：设备要 TXT。在下载器网页的配置里改成 EPUB 的话，设备下载会拿到 EPUB，请改回 TXT 或“每次询问”。
 
 ## 目录
