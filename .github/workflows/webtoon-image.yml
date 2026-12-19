@@ -4,7 +4,7 @@ name: webtoon image
 
 on:
   push:
-    branches: [main]
+    branches: [treader-1.x]
     paths: ["webtoon/hub/**", ".github/workflows/webtoon-image.yml"]
   workflow_dispatch:
 

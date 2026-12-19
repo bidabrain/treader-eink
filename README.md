@@ -2,6 +2,8 @@
 
 # Treader
 
+> **归档分支**：这是 Treader 1.x（最后版本 1.2.21，含小红书、微博、X、番茄、微信读书、WEBTOON、验证器和各自建服务器）。只做必要的服务器维护，不再发布固件；1.x 设备的在线升级停在 1.2.21。Treader 2.0（专注本地阅读）在 `main` 分支。
+
 ![ESP-IDF](https://img.shields.io/badge/ESP--IDF-v6.1-E7352C?style=for-the-badge&logo=espressif&logoColor=white)
 ![Target](https://img.shields.io/badge/target-ESP32--S3-E7352C?style=for-the-badge&logo=espressif&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)

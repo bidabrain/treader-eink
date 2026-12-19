@@ -4,7 +4,7 @@ name: tomato image
 
 on:
   push:
-    branches: [main]
+    branches: [treader-1.x]
     paths: ["tomato/hub/**", ".github/workflows/tomato-image.yml"]
   workflow_dispatch:
 

@@ -4,7 +4,7 @@ name: rednote image
 
 on:
   push:
-    branches: [main]
+    branches: [treader-1.x]
     paths: ["rednote/hub/**", ".github/workflows/rednote-image.yml"]
   workflow_dispatch:
 

@@ -2,6 +2,8 @@
 
 # Treader
 
+> **Archive branch**: this is Treader 1.x (last release 1.2.21, with Xiaohongshu, Weibo, X, Tomato, WeRead, WEBTOON, the Authenticator and the self-hosted servers). It gets only necessary server maintenance and no further firmware releases; online upgrades on 1.x devices stay at 1.2.21. Treader 2.0 (focused on local reading) is on `main`.
+
 ![ESP-IDF](https://img.shields.io/badge/ESP--IDF-v6.1-E7352C?style=for-the-badge&logo=espressif&logoColor=white)
 ![Target](https://img.shields.io/badge/target-ESP32--S3-E7352C?style=for-the-badge&logo=espressif&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)

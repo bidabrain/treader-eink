@@ -4,7 +4,7 @@ name: x image
 
 on:
   push:
-    branches: [main]
+    branches: [treader-1.x]
     paths: ["x/hub/**", ".github/workflows/x-image.yml"]
   workflow_dispatch:
 

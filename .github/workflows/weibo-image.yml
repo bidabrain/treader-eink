@@ -4,7 +4,7 @@ name: weibo image
 
 on:
   push:
-    branches: [main]
+    branches: [treader-1.x]
     paths: ["weibo/hub/**", ".github/workflows/weibo-image.yml"]
   workflow_dispatch:
 
