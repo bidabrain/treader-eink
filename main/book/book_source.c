@@ -59,6 +59,11 @@ esp_err_t book_chapter_load_image(size_t i, const char *reference, uint8_t **pix
     if (!s_epub) return ESP_ERR_NOT_SUPPORTED;
     return book_epub_load_image(s_epub, i, reference, pixels, width, height);
 }
+esp_err_t book_chapter_link(size_t i, const char *href, char *text, size_t cap, size_t *chapter) {
+    if (chapter) *chapter = SIZE_MAX;
+    if (!s_epub) return ESP_ERR_NOT_SUPPORTED;
+    return book_epub_link(s_epub, i, href, text, cap, chapter);
+}
 esp_err_t book_chapter_load_objects(size_t i, html_text_t *text, unsigned box_w, unsigned box_h, size_t budget,
                                     size_t max_count) {
     if (!s_epub) return ESP_OK;

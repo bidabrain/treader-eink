@@ -46,6 +46,9 @@
  * bottom, a second float clearing below the first; one that does not fit moves with its row to the next page top;
  * larger images take a centered row of their own; undecoded floats take no room and undecoded inline images draw a
  * box. Korean lines now justify by widening the spaces between words, between syllables only without spaces.
+ * Treader 2.0 修订（P4d）：book_layout_object_at 走一遍绘制但不画，找点中的链接或图片对象；链接的字四周放宽半个字。
+ * Treader 2.0 revision (P4d): book_layout_object_at walks the drawing without painting to find the tapped link or
+ * image object; link glyphs get half a character of slack around them.
  */
 #include "book_layout.h"
 #include <limits.h>
@@ -252,7 +255,8 @@ static size_t blank_size(size_t at) {
 typedef struct {
     uint16_t size;
     uint8_t flags;
-    const html_obj_t* obj;
+    const html_obj_t* obj;   // 图片对象 / Image object
+    const html_obj_t* link;  // 所在链接 / Enclosing link
 } style_t;
 
 // 顺着一个块往后读样式段；只能往前走。/ Walk a block's runs forward only.
@@ -268,7 +272,8 @@ static void style_begin(style_iter_t* it, const blk_t* block) {
     it->block = block;
     it->next = 0;
     // 手工块只标了标题、没有样式段时，按加粗放大画。/ Hand-made blocks marked heading without runs draw larger and bold.
-    it->cur = block && block->heading && !block->run_count ? (style_t){130, HTML_RUN_BOLD, NULL} : (style_t){100, 0, NULL};
+    it->cur = block && block->heading && !block->run_count ? (style_t){130, HTML_RUN_BOLD, NULL, NULL}
+                                                           : (style_t){100, 0, NULL, NULL};
 }
 
 static style_t style_at(style_iter_t* it, size_t off) {
@@ -276,7 +281,8 @@ static style_t style_at(style_iter_t* it, size_t off) {
     if (b && b->runs)
         while (it->next < b->run_count && b->offset + b->runs[it->next].at <= off) {
             const html_run_t* run = &b->runs[it->next];
-            it->cur = (style_t){run->size, run->flags, run->flags & HTML_RUN_OBJECT ? run->obj : NULL};
+            it->cur = (style_t){run->size, run->flags, run->flags & HTML_RUN_OBJECT ? run->obj : NULL,
+                                run->flags & HTML_RUN_LINK ? run->obj : NULL};
             it->next++;
         }
     return it->cur;
@@ -362,8 +368,29 @@ static int obj_glyph_w(const html_obj_t* o, style_t st, int room) {
     return w < 1 ? 1 : w;
 }
 
+// 点中测试：走一遍绘制但不画，记下离点最近的链接或图片。/ Hit probing: walk the drawing without painting and record
+// the link or image nearest the point.
+typedef struct {
+    bool on;
+    int x, y, best;
+    const html_obj_t* obj;
+    EpdRect rect;
+} probe_t;
+static probe_t s_probe;
+
+static void probe_box(const html_obj_t* o, int x, int y, int w, int h, int slack) {
+    if (!s_probe.on || !o) return;
+    if (s_probe.y < y - slack || s_probe.y >= y + h + slack) return;
+    const int d = s_probe.x < x ? x - s_probe.x : s_probe.x >= x + w ? s_probe.x - (x + w - 1) : 0;
+    if (d > slack || d >= s_probe.best) return;
+    s_probe.best = d;
+    s_probe.obj = o;
+    s_probe.rect = (EpdRect){x, y, w, h};
+}
+
 // 最近邻缩放画像素；没像素画一个灰框。/ Draw pixels with nearest-neighbour scaling; a gray box without pixels.
 static void draw_obj(uint8_t* fb, const html_obj_t* o, int x0, int y0, int w, int h) {
+    if (!fb) { probe_box(o, x0, y0, w, h, 0); return; }
     if (!o->pixels || !o->width || !o->height) {
         for (int x = x0; x < x0 + w; ++x) { epd_draw_pixel(x, y0, 0x80, fb); epd_draw_pixel(x, y0 + h - 1, 0x80, fb); }
         for (int y = y0; y < y0 + h; ++y) { epd_draw_pixel(x0, y, 0x80, fb); epd_draw_pixel(x0 + w - 1, y, 0x80, fb); }
@@ -778,6 +805,7 @@ typedef struct {
 
 static void seg_flush(seg_t* s) {
     if (!s->len) return;
+    if (!s->fb) { s->x += s->width; s->width = 0; s->len = 0; return; }
     s->buf[s->len] = 0;
     use_weight(s->st);
     ttf_set_slant(s->st.flags & HTML_RUN_ITALIC ? 20 : 0);
@@ -810,7 +838,7 @@ static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
     const int saved = ttf_get_weight();
     s_weight_now = -1;
     const int baseline = top + ttf_ascender_px(r->px);
-    if (r->first && r->block && r->block->list) draw_marker(fb, r->block, rect.x + r->x, baseline);
+    if (fb && r->first && r->block && r->block->list) draw_marker(fb, r->block, rect.x + r->x, baseline);
     // 两端对齐：数能加宽的位置。有汉字、假名的行在字间加宽；韩文行先加宽词间空格（没有空格才在字间），每处最多补一个
     // 字宽；英文每个空格最多半个字宽。超过就不对齐。
     // Justification: count widenable gaps. Lines with Han or kana widen between characters; Korean lines widen the
@@ -875,7 +903,10 @@ static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
         glyph[n] = 0;
         memcpy(seg.buf + seg.len, glyph, n);
         seg.len += n;
-        seg.width += glyph_width(st, glyph);
+        const int gw = glyph_width(st, glyph);
+        // 链接的字点着小，左右上下各放宽半个字。/ Link glyphs are small targets; allow half a character around them.
+        if (!fb) probe_box(st.link, seg.x + seg.width, top, gw, r->height, s_px / 2);
+        seg.width += gw;
         prev = cp;
         i += n;
     }
@@ -883,7 +914,7 @@ static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
     ttf_set_slant(0);
     ttf_set_weight(saved);
     s_weight_now = -1;
-    if (s_underline && !is_heading(r->block)) {
+    if (fb && s_underline && !is_heading(r->block)) {
         // 行下虚线：落在字下方、行间空白的中间，整行宽。/ Dashed rule under the text, mid-way into the line gap.
         const int gap = r->height - r->px;
         const int y = top + r->px + (gap > 6 ? gap / 2 : 3);
@@ -903,8 +934,8 @@ static bool page_args_ok(size_t page, EpdRect rect) {
            rect.x >= 0 && rect.y >= 0 && rect.x <= INT_MAX - rect.width && rect.y <= INT_MAX - rect.height;
 }
 
-void book_layout_draw_page(uint8_t* fb, size_t page, EpdRect rect, int px) {
-    if (!fb || px != s_px || !page_args_ok(page, rect)) return;
+// 画一页；fb 为 NULL 时只做点中测试。/ Paint a page; with fb NULL only probe hits.
+static void paint_page(uint8_t* fb, size_t page, EpdRect rect) {
     size_t off = s_pages[page];
     const size_t end = page + 1 < s_count ? s_pages[page + 1] : s_len;
     flow_t f = {0};
@@ -916,12 +947,14 @@ void book_layout_draw_page(uint8_t* fb, size_t page, EpdRect rect, int px) {
         const int before = f.used ? r.before : 0;
         if (f.used + before + r.height > rect.height) return;
         const int top = rect.y + (int)f.used + before;
-        if (before && r.rule) draw_rule(fb, rect, top - r.rule, r.rule);
+        if (fb && before && r.rule) draw_rule(fb, rect, top - r.rule, r.rule);
         const blk_t* block = r.block;
         if (r.fobj)
             draw_obj(fb, r.fobj, r.fplace == HTML_OBJ_LEFT ? rect.x : rect.x + rect.width - r.fw, top, r.fw, r.fh);
         if (r.robj) {
             draw_obj(fb, r.robj, rect.x + (rect.width - r.rw) / 2, top, r.rw, r.rh);
+        } else if (!fb && r.image) {
+            // 图片块由 book_layout_image_at 管。/ Image blocks belong to book_layout_image_at.
         } else if (r.image && block->image) {
             int image_width, image_height;
             image_size(block, &image_width, &image_height);
@@ -939,6 +972,20 @@ void book_layout_draw_page(uint8_t* fb, size_t page, EpdRect rect, int px) {
         flow_commit(&f, &r, before);
         off = r.next;
     }
+}
+
+void book_layout_draw_page(uint8_t* fb, size_t page, EpdRect rect, int px) {
+    if (!fb || px != s_px || !page_args_ok(page, rect)) return;
+    paint_page(fb, page, rect);
+}
+
+const html_obj_t* book_layout_object_at(size_t page, EpdRect rect, int x, int y, EpdRect* hit) {
+    if (!page_args_ok(page, rect)) return NULL;
+    s_probe = (probe_t){.on = true, .x = x, .y = y, .best = INT_MAX};
+    paint_page(NULL, page, rect);
+    s_probe.on = false;
+    if (s_probe.obj && hit) *hit = s_probe.rect;
+    return s_probe.obj;
 }
 
 size_t book_layout_image_at(size_t page, EpdRect rect, int x, int y, EpdRect* hit) {

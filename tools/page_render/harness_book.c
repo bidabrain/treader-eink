@@ -302,6 +302,48 @@ void hr_scenes(void) {
     s_image_open = false;
     s_image_error = NULL;
     s_image_origin[0] = 0;
+
+    // 看大图：装进屏幕和放大两倍。/ Image view: fitted and zoomed 2x.
+    static uint8_t pixels[300 * 400];
+    for (int y = 0; y < 400; ++y)
+        for (int x = 0; x < 300; ++x)
+            pixels[y * 300 + x] = (x / 30 + y / 40) % 2 ? 0x30 : (uint8_t)(0x80 + (x + y) * 0x60 / 700);
+    s_image_pixels = pixels;
+    s_image_width = 300;
+    s_image_height = 400;
+    s_image_open = true;
+    render(&ctx, hr_fb);
+    hr_allow_fit();
+    hr_no_bar_check();
+    hr_shot("image_fit");
+    s_zoom = true;
+    s_zoom_cx = 220;
+    s_zoom_cy = 300;
+    render(&ctx, hr_fb);
+    hr_allow_fit();
+    hr_no_bar_check();
+    hr_shot("image_zoom");
+    s_zoom = false;
+    s_image_open = false;
+    s_image_pixels = NULL;
+    s_image_width = s_image_height = 0;
+
+    // 脚注弹窗。/ Footnote popup.
+    s_note_open = true;
+    snprintf(s_note, sizeof(s_note), "%s", "1. 银杏又名白果树，是现存种子植物中最古老的孑遗植物，叶子在秋天变成金黄色。\n"
+             "古人常把银杏叶夹在书里防蛀，也当书签用。");
+    s_note_chapter = 7;
+    render(&ctx, hr_fb);
+    hr_allow_fit();
+    hr_no_bar_check();
+    hr_shot("reader_note");
+    s_note_chapter = SIZE_MAX;
+    snprintf(s_note, sizeof(s_note), "%s", "See Hamlet, Act III, Scene 1.");
+    render(&ctx, hr_fb);
+    hr_allow_fit();
+    hr_no_bar_check();
+    hr_shot("reader_note_short");
+    s_note_open = false;
     s_text = NULL;
     s_hr_chapters = 1;
     ctx.leaf = 0;

@@ -66,6 +66,19 @@ int main(int argc, char **argv) {
             } else assert(inspect);
             html_text_free(&text);
         }
+        if (strstr(argv[a], "good_links")) {
+            // 链接：同章片段、别章片段、没片段的章节、外部链接、找不到的片段。/ Links: a fragment in the same chapter
+            // and in another, a chapter without a fragment, an external link, and a missing fragment.
+            char note[64]; size_t ch;
+            assert(book_epub_link(book, 0, "#n1", note, sizeof(note), &ch) == ESP_OK && !strcmp(note, "Note one") && ch == 0);
+            assert(book_epub_link(book, 0, "part%202%26x.xhtml#n2", note, sizeof(note), &ch) == ESP_OK &&
+                   !strcmp(note, "Note two") && ch == 1);
+            assert(book_epub_link(book, 0, "part%203%26x.xhtml", note, sizeof(note), &ch) == ESP_ERR_NOT_FOUND && ch == 2);
+            assert(book_epub_link(book, 0, "https://example.org/#a", note, sizeof(note), &ch) == ESP_ERR_NOT_SUPPORTED &&
+                   ch == SIZE_MAX);
+            assert(book_epub_link(book, 0, "#missing", note, sizeof(note), &ch) == ESP_ERR_NOT_FOUND && !note[0]);
+            assert(book_epub_link(book, 0, "nothere.xhtml#a", note, sizeof(note), &ch) == ESP_ERR_NOT_FOUND && ch == SIZE_MAX);
+        }
         assert(book_epub_total_bytes(book) > previous);
         assert(readable);
         book_epub_close(book); printf("epub fixture passed: %s (%zu chapters, %zu with text)\n", argv[a], count, readable);

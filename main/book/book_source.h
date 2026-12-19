@@ -32,6 +32,9 @@ esp_err_t book_chapter_load_blocks(size_t i, html_text_t *out);
 /// 按需解码指定章节的单幅本地图片；失败清空输出，成功像素由调用方 free，TXT 不支持。
 /// Decode one local chapter image on demand; clear outputs on failure, caller frees successful pixels; unsupported for TXT.
 esp_err_t book_chapter_load_image(size_t i, const char *reference, uint8_t **pixels, uint16_t *width, uint16_t *height);
+/// 跟着章节里的链接走，见 book_epub_link；TXT 返回 ESP_ERR_NOT_SUPPORTED。/ Follow a link in a chapter, see
+/// book_epub_link; TXT returns ESP_ERR_NOT_SUPPORTED.
+esp_err_t book_chapter_link(size_t i, const char *href, char *text, size_t cap, size_t *chapter);
 /// 解出章节正文里的图片对象，见 book_epub_load_objects；TXT 什么都不做。/ Decode the chapter's image objects, see
 /// book_epub_load_objects; a no-op for TXT.
 esp_err_t book_chapter_load_objects(size_t i, html_text_t *text, unsigned box_w, unsigned box_h, size_t budget,

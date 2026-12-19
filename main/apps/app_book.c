@@ -237,6 +237,17 @@ static uint16_t s_image_width, s_image_height;
 static size_t s_image_block = SIZE_MAX;
 static const char* s_image_error;
 static char s_image_origin[224];
+// 看大图时放大两倍，(s_zoom_cx, s_zoom_cy) 是看着的原图中心；s_image_area 是图画在哪。
+// The image view zooms 2x around (s_zoom_cx, s_zoom_cy) in source pixels; s_image_area is where the image is drawn.
+static bool s_zoom;
+static int s_zoom_cx, s_zoom_cy;
+static EpdRect s_image_area;
+// 脚注弹窗：文字、目标章节（SIZE_MAX 是没有），和“转到”“关闭”的位置。/ Footnote popup: its text, target chapter
+// (SIZE_MAX for none), and where "go" and "close" sit.
+static bool s_note_open;
+static char s_note[1024];
+static size_t s_note_chapter = SIZE_MAX;
+static EpdRect s_note_go, s_note_close;
 static uint32_t s_file_size;
 static int s_px, s_turns, s_unsaved;
 static int64_t s_poll_ms, s_last_turn_ms, s_size_settle_ms, s_sensor_ms;
@@ -263,6 +274,7 @@ static int s_next_page = -1, s_prep_page = -1;
 static void render(app_ctx_t* ctx, uint8_t* fb);
 static void scan_shelf(app_ctx_t* ctx);
 static void free_book(void);
+static bool load_chapter(app_ctx_t* ctx, size_t chapter, size_t offset, bool last_page);
 static void save_progress(void);
 static void invalidate_prep(void);
 static void sort_shelf(app_ctx_t* ctx);
@@ -821,9 +833,16 @@ static void free_image(void) {
     s_image_width = s_image_height = 0;
     s_image_block = SIZE_MAX; s_image_open = false;
     s_image_error = NULL; s_image_origin[0] = 0;
+    s_zoom = false;
 }
 static app_redraw_t close_image(void) {
     s_image_open = false;
+    s_zoom = false;
+    invalidate_prep();
+    return APP_REDRAW_PAGE;
+}
+static app_redraw_t close_note(void) {
+    s_note_open = false;
     invalidate_prep();
     return APP_REDRAW_PAGE;
 }
@@ -999,17 +1018,46 @@ static void ensure_prep(void) {
     }
 }
 static bool kick_prep(void) {
-    if (!s_prep_task || s_view != READING || s_image_open || s_toolbar || s_clear_confirm ||
+    if (!s_prep_task || s_view != READING || s_image_open || s_note_open || s_toolbar || s_clear_confirm ||
         s_page + 1 >= book_layout_page_count() || s_next_page == (int)s_page + 1) return false;
     s_prep_page = (int)s_page + 1;
     xSemaphoreTake(s_prep_done, 0);
     xTaskNotifyGive(s_prep_task);
     return true;
 }
+// 脚注弹窗：压在正文下半部、页脚上面的圆角白框，最多 12 行，右下角“关闭”和（有目标章节时）“转到”。
+// Footnote popup: a rounded white panel over the lower page above the footer, at most 12 lines, with "close" and
+// (when there is a target chapter) "go" at the bottom right.
+static void draw_note(uint8_t* fb) {
+    const EpdRect body = body_rect();
+    const int px = TR_S(28), line_h = TR_S(44), pad = TR_S(24), btn_h = TR_S(60), btn_w = TR_S(150);
+    const int w = body.width - 2 * pad;
+    int lines = 0;
+    for (const char* p = s_note; *p && lines < 12; ++lines) {
+        p += tr_line_bytes(p, px, w);
+        if (*p == '\n') p++;
+    }
+    if (!lines) lines = 1;
+    const int h = pad + TR_S(36) + lines * line_h + TR_S(8) + btn_h + pad;
+    EpdRect panel = {body.x, UI_BAR_TOP - h - TR_S(12), body.width, h};
+    if (panel.y < TR_S(20)) panel.y = TR_S(20);
+    ui_fill_round_rect(fb, panel, TR_S(16), UI_GRAY_WHITE);
+    ui_draw_round_rect(fb, panel, TR_S(16), UI_GRAY_BLACK);
+    tr_text_dim(fb, panel.x + pad, panel.y + pad, TR_S(24), T("注释"), EPD_DRAW_ALIGN_LEFT);
+    tr_wrap(fb, panel.x + pad, panel.y + pad + TR_S(36), w, px, line_h, s_note, 12);
+    const int by = panel.y + panel.height - pad - btn_h;
+    s_note_close = (EpdRect){panel.x + panel.width - pad - btn_w, by, btn_w, btn_h};
+    tr_pill(fb, s_note_close, T("关闭"), false, TR_S(26));
+    if (s_note_chapter != SIZE_MAX) {
+        s_note_go = (EpdRect){s_note_close.x - TR_S(16) - btn_w, by, btn_w, btn_h};
+        tr_pill(fb, s_note_go, T("转到原处"), false, TR_S(26));
+    } else s_note_go = (EpdRect){0};
+}
 static void draw_image(uint8_t* fb) {
     ui_clear_page(fb);
     bool title_image = s_image_block < s_block_count && s_blocks[s_image_block].image_title;
-    ui_draw_header(fb, s_image_error ? T("图片未加载") : title_image ? T("标题图预览") : T("图片预览"), T("点击图片或返回按钮回到正文"));
+    ui_draw_header(fb, s_image_error ? T("图片未加载") : title_image ? T("标题图预览") : T("图片预览"),
+                   T("点图片放大或缩回，滑动看别处"));
     int top = UI_CONTENT_TOP;
     if (s_image_origin[0]) {
         char line[sizeof(s_image_origin)]; copy_text(line, sizeof(line), s_image_origin);
@@ -1024,10 +1072,24 @@ static void draw_image(uint8_t* fb) {
         if (height > area.height) { width = width * area.height / height; height = area.height; }
         if (width < 1) width = 1;
         if (height < 1) height = 1;
-        int left = area.x + (area.width - width) / 2, y0 = area.y + (area.height - height) / 2;
-        for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
-            size_t src = (size_t)((int64_t)y * s_image_height / height) * s_image_width +
-                         (size_t)((int64_t)x * s_image_width / width);
+        if (s_zoom) {
+            // 放大两倍：以看着的中心取一个屏幕大小的窗口，靠边时贴边。/ Zoomed 2x: a screen-sized window around the
+            // viewed center, kept inside the image.
+            width *= 2;
+            height *= 2;
+        }
+        const int view_w = width < area.width ? width : area.width, view_h = height < area.height ? height : area.height;
+        int ox = (int)((int64_t)s_zoom_cx * width / s_image_width) - view_w / 2;
+        int oy = (int)((int64_t)s_zoom_cy * height / s_image_height) - view_h / 2;
+        if (!s_zoom || ox < 0) ox = 0;
+        if (!s_zoom || oy < 0) oy = 0;
+        if (ox > width - view_w) ox = width - view_w;
+        if (oy > height - view_h) oy = height - view_h;
+        const int left = area.x + (area.width - view_w) / 2, y0 = area.y + (area.height - view_h) / 2;
+        s_image_area = (EpdRect){left, y0, view_w, view_h};
+        for (int y = 0; y < view_h; ++y) for (int x = 0; x < view_w; ++x) {
+            size_t src = (size_t)((int64_t)(oy + y) * s_image_height / height) * s_image_width +
+                         (size_t)((int64_t)(ox + x) * s_image_width / width);
             epd_draw_pixel(left + x, y0 + y, s_image_pixels[src], fb);
         }
     } else ui_text(fb, area.x, area.y + area.height / 2, UI_PX_CAPTION,
@@ -1176,6 +1238,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     if (s_view == SEARCH) { draw_search(fb); unlock_draw(); return; }
     if (s_view == READING && s_text) {
         draw_reader(fb, s_page);
+        if (s_note_open) draw_note(fb);
     } else if (s_view == TOC) {
         ui_clear_page(fb);
         tr_status_bar(fb);
@@ -1297,16 +1360,18 @@ static void loading_detail(app_ctx_t* ctx, const char* text, const char* detail)
     unlock_draw();
     guard_draw_result(ctx->hl, update_display_area_with(ctx->hl, &E0470_WAVEFORM, MODE_DU, r));
 }
-static app_redraw_t open_image(app_ctx_t* ctx, size_t block_index) {
-    if (block_index >= s_block_count || !s_blocks[block_index].image_src) return APP_REDRAW_NONE;
-    blk_t* block = &s_blocks[block_index];
-    if (s_image_block != block_index || !s_image_pixels) {
+// 打开大图：block_index 是图片块，SIZE_MAX - 1 表示正文里的图片对象 src（每次重新解码）。/ Open the image view:
+// block_index is an image block, or SIZE_MAX - 1 for the in-text image object src (decoded each time).
+static app_redraw_t open_image_src(app_ctx_t* ctx, size_t block_index, const char* src) {
+    blk_t* block = block_index < s_block_count ? &s_blocks[block_index] : NULL;
+    if (!src) return APP_REDRAW_NONE;
+    if (s_image_block != block_index || !s_image_pixels || !block) {
         free_image();
         invalidate_prep();
         loading_detail(ctx, T("正在加载图片…"), T("加载后可返回原阅读位置"));
         lock_draw();
         free(s_next_fb); s_next_fb = NULL;
-        esp_err_t err = book_chapter_load_image(s_chapter, block->image_src, &s_image_pixels, &s_image_width, &s_image_height);
+        esp_err_t err = book_chapter_load_image(s_chapter, src, &s_image_pixels, &s_image_width, &s_image_height);
         unlock_draw();
         ensure_prep();
         s_image_block = block_index;
@@ -1315,15 +1380,78 @@ static app_redraw_t open_image(app_ctx_t* ctx, size_t block_index) {
                             err == ESP_ERR_NOT_FOUND ? T("图片文件缺失") :
                             err == ESP_ERR_INVALID_SIZE ? T("图片超出大小限制或文件损坏") : T("图片损坏或格式暂不支持");
         }
-        if (block->image_repeated && !block->image_title) {
+        if (block && block->image_repeated && !block->image_title) {
             char title[160] = {0};
             (void)book_chapter_title(block->image_first_chapter, title, sizeof(title));
             snprintf(s_image_origin, sizeof(s_image_origin), T("已读最早：第 %u 节 · %s"), (unsigned)block->image_first_chapter + 1, title);
         }
     }
     s_image_open = true;
+    s_zoom = false;
     s_size_settle_ms = 0;
     invalidate_prep();
+    return APP_REDRAW_PAGE;
+}
+static app_redraw_t open_image(app_ctx_t* ctx, size_t block_index) {
+    if (block_index >= s_block_count || !s_blocks[block_index].image_src) return APP_REDRAW_NONE;
+    return open_image_src(ctx, block_index, s_blocks[block_index].image_src);
+}
+// 点了链接：有脚注文字就弹出来；没有片段但指向书里别的章节就直接跳过去；外部链接不管。
+// A tapped link: show the footnote text when there is one; jump straight to another chapter of the book when the
+// link has no fragment; external links do nothing.
+static app_redraw_t open_link(app_ctx_t* ctx, const char* href) {
+    size_t target = SIZE_MAX;
+    esp_err_t err = book_chapter_link(s_chapter, href, s_note, sizeof(s_note), &target);
+    if (err == ESP_OK) {
+        s_note_chapter = target;
+        s_note_open = true;
+        invalidate_prep();
+        return APP_REDRAW_PAGE;
+    }
+    if (err == ESP_ERR_NOT_FOUND && target != SIZE_MAX && target != s_chapter) {
+        save_progress();
+        if (!load_chapter(ctx, target, 0, false)) {
+            if (s_view == READING) { s_view = s_text ? TOC : SHELF; ctx->leaf = s_text ? toc_leaf() : 0; }
+            return APP_REDRAW_PAGE;
+        }
+        s_auto_ms = ctx->now_ms;
+        invalidate_prep();
+        save_progress();
+        return APP_REDRAW_PAGE;
+    }
+    return APP_REDRAW_NONE;
+}
+// 弹窗里点“转到”：到目标章节，用注释的第一行在正文里找位置，找不到就停在章首。/ "Go" in the popup: open the
+// target chapter and find the note's first line in the text, staying at the chapter start when it is not found.
+static app_redraw_t follow_note(app_ctx_t* ctx) {
+    s_note_open = false;
+    const size_t target = s_note_chapter;
+    if (target == SIZE_MAX) return APP_REDRAW_PAGE;
+    char key[48];
+    size_t n = 0;
+    while (s_note[n] && s_note[n] != '\n' && n < sizeof(key) - 1) n++;
+    while (n && ((unsigned char)s_note[n] & 0xc0) == 0x80) n--;
+    memcpy(key, s_note, n);
+    key[n] = 0;
+    save_progress();
+    if (target != s_chapter && !load_chapter(ctx, target, 0, false)) {
+        if (s_view == READING) { s_view = s_text ? TOC : SHELF; ctx->leaf = s_text ? toc_leaf() : 0; }
+        return APP_REDRAW_PAGE;
+    }
+    const char* at = n >= 3 && s_text ? strstr(s_text, key) : NULL;
+    if (at) {
+        const size_t off = (size_t)(at - s_text);
+        lock_draw();
+        invalidate_prep();
+        bool ok = true;
+        while (ok && !book_layout_complete() && book_layout_page_start_offset(book_layout_page_count()) <= off)
+            ok = book_layout_extend(2);
+        if (ok) s_page = book_layout_page_for_offset(off);
+        unlock_draw();
+    }
+    s_auto_ms = ctx->now_ms;
+    invalidate_prep();
+    save_progress();
     return APP_REDRAW_PAGE;
 }
 
@@ -1341,6 +1469,7 @@ static void free_book(void) {
     if (pending && !pending->dirty) pending_discard(s_path);
     invalidate_prep();
     free_image();
+    s_note_open = false;
     book_layout_free();
     free(s_text);
     html_blocks_free(s_blocks, s_block_count);
@@ -1984,8 +2113,16 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
         if (!s_toolbar) {
             lock_draw();
             size_t block = book_layout_image_at(s_page, body_rect(), x, y, NULL);
+            const html_obj_t* obj = block == SIZE_MAX ? book_layout_object_at(s_page, body_rect(), x, y, NULL) : NULL;
             unlock_draw();
             if (block != SIZE_MAX) return open_image(ctx, block);
+            // 链接弹脚注；正文里的图打开大图。/ Links show footnotes; images in the text open the image view.
+            if (obj && obj->src && obj->place == HTML_OBJ_LINK) {
+                app_redraw_t result = open_link(ctx, obj->src);
+                if (result != APP_REDRAW_NONE) return result;
+            } else if (obj && obj->src && obj->pixels) {
+                return open_image_src(ctx, SIZE_MAX - 1, obj->src);
+            }
         }
         const int zone = tap_zone(x, y);
         if (zone) return turn_page(ctx, zone);
@@ -2283,13 +2420,51 @@ static app_redraw_t paint_control(app_ctx_t* ctx, EpdRect rect) {
     s_mode = MODE_DU;
     return APP_REDRAW_AREA;
 }
+// 看大图：点图在装进屏幕和放大两倍之间切换（放大时以点的地方为中心）；放大后滑动挪半屏；点图外面回到正文。
+// The image view: tapping the image toggles between fitting the screen and 2x zoom (centered where tapped); swipes
+// move half a screen while zoomed; tapping outside the image returns to the text.
+static app_redraw_t image_gesture(const ui_gesture_event_t* ev) {
+    if (!s_image_pixels || !s_image_width || !s_image_height || s_image_area.width <= 0 || s_image_area.height <= 0)
+        return ev->type == UI_GESTURE_TAP ? close_image() : APP_REDRAW_NONE;
+    const EpdRect a = s_image_area;
+    if (ev->type == UI_GESTURE_TAP) {
+        if (!ui_rect_hit(a, ev->x0, ev->y0)) return close_image();
+        if (s_zoom) { s_zoom = false; return APP_REDRAW_PAGE; }
+        s_zoom = true;
+        s_zoom_cx = (int)((int64_t)(ev->x0 - a.x) * s_image_width / a.width);
+        s_zoom_cy = (int)((int64_t)(ev->y0 - a.y) * s_image_height / a.height);
+        return APP_REDRAW_PAGE;
+    }
+    if (!s_zoom) return APP_REDRAW_NONE;
+    int dx = 0, dy = 0;
+    if (ev->type == UI_GESTURE_SWIPE_L) dx = 1;
+    else if (ev->type == UI_GESTURE_SWIPE_R) dx = -1;
+    else if (ev->type == UI_GESTURE_SWIPE_U) dy = 1;
+    else if (ev->type == UI_GESTURE_SWIPE_D) dy = -1;
+    else return APP_REDRAW_NONE;
+    // 放大两倍时窗口约是原图宽高的一半，滑一下挪四分之一图。/ At 2x the window is about half the image; a swipe
+    // moves a quarter of it.
+    s_zoom_cx += dx * s_image_width / 4;
+    s_zoom_cy += dy * s_image_height / 4;
+    if (s_zoom_cx < 0) s_zoom_cx = 0;
+    if (s_zoom_cy < 0) s_zoom_cy = 0;
+    if (s_zoom_cx > s_image_width) s_zoom_cx = s_image_width;
+    if (s_zoom_cy > s_image_height) s_zoom_cy = s_image_height;
+    return APP_REDRAW_PAGE;
+}
 static app_redraw_t gesture_event(app_ctx_t* ctx, const ui_gesture_event_t* ev) {
     // 碰屏幕就重新计时。/ Any touch restarts the auto-turn countdown.
     s_auto_ms = ctx->now_ms;
     s_auto_done = false;
     if (s_image_open) {
         s_pressed_control = -1;
-        return ev->type == UI_GESTURE_TAP ? close_image() : APP_REDRAW_NONE;
+        return image_gesture(ev);
+    }
+    if (s_note_open) {
+        s_pressed_control = -1;
+        if (ev->type != UI_GESTURE_TAP) return APP_REDRAW_NONE;
+        if (s_note_chapter != SIZE_MAX && ui_rect_hit(s_note_go, ev->x0, ev->y0)) return follow_note(ctx);
+        return close_note();
     }
     EpdRect start_rect = {0}, end_rect = {0};
     int start = control_at(ctx, ev->x0, ev->y0, &start_rect);
@@ -2344,6 +2519,7 @@ static app_redraw_t on_key(app_ctx_t* ctx, int key) {
     s_auto_done = false;
     s_pressed_control = -1;
     if (s_image_open && (key == UI_KEY_1 || key == UI_KEY_2 || key == UI_KEY_3)) return close_image();
+    if (s_note_open && (key == UI_KEY_1 || key == UI_KEY_2 || key == UI_KEY_3)) return close_note();
     if (s_resume_path[0]) {
         if (key == UI_KEY_1 || key == UI_KEY_3) {
             return resume_choice(ctx, key == UI_KEY_3);
@@ -2388,7 +2564,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
     if (ctx->consumed) return APP_REDRAW_NONE;
     // 定时自动翻页：工具条、插图、确认框开着时暂停，翻到书尾就停，碰一下屏幕再继续。
     // Timed auto turn: paused by the toolbar, images and dialogs; stops at the end until the next touch.
-    const bool auto_on = s_view == READING && s_text && !s_toolbar && !s_image_open && !s_clear_confirm &&
+    const bool auto_on = s_view == READING && s_text && !s_toolbar && !s_image_open && !s_note_open && !s_clear_confirm &&
                          s_auto_level > 0 && !s_auto_done;
     // 刚开始、或隔了很久才又跑到这里（锁屏、菜单）：从现在重新计时，不立刻翻。
     // Just started, or a long gap since the last tick (lock screen, menu): restart the countdown instead of turning.
@@ -2455,7 +2631,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
     }
     if (s_size_settle_ms && ctx->now_ms >= s_size_settle_ms) {
         s_size_settle_ms = 0;
-        if (s_view == READING && !s_image_open) return paint_reading(ctx, MODE_GL16);
+        if (s_view == READING && !s_image_open && !s_note_open) return paint_reading(ctx, MODE_GL16);
     }
     if (s_view == READING && !s_image_open && s_text && !book_layout_complete() &&
         !s_toolbar && !(ctx->touch && ctx->touch->touched)) {
@@ -2479,7 +2655,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
         if (!sc7a20h_powered(ctx->acc)) sensor_set(ctx, true);
         sc7a20h_events_t ev;
         if (sc7a20h_read_events(ctx->acc, &ev) == ESP_OK) {
-            bool suppressed = s_view != READING || s_image_open || s_toolbar || s_clear_confirm ||
+            bool suppressed = s_view != READING || s_image_open || s_note_open || s_toolbar || s_clear_confirm ||
                               (ctx->touch && ctx->touch->touched) || ctx->now_ms - s_last_turn_ms < 800;
             if (book_shake_feed(&s_shake, ev.aoi2_src & 0x40, suppressed, ctx->now_ms)) return turn_page(ctx, 1);
         }

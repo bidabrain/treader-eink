@@ -23,6 +23,8 @@ User-visible changes by date and author; Git retains implementation history. See
   EPUB follows the book's own styles: the chapter's style sheets drive headings, bold, italic, super/subscripts, sizes, centered and right-aligned text, first-line indents, space before and after paragraphs, indented quotes and lists (with • or numbers), rules and page breaks; content the style sheet hides stays hidden. With first-line indent set to follow the source, the book's own indent is used.
 - EPUB 正文里的小图跟着文字排：句子里的小图标缩到一个字高；书里设成靠左、靠右的图放在一边，文字绕着它排；段落里的大图单独占一行。韩文两端对齐改成加宽词间空格，不再把音节拉散。
   Small images in EPUB text now flow with it: icons inside a sentence shrink to one character; images the book floats left or right sit at that side with the text wrapping around them; large images inside a paragraph take a row of their own. Korean justification now widens the spaces between words instead of spreading syllables apart.
+- EPUB 脚注点一下就弹出来看，不用翻到书后；框里“转到原处”可以跳过去。指向别的章节的链接点了直接跳过去。看图页可以点图放大两倍、滑动看别处，正文里的小图和环绕的图也能点开看大图。
+  Tap an EPUB footnote to read it in a popup without leaving the page; "Go there" jumps to it. Links to other chapters jump straight there. The image view zooms 2x on a tap and pans with swipes, and images inside the text open in it too.
 
 ## 2026-11-29 · Treader 1.2.21
 

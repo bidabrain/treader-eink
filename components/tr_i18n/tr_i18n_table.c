@@ -1062,6 +1062,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"没有拼音词库：把 ime/pinyin-v1.bin 放进 TF 卡", {"No pinyin dictionary: put ime/pinyin-v1.bin on the SD card", "병음 사전 없음: ime/pinyin-v1.bin을 SD 카드에 넣어요"}},
     {"没有插卡", {"No card", "카드 없음"}},
     {"没有检测到 TF 卡。", {"No SD card found.", "SD 카드를 찾지 못했어요."}},
+    {"注释", {"Note", "주석"}},
     {"洛杉矶", {"Los Angeles", "로스앤젤레스"}},
     {"浅睡", {"Light sleep", "얕은 절전"}},
     {"浅睡拿起", {"Light sleep pick-up", "얕은 절전 들어 올림"}},
@@ -1095,10 +1096,10 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"点上面开工具条，其余都是下一页；上一页用右滑或左键", {"Tap the top for the toolbar, anywhere else for next page; swipe right or press the left key to go back", "위쪽은 도구 막대, 나머지는 다음 페이지. 이전 페이지는 오른쪽으로 밀거나 왼쪽 버튼"}},
     {"点上面开工具条；下面左边一条上一页，其余下一页", {"Tap the top for the toolbar; a strip at bottom left goes back a page, anywhere else goes forward", "위쪽은 도구 막대, 아래 왼쪽 띠는 이전 페이지, 나머지는 다음 페이지"}},
     {"点下面的按钮恢复设备", {"Tap the button below to restore the device", "아래 버튼을 눌러 기기를 복원해요"}},
-    {"点击图片或返回按钮回到正文", {"Tap the image or Back to return to the text", "이미지나 뒤로 버튼을 누르면 본문으로 돌아가요"}},
     {"点击查看图片", {"Tap to view image", "눌러서 이미지 보기"}},
     {"点右上角“手机上传”，用手机浏览器把图片传上来；也可以把 JPG 或 PNG 放进 TF 卡的 wallpapers 文件夹。建议竖图 684×1216，单张不超过 2 MB。", {"Tap \"From phone\" at the top right to upload pictures from a phone browser, or put JPG or PNG files in the wallpapers folder on the TF card. Portrait 684x1216 works best, up to 2 MB each.", "오른쪽 위 “휴대폰으로 올리기”를 눌러 휴대폰 브라우저로 이미지를 올리거나, JPG나 PNG를 SD 카드의 wallpapers 폴더에 넣어요. 세로 684×1216을 권장하고 한 장에 2 MB까지예요."}},
     {"点哪都翻", {"Anywhere", "어디든"}},
+    {"点图片放大或缩回，滑动看别处", {"Tap the image to zoom, swipe to look around", "이미지를 누르면 확대·축소, 밀면 다른 곳을 봐요"}},
     {"点左边上一页，右边下一页，中间开工具条", {"Tap left for previous page, right for next, middle for the toolbar", "왼쪽은 이전 페이지, 오른쪽은 다음 페이지, 가운데는 도구 막대"}},
     {"点已有 WiFi 扫描选网", {"Tap Existing Wi-Fi to scan", "기존 Wi-Fi를 눌러 네트워크를 스캔해요"}},
     {"点网络名连接，点忘记删除", {"Tap a name to connect, Forget to delete", "이름을 누르면 연결, 삭제를 누르면 지워요"}},
@@ -1311,6 +1312,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"踏实经营，成果稳定。", {"Steady work brings steady results.", "착실히 꾸려 가면 성과가 안정돼요."}},
     {"身份", {"Identity", "식별"}},
     {"躲得太久，该出来走走了。", {"You have hidden long enough; step out.", "너무 오래 숨어 있었어요. 이제 밖으로 나가 봐요."}},
+    {"转到原处", {"Go there", "그곳으로"}},
     {"转机正在到来，顺势而行。", {"A turn is coming; go with it.", "전환점이 다가와요. 흐름을 타세요."}},
     {"输入 4 位数字", {"Enter 4 digits", "숫자 4자리 입력"}},
     {"输入完成后点连接，连上后才保存", {"Tap Connect; saved only once it joins", "입력 후 연결을 눌러요. 연결돼야 저장해요"}},
@@ -1427,4 +1429,4 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"；所选可重试", {"; selected ones can be retried", "; 선택한 항목은 재시도 가능"}},
 };
 
-const int TR_I18N_COUNT = 1415;
+const int TR_I18N_COUNT = 1417;

@@ -640,6 +640,36 @@ esp_err_t book_epub_load_image(book_epub_t *book, size_t i, const char *referenc
     free(data);
     return decoded ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
 }
+esp_err_t book_epub_link(book_epub_t *book, size_t i, const char *href, char *text, size_t cap, size_t *chapter) {
+    if (chapter) *chapter = SIZE_MAX;
+    if (text && cap) text[0] = 0;
+    if (!book || i >= book->count || !href || !text || cap < 2) return ESP_ERR_INVALID_ARG;
+    // 外部链接（有协议名）不管。/ External links (with a scheme) are not handled.
+    for (const char *p = href; *p && *p != '/' && *p != '#'; ++p)
+        if (*p == ':') return ESP_ERR_NOT_SUPPORTED;
+    const char *hash = strchr(href, '#');
+    const size_t file_len = hash ? (size_t)(hash - href) : strlen(href);
+    int index = book->chapters[i].zip_index;
+    if (file_len) {
+        char ref[EPUB_PATH_CAP], path[EPUB_PATH_CAP];
+        if (file_len >= sizeof(ref)) return ESP_ERR_NOT_SUPPORTED;
+        memcpy(ref, href, file_len);
+        ref[file_len] = 0;
+        const char *base = zip_entry_name(book->zip, book->chapters[i].zip_index);
+        if (!base || !resolve_path(base, ref, path)) return ESP_ERR_NOT_SUPPORTED;
+        index = zip_find(book->zip, path);
+        if (index < 0) return ESP_ERR_NOT_FOUND;
+    }
+    for (size_t c = 0; chapter && c < book->count; ++c)
+        if (book->chapters[c].zip_index == index) { *chapter = c; break; }
+    if (!hash || !hash[1]) return ESP_ERR_NOT_FOUND;
+    char *data; size_t size;
+    esp_err_t err = load_entry(book, index, &data, &size);
+    if (err != ESP_OK) return err;
+    err = html_fragment_text(data, size, hash + 1, text, cap);
+    free(data);
+    return err;
+}
 esp_err_t book_epub_load_objects(book_epub_t *book, size_t i, html_text_t *text, unsigned box_w, unsigned box_h,
                                  size_t budget, size_t max_count) {
     if (!book || i >= book->count || !text || !box_w || !box_h) return ESP_ERR_INVALID_ARG;

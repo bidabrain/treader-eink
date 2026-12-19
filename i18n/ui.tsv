@@ -6,285 +6,283 @@
 %d 秒	%d s	%d초
 # main/app/auto_turn.c:42 main/apps/app_sleep.c:278 main/apps/app_sleep.c:280
 关	Off	끔
-# main/apps/app_book.c:316
+# main/apps/app_book.c:327
 行距	Line spacing	줄 간격
-# main/apps/app_book.c:316
+# main/apps/app_book.c:327
 段距	Paragraph spacing	문단 간격
-# main/apps/app_book.c:316
+# main/apps/app_book.c:327
 页边距	Margins	여백
-# main/apps/app_book.c:316
+# main/apps/app_book.c:327
 首行缩进	Indent	들여쓰기
-# main/apps/app_book.c:316
+# main/apps/app_book.c:327
 下划线	Underline	밑줄
-# main/apps/app_book.c:318
+# main/apps/app_book.c:329
 紧凑	Compact	좁게
-# main/apps/app_book.c:318 main/apps/app_tr_settings.c:194
+# main/apps/app_book.c:329 main/apps/app_tr_settings.c:194
 标准	Standard	표준
-# main/apps/app_book.c:318
+# main/apps/app_book.c:329
 宽松	Relaxed	넓게
-# main/apps/app_book.c:318 main/apps/app_book.c:318
+# main/apps/app_book.c:329 main/apps/app_book.c:329
 无	None	없음
-# main/apps/app_book.c:318
+# main/apps/app_book.c:329
 小	Small	작게
-# main/apps/app_book.c:318 main/settings.c:384
+# main/apps/app_book.c:329 main/settings.c:384
 大	Large	크게
-# main/apps/app_book.c:318
+# main/apps/app_book.c:329
 窄	Narrow	좁게
-# main/apps/app_book.c:318
+# main/apps/app_book.c:329
 中	Medium	중간
-# main/apps/app_book.c:318
+# main/apps/app_book.c:329
 宽	Wide	넓게
-# main/apps/app_book.c:318
+# main/apps/app_book.c:329
 按原文	Original	원문대로
-# main/apps/app_book.c:318
+# main/apps/app_book.c:329
 缩进两字	2 characters	두 칸 들여쓰기
-# main/apps/app_book.c:318
+# main/apps/app_book.c:329
 有	On	있음
-# main/apps/app_book.c:323 main/apps/app_book.c:951
+# main/apps/app_book.c:334 main/apps/app_book.c:969
 排版	Layout	레이아웃
-# main/apps/app_book.c:324 main/apps/app_book.c:1094 main/apps/app_tr_wall.c:328
+# main/apps/app_book.c:335 main/apps/app_book.c:1155 main/apps/app_tr_wall.c:328
 完成	Done	완료
-# main/apps/app_book.c:563
+# main/apps/app_book.c:574
 搜索	Search	검색
-# main/apps/app_book.c:717
+# main/apps/app_book.c:728
 确认删除文件？	Delete the file?	파일을 삭제할까요?
-# main/apps/app_book.c:717
+# main/apps/app_book.c:728
 确认清除进度？	Clear progress?	진행 기록을 지울까요?
-# main/apps/app_book.c:717
+# main/apps/app_book.c:728
 图书详情	Book details	책 정보
-# main/apps/app_book.c:720 components/read_pico_transfer/read_pico_transfer.c:964
+# main/apps/app_book.c:731 components/read_pico_transfer/read_pico_transfer.c:964
 内置存储	Built-in storage	내장 저장소
-# main/apps/app_book.c:720 main/apps/app_tr_card.c:157 main/apps/app_tr_card.c:289 …
+# main/apps/app_book.c:731 main/apps/app_tr_card.c:157 main/apps/app_tr_card.c:289 …
 TF 卡	SD card	SD 카드
-# main/apps/app_book.c:723
+# main/apps/app_book.c:734
 阅读进度 %u%%	Progress %u%%	진행률 %u%%
-# main/apps/app_book.c:723
+# main/apps/app_book.c:734
 尚无阅读进度	No progress yet	아직 읽기 기록 없음
-# main/apps/app_book.c:728
+# main/apps/app_book.c:739
 删除后文件无法恢复	Deleted files cannot be recovered	삭제하면 파일을 복구할 수 없어요
-# main/apps/app_book.c:728
+# main/apps/app_book.c:739
 仅清阅读进度，保留图书文件	Clears progress only; the book file stays	읽기 기록만 지우고 책 파일은 남겨요
-# main/apps/app_book.c:729 main/apps/app_book.c:765 main/apps/app_tr_card.c:144 …
+# main/apps/app_book.c:740 main/apps/app_book.c:776 main/apps/app_tr_card.c:144 …
 取消	Cancel	취소
-# main/apps/app_book.c:730 main/apps/app_tr_wall.c:196
+# main/apps/app_book.c:741 main/apps/app_tr_wall.c:196
 确认删除	Delete	삭제 확인
-# main/apps/app_book.c:730
+# main/apps/app_book.c:741
 确认清除	Clear	지우기
-# main/apps/app_book.c:732 main/apps/app_book.c:735
+# main/apps/app_book.c:743 main/apps/app_book.c:746 main/apps/app_book.c:1049
 关闭	Close	닫기
-# main/apps/app_book.c:733
+# main/apps/app_book.c:744
 重试清理	Retry cleanup	정리 다시 시도
-# main/apps/app_book.c:736 main/apps/app_book.c:1166
+# main/apps/app_book.c:747 main/apps/app_book.c:1227
 清进度	Clear progress	기록 지우기
-# main/apps/app_book.c:737
+# main/apps/app_book.c:748
 删除文件	Delete file	파일 삭제
-# main/apps/app_book.c:753
+# main/apps/app_book.c:764
 拼音首字母、全拼或英文都能搜	Search by pinyin initials, full pinyin or English	병음 첫 글자, 전체 병음, 영어로 검색할 수 있어요
-# main/apps/app_book.c:754
+# main/apps/app_book.c:765
 要输入汉字就把键盘切到“全拼”	To type Chinese, switch the keyboard to “Pinyin”	한자를 입력하려면 키보드를 “병음”으로 바꿔요
-# main/apps/app_book.c:762
+# main/apps/app_book.c:773
 %s %u 本图书？	%s %u books?	%s: 책 %u권?
-# main/apps/app_book.c:762 main/apps/app_comic.c:1102 main/apps/app_tr_wall.c:196 …
+# main/apps/app_book.c:773 main/apps/app_comic.c:1102 main/apps/app_tr_wall.c:196 …
 删除	Delete	삭제
-# main/apps/app_book.c:762
+# main/apps/app_book.c:773
 清除进度：	Clear progress for	진행 기록 지우기
-# main/apps/app_book.c:764
+# main/apps/app_book.c:775
 删除文件不可撤销，失败项可重试	Can't be undone; failed ones can retry	삭제는 되돌릴 수 없고, 실패 항목은 재시도할 수 있어요
-# main/apps/app_book.c:764
+# main/apps/app_book.c:775
 仅清阅读进度，所有文件保留	Clears progress only; all files stay	읽기 기록만 지우고 파일은 모두 남겨요
-# main/apps/app_book.c:766
+# main/apps/app_book.c:777
 确认	Confirm	확인
-# main/apps/app_book.c:852 main/apps/app_book.c:919
+# main/apps/app_book.c:870 main/apps/app_book.c:937
 进度未保存，稍后重试	Progress not saved; try again later	진행 기록을 저장하지 못했어요. 잠시 후 다시 시도해요
-# main/apps/app_book.c:862
+# main/apps/app_book.c:880
 内建字体缺字，请选择 TF 卡字体	Built-in font lacks characters; pick an SD card font	내장 글꼴에 없는 글자가 있어요. SD 카드 글꼴을 골라요
-# main/apps/app_book.c:864
+# main/apps/app_book.c:882
 打开字体页 / 无卡正文可能缺字	Open Font / without a card, text may miss characters	글꼴 페이지 열기 / 카드가 없으면 글자가 빠질 수 있어요
-# main/apps/app_book.c:885
+# main/apps/app_book.c:903
  · 本章 %u/%u · 全书 %u%%	 · Ch. %u/%u · Book %u%%	 · 이 장 %u/%u · 전체 %u%%
-# main/apps/app_book.c:887
+# main/apps/app_book.c:905
  · 本章 %u/… · 全书 %u%%	 · Ch. %u/… · Book %u%%	 · 이 장 %u/… · 전체 %u%%
-# main/apps/app_book.c:892 main/apps/app_book.c:898
+# main/apps/app_book.c:910 main/apps/app_book.c:916
 进度未保存	Progress not saved	진행 기록 저장 안 됨
-# main/apps/app_book.c:908
+# main/apps/app_book.c:926
 ‹ 上一章	‹ Prev ch.	‹ 이전 장
-# main/apps/app_book.c:908
+# main/apps/app_book.c:926
 下一章 ›	Next ch. ›	다음 장 ›
-# main/apps/app_book.c:928
+# main/apps/app_book.c:946
 ‹ 书库	‹ Library	‹ 서재
-# main/apps/app_book.c:943 main/apps/app_book.c:1399 main/book/book_epub.c:563
+# main/apps/app_book.c:961 main/apps/app_book.c:1534 main/book/book_epub.c:563
 第 %u 节	Section %u	%u절
-# main/apps/app_book.c:947
+# main/apps/app_book.c:965
 字号 %d	Size %d	글자 크기 %d
-# main/apps/app_book.c:951 main/apps/app_book.c:1182
+# main/apps/app_book.c:969 main/apps/app_book.c:1244
 目录	Contents	목차
-# main/apps/app_book.c:951
+# main/apps/app_book.c:969
 菜单	Menu	메뉴
-# main/apps/app_book.c:951 main/apps/app_book.c:1074 main/apps/app_book.c:2498 …
+# main/apps/app_book.c:969 main/apps/app_book.c:1135 main/apps/app_book.c:2680 …
 书库	Library	서재
-# main/apps/app_book.c:1012
+# main/apps/app_book.c:1058
 图片未加载	Image not loaded	이미지를 불러오지 않았어요
-# main/apps/app_book.c:1012
+# main/apps/app_book.c:1058
 标题图预览	Title image preview	제목 이미지 미리보기
-# main/apps/app_book.c:1012
+# main/apps/app_book.c:1058
 图片预览	Image preview	이미지 미리보기
-# main/apps/app_book.c:1012
-点击图片或返回按钮回到正文	Tap the image or Back to return to the text	이미지나 뒤로 버튼을 누르면 본문으로 돌아가요
-# main/apps/app_book.c:1034
+# main/apps/app_book.c:1095
 图片不可用	Image unavailable	이미지를 쓸 수 없어요
-# main/apps/app_book.c:1035
+# main/apps/app_book.c:1096
 返回正文	Back to text	본문으로
-# main/apps/app_book.c:1056 main/apps/app_book.c:1144
+# main/apps/app_book.c:1117 main/apps/app_book.c:1205
 已选	Selected	선택됨
-# main/apps/app_book.c:1057
+# main/apps/app_book.c:1118
 已删	Deleted	삭제됨
-# main/apps/app_book.c:1068 main/apps/app_book.c:1160 main/apps/app_tr_stats.c:134 …
+# main/apps/app_book.c:1129 main/apps/app_book.c:1221 main/apps/app_tr_stats.c:134 …
 读完	Finished	다 읽음
-# main/apps/app_book.c:1068 main/apps/app_book.c:1160
+# main/apps/app_book.c:1129 main/apps/app_book.c:1221
 未读	Unread	안 읽음
-# main/apps/app_book.c:1074
+# main/apps/app_book.c:1135
 管理书库	Manage library	서재 관리
-# main/apps/app_book.c:1083
-进度未保存：点此重试	Progress not saved: tap to retry	진행 기록 저장 안 됨: 눌러서 재시도
-# main/apps/app_book.c:1085
-已选 %u 本 · 筛选或重扫会清除勾选	%u selected · filtering or rescanning clears it	%u권 선택 · 필터나 재스캔 시 선택이 풀려요
-# main/apps/app_book.c:1086
-%d 本 · %s	%d books · %s	%d권 · %s
-# main/apps/app_book.c:1086
-按最近阅读	Recently read	최근 읽은 순
-# main/apps/app_book.c:1086 main/apps/app_book.c:1094
-按书名	By title	제목순
-# main/apps/app_book.c:1093
-全部	All	전체
-# main/apps/app_book.c:1094 main/apps/app_comic.c:492 main/apps/app_comic.c:494
-按最近	Recent	최근순
-# main/apps/app_book.c:1094
-管理	Manage	관리
-# main/apps/app_book.c:1119 main/apps/app_book.c:1230 main/apps/app_tr_home.c:175
-继续阅读	Continue reading	이어 읽기
-# main/apps/app_book.c:1121
-接着读 →	Resume →	이어 읽기 →
-# main/apps/app_book.c:1130
-当前筛选没有图书	No books match this filter	이 필터에 맞는 책이 없어요
 # main/apps/app_book.c:1144
+进度未保存：点此重试	Progress not saved: tap to retry	진행 기록 저장 안 됨: 눌러서 재시도
+# main/apps/app_book.c:1146
+已选 %u 本 · 筛选或重扫会清除勾选	%u selected · filtering or rescanning clears it	%u권 선택 · 필터나 재스캔 시 선택이 풀려요
+# main/apps/app_book.c:1147
+%d 本 · %s	%d books · %s	%d권 · %s
+# main/apps/app_book.c:1147
+按最近阅读	Recently read	최근 읽은 순
+# main/apps/app_book.c:1147 main/apps/app_book.c:1155
+按书名	By title	제목순
+# main/apps/app_book.c:1154
+全部	All	전체
+# main/apps/app_book.c:1155 main/apps/app_comic.c:492 main/apps/app_comic.c:494
+按最近	Recent	최근순
+# main/apps/app_book.c:1155
+管理	Manage	관리
+# main/apps/app_book.c:1180 main/apps/app_book.c:1292 main/apps/app_tr_home.c:175
+继续阅读	Continue reading	이어 읽기
+# main/apps/app_book.c:1182
+接着读 →	Resume →	이어 읽기 →
+# main/apps/app_book.c:1191
+当前筛选没有图书	No books match this filter	이 필터에 맞는 책이 없어요
+# main/apps/app_book.c:1205
 未选	Not selected	선택 안 함
-# main/apps/app_book.c:1145
+# main/apps/app_book.c:1206
 已删·待清理	Deleted · cleanup pending	삭제됨·정리 대기
-# main/apps/app_book.c:1152
- · 内置	 · Built-in	 · 내장
-# main/apps/app_book.c:1166
-本页全选	Select page	이 페이지 전체 선택
-# main/apps/app_book.c:1166
-清除勾选	Clear selection	선택 해제
-# main/apps/app_book.c:1166 main/apps/app_transfer.c:339
-重新扫描	Rescan	다시 스캔
-# main/apps/app_book.c:1166
-删除所选	Delete selected	선택 삭제
-# main/apps/app_book.c:1202
-第 %d 节	Section %d	%d절
-# main/apps/app_book.c:1207
-在读	Reading	읽는 중
-# main/apps/app_book.c:1212
-‹ 上一页	‹ Prev page	‹ 이전 페이지
 # main/apps/app_book.c:1213
+ · 内置	 · Built-in	 · 내장
+# main/apps/app_book.c:1227
+本页全选	Select page	이 페이지 전체 선택
+# main/apps/app_book.c:1227
+清除勾选	Clear selection	선택 해제
+# main/apps/app_book.c:1227 main/apps/app_transfer.c:339
+重新扫描	Rescan	다시 스캔
+# main/apps/app_book.c:1227
+删除所选	Delete selected	선택 삭제
+# main/apps/app_book.c:1264
+第 %d 节	Section %d	%d절
+# main/apps/app_book.c:1269
+在读	Reading	읽는 중
+# main/apps/app_book.c:1274
+‹ 上一页	‹ Prev page	‹ 이전 페이지
+# main/apps/app_book.c:1275
 返回阅读	Back to reading	읽기로 돌아가기
-# main/apps/app_book.c:1215
+# main/apps/app_book.c:1277
 下一页 ›	Next page ›	다음 페이지 ›
-# main/apps/app_book.c:1223
+# main/apps/app_book.c:1285
 继续上次阅读？	Continue where you left off?	지난번에 읽던 곳부터 읽을까요?
-# main/apps/app_book.c:1228
+# main/apps/app_book.c:1290
 确认后才加载图书	The book loads only after you confirm	확인해야 책을 불러와요
-# main/apps/app_book.c:1229
+# main/apps/app_book.c:1291
 留在书库	Stay in library	서재에 머물기
-# main/apps/app_book.c:1306
+# main/apps/app_book.c:1370
 正在加载图片…	Loading image…	이미지를 불러오는 중…
-# main/apps/app_book.c:1306
+# main/apps/app_book.c:1370
 加载后可返回原阅读位置	You can return to your place afterwards	불러온 뒤 읽던 위치로 돌아갈 수 있어요
-# main/apps/app_book.c:1314
+# main/apps/app_book.c:1378
 内存不足，请返回后重试	Out of memory; go back and try again	메모리가 부족해요. 돌아갔다가 다시 시도해요
-# main/apps/app_book.c:1315
+# main/apps/app_book.c:1379
 图片文件缺失	Image file missing	이미지 파일이 없어요
-# main/apps/app_book.c:1316
+# main/apps/app_book.c:1380
 图片超出大小限制或文件损坏	Image too large or file damaged	이미지가 너무 크거나 파일이 손상됐어요
-# main/apps/app_book.c:1316
+# main/apps/app_book.c:1380
 图片损坏或格式暂不支持	Image damaged or format not supported	이미지가 손상됐거나 지원하지 않는 형식이에요
-# main/apps/app_book.c:1321
+# main/apps/app_book.c:1385
 已读最早：第 %u 节 · %s	Earliest read: section %u · %s	처음 나온 곳: %u절 · %s
-# main/apps/app_book.c:1331
+# main/apps/app_book.c:1458
 解析失败：内存不足，请稍后重试	Parse failed: out of memory; try again later	분석 실패: 메모리가 부족해요. 잠시 후 다시 시도해요
-# main/apps/app_book.c:1332
+# main/apps/app_book.c:1459
 超出上限：32768 项或资源过大	Over limit: 32768 items or resources too large	한도 초과: 32768개 항목 또는 리소스가 너무 커요
-# main/apps/app_book.c:1333
+# main/apps/app_book.c:1460
 文件格式、压缩或加密暂不支持	File format, compression or encryption not supported	지원하지 않는 파일 형식, 압축 또는 암호화예요
-# main/apps/app_book.c:1334
+# main/apps/app_book.c:1461
 书籍或章节缺失，请检查文件和卡	Book or chapter missing; check the file and card	책이나 장이 없어요. 파일과 카드를 확인해요
-# main/apps/app_book.c:1335
+# main/apps/app_book.c:1462
 解析失败：文件异常，请重新传入	Parse failed: bad file; transfer it again	분석 실패: 파일에 문제가 있어요. 다시 전송해요
-# main/apps/app_book.c:1356
+# main/apps/app_book.c:1484
 正在加载和排版…	Loading and laying out…	불러와서 레이아웃 중…
-# main/apps/app_book.c:1356
+# main/apps/app_book.c:1484
 长章节需要更多时间，请稍候	Long chapters take a while; please wait	긴 장은 시간이 더 걸려요. 잠시 기다려요
-# main/apps/app_book.c:1386 main/apps/app_book.c:1736 main/apps/app_book.c:1967 …
+# main/apps/app_book.c:1521 main/apps/app_book.c:1871 main/apps/app_book.c:2102 …
 排版失败：内存不足或章节过长	Layout failed: out of memory or chapter too long	레이아웃 실패: 메모리 부족 또는 장이 너무 길어요
-# main/apps/app_book.c:1412
+# main/apps/app_book.c:1547
 TF 卡不可用，请重新挂载后打开	SD card unavailable; remount and open again	SD 카드를 쓸 수 없어요. 다시 마운트한 뒤 열어요
-# main/apps/app_book.c:1419 main/apps/app_book.c:1660 main/apps/app_book.c:2064 …
+# main/apps/app_book.c:1554 main/apps/app_book.c:1795 main/apps/app_book.c:2207 …
 文件已删除，进度清理失败，请重试	File deleted, but clearing progress failed; try again	파일은 삭제했지만 진행 기록 정리에 실패했어요. 다시 시도해요
-# main/apps/app_book.c:1424
+# main/apps/app_book.c:1559
 无法读取文件，请检查存储卡	Can't read the file; check the SD card	파일을 읽을 수 없어요. 메모리 카드를 확인해요
-# main/apps/app_book.c:1428
+# main/apps/app_book.c:1563
 内置存储单本限 1 MB	Built-in storage: 1 MB per book	내장 저장소는 한 권당 1 MB까지
-# main/apps/app_book.c:1432
+# main/apps/app_book.c:1567
 内存不足，无法保留待保存进度	Out of memory; can't keep unsaved progress	메모리가 부족해 저장할 진행 기록을 남길 수 없어요
-# main/apps/app_book.c:1438
+# main/apps/app_book.c:1573
 内存不足，无法打开图书	Out of memory; can't open the book	메모리가 부족해 책을 열 수 없어요
-# main/apps/app_book.c:1441
+# main/apps/app_book.c:1576
 正在解析图书…	Parsing book…	책 분석 중…
-# main/apps/app_book.c:1441
+# main/apps/app_book.c:1576
 大书需要更多时间，请稍候	Large books take a while; please wait	큰 책은 시간이 더 걸려요. 잠시 기다려요
-# main/apps/app_book.c:1563 main/apps/app_book.c:1626
+# main/apps/app_book.c:1698 main/apps/app_book.c:1761
 内置余	Built-in free	내장 남음
-# main/apps/app_book.c:1563 main/apps/app_book.c:1626
+# main/apps/app_book.c:1698 main/apps/app_book.c:1761
 TF余	SD free	TF 남음
-# main/apps/app_book.c:1609 main/apps/app_usb.c:226
+# main/apps/app_book.c:1744 main/apps/app_usb.c:226
 没有 TF 卡	No SD card	SD 카드 없음
-# main/apps/app_book.c:1609
+# main/apps/app_book.c:1744
 存储不可用，请检查 TF 卡	Storage unavailable; check the SD card	저장소를 쓸 수 없어요. SD 카드를 확인해요
-# main/apps/app_book.c:1610
+# main/apps/app_book.c:1745
 内存不足，仅列 %d 本；释放后重扫	Out of memory; only %d books listed. Free some and rescan	메모리 부족으로 %d권만 표시해요. 비운 뒤 다시 스캔해요
-# main/apps/app_book.c:1611
+# main/apps/app_book.c:1746
 部分目录或文件不可读，请检查后重扫	Some folders or files unreadable; check and rescan	일부 폴더나 파일을 읽을 수 없어요. 확인 후 다시 스캔해요
-# main/apps/app_book.c:1612
+# main/apps/app_book.c:1747
 部分文件过大或名称过长，未列入	Some files too large or names too long; not listed	일부 파일이 너무 크거나 이름이 길어 빠졌어요
-# main/apps/app_book.c:1613
+# main/apps/app_book.c:1748
 图书已更新，旧待保存进度已作废	Book updated; old unsaved progress discarded	책이 바뀌어서 저장 전 진행 기록은 버렸어요
-# main/apps/app_book.c:1615
+# main/apps/app_book.c:1750
 暂无图书，请传入 TXT 或 EPUB	No books yet; transfer a TXT or EPUB	아직 책이 없어요. TXT나 EPUB를 전송해요
-# main/apps/app_book.c:1615
+# main/apps/app_book.c:1750
 书都放在 TF 卡上，请插入 TF 卡	Books live on the SD card; insert one	책은 SD 카드에 있어요. SD 카드를 넣어요
-# main/apps/app_book.c:1636
+# main/apps/app_book.c:1771
 内存不足，无法保留删除重试记录	Out of memory; can't keep the delete retry list	메모리가 부족해 삭제 재시도 목록을 남길 수 없어요
-# main/apps/app_book.c:1661
+# main/apps/app_book.c:1796
 文件删除失败，请检查存储后重试	Delete failed; check storage and try again	파일 삭제에 실패했어요. 저장소를 확인하고 다시 시도해요
-# main/apps/app_book.c:1661
+# main/apps/app_book.c:1796
 进度清理失败，请重新尝试	Clearing progress failed; try again	진행 기록 정리에 실패했어요. 다시 시도해요
-# main/apps/app_book.c:1775 main/apps/app_book.c:1813
+# main/apps/app_book.c:1910 main/apps/app_book.c:1948
 排版失败，请重新扫描并打开图书	Layout failed; rescan and open the book again	레이아웃에 실패했어요. 다시 스캔하고 책을 열어요
-# main/apps/app_book.c:1878
+# main/apps/app_book.c:2013
 成功 %u 本，失败 %u 本%s	%u done, %u failed%s	성공 %u권, 실패 %u권%s
-# main/apps/app_book.c:1878
+# main/apps/app_book.c:2013
 ；所选可重试	; selected ones can be retried	; 선택한 항목은 재시도 가능
-# main/apps/app_book.c:2103
+# main/apps/app_book.c:2246
 正在检测存储…	Checking storage…	저장소 확인 중…
-# main/apps/app_book.c:2104
+# main/apps/app_book.c:2247
 正在扫描图书…	Scanning books…	책 스캔 중…
-# main/apps/app_book.c:2160
+# main/apps/app_book.c:2303
 TF 卡已移除	SD card removed	SD 카드가 빠졌어요
-# main/apps/app_book.c:2161
+# main/apps/app_book.c:2304
 已停止阅读，正在检查内置图书	Reading stopped; checking built-in books	읽기를 멈추고 내장 책을 확인하는 중이에요
-# main/apps/app_book.c:2446
+# main/apps/app_book.c:2628
 字体重排失败，请重新打开图书	Font relayout failed; reopen the book	글꼴 재배치에 실패했어요. 책을 다시 열어요
-# main/apps/app_book.c:2498
+# main/apps/app_book.c:2680
 TF 卡上的 TXT 与 EPUB	TXT and EPUB on the SD card	SD 카드의 TXT와 EPUB
 # main/apps/app_comic.c:489 main/apps/app_comic.c:1047 main/apps/app_comic.c:1564 …
 漫画	Comics	만화
@@ -292,7 +290,7 @@ TF 卡上的 TXT 与 EPUB	TXT and EPUB on the SD card	SD 카드의 TXT와 EPUB
 %d 部 · %s	%d titles · %s	%d편 · %s
 # main/apps/app_comic.c:492 main/apps/app_comic.c:494
 按名字	By name	이름순
-# main/apps/app_book.c:1093
+# main/apps/app_book.c:1154
 本地	Local	로컬
 # main/apps/app_tr_update.c:523 main/apps/app_tr_update.c:524
 检查更新	Check for updates	업데이트 확인
@@ -620,7 +618,7 @@ wallpapers　锁屏壁纸（JPG、PNG）	wallpapers — Lock screen wallpapers (
 挂载失败，可以试试格式化	Mount failed. Try formatting	마운트 실패. 포맷해 볼 수 있어요
 # main/apps/app_tr_card.c:290
 状态、重新挂载与格式化	Status, remount and format	상태, 다시 마운트, 포맷
-# main/book/html_text.c:292
+# main/book/html_text.c:703
 [图片]	[Image]	[이미지]
 # main/apps/app_tr_wall.c:197 main/apps/app_transfer.c:391 main/apps/app_usb.c:287
 返回	Back	뒤로
@@ -1182,13 +1180,13 @@ TF 卡当 U 盘连电脑	Use SD card as a USB drive	SD 카드를 USB 드라이�
 密码不对，还能试 %d 次	Wrong PIN, %d tries left	비밀번호가 틀렸어요. %d번 남았어요
 # main/apps/tr_pin.c:272
 密码不对	Wrong PIN	비밀번호가 틀렸어요
-# main/book/book_layout.c:105
+# main/book/book_layout.c:137
 标题图 · 点击查看	Title image · Tap to view	제목 이미지 · 눌러서 보기
-# main/book/book_layout.c:105
+# main/book/book_layout.c:137
 重复图片 · 点击查看	Repeated image · Tap to view	중복 이미지 · 눌러서 보기
-# main/book/book_layout.c:105
+# main/book/book_layout.c:137
 点击查看图片	Tap to view image	눌러서 이미지 보기
-# main/book/book_layout.c:112
+# main/book/book_layout.c:144
 已读最早：第 %u 节	First seen: section %u	처음 나온 곳: %u절
 # main/factory/pmu_selftest.c:44
 身份	Identity	식별
@@ -1492,9 +1490,9 @@ Wi-Fi 传书 · USB 传书	Wi-Fi transfer · USB transfer	Wi-Fi 전송 · USB �
 按电源键继续	Press power to continue	전원 버튼을 눌러 계속
 # main/apps/tr_lock.c:138
 %s · 电量 %d%%	%s · Battery %d%%	%s · 배터리 %d%%
-# main/apps/app_book.c:486 main/apps/app_book.c:488
+# main/apps/app_book.c:497 main/apps/app_book.c:499
 最后一章	Last	마지막 장
-# main/apps/app_book.c:486
+# main/apps/app_book.c:497
 第一章	First	첫 장
 # main/apps/app_tr_settings.c:110
 用户名	User name	사용자 이름
@@ -1552,11 +1550,11 @@ Wi-Fi 传书 · USB 传书	Wi-Fi transfer · USB transfer	Wi-Fi 전송 · USB �
 已关闭	Off	꺼짐
 # main/apps/app_tr_settings.c:108
 协议	Protocol	프로토콜
-# main/apps/app_book.c:316
+# main/apps/app_book.c:327
 空行	Blank lines	빈 줄
-# main/apps/app_book.c:319
+# main/apps/app_book.c:330
 忽略	Skip	무시
-# main/apps/app_book.c:319
+# main/apps/app_book.c:330
 保留	Keep	유지
 # main/apps/app_transfer.c:257 main/apps/app_transfer.c:416
 保存这个网络	Save this network	이 네트워크 저장
@@ -2830,3 +2828,9 @@ MATERIALISM · RIGIDITY	=	물질주의 · 경직
 最长连续	Best streak	최장 연속
 # main/apps/app_tr_stats.c:189
 累计、这一年和读得最久的书	Totals, this year, most read	누적, 올해, 많이 읽은 책
+# main/apps/app_book.c:1045
+注释	Note	주석
+# main/apps/app_book.c:1052
+转到原处	Go there	그곳으로
+# main/apps/app_book.c:1059
+点图片放大或缩回，滑动看别处	Tap the image to zoom, swipe to look around	이미지를 누르면 확대·축소, 밀면 다른 곳을 봐요

@@ -30,6 +30,12 @@ esp_err_t book_epub_load(book_epub_t *book, size_t index, html_text_t *out);
 esp_err_t book_epub_load_image(book_epub_t *book, size_t index, const char *reference,
                               uint8_t **pixels, uint16_t *width, uint16_t *height);
 /// spine 原始 HTML 未压缩字节总量，不等于 EPUB 文件大小。/ Total uncompressed source HTML bytes in the spine, not EPUB file size.
+/// 跟着第 index 章里的链接走：href 相对这一章。chapter 填目标文件是第几章（不在书脊里是 SIZE_MAX）；有 #片段 时把那个
+/// 元素的纯文字写进 text 并返回 ESP_OK，没有片段或找不到返回 ESP_ERR_NOT_FOUND；外部链接返回 ESP_ERR_NOT_SUPPORTED。
+/// Follow a link in chapter index, with href relative to the chapter. chapter receives the target file's chapter
+/// (SIZE_MAX outside the spine); with a #fragment the element's plain text goes into text and ESP_OK returns, without
+/// a fragment or when it is missing ESP_ERR_NOT_FOUND; external links return ESP_ERR_NOT_SUPPORTED.
+esp_err_t book_epub_link(book_epub_t *book, size_t index, const char *href, char *text, size_t cap, size_t *chapter);
 /// 解出章节里的图片对象（行内图、浮动图）：每张装进 box_w×box_h、不放大；解够 max_count 张或像素总数到 budget 就停，
 /// 剩下的保持没有像素。解不出的跳过。/ Decode a chapter's image objects (inline and floated): each fits box_w x box_h
 /// without enlarging; stops after max_count images or budget pixels in all, leaving the rest without pixels. Images

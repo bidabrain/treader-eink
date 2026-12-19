@@ -60,6 +60,11 @@ def main():
         case('good_defaults', lambda f: (f.pop('OPS/toc/book.ncx'), f.pop('OPS/toc/nav.xhtml')))
         case('good_defaults_emptytoc', lambda f: (f.pop('OPS/toc/book.ncx'), f.__setitem__('OPS/toc/nav.xhtml', '<html><nav epub:type="toc"/><a href="../text/part%201%26x.xhtml">WRONG</a></html>')))
         case('good_samefile', lambda f: (f.pop('OPS/toc/book.ncx'), f.__setitem__('OPS/pkg/book.opf', f['OPS/pkg/book.opf'].replace('../text/part%201%26x.xhtml#start', '../toc/nav.xhtml')), f.__setitem__('OPS/toc/nav.xhtml', f['OPS/toc/nav.xhtml'].replace('../text/part%201%26x.xhtml', '#start'))))
+        def linked(files):
+            files['OPS/text/part 1&x.xhtml'] = ('<html><body><h1>Chapter 1</h1><p>Text<a href="#n1">1</a>'
+                                               '<a href="part%202%26x.xhtml#n2">2</a></p><p id="n1">Note one</p></body></html>')
+            files['OPS/text/part 2&x.xhtml'] = '<html><body><h1>Chapter 2</h1><aside id="n2"><p>Note two</p></aside></body></html>'
+        case('good_links', linked)
         case('bad_escape', replace_opf('../text/part%201%26x.xhtml#start', '../../../escape.xhtml'))
         case('bad_url', replace_opf('../text/part%201%26x.xhtml#start', 'https://example.org/a.xhtml'))
         case('bad_percent', replace_opf('../text/part%201%26x.xhtml#start', '../text/%XX.xhtml'))

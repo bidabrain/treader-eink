@@ -21,6 +21,10 @@
  * no longer split into image blocks; each takes one U+FFFC in the text, with a run flagged HTML_RUN_OBJECT pointing
  * at an image object (reference, size hints, left or right float). Images alone in their paragraph are still image
  * blocks. Callers fill the pixels in later; this module never decodes.
+ * Treader 2.0 修订（P4d）：带 href 的 <a> 里的字带 HTML_RUN_LINK，样式段指向一个只有 src（链接地址）的对象；
+ * html_fragment_text 按 id 从一页 HTML 里取出那一段的纯文字（给脚注弹窗用）。/ Treader 2.0 revision (P4d): text inside
+ * <a href> carries HTML_RUN_LINK with its run pointing at an object holding only src (the link target);
+ * html_fragment_text pulls the plain text of the element with a given id out of an HTML page (for footnote popups).
  */
 #pragma once
 #include <stdbool.h>
@@ -42,10 +46,11 @@ enum { HTML_LIST_NONE = 0, HTML_LIST_BULLET, HTML_LIST_NUMBER };
 #define HTML_RUN_SUP 4u     ///< 上标 / Superscript
 #define HTML_RUN_SUB 8u     ///< 下标 / Subscript
 #define HTML_RUN_OBJECT 16u ///< 这个字是图片对象（U+FFFC）/ This character is an image object (U+FFFC)
+#define HTML_RUN_LINK 32u   ///< 链接里的字，obj 的 src 是链接地址 / Text inside a link; obj's src is the target
 #define HTML_TEXT_MAX_OBJECTS 4096u
 
 /// 图片对象怎么放。/ How an image object is placed.
-enum { HTML_OBJ_INLINE = 0, HTML_OBJ_LEFT, HTML_OBJ_RIGHT };
+enum { HTML_OBJ_INLINE = 0, HTML_OBJ_LEFT, HTML_OBJ_RIGHT, HTML_OBJ_LINK };
 
 /// 正文里的图片对象：和块表同一块内存，引用和像素各自分配，html_blocks_free 一起释放。
 /// An image object in the text: in the block table's allocation, with its reference and pixels allocated separately
@@ -66,7 +71,7 @@ typedef struct {
     uint32_t at;     ///< 块内字节位置 / Byte position inside the block
     uint16_t size;   ///< 字号，正文的百分比 / Size, percent of the body size
     uint8_t flags;   ///< HTML_RUN_* / HTML_RUN_*
-    html_obj_t* obj; ///< HTML_RUN_OBJECT 时指向图片对象 / The image object when HTML_RUN_OBJECT is set
+    html_obj_t* obj; ///< HTML_RUN_OBJECT 时指向图片对象，HTML_RUN_LINK 时指向链接 / The image object with HTML_RUN_OBJECT, the link with HTML_RUN_LINK
 } html_run_t;
 
 typedef struct {
@@ -111,6 +116,11 @@ typedef char* (*html_css_loader_t)(void* ctx, const char* href, size_t* len);
 esp_err_t html_to_blocks_styled(const char* html, size_t len, html_css_loader_t loader, void* ctx, html_text_t* out);
 /// 输出须为空；成功交出所有权，失败清空输出；空输入成功且零块。/ Output must be empty; success transfers ownership, failure clears output; empty input succeeds with zero blocks.
 esp_err_t html_to_blocks(const char* html, size_t len, html_text_t* out);
+/// 从一页 HTML 里取出 id（或 <a name>）是 id 的元素的纯文字；元素是行内的或者是空的，取包着它的那个块。文字最多
+/// cap - 1 字节，段落之间用换行。找不到返回 ESP_ERR_NOT_FOUND。/ Pull the plain text of the element whose id (or
+/// <a name>) is id out of an HTML page; for an inline or empty element, the block around it. At most cap - 1 bytes,
+/// paragraphs separated by newlines. ESP_ERR_NOT_FOUND when there is none.
+esp_err_t html_fragment_text(const char* html, size_t len, const char* id, char* out, size_t cap);
 /// 释放文本与块表并清零；可重复调用。/ Free text and blocks and reset; safe to repeat.
 void html_text_free(html_text_t* text);
 /// 释放块表及其图片，不释放正文；可传 NULL。/ Free blocks and their images without freeing text; NULL is allowed.

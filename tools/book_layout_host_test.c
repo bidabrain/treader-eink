@@ -188,6 +188,20 @@ static void object_tests(void) {
     assert(book_layout_build_blocks("a\xef\xbf\xbc" "b", 5, (blk_t[]){{.offset=0,.len=5,.runs=big_runs,.run_count=2}}, 1, r, 10));
     draw_all(r);
     assert(draw_y[1] == 15 + 37 + 10 && image_pixels == 50 * 37);
+    // 点中：链接的字放宽半个字，点浮动图得到图，点空白什么都没有，也不画。/ Hits: link glyphs allow half a character,
+    // a float returns its image, blank space returns nothing, and nothing is drawn.
+    html_obj_t link = {.src = "n.xhtml#1", .place = HTML_OBJ_LINK};
+    html_run_t link_runs[] = {{.at=2,.size=100,.flags=HTML_RUN_LINK,.obj=&link}, {.at=3,.size=100}};
+    assert(book_layout_build_blocks("abcd", 4, (blk_t[]){{.offset=0,.len=4,.runs=link_runs,.run_count=2}}, 1, r, 10));
+    EpdRect hit = {0};
+    draw_all(r);
+    image_pixels = 0;
+    assert(book_layout_object_at(0, r, 25, 5, &hit) == &link && hit.x == 20 && hit.width == 10 && hit.y == 0);
+    assert(book_layout_object_at(0, r, 33, 18, NULL) == &link);
+    assert(book_layout_object_at(0, r, 5, 5, NULL) == NULL && book_layout_object_at(0, r, 60, 5, NULL) == NULL);
+    assert(book_layout_build_blocks(wrap, strlen(wrap), fl_b, 2, r, 10));
+    assert(book_layout_object_at(0, r, 10, 10, &hit) == &fl && hit.width == 40 && hit.height == 30);
+    assert(book_layout_object_at(0, r, 80, 10, NULL) == NULL && image_pixels == 0);
 }
 int main(void) {
     EpdRect r = {0, 0, 20, 30};

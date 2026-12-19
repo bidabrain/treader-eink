@@ -40,6 +40,11 @@ void book_layout_draw_page(uint8_t* fb, size_t page, EpdRect rect, int px);
 /// 命中本页未加载图片占位，返回块索引及可选矩形；未命中为 SIZE_MAX；与绘制使用相同锁。
 /// Hit an unloaded image placeholder, returning its block index and optional bounds; SIZE_MAX if absent; use the drawing lock.
 size_t book_layout_image_at(size_t page, EpdRect rect, int x, int y, EpdRect* hit);
+/// 点中本页的链接（HTML_OBJ_LINK，src 是地址）或正文里的图片对象，返回它和可选矩形；链接左右上下放宽半个字，取最近的；
+/// 没点中返回 NULL；与绘制使用相同锁。/ Hit a link on the page (HTML_OBJ_LINK, src is its target) or an image object
+/// in the text, returning it and optional bounds; links allow half a character around and the nearest wins; NULL when
+/// nothing is hit; use the drawing lock.
+const html_obj_t* book_layout_object_at(size_t page, EpdRect rect, int x, int y, EpdRect* hit);
 /// 查找字节偏移所属页，越界偏移夹到末页。/ Find page containing a byte offset; excessive offsets clamp to the last page.
 size_t book_layout_page_for_offset(size_t off);
 /// 返回页首偏移；已完成页数索引是待排页起点（完成后为文本末尾），更大索引返回文本长度。

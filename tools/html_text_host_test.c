@@ -131,8 +131,46 @@ static void style_tests(void) {
         html_text_free(&t);
     }
     html_test_fail_after = -1;
+    // 链接：里面的字带 LINK，指向同一个链接对象；空链接不漏引用。/ Links: the text inside carries LINK and points at
+    // one link object; empty links leak nothing.
+    t = styled("<p>见<a href='notes.xhtml#n1'><sup>1</sup>注</a>。<a href='#x'></a></p>", "见1注。");
+    assert(t.blocks[0].run_count == 3);
+    const html_run_t* l1 = &t.blocks[0].runs[0];
+    const html_run_t* l2 = &t.blocks[0].runs[1];
+    assert(l1->at == 3 && (l1->flags & HTML_RUN_LINK) && (l1->flags & HTML_RUN_SUP) && l1->obj);
+    assert(l1->obj->place == HTML_OBJ_LINK && !strcmp(l1->obj->src, "notes.xhtml#n1"));
+    assert(l2->at == 4 && l2->flags == HTML_RUN_LINK && l2->obj == l1->obj);
+    assert(t.blocks[0].runs[2].at == 7 && !t.blocks[0].runs[2].flags && !t.blocks[0].runs[2].obj);
+    html_text_free(&t);
+    // 跨块的链接：两块的字都指向它，只释放一次。/ A link across blocks: text in both points at it, freed once.
+    t = styled("<a href='c.xhtml'><p>a</p><p>b</p></a>", "a\nb");
+    assert(t.blocks[0].runs[0].obj == t.blocks[1].runs[0].obj && t.blocks[1].runs[0].flags == HTML_RUN_LINK);
+    html_text_free(&t);
+}
+
+// 脚注片段：按 id 取块、行内 id 取包着它的块、<a name>、找不到、截断在字边界。/ Footnote fragments: by id, an
+// inline id takes its block, <a name>, missing ids, truncation on a character boundary.
+static void fragment_tests(void) {
+    char out[64];
+    const char page[] =
+        "<html><body><p>正文<a href='#n1'>1</a></p>"
+        "<aside id='n1' epub:type='footnote'><p>注一：<b>出处</b>。</p><p>第二段</p></aside>"
+        "<p><a id='n2'></a>注二在这里</p><div><span id='n3'>行内</span>的注三</div>"
+        "<p><a name='n4'>注四</a></p><ol><li id='n5'><p>注五</p></li></ol></body></html>";
+    assert(html_fragment_text(page, strlen(page), "n1", out, sizeof(out)) == ESP_OK && !strcmp(out, "注一：出处。\n第二段"));
+    assert(html_fragment_text(page, strlen(page), "n2", out, sizeof(out)) == ESP_OK && !strcmp(out, "注二在这里"));
+    assert(html_fragment_text(page, strlen(page), "n3", out, sizeof(out)) == ESP_OK && !strcmp(out, "行内的注三"));
+    assert(html_fragment_text(page, strlen(page), "n4", out, sizeof(out)) == ESP_OK && !strcmp(out, "注四"));
+    assert(html_fragment_text(page, strlen(page), "n5", out, sizeof(out)) == ESP_OK && !strcmp(out, "注五"));
+    assert(html_fragment_text(page, strlen(page), "nx", out, sizeof(out)) == ESP_ERR_NOT_FOUND && !out[0]);
+    char small[8];
+    assert(html_fragment_text(page, strlen(page), "n2", small, sizeof(small)) == ESP_OK && !strcmp(small, "注二"));
+    // 没有块包着时取到下一个块开头。/ Without a block around it, up to the next block start.
+    const char bare[] = "<a id='q'>引</a>文后<p>别的</p>";
+    assert(html_fragment_text(bare, strlen(bare), "q", out, sizeof(out)) == ESP_OK && !strcmp(out, "引文后"));
 }
 int main(void) {
+    fragment_tests();
     style_tests();
     html_text_t t = parse("<HEAD><title>隐</title><style>x</style></HEAD><div><div></div><H1>标题 <i>甲</i></H1><p>A  B\n C</p><div></div><p>乙<br/>丙</p></div>", "标题 甲\nA B C\n乙\n丙");
     assert(t.count == 4 && t.blocks[0].heading && !t.blocks[1].heading);

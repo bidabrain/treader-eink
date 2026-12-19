@@ -33,6 +33,7 @@ typedef struct {
     uint8_t level, align, flags, list_kind, floating;
     uint16_t size, counter;
     int16_t indent, ml, mb;
+    uint32_t link;      // 所在链接的对象序号（从 1 起），0 是不在链接里 / The enclosing link's object number (from 1), 0 for none
     size_t blocks_at_open;
 } elem_t;
 
@@ -47,6 +48,7 @@ typedef struct {
     bool run_open;      // 本块已有样式段 / This block already has a run
     uint16_t run_size;
     uint8_t run_flags;
+    uint32_t run_link;
     uint16_t pending_top;
     bool pending_break, pending_rule;
     uint8_t pending_list;
@@ -186,16 +188,18 @@ static void start_block(writer_t* w) {
     w->run_open = false;
     w->run_size = 100;
     w->run_flags = 0;
+    w->run_link = 0;
 }
 
 // 样式和上一段不同就记一段新的。/ Record a new run when the style differs from the previous one.
 static esp_err_t mark_run(writer_t* w) {
     if (w->plain) return ESP_OK;
     const elem_t* t = top(w);
-    const uint8_t flags = (uint8_t)(t->flags | (w->obj_now ? HTML_RUN_OBJECT : 0));
+    const uint32_t link = w->obj_now ? 0 : t->link;
+    const uint8_t flags = (uint8_t)(t->flags | (w->obj_now ? HTML_RUN_OBJECT : 0) | (link ? HTML_RUN_LINK : 0));
     // 对象指针先记成序号，attach_runs 再换成真指针。/ The object pointer holds its number until attach_runs fixes it.
-    html_obj_t* const obj = (html_obj_t*)(uintptr_t)w->obj_now;
-    if (!w->obj_now && t->size == w->run_size && flags == w->run_flags) return ESP_OK;
+    html_obj_t* const obj = (html_obj_t*)(uintptr_t)(w->obj_now ? w->obj_now : link);
+    if (!w->obj_now && t->size == w->run_size && flags == w->run_flags && link == w->run_link) return ESP_OK;
     const uint32_t at = (uint32_t)(w->text.len - w->start);
     if (w->run_open && w->runs[w->run_count - 1].at == at) {
         w->runs[w->run_count - 1].size = t->size;
@@ -215,6 +219,7 @@ static esp_err_t mark_run(writer_t* w) {
     }
     w->run_size = t->size;
     w->run_flags = flags;
+    w->run_link = link;
     return ESP_OK;
 }
 
@@ -222,8 +227,11 @@ static esp_err_t emit(writer_t* w, uint32_t cp);
 
 // 在正文里放一个图片对象（U+FFFC）。样式段满了就不放，引用随之释放。/ Put an image object (U+FFFC) into the text. When
 // the run table is full it is dropped with its reference.
-static esp_err_t emit_object(writer_t* w, char* src, int16_t hint_w, int16_t hint_h, uint8_t place) {
-    if (w->obj_count == HTML_TEXT_MAX_OBJECTS || w->run_count + 2 > HTML_TEXT_MAX_RUNS) { free(src); return ESP_OK; }
+// 加一个对象，返回序号（从 1 起）；满了返回 0 并释放 src。/ Add an object and return its number (from 1); 0 when full,
+// freeing src.
+static esp_err_t add_object(writer_t* w, char* src, int16_t hint_w, int16_t hint_h, uint8_t place, uint32_t* number) {
+    *number = 0;
+    if (w->obj_count == HTML_TEXT_MAX_OBJECTS) { free(src); return ESP_OK; }
     if (w->obj_count == w->obj_cap) {
         size_t cap = w->obj_cap ? w->obj_cap * 2 : 8;
         html_obj_t* objs = heap_caps_realloc(w->objs, cap * sizeof(*objs), PSRAM_CAPS);
@@ -232,7 +240,16 @@ static esp_err_t emit_object(writer_t* w, char* src, int16_t hint_w, int16_t hin
         w->obj_cap = cap;
     }
     w->objs[w->obj_count++] = (html_obj_t){.src = src, .hint_w = hint_w, .hint_h = hint_h, .place = place};
-    w->obj_now = (uint32_t)w->obj_count;
+    *number = (uint32_t)w->obj_count;
+    return ESP_OK;
+}
+
+static esp_err_t emit_object(writer_t* w, char* src, int16_t hint_w, int16_t hint_h, uint8_t place) {
+    if (w->run_count + 2 > HTML_TEXT_MAX_RUNS) { free(src); return ESP_OK; }
+    uint32_t number;
+    esp_err_t add = add_object(w, src, hint_w, hint_h, place, &number);
+    if (add != ESP_OK || !number) return add;
+    w->obj_now = number;
     esp_err_t err = emit(w, 0xFFFC);
     w->obj_now = 0;
     return err;
@@ -534,6 +551,17 @@ static esp_err_t open_element(writer_t* w, const char* name, const char* attrs, 
     }
     elem_t e = *parent;
     e.tag = id.tag;
+    // 带 href 的 <a>：里面的字都指向这个链接。/ <a href>: the text inside points at this link.
+    if (push && !w->plain && name_equal(name, "a") && attr_find(attrs, len, "href", &v, &n) && n) {
+        char* href = malloc(n + 1);
+        if (!href) return ESP_ERR_NO_MEM;
+        memcpy(href, v, n);
+        href[n] = 0;
+        uint32_t number;
+        esp_err_t err = add_object(w, href, 0, 0, HTML_OBJ_LINK, &number);
+        if (err != ESP_OK) return err;
+        if (number) e.link = number;
+    }
     e.block = d.set & CSS_DISPLAY ? d.display == CSS_DISPLAY_BLOCK : block_tag(name);
     // 浮动的元素不占文字流，不分块；里面的图片跟着浮动。/ Floated elements leave the text flow and never split blocks;
     // images inside float with them.
@@ -652,7 +680,13 @@ static esp_err_t attach_runs(writer_t* w) {
     memcpy(runs, w->runs, run_bytes);
     if (w->obj_count) memcpy(objs, w->objs, w->obj_count * sizeof(html_obj_t));
     for (size_t r = 0; r < w->run_count; ++r)
-        if (runs[r].obj) runs[r].obj = &objs[(uintptr_t)runs[r].obj - 1];
+        if (runs[r].obj) { runs[r].obj = &objs[(uintptr_t)runs[r].obj - 1]; runs[r].obj->place |= 0x80; }
+    // 没有字指向的对象（比如空链接）这里就释放引用；有的去掉标记。/ Objects no text points at (empty links, say) free
+    // their reference here; the rest drop the mark.
+    for (size_t i = 0; i < w->obj_count; ++i) {
+        if (objs[i].place & 0x80) objs[i].place &= 0x7f;
+        else { free(objs[i].src); objs[i].src = NULL; }
+    }
     w->obj_count = 0;   // 归块表了 / Now owned by the block table
     for (size_t i = 0; i < w->text.count; ++i)
         blocks[i].runs = blocks[i].run_count ? runs + blocks[i].run_first : NULL;
@@ -869,6 +903,131 @@ esp_err_t html_to_blocks_styled(const char* html, size_t len, html_css_loader_t 
     } else html_text_free(&w->text);
     free(w);
     return err;
+}
+
+/* ---- 脚注片段 / Footnote fragments ---- */
+
+// 一个标签：名字（小写）、属性区间、结束位置（'>' 之后）。/ One tag: name (lower case), attribute span and the end
+// (after '>').
+typedef struct {
+    char name[16];
+    bool closing, self_closing;
+    size_t attrs, attrs_len, start, end;
+} tag_t;
+
+// 从 pos 起找下一个元素标签，跳过注释和声明。/ Find the next element tag from pos, skipping comments and declarations.
+static bool next_tag(const char* html, size_t len, size_t pos, tag_t* t) {
+    while (pos < len) {
+        const char* lt = memchr(html + pos, '<', len - pos);
+        if (!lt) return false;
+        size_t at = (size_t)(lt - html);
+        if (len - at >= 4 && memcmp(html + at, "<!--", 4) == 0) {
+            pos = at + 4;
+            while (len - pos >= 3 && memcmp(html + pos, "-->", 3)) pos++;
+            pos = len - pos >= 3 ? pos + 3 : len;
+            continue;
+        }
+        memset(t, 0, sizeof(*t));
+        t->start = at++;
+        t->closing = at < len && html[at] == '/';
+        if (t->closing) at++;
+        const size_t name_start = at;
+        while (at < len && name_char((unsigned char)html[at])) at++;
+        const size_t end = tag_end(html, len, at);
+        if (end == len) return false;
+        pos = end + 1;
+        const size_t n = at - name_start;
+        if (!n || n >= sizeof(t->name) || lower((unsigned char)html[name_start]) < 'a' ||
+            lower((unsigned char)html[name_start]) > 'z') continue;
+        for (size_t i = 0; i < n; ++i) t->name[i] = (char)lower((unsigned char)html[name_start + i]);
+        t->attrs = at;
+        t->attrs_len = end - at;
+        t->self_closing = end > at && html[end - 1] == '/';
+        t->end = end + 1;
+        return true;
+    }
+    return false;
+}
+
+static bool attr_is(const char* html, const tag_t* t, const char* name, const char* want) {
+    const char* v; size_t n;
+    return attr_find(html + t->attrs, t->attrs_len, name, &v, &n) && n == strlen(want) && !memcmp(v, want, n);
+}
+
+// 从 open 那个标签起找和它配对的结束标签，返回结束标签之后的位置。/ Find the end tag matching the one at open and return
+// the position after it.
+static size_t element_end(const char* html, size_t len, const tag_t* open) {
+    if (open->self_closing || void_tag(open->name)) return open->end;
+    size_t depth = 1, pos = open->end;
+    tag_t t;
+    while (next_tag(html, len, pos, &t)) {
+        pos = t.end;
+        if (!name_equal(t.name, open->name) || t.self_closing) continue;
+        if (!t.closing) depth++;
+        else if (--depth == 0) return t.end;
+    }
+    return len;
+}
+
+esp_err_t html_fragment_text(const char* html, size_t len, const char* id, char* out, size_t cap) {
+    if (!html || !id || !*id || !out || !cap) return ESP_ERR_INVALID_ARG;
+    out[0] = 0;
+    // 记着包着当前位置的块元素，找到的是行内或空元素时取最近的那个。/ Track the block elements around the current
+    // position; an inline or empty match takes the nearest one.
+    tag_t blocks[STACK_MAX];
+    size_t depth = 0, pos = 0;
+    tag_t t, found;
+    bool hit = false;
+    while (!hit && next_tag(html, len, pos, &t)) {
+        pos = t.end;
+        if (t.closing) {
+            for (size_t i = depth; i-- > 0;)
+                if (name_equal(blocks[i].name, t.name)) { depth = i; break; }
+            continue;
+        }
+        if (attr_is(html, &t, "id", id) || (name_equal(t.name, "a") && attr_is(html, &t, "name", id))) {
+            found = t;
+            hit = true;
+            break;
+        }
+        if (block_tag(t.name) && !t.self_closing && !void_tag(t.name) && !name_equal(t.name, "body")) {
+            if (depth == STACK_MAX) memmove(blocks, blocks + 1, sizeof(blocks[0]) * --depth);
+            blocks[depth++] = t;
+        }
+    }
+    if (!hit) return ESP_ERR_NOT_FOUND;
+    size_t from = found.start, to = element_end(html, len, &found);
+    // 行内的或者里面没字的：取包着它的块；没有就从它起取到下一个块开头。/ Inline or holding no text: take the block
+    // around it, or from it to the next block start.
+    bool empty = true;
+    for (size_t i = found.end; i < to && empty; ++i) {
+        if (html[i] == '<') { i = tag_end(html, len, i); continue; }
+        if (!ascii_space((unsigned char)html[i])) empty = false;
+    }
+    if (!block_tag(found.name) || empty) {
+        if (depth) {
+            from = blocks[depth - 1].start;
+            to = element_end(html, len, &blocks[depth - 1]);
+        } else {
+            size_t scan = found.end;
+            to = len;
+            while (next_tag(html, len, scan, &t)) {
+                if (block_tag(t.name)) { to = t.start; break; }
+                scan = t.end;
+            }
+        }
+    }
+    // 片段最多看 16 KB。/ Look at no more than 16 KB of the fragment.
+    if (to - from > 16384) to = from + 16384;
+    html_text_t text = {0};
+    esp_err_t err = html_to_blocks(html + from, to - from, &text);
+    if (err != ESP_OK) return err;
+    size_t n = text.len < cap - 1 ? text.len : cap - 1;
+    while (n && n < text.len && ((unsigned char)text.utf8[n] & 0xc0) == 0x80) n--;
+    if (n) memcpy(out, text.utf8, n);
+    out[n] = 0;
+    html_text_free(&text);
+    return n ? ESP_OK : ESP_ERR_NOT_FOUND;
 }
 
 esp_err_t html_to_blocks(const char* html, size_t len, html_text_t* out) {
