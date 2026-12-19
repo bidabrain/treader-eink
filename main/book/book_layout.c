@@ -775,6 +775,73 @@ fail:
     return false;
 }
 
+/* ---- 分页缓存 / Page cache ---- */
+
+// 排版算法变了就改这个数，旧缓存全部作废。/ Bump when the layout algorithm changes; every old cache goes stale.
+#define LAYOUT_VERSION 1u
+
+static uint64_t fnv(uint64_t h, const void* data, size_t n) {
+    const uint8_t* p = data;
+    for (size_t i = 0; i < n; ++i) { h ^= p[i]; h *= 0x100000001b3ull; }
+    return h;
+}
+static uint64_t fnv_int(uint64_t h, int64_t v) { return fnv(h, &v, sizeof(v)); }
+
+uint64_t book_layout_key(uint64_t salt) {
+    if (!s_count) return 0;
+    uint64_t h = 0xcbf29ce484222325ull;
+    const int64_t head[] = {LAYOUT_VERSION, s_rect.width, s_rect.height, s_px, s_line_pct, s_para, s_indent,
+                            s_underline, s_skip_blank, ttf_base_weight(), (int64_t)salt, (int64_t)s_len,
+                            (int64_t)s_block_count};
+    for (size_t i = 0; i < sizeof(head) / sizeof(head[0]); ++i) h = fnv_int(h, head[i]);
+    h = fnv(h, s_text, s_len);
+    // 块的样子、样式段和图片大小都影响分页；指针不算。/ Block looks, runs and image sizes all affect pages; pointers
+    // do not count.
+    for (size_t i = 0; i < s_block_count; ++i) {
+        const blk_t* b = &s_blocks[i];
+        const int64_t f[] = {b->heading, b->level, b->align, b->indent, b->margin_left, b->margin_top, b->margin_bottom,
+                             b->list, b->list_number, b->pre, b->page_break, b->rule_before, b->image != NULL,
+                             b->image_src != NULL, b->image_width, b->image_height, b->run_count};
+        for (size_t k = 0; k < sizeof(f) / sizeof(f[0]); ++k) h = fnv_int(h, f[k]);
+        for (uint32_t r = 0; b->runs && r < b->run_count; ++r) {
+            const html_run_t* run = &b->runs[r];
+            h = fnv_int(h, run->at);
+            h = fnv_int(h, run->size);
+            h = fnv_int(h, run->flags);
+            if (run->obj && (run->flags & HTML_RUN_OBJECT)) {
+                const html_obj_t* o = run->obj;
+                const int64_t g[] = {o->pixels != NULL, o->width, o->height, o->hint_w, o->hint_h, o->place};
+                for (size_t k = 0; k < sizeof(g) / sizeof(g[0]); ++k) h = fnv_int(h, g[k]);
+            }
+        }
+    }
+    return h ? h : 1;
+}
+
+size_t book_layout_copy_pages(uint32_t* out, size_t cap) {
+    if (!s_complete || !out || cap < s_count) return 0;
+    for (size_t i = 0; i < s_count; ++i) out[i] = (uint32_t)s_pages[i];
+    return s_count;
+}
+
+bool book_layout_adopt(const uint32_t* starts, size_t count) {
+    if (!s_count || !starts || !count || count > PAGE_MAX || starts[0] != 0) return false;
+    for (size_t i = 1; i < count; ++i)
+        if (starts[i] <= starts[i - 1] || starts[i] >= s_len || ((unsigned char)s_text[starts[i]] & 0xc0) == 0x80)
+            return false;
+    if (count > s_capacity) {
+        size_t* pages = heap_caps_realloc(s_pages, count * sizeof(*pages), PSRAM_CAPS);
+        if (!pages) return false;
+        s_pages = pages;
+        s_capacity = count;
+    }
+    for (size_t i = 0; i < count; ++i) s_pages[i] = starts[i];
+    s_count = count;
+    s_scan = s_len;
+    s_complete = true;
+    return true;
+}
+
 size_t book_layout_page_count(void) { return s_count ? s_count - !s_complete : 0; }
 bool book_layout_complete(void) { return s_complete; }
 

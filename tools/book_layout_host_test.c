@@ -203,6 +203,35 @@ static void object_tests(void) {
     assert(book_layout_object_at(0, r, 10, 10, &hit) == &fl && hit.width == 40 && hit.height == 30);
     assert(book_layout_object_at(0, r, 80, 10, NULL) == NULL && image_pixels == 0);
 }
+
+// 分页缓存：钥匙跟着排版参数、正文、样式和盐变；抄出的页起点能原样收回，坏的不收。/ Page cache: the key follows the
+// layout settings, text, styles and salt; copied page starts are accepted back and broken ones are not.
+static void cache_tests(void) {
+    book_layout_set_style(150, 1, false, false, false);
+    const EpdRect r = {0, 0, 20, 30};
+    const char text[] = "甲乙丙丁戊己庚辛壬癸";
+    assert(book_layout_build(text, strlen(text), r, 10) && book_layout_page_count() == 3);
+    const uint64_t key = book_layout_key(5);
+    assert(key && key == book_layout_key(5) && key != book_layout_key(6));
+    uint32_t pages[8];
+    assert(book_layout_copy_pages(pages, 2) == 0 && book_layout_copy_pages(pages, 8) == 3);
+    assert(pages[0] == 0 && pages[1] == 12 && pages[2] == 24);
+    book_layout_set_style(160, 1, false, false, false);
+    assert(book_layout_build(text, strlen(text), r, 10) && book_layout_key(5) != key);
+    book_layout_set_style(150, 1, false, false, false);
+    assert(book_layout_build(text, strlen(text), r, 10) && book_layout_key(5) == key);
+    assert(book_layout_build(text, strlen(text), r, 11) && book_layout_key(5) != key);
+    // 收回：只排了开头时用缓存，直接算排完。/ Adopting: with only the start laid out, the cache completes it at once.
+    assert(book_layout_begin_blocks(text, strlen(text), NULL, 0, r, 10) && book_layout_key(5) == key);
+    assert(book_layout_adopt(pages, 3) && book_layout_complete() && book_layout_page_count() == 3);
+    assert(book_layout_page_start_offset(2) == 24 && book_layout_page_for_offset(13) == 1);
+    const uint32_t bad_first[] = {3, 12}, bad_order[] = {0, 12, 12}, bad_mid[] = {0, 13}, bad_end[] = {0, 30};
+    assert(book_layout_begin_blocks(text, strlen(text), NULL, 0, r, 10));
+    assert(!book_layout_adopt(bad_first, 2) && !book_layout_adopt(bad_order, 3) && !book_layout_adopt(bad_mid, 2) &&
+           !book_layout_adopt(bad_end, 2) && !book_layout_adopt(pages, 0));
+    book_layout_free();
+    assert(!book_layout_adopt(pages, 3) && book_layout_key(5) == 0);
+}
 int main(void) {
     EpdRect r = {0, 0, 20, 30};
     const char text[] = "甲乙丙丁戊己庚辛壬癸";
@@ -429,6 +458,7 @@ int main(void) {
     assert(draw_n == 2 && draw_x[0] == 0);
     style_tests();
     object_tests();
+    cache_tests();
     book_layout_free();
     puts("book_layout_host_test: PASS");
 }

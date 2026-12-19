@@ -105,7 +105,7 @@ Format it as FAT32 and copy **everything** in the repository's [`sdcard/`](sdcar
 | `wallpapers/` | your own or web upload | Lock screen wallpapers, JPG/PNG, at most 2 MB each, 684×1216 portrait recommended |
 | `update/` | your own | Firmware for SD card updates; online update packages are downloaded here first |
 
-The device generates `.treader/` (book reading progress, cover and wallpaper caches; deleting it loses book progress), `comics/.treader/` (comic progress and covers) and `treader/wifi/` (saved Wi-Fi, encrypted) by itself. If Treader is already flashed, you can also format the card in "Settings → Power & device → SD card", which creates the folders above.
+The device generates `.treader/` (book reading progress, cover, wallpaper and page caches; deleting it loses book progress), `comics/.treader/` (comic progress and covers) and `treader/wifi/` (saved Wi-Fi, encrypted) by itself. If Treader is already flashed, you can also format the card in "Settings → Power & device → SD card", which creates the folders above.
 
 A card coming from 1.x may still hold `tomato/`, `hupu/`, `rednote/`, `weibo/`, `x/`, `webtoon/`, `weixin/`, `treader/totp/`, `.treader/cache/` and `.treader/trash/`; 2.0 no longer uses them, so they can be deleted on a computer.
 

@@ -25,6 +25,8 @@ User-visible changes by date and author; Git retains implementation history. See
   Small images in EPUB text now flow with it: icons inside a sentence shrink to one character; images the book floats left or right sit at that side with the text wrapping around them; large images inside a paragraph take a row of their own. Korean justification now widens the spaces between words instead of spreading syllables apart.
 - EPUB 脚注点一下就弹出来看，不用翻到书后；框里“转到原处”可以跳过去。指向别的章节的链接点了直接跳过去。看图页可以点图放大两倍、滑动看别处，正文里的小图和环绕的图也能点开看大图。
   Tap an EPUB footnote to read it in a popup without leaving the page; "Go there" jumps to it. Links to other chapters jump straight there. The image view zooms 2x on a tap and pans with swipes, and images inside the text open in it too.
+- 每章的分页记在 TF 卡上（`.treader/pages/`），再次打开同一章、或换回用过的字号和排版时不用重新排，页数马上就有。
+  Each chapter's page breaks are kept on the TF card (`.treader/pages/`), so reopening a chapter or returning to a font size and layout used before skips pagination and shows the page count at once.
 
 ## 2026-11-29 · Treader 1.2.21
 

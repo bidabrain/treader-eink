@@ -45,6 +45,17 @@ size_t book_layout_image_at(size_t page, EpdRect rect, int x, int y, EpdRect* hi
 /// in the text, returning it and optional bounds; links allow half a character around and the nearest wins; NULL when
 /// nothing is hit; use the drawing lock.
 const html_obj_t* book_layout_object_at(size_t page, EpdRect rect, int x, int y, EpdRect* hit);
+/// 分页缓存的钥匙：排版参数、正文、块、样式段和图片大小的散列，salt 由调用方给（字体）。没排版返回 0。
+/// The page cache key: a hash of layout settings, text, blocks, runs and image sizes, with a caller salt (the font).
+/// 0 without a layout.
+uint64_t book_layout_key(uint64_t salt);
+/// 排完时把各页起点抄进 out，返回页数；没排完或放不下返回 0。/ When complete, copy page starts into out and return
+/// the page count; 0 when incomplete or out is too small.
+size_t book_layout_copy_pages(uint32_t* out, size_t cap);
+/// 用缓存的页起点代替排版（begin 之后调用）：第一页从 0 起、严格递增、落在字符边界上才收，收了就算排完。
+/// Use cached page starts instead of paginating (after begin): accepted only when the first is 0, they strictly
+/// increase and fall on character boundaries; once accepted the layout is complete.
+bool book_layout_adopt(const uint32_t* starts, size_t count);
 /// 查找字节偏移所属页，越界偏移夹到末页。/ Find page containing a byte offset; excessive offsets clamp to the last page.
 size_t book_layout_page_for_offset(size_t off);
 /// 返回页首偏移；已完成页数索引是待排页起点（完成后为文本末尾），更大索引返回文本长度。

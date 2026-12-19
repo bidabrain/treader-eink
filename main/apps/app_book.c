@@ -83,6 +83,7 @@
 #include "book_policy.h"
 #include "book_cover.h"
 #include "book_progress.h"
+#include "page_cache.h"
 #include "reading_stats.h"
 #include "book_source.h"
 #include "book_store.h"
@@ -1481,6 +1482,55 @@ static void free_book(void) {
     s_path[0] = 0;
     publish_open_path("");
 }
+/* ---- 分页缓存 / Page cache ---- */
+// 当前章的缓存钥匙，和这一章的分页是否已经在卡上。/ The current chapter's cache key and whether its pages are already
+// on the card.
+static uint64_t s_cache_key;
+static size_t s_cache_chapter = SIZE_MAX;
+static bool s_cache_done;
+
+// 字体也决定分页：用字体路径做盐。/ The font decides pagination too: salt with its path.
+static uint64_t cache_salt(void) {
+    uint64_t h = 0xcbf29ce484222325ull;
+    for (const char* p = ttf_font_path(); p && *p; ++p) { h ^= (uint8_t)*p; h *= 0x100000001b3ull; }
+    return h;
+}
+// 排版开了头以后（持绘制锁）：卡上有同一把钥匙的分页就直接用。/ Once layout has begun (draw lock held): use the
+// card's pages under the same key.
+static void cache_try(size_t chapter) {
+    s_cache_key = book_layout_key(cache_salt());
+    s_cache_chapter = chapter;
+    s_cache_done = false;
+    uint32_t* starts;
+    size_t n;
+    if (s_path[0] && page_cache_load(s_path, chapter, s_cache_key, &starts, &n)) {
+        s_cache_done = book_layout_adopt(starts, n);
+        free(starts);
+        ESP_LOGI(TAG, "page cache chapter=%u hit=%d pages=%u", (unsigned)chapter, s_cache_done, (unsigned)n);
+    }
+}
+// 排完了还没存就存一次（持绘制锁）。/ Store once when pagination completes (draw lock held).
+static void cache_store(void) {
+    if (s_cache_done || !s_cache_key || s_cache_chapter == SIZE_MAX || !s_path[0] || !book_layout_complete()) return;
+    s_cache_done = true;
+    const size_t n = book_layout_page_count();
+    uint32_t* starts = n ? malloc(n * sizeof(*starts)) : NULL;
+    if (starts && book_layout_copy_pages(starts, n) == n) page_cache_save(s_path, s_cache_chapter, s_cache_key, starts, n);
+    free(starts);
+}
+// 整章重排（持绘制锁）：先看缓存，没有再从头排完并存下。/ Re-paginate a whole chapter (draw lock held): the cache
+// first, otherwise lay it all out and store it.
+static bool layout_all(int px) {
+    // 失败后调用方会恢复旧排版，那份分页不能记在这把钥匙下。/ After a failure the caller restores the old layout,
+    // whose pages must not be stored under this key.
+    s_cache_chapter = SIZE_MAX;
+    if (!book_layout_begin_blocks(s_text, s_text_len, s_blocks, s_block_count, body_rect(), px)) return false;
+    cache_try(s_chapter);
+    if (!book_layout_complete() && !book_layout_extend(SIZE_MAX)) { s_cache_chapter = SIZE_MAX; return false; }
+    cache_store();
+    return true;
+}
+
 static bool load_chapter(app_ctx_t* ctx, size_t chapter, size_t offset, bool last_page) {
     loading_detail(ctx, T("正在加载和排版…"), T("长章节需要更多时间，请稍候"));
     html_text_t loaded = {0};
@@ -1503,6 +1553,7 @@ static bool load_chapter(app_ctx_t* ctx, size_t chapter, size_t offset, bool las
     lock_draw();
     invalidate_prep();
     bool ok = book_layout_begin_blocks(loaded.utf8, loaded.len, loaded.blocks, loaded.count, body_rect(), s_px);
+    if (ok) cache_try(chapter);
     // 先完成续读页；其余页由 tick 分批排版，上一章末页仍须定位到末尾。
     // Finish the resume page first; ticks paginate the rest, while previous-chapter navigation needs its end.
     while (ok && !book_layout_complete() &&
@@ -1511,6 +1562,7 @@ static bool load_chapter(app_ctx_t* ctx, size_t chapter, size_t offset, bool las
     PERF_LOG("chapter %u first layout: %ld ms, %u pages so far", (unsigned)chapter, PERF_US(t_layout) / 1000,
              (unsigned)book_layout_page_count());
     if (!ok) {
+        s_cache_chapter = SIZE_MAX;
         html_text_free(&loaded);
         bool restored = s_text && book_layout_build_blocks(s_text, s_text_len, s_blocks, s_block_count, body_rect(), s_px);
         unlock_draw();
@@ -1789,6 +1841,7 @@ static void manage_apply(app_ctx_t* ctx) {
     } else {
         pending_discard(s_managed.path);
         err = book_progress_forget(s_managed.path);
+        page_cache_forget(s_managed.path);
     }
     s_clear_confirm = false;
     if (err != ESP_OK) {
@@ -1866,6 +1919,7 @@ static app_redraw_t turn_page(app_ctx_t* ctx, int dir) {
         lock_draw();
         invalidate_prep();
         bool ok = book_layout_extend(2);
+        if (ok) cache_store();
         unlock_draw();
         if (!ok) {
             free_book(); s_view = SHELF; ctx->leaf = 0;
@@ -1902,7 +1956,7 @@ static app_redraw_t resize_text(app_ctx_t* ctx, int dir) {
     lock_draw();
     invalidate_prep();
     int old = s_px;
-    if (!book_layout_build_blocks(s_text, s_text_len, s_blocks, s_block_count, body_rect(), next)) {
+    if (!layout_all(next)) {
         bool restored = book_layout_build_blocks(s_text, s_text_len, s_blocks, s_block_count, body_rect(), old);
         unlock_draw();
         if (!restored) {
@@ -1938,7 +1992,7 @@ static app_redraw_t restyle(app_ctx_t* ctx, int row, int opt) {
     const app_book_style_t old = s_style;
     s_style = next;
     apply_style();
-    if (!book_layout_build_blocks(s_text, s_text_len, s_blocks, s_block_count, body_rect(), s_px)) {
+    if (!layout_all(s_px)) {
         s_style = old;
         apply_style();
         bool restored = book_layout_build_blocks(s_text, s_text_len, s_blocks, s_block_count, body_rect(), s_px);
@@ -1995,7 +2049,7 @@ static void batch_apply(app_ctx_t* ctx) {
                     book_cover_forget(item.path);
                     book_store_notify_changed(); s_store_revision = book_store_revision();
                 } else delete_retry_discard(item.path);
-            } else { pending_discard(item.path); err = book_progress_forget(item.path); }
+            } else { pending_discard(item.path); err = book_progress_forget(item.path); page_cache_forget(item.path); }
             if (err == ESP_OK) {
                 delete_retry_discard(item.path);
                 ++done; item.selected = false; item.has_progress = false; item.pct = 0; item.recent = 0;
@@ -2622,7 +2676,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
         save_progress();
         lock_draw();
         invalidate_prep();
-        bool ok = book_layout_build_blocks(s_text, s_text_len, s_blocks, s_block_count, body_rect(), s_px);
+        bool ok = layout_all(s_px);
         if (ok) s_page = book_layout_page_for_offset(off);
         copy_text(s_font_path, sizeof(s_font_path), ttf_font_path());
         unlock_draw();
@@ -2638,6 +2692,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
         lock_draw();
         invalidate_prep();
         bool ok = book_layout_extend(2);
+        if (ok) cache_store();
         unlock_draw();
         if (!ok) {
             free_book(); s_view = SHELF; ctx->leaf = 0;

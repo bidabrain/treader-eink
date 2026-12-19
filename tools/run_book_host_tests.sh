@@ -13,12 +13,14 @@ gcc "${flags[@]}" -Itools/book_storage_stubs -Itools/book_progress_stubs tools/b
 gcc "${flags[@]}" -Itools/book_storage_stubs -Itools/book_progress_stubs tools/reading_stats_host_test.c main/book/reading_stats.c -o build/book-tests/stats
 gcc "${flags[@]}" -Itools/book_storage_stubs -Icomponents/read_pico/include tools/book_store_host_test.c -o build/book-tests/store
 gcc "${flags[@]}" tools/book_policy_host_test.c -o build/book-tests/policy
+gcc "${flags[@]}" -Imain/book tools/page_cache_host_test.c main/book/page_cache.c -o build/book-tests/page_cache
 build/book-tests/source build/book-fixtures/books/*.txt build/book-fixtures/books/*.epub
 build/book-tests/layout
 build/book-tests/progress
 build/book-tests/stats
 build/book-tests/store
 build/book-tests/policy
+build/book-tests/page_cache
 gcc "${flags[@]}" -Itools/ui_gesture_stubs -Imain/ui tools/ui_gesture_host_test.c main/ui/ui_gesture.c -o build/book-tests/gesture
 gcc "${flags[@]}" -ffunction-sections -fdata-sections -Wl,--gc-sections -Itools/ui_gesture_stubs -Imain/ui tools/ui_kit_host_test.c main/ui/ui_kit.c -o build/book-tests/ui_kit
 build/book-tests/gesture

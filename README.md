@@ -105,7 +105,7 @@
 | `wallpapers/` | 自己放或网页上传 | 锁屏壁纸，JPG/PNG，单张不超过 2 MB，建议 684×1216 竖图 |
 | `update/` | 自己放 | TF 卡升级用的固件；在线升级下载的升级包也先放这里 |
 
-设备会自己生成 `.treader/`（书的阅读进度、封面和壁纸缓存；删了会丢书的阅读进度）、`comics/.treader/`（漫画进度和封面）和 `treader/wifi/`（保存的 Wi-Fi，加密）。已经刷好 Treader 的话，也可以在“设置 → 电源与设备 → TF 卡”里格式化，它会建好上面这些文件夹。
+设备会自己生成 `.treader/`（书的阅读进度、封面、壁纸和分页缓存；删了会丢书的阅读进度）、`comics/.treader/`（漫画进度和封面）和 `treader/wifi/`（保存的 Wi-Fi，加密）。已经刷好 Treader 的话，也可以在“设置 → 电源与设备 → TF 卡”里格式化，它会建好上面这些文件夹。
 
 从 1.x 升级上来的卡上可能还有 `tomato/`、`hupu/`、`rednote/`、`weibo/`、`x/`、`webtoon/`、`weixin/`、`treader/totp/`、`.treader/cache/`、`.treader/trash/`，2.0 不再用它们，可以在电脑上整个删掉。
 
