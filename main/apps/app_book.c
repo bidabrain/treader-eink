@@ -86,6 +86,7 @@
 #include "page_cache.h"
 #include "reading_stats.h"
 #include "book_source.h"
+#include "book_format.h"
 #include "book_store.h"
 #include "display.h"
 #include "e0470_epaper_waveform.h"
@@ -1119,9 +1120,8 @@ static void draw_grid_cell(uint8_t* fb, const shelf_entry_t* e, EpdRect r, int r
     char title[128], mark[32] = "", meta[16];
     shelf_display_title(e, title, sizeof(title));
     const bool done = e->has_progress && e->pct >= 100;
-    const char* ext = strrchr(e->name, '.');
     const EpdRect cover = {r.x + (r.width - g.cover_w) / 2, r.y, g.cover_w, g.cover_h};
-    tr_book_cover(fb, cover, e->path, title, "", ext && !strcasecmp(ext, ".epub") ? "EPUB" : "TXT", done);
+    tr_book_cover(fb, cover, e->path, title, "", book_format_label(e->name), done);
     if (s_view == BULK) copy_text(mark, sizeof(mark), e->selected ? T("已选") : "");
     if (e->removed) copy_text(mark, sizeof(mark), T("已删"));
     if (mark[0]) tr_badge(fb, cover.x + cover.width - TR_S(6), cover.y + TR_S(6), mark, true, TR_S(22));
@@ -1218,8 +1218,7 @@ static void draw_shelf(app_ctx_t* ctx, uint8_t* fb) {
         tr_fit(title, TR_S(34), tw - mark_w);
         tr_text(fb, tx, r.y + TR_S(4), TR_S(34), title, EPD_DRAW_ALIGN_LEFT, true);
         if (mark[0]) tr_text_dim(fb, r.x + r.width, r.y + TR_S(8), TR_S(28), mark, EPD_DRAW_ALIGN_RIGHT);
-        const char* ext = strrchr(e->name, '.');
-        snprintf(meta, sizeof(meta), "%s%s", ext && !strcasecmp(ext, ".epub") ? "EPUB" : "TXT", e->is_flash ? T(" · 内置") : "");
+        snprintf(meta, sizeof(meta), "%s%s", book_format_label(e->name), e->is_flash ? T(" · 内置") : "");
         tr_fit(meta, TR_S(26), tw);
         tr_text_dim(fb, tx, r.y + TR_S(52), TR_S(26), meta, EPD_DRAW_ALIGN_LEFT);
         if (e->has_progress && !done) {
@@ -1764,8 +1763,7 @@ static void scan_shelf(app_ctx_t* ctx) {
             errno = 0;
             ent = readdir(dir);
             if (!ent) { if (errno) unreadable = true; break; }
-            const char* ext = strrchr(ent->d_name, '.');
-            if (!ext || (strcasecmp(ext, ".txt") && strcasecmp(ext, ".epub"))) continue;
+            if (!book_format_is_book(ent->d_name)) continue;
             shelf_entry_t candidate = {0};
             shelf_entry_t* item = &candidate;
             int len = snprintf(item->path, sizeof(item->path), "%s/%s", roots[i].path, ent->d_name);
@@ -1807,7 +1805,7 @@ static void scan_shelf(app_ctx_t* ctx) {
     else if (skipped) copy_text(s_shelf_warning, sizeof(s_shelf_warning), T("部分文件过大或名称过长，未列入"));
     else if (s_pending_invalidated) copy_text(s_shelf_warning, sizeof(s_shelf_warning), T("图书已更新，旧待保存进度已作废"));
     if (!s_count && !unreadable && !truncated)
-        copy_text(s_message, sizeof(s_message), n ? T("暂无图书，请传入 TXT 或 EPUB") : T("书都放在 TF 卡上，请插入 TF 卡"));
+        copy_text(s_message, sizeof(s_message), n ? T("暂无图书，请传入 TXT、EPUB 或 MOBI") : T("书都放在 TF 卡上，请插入 TF 卡"));
     ESP_LOGI(TAG, "shelf books=%d roots=%d", s_count, n);
 }
 
@@ -2746,7 +2744,7 @@ static app_redraw_t key_stats(app_ctx_t* ctx, int key) {
 }
 
 const app_desc_t app_book = {
-    .title = N_("书库"), .detail = N_("TF 卡上的 TXT 与 EPUB"), .enter_full = true, .owns_keys = true, .tab_nav = true,
+    .title = N_("书库"), .detail = N_("TF 卡上的 TXT、EPUB 与 MOBI"), .enter_full = true, .owns_keys = true, .tab_nav = true,
     .render = render, .present = present, .on_enter = on_enter, .on_exit = book_on_exit,
     .on_media_lost = book_on_media_lost, .on_lock = book_on_lock,
     .on_gesture = gesture_stats, .on_key = key_stats,

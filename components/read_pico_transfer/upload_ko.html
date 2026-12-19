@@ -20,9 +20,9 @@ pages split into screens) and re-packed as a stored ZIP before a sequential uplo
 body{font:17px/1.6 system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 24px;color:#222;background:#faf9f5}h1{font-size:28px}button,input{font:inherit;max-width:100%}button{padding:8px 16px;margin:8px 8px 0 0}li{overflow-wrap:anywhere;margin:16px 0}.hint{color:#555}progress{width:100%}small{display:block}button:disabled{opacity:.5}
 </style>
 <h1>Read Pico · Wi-Fi 책 전송</h1>
-<p class="hint">휴대폰과 기기를 같은 네트워크에 연결해 두세요. 책은 TXT / EPUB, 만화는 CBZ를 지원해요. 같은 이름의 파일이 있으면 바꿀지 건너뛸지 직접 골라요.</p>
+<p class="hint">휴대폰과 기기를 같은 네트워크에 연결해 두세요. 책은 TXT / EPUB / MOBI / AZW3, 만화는 CBZ를 지원해요. 같은 이름의 파일이 있으면 바꿀지 건너뛸지 직접 골라요.</p>
 <p id="info" role="status">저장 공간 확인 중…</p>
-<input id="files" aria-label="책 선택" type="file" accept=".txt,.epub" multiple>
+<input id="files" aria-label="책 선택" type="file" accept=".txt,.epub,.mobi,.azw3,.azw,.prc" multiple>
 <br><button id="send" disabled>업로드 시작</button><button id="cancel" disabled>현재 및 대기 중인 업로드 취소</button>
 <section><h2>글꼴 업로드</h2>
 <p id="fontInfo" class="hint">글꼴 업로드 조건 확인 중…</p>
@@ -84,7 +84,7 @@ async function run(items){
     try{
       await info();if(cancelled)throw Error('취소됨');
       if(font&&!policy.fonts_enabled)throw Error('글꼴을 올리려면 SD 카드가 필요해요. 카드를 넣고 전송을 다시 여세요');
-      if(!(font?/\.ttf$/i:/\.(txt|epub)$/i).test(file.name))throw Error(font?'글꼴은 TTF만 지원해요':'책은 TXT / EPUB만 지원해요');
+      if(!(font?/\.ttf$/i:/\.(txt|epub|mobi|azw3|azw|prc)$/i).test(file.name))throw Error(font?'글꼴은 TTF만 지원해요':'책은 TXT / EPUB / MOBI / AZW3만 지원해요');
       if(!file.size)throw Error('빈 파일이에요');
       const limit=font?policy.font_limit:policy.file_limit;
       if(limit&&file.size>limit)throw Error('파일당 크기 제한을 넘었어요');

@@ -143,7 +143,7 @@ void hr_scenes(void) {
     // 空书架。/ Empty shelf.
     hr_reset();
     s_count = s_visible_count = 0;
-    snprintf(s_message, sizeof(s_message), HR_T("暂无图书，请传入 TXT 或 EPUB"));
+    snprintf(s_message, sizeof(s_message), HR_T("暂无图书，请传入 TXT、EPUB 或 MOBI"));
     render(&ctx, hr_fb);
     hr_shot("shelf_empty");
     // 有书但筛选没结果。/ Books exist but the filter matches none.

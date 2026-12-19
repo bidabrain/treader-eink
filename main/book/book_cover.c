@@ -23,6 +23,7 @@
 #include <sys/stat.h>
 
 #include "book_image.h"
+#include "book_mobi.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -74,11 +75,11 @@ static bool has_ext(const char* path, const char* ext) {
     return dot && !strcasecmp(dot, ext);
 }
 
-// 找封面源文件：EPUB 和图片是自己本身；TXT 没有封面。/ Cover source: an EPUB or an image is its own source; a TXT has
-// no cover.
+// 找封面源文件：EPUB、MOBI / AZW3 和图片是自己本身；TXT 没有封面。/ Cover source: an EPUB, a MOBI / AZW3 or an
+// image is its own source; a TXT has no cover.
 static bool cover_source(const char* book, char* src, size_t cap, bool* epub, struct stat* st) {
     *epub = has_ext(book, ".epub");
-    if (!*epub && !book_image_name(book)) return false;
+    if (!*epub && !book_mobi_name(book) && !book_image_name(book)) return false;
     snprintf(src, cap, "%s", book);
     return stat(src, st) == 0 && st->st_size > 0;
 }
@@ -403,7 +404,10 @@ static bool build(const char* book) {
     struct stat st;
     if (!cover_source(book, src, sizeof(src), &epub, &st)) return false;
     size_t len = 0;
-    uint8_t* data = epub ? epub_cover_bytes(src, &len) : file_bytes(src, &len);
+    uint8_t* data = NULL;
+    if (epub) data = epub_cover_bytes(src, &len);
+    else if (book_mobi_name(src)) book_mobi_cover(src, &data, &len);
+    else data = file_bytes(src, &len);
     uint8_t* gray = NULL;
     uint16_t w = 0, h = 0;
     bool decoded = data && book_image_decode(data, len, 648u * 1000u, &gray, &w, &h);

@@ -209,7 +209,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"TF 卡 wallpapers 文件夹里的图片", {"Images in the wallpapers folder on the SD card", "SD 카드 wallpapers 폴더의 이미지"}},
     {"TF 卡 · 可上传 %.1f MB（预留 %.0f MB）", {"SD card · %.1f MB available (%.0f MB reserved)", "SD 카드 · %.1f MB 업로드 가능(예약 %.0f MB)"}},
     {"TF 卡上的 CBZ", {"CBZ on the SD card", "SD 카드의 CBZ"}},
-    {"TF 卡上的 TXT 与 EPUB", {"TXT and EPUB on the SD card", "SD 카드의 TXT와 EPUB"}},
+    {"TF 卡上的 TXT、EPUB 与 MOBI", {"TXT, EPUB and MOBI on the SD card", "SD 카드의 TXT, EPUB, MOBI"}},
     {"TF 卡上的所有文件都会被删除，无法恢复：书籍和阅读用的文件、字体、拼音词库、壁纸。", {"All files on the SD card will be deleted for good: books and reading files, fonts, Pinyin dictionary, wallpapers.", "SD 카드의 모든 파일이 지워지고 복구할 수 없어요: 책과 읽기 파일, 글꼴, 병음 사전, 배경."}},
     {"TF 卡不可用，请重新挂载后打开", {"SD card unavailable; remount and open again", "SD 카드를 쓸 수 없어요. 다시 마운트한 뒤 열어요"}},
     {"TF 卡升级", {"SD card update", "SD 카드 업데이트"}},
@@ -242,7 +242,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"WiFi 密码", {"Wi-Fi password", "Wi-Fi 비밀번호"}},
     {"XH View OS 拼音引擎 · Apache-2.0", {"XH View OS Pinyin engine · Apache-2.0", "XH View OS 병음 엔진 · Apache-2.0"}},
     {"[图片]", {"[Image]", "[이미지]"}},
-    {"books　书籍（TXT、EPUB）", {"books — TXT and EPUB books", "books　책(TXT, EPUB)"}},
+    {"books　书籍（TXT、EPUB、MOBI、AZW3）", {"books — TXT, EPUB, MOBI and AZW3 books", "books　책(TXT, EPUB, MOBI, AZW3)"}},
     {"comics　漫画（CBZ，一部多话放一个子文件夹）", {"comics — CBZ comics, one subfolder per series", "comics　만화(CBZ, 작품마다 하위 폴더 하나)"}},
     {"epdiy 墨水屏驱动 · LGPL-3.0", {"epdiy e-paper driver · LGPL-3.0", "epdiy 전자잉크 드라이버 · LGPL-3.0"}},
     {"fonts　中文字体（TTF）", {"fonts — Chinese fonts (TTF)", "fonts　글꼴(TTF)"}},
@@ -265,7 +265,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"{\"error\":\"操作失败，请重试\"}", {"{\"error\":\"Operation failed, try again\"}", "{\"error\":\"작업에 실패했어요. 다시 시도해요\"}"}},
     {"{\"error\":\"文件不存在\"}", {"{\"error\":\"File not found\"}", "{\"error\":\"파일이 없어요\"}"}},
     {"{\"error\":\"文件名太长或含有设备不收的字符\"}", {"{\"error\":\"File name too long or has characters the device rejects\"}", "{\"error\":\"파일 이름이 너무 길거나 기기가 받지 않는 문자가 있어요\"}"}},
-    {"{\"error\":\"文件名或请求无效：图书仅 TXT/EPUB，字体仅 TTF，漫画仅 CBZ\"}", {"{\"error\":\"Invalid file name or request: books TXT/EPUB only, fonts TTF only, comics CBZ only\"}", "{\"error\":\"파일 이름이나 요청이 잘못됐어요: 책은 TXT/EPUB, 글꼴은 TTF, 만화는 CBZ만 돼요\"}"}},
+    {"{\"error\":\"文件名或请求无效：图书仅 TXT/EPUB/MOBI/AZW3，字体仅 TTF，漫画仅 CBZ\"}", {"{\"error\":\"Invalid file name or request: books TXT/EPUB/MOBI/AZW3 only, fonts TTF only, comics CBZ only\"}", "{\"error\":\"파일 이름이나 요청이 잘못됐어요: 책은 TXT/EPUB/MOBI/AZW3, 글꼴은 TTF, 만화는 CBZ만 돼요\"}"}},
     {"{\"error\":\"文件超过单文件上限\"}", {"{\"error\":\"File exceeds the per-file limit\"}", "{\"error\":\"파일이 파일당 한도를 넘었어요\"}"}},
     {"{\"error\":\"无法遗忘网络，请重试\"}", {"{\"error\":\"Couldn't forget the network, try again\"}", "{\"error\":\"네트워크를 삭제할 수 없어요. 다시 시도해요\"}"}},
     {"{\"error\":\"正在上传或切换网络，请稍后重试\"}", {"{\"error\":\"Uploading or switching network, try again later\"}", "{\"error\":\"업로드 중이거나 네트워크를 바꾸는 중이에요. 잠시 후 다시 시도해요\"}"}},
@@ -309,8 +309,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"下划线", {"Underline", "밑줄"}},
     {"下次联网时自动对时", {"Syncs time next time it goes online", "다음에 온라인이 되면 시간을 맞춰요"}},
     {"下载", {"Download", "받기"}},
-    {"下载 EPUB", {"Download EPUB", "EPUB 받기"}},
-    {"下载 TXT", {"Download TXT", "TXT 받기"}},
+    {"下载 %s", {"Download %s", "%s 받기"}},
     {"下载中 %d%% · %.1f / %.1f MB", {"Downloading %d%% · %.1f / %.1f MB", "다운로드 중 %d%% · %.1f / %.1f MB"}},
     {"下载中断，已下载 %.1f MB，再点会接着下", {"Download interrupted at %.1f MB, tap again to resume", "다운로드 중단, %.1f MB 받음. 다시 누르면 이어 받아요"}},
     {"下载失败", {"Download failed", "다운로드에 실패했어요"}},
@@ -997,7 +996,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"显示大小 %s · %.60s · 锁屏壁纸 %.50s", {"Display size %s · %.60s · Wallpaper %.50s", "화면 크기 %s · %.60s · 배경 %.50s"}},
     {"暂不支持", {"Not supported", "지원 안 함"}},
     {"暂停", {"Pause", "일시정지"}},
-    {"暂无图书，请传入 TXT 或 EPUB", {"No books yet; transfer a TXT or EPUB", "아직 책이 없어요. TXT나 EPUB를 전송해요"}},
+    {"暂无图书，请传入 TXT、EPUB 或 MOBI", {"No books yet; transfer a TXT, EPUB or MOBI", "아직 책이 없어요. TXT, EPUB, MOBI를 전송해요"}},
     {"暂时失望，希望并没有走远。", {"A letdown for now; hope is not far.", "지금은 실망스러워도 희망은 멀지 않아요."}},
     {"更深", {"Darker", "더 진하게"}},
     {"曼谷、河内", {"Bangkok, Hanoi", "방콕, 하노이"}},
@@ -1503,4 +1502,4 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"；所选可重试", {"; selected ones can be retried", "; 선택한 항목은 재시도 가능"}},
 };
 
-const int TR_I18N_COUNT = 1491;
+const int TR_I18N_COUNT = 1490;

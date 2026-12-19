@@ -76,6 +76,7 @@ idf_component_register(
         "book/book_source.c"
         "book/book_txt.c"
         "book/book_epub.c"
+        "book/book_mobi.c"
         "book/book_image.c"
         "book/book_cover.c"
         "book/book_jpegdec.c"

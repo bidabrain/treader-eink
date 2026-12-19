@@ -19,9 +19,9 @@ pages split into screens) and re-packed as a stored ZIP before a sequential uplo
 body{font:17px/1.6 system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 24px;color:#222;background:#faf9f5}h1{font-size:28px}button,input{font:inherit;max-width:100%}button{padding:8px 16px;margin:8px 8px 0 0}li{overflow-wrap:anywhere;margin:16px 0}.hint{color:#555}progress{width:100%}small{display:block}button:disabled{opacity:.5}
 </style>
 <h1>小纸 Pico · WiFi 传书</h1>
-<p class="hint">Read Pico · 保持手机与设备在同一网络。图书支持 TXT / EPUB，漫画支持 CBZ；同名文件须明确选择替换或跳过。</p>
+<p class="hint">Read Pico · 保持手机与设备在同一网络。图书支持 TXT / EPUB / MOBI / AZW3，漫画支持 CBZ；同名文件须明确选择替换或跳过。</p>
 <p id="info" role="status">正在查询存储空间…</p>
-<input id="files" aria-label="选择图书" type="file" accept=".txt,.epub" multiple>
+<input id="files" aria-label="选择图书" type="file" accept=".txt,.epub,.mobi,.azw3,.azw,.prc" multiple>
 <br><button id="send" disabled>开始上传</button><button id="cancel" disabled>取消当前及剩余队列</button>
 <section><h2>上传字体</h2>
 <p id="fontInfo" class="hint">正在查询字体上传条件…</p>
@@ -83,7 +83,7 @@ async function run(items){
     try{
       await info();if(cancelled)throw Error('已取消');
       if(font&&!policy.fonts_enabled)throw Error('字体需要 TF 卡，请挂载后重新进入传书');
-      if(!(font?/\.ttf$/i:/\.(txt|epub)$/i).test(file.name))throw Error(font?'字体仅支持 TTF':'图书仅支持 TXT / EPUB');
+      if(!(font?/\.ttf$/i:/\.(txt|epub|mobi|azw3|azw|prc)$/i).test(file.name))throw Error(font?'字体仅支持 TTF':'图书仅支持 TXT / EPUB / MOBI / AZW3');
       if(!file.size)throw Error('文件为空');
       const limit=font?policy.font_limit:policy.file_limit;
       if(limit&&file.size>limit)throw Error('超过单文件上限');

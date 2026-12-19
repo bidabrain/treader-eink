@@ -6,6 +6,8 @@
  * AP/STA networking, HTTP reception and file commit; page injects capacity policy.
  * 冻结：图书 TXT/EPUB；为完整字库部署增加独立 TF 字体目录的 TTF 上传。
  * Frozen: TXT/EPUB books; deploy complete fonts through TTF uploads to a separate TF font directory.
+ * Treader 2.0 修订（P5）：图书也收 MOBI、AZW3、AZW、PRC。/ Treader 2.0 revision (P5): books also take MOBI, AZW3,
+ * AZW and PRC.
  * 冻结：漫画只收 CBZ，放进独立 TF 漫画目录下可选的一层系列文件夹（2026-11-18 加漫画标签；书库和漫画分开管理）。
  * Frozen: comics accept CBZ only, into an optional single series folder under a separate TF comics directory
  * (2026-11-18, comics tab added; books and comics are managed separately).
@@ -79,7 +81,8 @@ static bool decode_name_type(const char *encoded, char *out, size_t cap, int kin
     if (!ext) return false;
     if (kind == 1 ? strcasecmp(ext, ".ttf") : kind == 2 ? strcasecmp(ext, ".cbz") :
         s_images ? (strcasecmp(ext, ".jpg") && strcasecmp(ext, ".jpeg") && strcasecmp(ext, ".png")) :
-        (strcasecmp(ext, ".txt") && strcasecmp(ext, ".epub"))) return false;
+        (strcasecmp(ext, ".txt") && strcasecmp(ext, ".epub") && strcasecmp(ext, ".mobi") && strcasecmp(ext, ".azw3") &&
+         strcasecmp(ext, ".azw") && strcasecmp(ext, ".prc"))) return false;
     return utf8_valid(out, n);
 }
 
@@ -702,7 +705,7 @@ static esp_err_t respond_error(httpd_req_t *req, int code) {
                        code == 408 ? T("{\"error\":\"连接中断或接收超时，请重试\"}") :
                        code == 409 ? T("{\"error\":\"同名文件已存在，请明确选择替换或跳过\",\"conflict\":true}") :
                        code == 404 ? T("{\"error\":\"文件不存在\"}") :
-                       code == 500 ? T("{\"error\":\"操作失败，请重试\"}") : T("{\"error\":\"文件名或请求无效：图书仅 TXT/EPUB，字体仅 TTF，漫画仅 CBZ\"}");
+                       code == 500 ? T("{\"error\":\"操作失败，请重试\"}") : T("{\"error\":\"文件名或请求无效：图书仅 TXT/EPUB/MOBI/AZW3，字体仅 TTF，漫画仅 CBZ\"}");
     set_error(code == 408 ? ESP_ERR_TIMEOUT : code == 507 ? ESP_FAIL : ESP_ERR_INVALID_ARG);
     httpd_resp_set_status(req, status);
     httpd_resp_set_type(req, "application/json; charset=utf-8");

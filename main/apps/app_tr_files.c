@@ -27,6 +27,7 @@
 #include <unistd.h>
 
 #include "app.h"
+#include "book_format.h"
 #include "book_progress.h"
 #include "book_store.h"
 #include "comic_store.h"
@@ -213,7 +214,7 @@ static void format_size(uint64_t bytes, char* out, size_t cap) {
 static bool remove_file(const char* path) {
     if (unlink(path) && errno != ENOENT) return false;
     const char* name = base_name(path);
-    if (has_ext(name, ".txt") || has_ext(name, ".epub")) {
+    if (book_format_is_book(name)) {
         book_progress_forget(path);
         page_cache_forget(path);
     } else if (has_ext(name, ".cbz")) {
@@ -273,7 +274,7 @@ static void finish_edit(void) {
         const bool ok = !clash && rename(s_item, path) == 0;
         if (ok) {
             const char* old = base_name(s_item);
-            if (has_ext(old, ".txt") || has_ext(old, ".epub")) { book_progress_forget(s_item); page_cache_forget(s_item); }
+            if (book_format_is_book(old)) { book_progress_forget(s_item); page_cache_forget(s_item); }
             changed(s_item);
             changed(path);
         }
@@ -410,7 +411,7 @@ static void draw_item(uint8_t* fb) {
     const char* why = locked_reason();
     const char* note = why;
     const char* name = base_name(s_item);
-    if (!note && !s_item_dir && (has_ext(name, ".txt") || has_ext(name, ".epub")))
+    if (!note && !s_item_dir && (book_format_is_book(name)))
         note = T("改名后这本书的阅读进度会从头算；删除时进度一起删掉。");
     if (s_msg[0]) note = s_msg;
     if (note) tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42), note, 3);

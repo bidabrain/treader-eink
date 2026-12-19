@@ -21,6 +21,7 @@
 #include <sys/stat.h>
 
 #include "book_cover.h"
+#include "book_format.h"
 #include "book_progress.h"
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
@@ -120,8 +121,7 @@ void tr_lock_prepare(void) {
     book_cover_load(path);
     book_cover_drop_pending();
     tr_title_from_path(path, s_card.title, sizeof(s_card.title));
-    const char* dot = strrchr(path, '.');
-    snprintf(s_card.format, sizeof(s_card.format), "%s", dot && !strcasecmp(dot, ".epub") ? "EPUB" : "TXT");
+    snprintf(s_card.format, sizeof(s_card.format), "%s", book_format_label(path));
     s_card.ok = true;
 }
 

@@ -385,7 +385,23 @@ static uint8_t acq_format(const char* type) {
     if (!strncasecmp(type, "application/epub+zip", 20) || !strncasecmp(type, "application/kepub+zip", 21))
         return OPDS_FMT_EPUB;
     if (!strncasecmp(type, "text/plain", 10)) return OPDS_FMT_TXT;
+    if (!strncasecmp(type, "application/x-mobipocket-ebook", 30)) return OPDS_FMT_MOBI;
+    if (!strncasecmp(type, "application/x-mobi8-ebook", 25) || !strncasecmp(type, "application/vnd.amazon.mobi8-ebook", 34))
+        return OPDS_FMT_AZW3;
     return 0;
+}
+
+const char* opds_fmt_name(uint8_t fmt) {
+    return fmt == OPDS_FMT_TXT ? "TXT" : fmt == OPDS_FMT_AZW3 ? "AZW3" : fmt == OPDS_FMT_MOBI ? "MOBI" : "EPUB";
+}
+
+const char* opds_fmt_ext(uint8_t fmt) {
+    return fmt == OPDS_FMT_TXT ? ".txt" : fmt == OPDS_FMT_AZW3 ? ".azw3" : fmt == OPDS_FMT_MOBI ? ".mobi" : ".epub";
+}
+
+// 下载格式的先后：EPUB、AZW3、MOBI、TXT。/ Download format order: EPUB, AZW3, MOBI, TXT.
+static int fmt_rank(uint8_t fmt) {
+    return fmt == OPDS_FMT_EPUB ? 0 : fmt == OPDS_FMT_AZW3 ? 1 : fmt == OPDS_FMT_MOBI ? 2 : 3;
 }
 
 static bool acquisition_rel(const char* rel) {
@@ -505,6 +521,17 @@ esp_err_t opds_parse(const char* xml, size_t len, const char* base, opds_feed_t*
     if (!feed) { opds_feed_free(out); return ESP_ERR_INVALID_RESPONSE; }
     // 书有下载时就不当子目录。/ A book with downloads is not a sub-catalog.
     for (int i = 0; i < out->count; ++i) if (out->entries[i].acq_count) out->entries[i].nav[0] = 0;
+    // 好用的格式排前面，详情页的两个按钮就是最好的两种。/ Better formats first, so the detail page's two buttons are
+    // the best two.
+    for (int i = 0; i < out->count; ++i) {
+        opds_entry_t* x = &out->entries[i];
+        for (int a = 1; a < x->acq_count; ++a)
+            for (int b = a; b > 0 && fmt_rank(x->acq[b].fmt) < fmt_rank(x->acq[b - 1].fmt); --b) {
+                const opds_acq_t t = x->acq[b];
+                x->acq[b] = x->acq[b - 1];
+                x->acq[b - 1] = t;
+            }
+    }
     for (int i = 0; i < out->count; ++i) if (!out->entries[i].title[0]) snprintf(out->entries[i].title, sizeof(out->entries[i].title), "?");
     return ESP_OK;
 }

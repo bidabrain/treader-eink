@@ -29,6 +29,8 @@ User-visible changes by date and author; Git retains implementation history. See
   The battery level now comes from a rest-voltage table measured on the same cell (shared with TreaderOS) instead of the power chip's generic table, which read high in the middle and low range (over 40% at 3.7 V with about a tenth left); voltage dips during refreshes and networking no longer make it jump, it only falls while discharging, and 100% means full.
 - 网上书源（OPDS）：书库右上角或设置 › 内容来源添加 Calibre、Kavita、Komga 等书源，浏览目录、搜索，把 EPUB 或 TXT 下载进书库；账号密码加密存在 TF 卡上。
   Online sources (OPDS): add Calibre, Kavita, Komga and other catalogs from the library's top right or Settings › Content sources, browse and search them, and download EPUB or TXT into the library; accounts are stored encrypted on the SD card.
+- 书库能读 MOBI 和 AZW3（含 .azw、.prc）：旧版 MOBI 和 KF8 都认，有 KF8 的用 KF8；目录、插图、封面、脚注和样式和 EPUB 一样。网页传书、USB 传书和网上书源都能放进来，书源同时有几种格式时按 EPUB、AZW3、MOBI、TXT 的顺序给两个下载按钮。有 DRM 的书和用 HUFF/CDIC 压缩的书打不开。
+  The library reads MOBI and AZW3 (also .azw and .prc): both old MOBI and KF8, preferring the KF8 part when a file holds both, with the TOC, illustrations, covers, footnotes and styles as for EPUB. Web upload, USB transfer and online sources all take them; when a source offers several formats, the two download buttons follow the order EPUB, AZW3, MOBI, TXT. Books with DRM or HUFF/CDIC compression do not open.
 - 界面上的长句换行不再把英文单词从中间拆开，逗号句号不放在行首。
   Wrapped UI text no longer splits English words, and commas and full stops never start a line.
 - 设置 › 电源与设备 › 文件管理：按文件夹浏览整张 TF 卡，改名、删除（两次确认）、新建文件夹；系统文件夹只能看，正在读的书和字体不能删。

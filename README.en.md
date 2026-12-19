@@ -6,7 +6,7 @@
 ![Target](https://img.shields.io/badge/target-ESP32--S3-E7352C?style=for-the-badge&logo=espressif&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)
 
-**Treader is a local e-ink reading firmware for the Read Pico**: a TXT / EPUB library, CBZ comics, Wi-Fi and USB transfer, lock screen wallpapers with a daily tarot, and online updates, all redesigned around the 4.7" 16-gray e-ink panel and the performance of the ESP32-S3.
+**Treader is a local e-ink reading firmware for the Read Pico**: a TXT / EPUB / MOBI library, CBZ comics, Wi-Fi and USB transfer, lock screen wallpapers with a daily tarot, and online updates, all redesigned around the 4.7" 16-gray e-ink panel and the performance of the ESP32-S3.
 
 It is based on MindReset's official [Read Pico demo firmware](https://github.com/MindReset/read_pico_firmware). The demo pages were replaced with a complete reading system.
 
@@ -19,13 +19,14 @@ It is based on MindReset's official [Read Pico demo firmware](https://github.com
 ## Features
 
 **Reading**
-- Library: TXT and EPUB files in `books/` on the SD card, shown as a list or a cover grid (toggle at the top right), sorted by title or recently read, searchable by pinyin initials or Korean initial consonants, with batch management; TXT may be UTF-8, GBK, CP949 (Korean) or UTF-16
-- Image covers: EPUB's own cover, shown in the Library and on the Lock screen
+- Library: TXT, EPUB, MOBI and AZW3 files in `books/` on the SD card, shown as a list or a cover grid (toggle at the top right), sorted by title or recently read, searchable by pinyin initials or Korean initial consonants, with batch management; TXT may be UTF-8, GBK, CP949 (Korean) or UTF-16
+- Image covers: the book's own cover in EPUB, MOBI and AZW3, shown in the Library and on the Lock screen
+- MOBI / AZW3: both old MOBI and KF8 open, with the TOC, illustrations, footnotes and styles as for EPUB; books with DRM do not open
 - Reader: table of contents, font size, per-book progress; layout options for line spacing, paragraph spacing, margins, first-line indent, per-line underlines and skipping blank lines; body text breaks by language (Chinese line-start and line-end rules, English and Korean at spaces) and is justified; EPUB follows the book's own styles: headings, bold, italic, super/subscripts, centered and right-aligned text, indented quotes and lists, rules and page breaks, small images inline with the text and floated images with text wrapping around them, footnote popups and a zoomable image view; tap zones for turning pages can be left/right, center/bottom, or anywhere; one-tap previous / next chapter on the toolbar; partial DU fast refresh for page turns, periodic GC16 to clean the gray background, and a long press on the middle key for a full-screen refresh
 - Timed auto page turn: available on the reading and comics toolbars, 3 to 30 seconds in 3-second steps; touching the screen restarts the timer, it stops on the last page, and the device does not auto-lock meanwhile
 - Reading home: the device boots here. A large clock with this week's weekdays, a "Continue reading" card (tap to pick up where you left off), reading statistics (minutes today, the day streak, hours this month, books finished this month, and bars for the seven days of this week) and covers of recent books; tap the statistics for details: total time, a heatmap of the year and the books read longest. The bottom bar has four fixed tabs: Reading, Library, Comics, Settings
 - Reading statistics count only while the book or comic reader is open and you turn pages or tap; 3 minutes without an action does not count, and neither do the lock screen or sleep. They are kept in `.treader/stats.bin` on the SD card, and nothing is recorded without a card. While the clock is unset only the totals grow, not the days
-- Online sources (OPDS): add Calibre, Kavita, Komga, Project Gutenberg and other OPDS catalogs from the library's top right or "Settings → Content sources", browse and search them level by level, and download EPUB or TXT into the library; accounts are stored encrypted on the SD card
+- Online sources (OPDS): add Calibre, Kavita, Komga, Project Gutenberg and other OPDS catalogs from the library's top right or "Settings → Content sources", browse and search them level by level, and download EPUB, AZW3, MOBI or TXT into the library; accounts are stored encrypted on the SD card
 - Books downloaded through Tomato or WeRead in 1.x that are still in `books/` open as plain TXT / EPUB
 
 **Comics**
@@ -101,7 +102,7 @@ Format it as FAT32 and copy **everything** in the repository's [`sdcard/`](sdcar
 | --- | --- | --- |
 | `fonts/` | repo `sdcard/fonts/` | Chinese font (ChillDuanSans, 16 MB), **required**, otherwise book titles and text will have missing characters |
 | `ime/` | repo `sdcard/ime/` | Pinyin dictionary (about 1 MB), required for typing Chinese |
-| `books/` | your own or web upload | TXT, EPUB |
+| `books/` | your own or web upload | TXT, EPUB, MOBI, AZW3 |
 | `comics/` | your own or web upload | CBZ comics; put all episodes of one comic in the same subfolder. Web uploads are converted automatically; files you copy in yourself must contain JPEG / PNG images |
 | `wallpapers/` | your own or web upload | Lock screen wallpapers, JPG/PNG, at most 2 MB each, 684×1216 portrait recommended |
 | `update/` | your own | Firmware for SD card updates; online update packages are downloaded here first |

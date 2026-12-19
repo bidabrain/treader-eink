@@ -232,7 +232,7 @@ static void start_save(int acq) {
         snprintf(s_msg, sizeof(s_msg), "%s", T("没有 TF 卡，存不了"));
         return;
     }
-    const char* ext = e->acq[acq].fmt == OPDS_FMT_TXT ? ".txt" : ".epub";
+    const char* ext = opds_fmt_ext(e->acq[acq].fmt);
     char base[96], path[BOOK_STORE_PATH_MAX];
     safe_name(e->title, base, sizeof(base));
     struct stat st;
@@ -514,8 +514,11 @@ static void draw_feed(uint8_t* fb) {
         tr_fit(t, TR_S(30), TR_W - 2 * TR_MARGIN - TR_S(50));
         tr_text(fb, TR_MARGIN, y + TR_S(14), TR_S(30), t, EPD_DRAW_ALIGN_LEFT, !e->acq_count);
         if (e->acq_count) {
-            const char* fmt = e->acq[0].fmt == OPDS_FMT_TXT ? "TXT" : "EPUB";
-            if (e->acq_count > 1) fmt = "EPUB · TXT";
+            char fmt[40] = "";
+            for (int a = 0; a < e->acq_count; ++a) {
+                if (a) strcat(fmt, " · ");
+                strcat(fmt, opds_fmt_name(e->acq[a].fmt));
+            }
             if (e->author[0]) snprintf(sub, sizeof(sub), "%.80s · %s", e->author, fmt);
             else copy(sub, sizeof(sub), fmt);
         } else {
@@ -553,8 +556,11 @@ static void draw_book(uint8_t* fb) {
     if (room > 0) tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(26), TR_S(40),
                           e->summary[0] ? e->summary : T("没有简介"), room);
     const char* labels[2] = {NULL, NULL};
-    for (int i = 0; i < e->acq_count && i < 2; ++i)
-        labels[i] = e->acq[i].fmt == OPDS_FMT_TXT ? T("下载 TXT") : T("下载 EPUB");
+    char label[2][32];
+    for (int i = 0; i < e->acq_count && i < 2; ++i) {
+        snprintf(label[i], sizeof(label[i]), T("下载 %s"), opds_fmt_name(e->acq[i].fmt));
+        labels[i] = label[i];
+    }
     two_buttons(fb, labels[0], true, labels[1], false);
 }
 

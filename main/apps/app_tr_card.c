@@ -115,7 +115,7 @@ static void draw_info(uint8_t* fb) {
     const int head = TR_S(460) - (tight ? TR_S(40) : 0), step = tight ? TR_S(34) : TR_S(40);
     tr_text_dim(fb, TR_MARGIN, head, TR_S(26), T("Treader 用到的文件夹"), EPD_DRAW_ALIGN_LEFT);
     static const char* const LINES[] = {
-        N_("books　书籍（TXT、EPUB）"),
+        N_("books　书籍（TXT、EPUB、MOBI、AZW3）"),
         N_("comics　漫画（CBZ，一部多话放一个子文件夹）"),
         N_("fonts　中文字体（TTF）"),
         N_("ime　拼音词库"),

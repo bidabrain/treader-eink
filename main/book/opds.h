@@ -22,13 +22,20 @@
 
 #define OPDS_URL_MAX 512    ///< 链接最长字节数（含结尾 0）/ Longest link, NUL included
 #define OPDS_ENTRY_MAX 60   ///< 一页最多几条 / Most entries a page
-#define OPDS_ACQ_MAX 3      ///< 一条最多几个下载格式 / Most download formats per entry
+#define OPDS_ACQ_MAX 4      ///< 一条最多几个下载格式 / Most download formats per entry
 #define OPDS_SOURCE_MAX 12  ///< 最多保存几个书源 / Most saved sources
 
 typedef enum {
     OPDS_FMT_EPUB = 1,  ///< EPUB（含 kepub）/ EPUB (kepub included)
     OPDS_FMT_TXT,       ///< 纯文本 / Plain text
+    OPDS_FMT_AZW3,      ///< AZW3（KF8）/ AZW3 (KF8)
+    OPDS_FMT_MOBI,      ///< 旧版 MOBI / Old MOBI
 } opds_fmt_t;
+
+/// 格式名（EPUB、TXT、AZW3、MOBI）。/ Format name (EPUB, TXT, AZW3, MOBI).
+const char* opds_fmt_name(uint8_t fmt);
+/// 存盘扩展名（.epub、.txt、.azw3、.mobi）。/ File extension for saving (.epub, .txt, .azw3, .mobi).
+const char* opds_fmt_ext(uint8_t fmt);
 
 /// 一个下载链接。/ One download link.
 typedef struct {

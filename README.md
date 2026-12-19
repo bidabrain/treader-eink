@@ -6,11 +6,11 @@
 ![Target](https://img.shields.io/badge/target-ESP32--S3-E7352C?style=for-the-badge&logo=espressif&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)
 
-**Treader 是给小纸 Pico（Read Pico）用的墨水屏本地阅读固件**：TXT / EPUB 书库、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗、在线升级，全部为 4.7 寸 16 级灰度墨水屏和 ESP32-S3 的性能重新设计。
+**Treader 是给小纸 Pico（Read Pico）用的墨水屏本地阅读固件**：TXT / EPUB / MOBI 书库、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗、在线升级，全部为 4.7 寸 16 级灰度墨水屏和 ESP32-S3 的性能重新设计。
 
 它基于 MindReset 官方的 [Read Pico 示例固件](https://github.com/MindReset/read_pico_firmware)，把演示页换成了一套完整的阅读系统。
 
-> Treader is a local e-paper reading firmware for the Read Pico (ESP32-S3, 4.7" 16-gray panel): a TXT/EPUB library, CBZ comics, Wi-Fi and USB transfer, lock wallpapers with a daily tarot, and online upgrades. It is built on MindReset's Read Pico demo firmware. See [README.en.md](README.en.md) for the English documentation.
+> Treader is a local e-paper reading firmware for the Read Pico (ESP32-S3, 4.7" 16-gray panel): a TXT/EPUB/MOBI library, CBZ comics, Wi-Fi and USB transfer, lock wallpapers with a daily tarot, and online upgrades. It is built on MindReset's Read Pico demo firmware. See [README.en.md](README.en.md) for the English documentation.
 
 > **Treader 2.0 只做本地阅读。** 1.x 里的番茄小说、书城、微信读书、小红书、微博、X、虎扑、WEBTOON、验证器和 WebDAV 同步在 2.0 里都去掉了，联网内容由另一个项目 TreaderOS 承担。1.x 归档在 [`treader-1.x`](https://github.com/bidabrain/treader-eink/tree/treader-1.x) 分支（最后一版 1.2.21）；1.x 设备的在线升级停在 1.2.21，不会自动换成 2.0。2.0.0 还在开发中，尚未发布。
 
@@ -19,13 +19,14 @@
 ## 功能
 
 **阅读**
-- 书库：TF 卡 `books/` 里的 TXT、EPUB，列表或封面网格两种排法（右上角切换），按书名或最近阅读排序，拼音首字母或韩文初声搜索，可以批量管理；TXT 认 UTF-8、GBK、CP949（韩文）和 UTF-16
-- 图片封面：EPUB 自带封面；书库、锁屏都显示
+- 书库：TF 卡 `books/` 里的 TXT、EPUB、MOBI、AZW3，列表或封面网格两种排法（右上角切换），按书名或最近阅读排序，拼音首字母或韩文初声搜索，可以批量管理；TXT 认 UTF-8、GBK、CP949（韩文）和 UTF-16
+- 图片封面：EPUB、MOBI / AZW3 自带封面；书库、锁屏都显示
+- MOBI / AZW3：旧版 MOBI 和 KF8 都能读，目录、插图、脚注、样式和 EPUB 一样；有 DRM 的书打不开
 - 阅读器：目录、字号、逐书记住进度；排版可调行距、段距、页边距、首行缩进、每行下划线和是否忽略空行；正文按语言断行（中文避头尾，英文、韩文在空格处断）并两端对齐；EPUB 照书里的样式排版：标题、粗体、斜体、上下标、居中靠右、引用和列表缩进、分隔线、分页，句子里的小图跟字排、靠边的图文字绕着排，点脚注弹出注释，看图可放大；点屏幕翻页的区域可选左右、中下翻页或点哪都翻；工具条上一键跳上一章 / 下一章；局部 DU 快刷翻页，周期性 GC16 压灰底，长按中键整屏刷新
 - 定时自动翻页：阅读和漫画的工具条里都能开，3～30 秒、每档 3 秒；碰屏幕重新计时，翻到最后一页停下，期间不自动锁屏
 - 阅读首页：开机先到这里。大号时钟和这一周的星期、“继续阅读”卡片（点一下接着读）、阅读统计（今天读了几分钟、连续几天、本月几小时、本月读完几本，加这周七天的柱子）、最近读过的几本封面；点统计进详情页，看累计时长、这一年的热力图和读得最久的书。底部标签固定四格：阅读、书库、漫画、设置
 - 阅读统计只在看书、看漫画页开着并且在翻页、点屏幕时计时，隔 3 分钟没动作就不算，锁屏和睡眠不算；记在 TF 卡 `.treader/stats.bin`，没插卡不记。时钟没设好时只记总时长，不按天记
-- 网上书源（OPDS）：书库右上角或“设置 → 内容来源”添加 Calibre、Kavita、Komga、Project Gutenberg 等 OPDS 书源，一层层浏览目录、搜索，把 EPUB 或 TXT 下载进书库；账号密码加密存在 TF 卡上
+- 网上书源（OPDS）：书库右上角或“设置 → 内容来源”添加 Calibre、Kavita、Komga、Project Gutenberg 等 OPDS 书源，一层层浏览目录、搜索，把 EPUB、AZW3、MOBI 或 TXT 下载进书库；账号密码加密存在 TF 卡上
 - 1.x 里用番茄或微信读书下载的书还在 `books/` 里的话，照常按普通 TXT / EPUB 打开
 
 **漫画**
@@ -101,7 +102,7 @@
 | --- | --- | --- |
 | `fonts/` | 仓库 `sdcard/fonts/` | 中文字体（寒蝉端黑体，16 MB），**必需**，否则书名和正文会缺字 |
 | `ime/` | 仓库 `sdcard/ime/` | 拼音词库（约 1 MB），要输入中文就必需 |
-| `books/` | 自己放或网页上传 | TXT、EPUB |
+| `books/` | 自己放或网页上传 | TXT、EPUB、MOBI、AZW3 |
 | `comics/` | 自己放或网页上传 | CBZ 漫画；一部漫画的多话放进同一个子文件夹。网页上传会自动转换，自己拷进来的要是 JPEG / PNG 图片 |
 | `wallpapers/` | 自己放或网页上传 | 锁屏壁纸，JPG/PNG，单张不超过 2 MB，建议 684×1216 竖图 |
 | `update/` | 自己放 | TF 卡升级用的固件；在线升级下载的升级包也先放这里 |

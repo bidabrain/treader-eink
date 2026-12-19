@@ -26,7 +26,10 @@ static opds_entry_t* add(const char* title, const char* author, const char* nav,
     snprintf(e->title, sizeof(e->title), "%s", title);
     snprintf(e->author, sizeof(e->author), "%s", author);
     if (nav) snprintf(e->nav, sizeof(e->nav), "%s", nav);
+    // 和解析后一样按 EPUB、AZW3、MOBI、TXT 排。/ Ordered EPUB, AZW3, MOBI, TXT, as after parsing.
     if (fmts & 1) e->acq[e->acq_count++].fmt = OPDS_FMT_EPUB;
+    if (fmts & 4) e->acq[e->acq_count++].fmt = OPDS_FMT_AZW3;
+    if (fmts & 8) e->acq[e->acq_count++].fmt = OPDS_FMT_MOBI;
     if (fmts & 2) e->acq[e->acq_count++].fmt = OPDS_FMT_TXT;
     return e;
 }
@@ -78,9 +81,9 @@ void hr_scenes(void) {
     add("三体全集（含三体、黑暗森林、死神永生）", "刘慈欣", NULL, 1);
     add("해리 포터와 마법사의 돌", "J. K. 롤링", NULL, 1);
     add("Pride and Prejudice: An Annotated Edition with a Very Long Subtitle", "Jane Austen", NULL, 2);
-    add("Moby-Dick; or, The Whale", "Herman Melville", NULL, 1);
+    add("Moby-Dick; or, The Whale", "Herman Melville", NULL, 1 | 4 | 8);
     add("The Adventures of Sherlock Holmes", "Arthur Conan Doyle", NULL, 1);
-    add("Frankenstein", "Mary Wollstonecraft Shelley", NULL, 1);
+    add("Frankenstein", "Mary Wollstonecraft Shelley", NULL, 4 | 8);
     add("Dracula", "Bram Stoker", NULL, 1);
     s_page = 0;
     s_view = V_FEED;
@@ -101,6 +104,9 @@ void hr_scenes(void) {
     snprintf(s_msg, sizeof(s_msg), T("已下载到书库：%s"), "A Tale of Two Cities.epub");
     shot("book_done");
     s_msg[0] = 0;
+    s_entry = 7;
+    shot("book_kindle");
+    s_entry = 1;
 
     s_wait = W_SAVE;
     snprintf(s_save_name, sizeof(s_save_name), "%s", "A Tale of Two Cities.epub");

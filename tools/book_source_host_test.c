@@ -5,6 +5,7 @@
  * 冻结：仅供主机验证。/ Frozen: Host validation only.
  */
 #include "book_source.h"
+#include "book_mobi.h"
 #include "gbk.h"
 #include "text_enc.h"
 #include <assert.h>
@@ -132,8 +133,8 @@ int main(int argc, char **argv) {
     assert(book_chapter_count() == 0);
     for (int a = 1; a < argc; ++a) {
         assert(book_open(argv[a]) == ESP_OK); assert(book_chapter_count() > 0);
-        bool epub = strstr(argv[a], ".epub") != NULL;
-        assert(book_kind() == (epub ? BOOK_KIND_EPUB : BOOK_KIND_TXT));
+        const bool mobi = book_mobi_name(argv[a]), epub = strstr(argv[a], ".epub") != NULL || mobi;
+        assert(book_kind() == (mobi ? BOOK_KIND_MOBI : epub ? BOOK_KIND_EPUB : BOOK_KIND_TXT));
         size_t sum = 0;
         for (size_t i = 0; i < book_chapter_count(); ++i) {
             assert(book_chapter_load(i, &out, &len) == ESP_OK); assert(out[len] == 0);
@@ -144,6 +145,8 @@ int main(int argc, char **argv) {
             assert(book_chapter_title(i, title, sizeof(title)) == ESP_OK);
             sum += len; free(out);
         }
+        assert(book_position_fits(argv[a], book_chapter_count() - 1, 0));
+        assert(!book_position_fits(argv[a], book_chapter_count(), 0));
         printf("fixture %s: %zu chapters, %zu UTF-8 bytes\n", argv[a], book_chapter_count(), sum);
         book_close();
         assert(book_kind() == BOOK_KIND_TXT && book_chapter_count() == 0);

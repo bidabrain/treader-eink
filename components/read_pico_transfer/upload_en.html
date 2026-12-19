@@ -20,9 +20,9 @@ pages split into screens) and re-packed as a stored ZIP before a sequential uplo
 body{font:17px/1.6 system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 24px;color:#222;background:#faf9f5}h1{font-size:28px}button,input{font:inherit;max-width:100%}button{padding:8px 16px;margin:8px 8px 0 0}li{overflow-wrap:anywhere;margin:16px 0}.hint{color:#555}progress{width:100%}small{display:block}button:disabled{opacity:.5}
 </style>
 <h1>Read Pico · Wi-Fi Transfer</h1>
-<p class="hint">Keep your phone and the device on the same network. Books can be TXT / EPUB and comics CBZ; when a file with the same name already exists, you choose whether to replace or skip it.</p>
+<p class="hint">Keep your phone and the device on the same network. Books can be TXT / EPUB / MOBI / AZW3 and comics CBZ; when a file with the same name already exists, you choose whether to replace or skip it.</p>
 <p id="info" role="status">Checking storage…</p>
-<input id="files" aria-label="Choose books" type="file" accept=".txt,.epub" multiple>
+<input id="files" aria-label="Choose books" type="file" accept=".txt,.epub,.mobi,.azw3,.azw,.prc" multiple>
 <br><button id="send" disabled>Start upload</button><button id="cancel" disabled>Cancel current and queued</button>
 <section><h2>Upload fonts</h2>
 <p id="fontInfo" class="hint">Checking font upload requirements…</p>
@@ -84,7 +84,7 @@ async function run(items){
     try{
       await info();if(cancelled)throw Error('Canceled');
       if(font&&!policy.fonts_enabled)throw Error('Fonts need an SD card; insert one and reopen Transfer');
-      if(!(font?/\.ttf$/i:/\.(txt|epub)$/i).test(file.name))throw Error(font?'Fonts must be TTF':'Books must be TXT / EPUB');
+      if(!(font?/\.ttf$/i:/\.(txt|epub|mobi|azw3|azw|prc)$/i).test(file.name))throw Error(font?'Fonts must be TTF':'Books must be TXT / EPUB / MOBI / AZW3');
       if(!file.size)throw Error('The file is empty');
       const limit=font?policy.font_limit:policy.file_limit;
       if(limit&&file.size>limit)throw Error('Larger than the per-file limit');

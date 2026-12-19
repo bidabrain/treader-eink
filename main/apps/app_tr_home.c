@@ -25,6 +25,7 @@
 
 #include "app.h"
 #include "book_cover.h"
+#include "book_format.h"
 #include "book_progress.h"
 #include "reading_stats.h"
 #include "tr_i18n.h"
@@ -169,8 +170,7 @@ static void draw_continue(uint8_t* fb, int y) {
     const book_progress_recent_t* b = &s_recent[0];
     char title[128];
     tr_title_from_path(b->path, title, sizeof(title));
-    const char* dot = strrchr(b->path, '.');
-    const char* fmt = dot && !strcasecmp(dot, ".epub") ? "EPUB" : "TXT";
+    const char* fmt = book_format_label(b->path);
     tr_book_cover(fb, (EpdRect){TR_MARGIN + pad, y + pad, cw, ch}, b->path, title, "", fmt, false);
     tr_text_on(fb, tx, y + TR_S(18), TR_S(22), T("继续阅读"), EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY,
                TR_GRAY_SURFACE);

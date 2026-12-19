@@ -75,6 +75,8 @@ static const char BOOKS[] =
     "<atom:link rel='http://opds-spec.org/acquisition' href='/get/1.epub?again' type='application/epub+zip'/>"
     "<atom:link rel='http://opds-spec.org/acquisition' href='/get/1.pdf' type='application/pdf'/>"
     "<atom:link rel='http://opds-spec.org/acquisition' href='/get/1.txt' type='text/plain; charset=utf-8'/>"
+    "<atom:link rel='http://opds-spec.org/acquisition' href='/get/1.mobi' type='application/x-mobipocket-ebook'/>"
+    "<atom:link rel='http://opds-spec.org/acquisition' href='/get/1.azw3' type='application/vnd.amazon.mobi8-ebook'/>"
     "</atom:entry>"
     "<entry><title>Borrow only</title>"
     "<link rel='http://opds-spec.org/acquisition/borrow' href='/b' type='application/epub+zip'/></entry>"
@@ -93,9 +95,12 @@ static void test_books(void) {
     assert(!strcmp(e->title, "Alice's Adventures \xe2\x80\x94 1"));
     assert(!strcmp(e->author, "Lewis Carroll"));
     assert(!strcmp(e->summary, "A girl & a rabbit."));
-    assert(e->acq_count == 2 && !e->nav[0]);
+    // 按 EPUB、AZW3、MOBI、TXT 排。/ Ordered EPUB, AZW3, MOBI, TXT.
+    assert(e->acq_count == 4 && !e->nav[0]);
     assert(e->acq[0].fmt == OPDS_FMT_EPUB && !strcmp(e->acq[0].href, "http://192.168.1.5:8080/get/1.epub"));
-    assert(e->acq[1].fmt == OPDS_FMT_TXT && !strcmp(e->acq[1].href, "http://192.168.1.5:8080/get/1.txt"));
+    assert(e->acq[1].fmt == OPDS_FMT_AZW3 && !strcmp(opds_fmt_ext(e->acq[1].fmt), ".azw3"));
+    assert(e->acq[2].fmt == OPDS_FMT_MOBI && !strcmp(opds_fmt_name(e->acq[2].fmt), "MOBI"));
+    assert(e->acq[3].fmt == OPDS_FMT_TXT && !strcmp(e->acq[3].href, "http://192.168.1.5:8080/get/1.txt"));
     e = &f.entries[1];
     assert(!strcmp(e->title, "Xhtml") && !strcmp(e->summary, "One two & three"));
     assert(e->acq_count == 1 && !strcmp(e->acq[0].href, "http://192.168.1.5:8080/opds/k.kepub.epub"));
