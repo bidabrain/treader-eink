@@ -24,9 +24,10 @@
 #include "ttf_font.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
+#include "tr_i18n.h"
 
 #define TAG "app_font"
-#define FONT_TITLE "字体"
+#define FONT_TITLE T("字体")
 #define FONT_ROW_H UI_BTN_H
 // 随显示大小放大。/ Scales with the display size.
 #define FONT_NAV_H UI_S(56)
@@ -81,7 +82,7 @@ static int current_wght(void) {
 
 static void font_sub(char* buf, size_t n) {
     const char* name = ttf_font_display_name();
-    snprintf(buf, n, "当前：%s", name[0] != '\0' ? name : "内置字体");
+    snprintf(buf, n, T("当前：%s"), name[0] != '\0' ? name : T("内置字体"));
 }
 
 static ui_header_skel_t font_head(const char* sub) {
@@ -187,15 +188,15 @@ static EpdRect font_item_rect(const font_geom_t* g, int row) {
 }
 
 static const char* font_dir_label(const char* path) {
-    if (ttf_font_path_is_builtin(path)) return "内置";
+    if (ttf_font_path_is_builtin(path)) return T("内置");
     if (strstr(path, "/assets/fonts/") != NULL) return "assets/fonts";
     if (strstr(path, "/fonts/") != NULL) return "fonts";
     return path;
 }
 
 static void font_item(int index, const char** name, const char** dir) {
-    *name = "内置字体";
-    *dir = "内置";
+    *name = T("内置字体");
+    *dir = T("内置");
     if (index <= 0) return;
     const ttf_font_item_t* item = ttf_font_item(index - 1);
     if (item == NULL) return;
@@ -244,7 +245,7 @@ static int draw_sample_lines(uint8_t* fb, int y, int spec_w, int n) {
         );
         ttf_set_weight(wght);
         ui_text(
-            fb, UI_MARGIN + spec_w, y, line->px, line->text,
+            fb, UI_MARGIN + spec_w, y, line->px, T(line->text),
             EPD_DRAW_ALIGN_LEFT, false
         );
         y += line->px + UI_GAP;
@@ -256,7 +257,7 @@ static int draw_sample_lines(uint8_t* fb, int y, int spec_w, int n) {
 static void draw_fonts(uint8_t* fb, const font_geom_t* g, int leaf) {
     const int n = font_total();
     const int first = leaf * g->per_page;
-    ui_draw_section(fb, g->list_y, "TF 卡和内置字体");
+    ui_draw_section(fb, g->list_y, T("TF 卡和内置字体"));
     for (int row = 0; row < g->per_page; row++) {
         const int index = first + row;
         if (index >= n) break;
@@ -273,13 +274,13 @@ static void draw_fonts(uint8_t* fb, const font_geom_t* g, int leaf) {
         );
         ui_text_vc(
             fb, card.x + card.width - UI_PAD, cy, UI_PX_CAPTION,
-            on ? "使用中" : dir, EPD_DRAW_ALIGN_RIGHT, false
+            on ? T("使用中") : dir, EPD_DRAW_ALIGN_RIGHT, false
         );
     }
     if (!g->paged) return;
     const int leaves = leaf_count(g->per_page);
-    ui_draw_button(fb, g->prev, "上一页", leaf > 0);
-    ui_draw_button(fb, g->next, "下一页", leaf + 1 < leaves);
+    ui_draw_button(fb, g->prev, T("上一页"), leaf > 0);
+    ui_draw_button(fb, g->next, T("下一页"), leaf + 1 < leaves);
 }
 
 static void draw_page(uint8_t* fb, int leaf, bool time_samples) {
@@ -305,7 +306,7 @@ static void draw_page(uint8_t* fb, int leaf, bool time_samples) {
     ui_draw_header_skel(fb, &head, FONT_TITLE, sub);
     ui_draw_button(fb, g.wght, wght, false);
     draw_fonts(fb, &g, leaf);
-    ui_draw_section(fb, g.sample_y, "预览");
+    ui_draw_section(fb, g.sample_y, T("预览"));
     if (time_samples) ttf_bench_begin();
     draw_sample_lines(fb, g.sample_y + UI_SEC_HEAD, g.spec_w, g.sample_n);
     if (time_samples) {
@@ -319,7 +320,7 @@ static void draw_page(uint8_t* fb, int leaf, bool time_samples) {
             s_bench.warm_ok = true;
         }
     }
-    ui_draw_button(fb, g.cold, "返回设置", false);
+    ui_draw_button(fb, g.cold, T("返回设置"), false);
     ui_draw_menu_handle(fb, false);
 }
 
@@ -416,8 +417,8 @@ static app_redraw_t on_key(app_ctx_t* ctx, int key) {
 }
 
 const app_desc_t app_font_pick = {
-    .title = FONT_TITLE,
-    .detail = "选择阅读和界面字体",
+    .title = N_("字体"),
+    .detail = N_("选择阅读和界面字体"),
     .enter_full = true,
     .render = render,
     .on_enter = on_enter,

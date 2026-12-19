@@ -117,7 +117,7 @@ idf.py set-target esp32s3
 idf.py build
 ```
 
-**Don't want to build it yourself**: GitHub Actions builds the firmware after every change and publishes it to [Releases](https://github.com/bidabrain/treader-eink/releases): the "latest build" (`treader2-latest`) is always current, and each new version number also gets its own `treader-v<version>`. It uses the same configuration as the real device and can be flashed directly. For the English UI, use `treader-<version>-full-en.bin` for a first flash or when the partition table changes, and `treader-<version>-upgrade-en.bin` to upgrade (the Chinese builds are `treader-<version>-full.bin` / `treader-<version>-upgrade.bin`); `treader-<version>-sdcard.zip` holds the font and pinyin dictionary to put on the SD card on first flash, shared by both languages. The flashing web page also has download buttons.
+**Don't want to build it yourself**: GitHub Actions builds the firmware after every change and publishes it to [Releases](https://github.com/bidabrain/treader-eink/releases): the "latest build" (`treader2-latest`) is always current, and each new version number also gets its own `treader-v<version>`. It uses the same configuration as the real device and can be flashed directly. Use `treader-<version>-full.bin` for a first flash or when the partition table changes and `treader-<version>-upgrade.bin` to upgrade; `treader-<version>-sdcard.zip` holds the font and pinyin dictionary to put on the SD card on first flash. From 2.0 one firmware has a Chinese, English and Korean UI: pick one on first boot and change it later in Settings › Display & reading › Language. The flashing web page also has download buttons.
 
 The English firmware's online update only installs English packages, and the Chinese firmware only Chinese ones. To switch language, flash the other build; an upgrade package keeps your settings and progress.
 
@@ -125,7 +125,7 @@ The English firmware's online update only installs English packages, and the Chi
 
 **Option A: flash from the web (no tools to install)**
 
-Open [bidabrain.github.io/treader-eink](https://bidabrain.github.io/treader-eink/) in Chrome or Edge on a computer, drag in the `build/treader-full.bin` you built (or a downloaded `treader-<version>-full-en.bin`), choose "Upgrade" or "Full install", and connect the device to start. The firmware is read only on your computer and never uploaded; the page writes it in segments by address and by default leaves the settings area alone, so Wi-Fi and other settings are kept. The page source is in [`site/`](site/index.html).
+Open [bidabrain.github.io/treader-eink](https://bidabrain.github.io/treader-eink/) in Chrome or Edge on a computer, drag in the `build/treader-full.bin` you built (or a downloaded `treader-<version>-full.bin`), choose "Upgrade" or "Full install", and connect the device to start. The firmware is read only on your computer and never uploaded; the page writes it in segments by address and by default leaves the settings area alone, so Wi-Fi and other settings are kept. The page source is in [`site/`](site/index.html).
 
 **Option B: command line**
 
@@ -277,6 +277,7 @@ Compared with the official firmware, NVS has not moved, so settings can be kept 
 | [XH View OS For Pico](https://github.com/XHFO/XH-View-OS-For-Pico) | Pinyin input engine and dictionary format (Apache-2.0) |
 | jieba, pypinyin | Pinyin dictionary data (MIT) |
 | ChillDuanSans (寒蝉端黑体) | Chinese font (SIL OFL-1.1) |
+| Resource Han Rounded (Cyano Hao, based on Adobe Source Han Sans) | Built-in Hangul subset `main/assets/builtin_ko.ttf` (SIL OFL-1.1, terms in `main/assets/builtin_ko-OFL.txt`) |
 | [JPEGDEC](https://github.com/bitbank2/JPEGDEC) (BitBank Software) | Fast decoding of ordinary baseline JPGs, converting to grayscale and downscaling while decoding (Apache-2.0) |
 | stb_truetype, stb_image, TJpgDec, cJSON | Font rendering, image decoding (other JPGs and PNG), JSON parsing |
 

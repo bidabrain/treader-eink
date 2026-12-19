@@ -46,7 +46,7 @@ void hr_scenes(void) {
     s_on_msg[0] = 0;
     // 卡上两个固件：一个能用，一个不是 Treader 的。/ Two images on the card: one usable, one not Treader.
     file(0, "Read_Pico.bin", "0.9.1", "Nov 20 2026", 3355400, NULL);
-    file(1, "micropython.bin", "", "", 0, "不是 Treader 固件");
+    file(1, "micropython.bin", "", "", 0, HR_T("不是 Treader 固件"));
     s_count = 2;
     s_on = O_IDLE;
     shot("ui60");

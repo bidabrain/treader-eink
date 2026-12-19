@@ -43,6 +43,7 @@
 #include "ui_kit.h"
 #include "ui_menu.h"
 #include "zip_reader.h"
+#include "tr_i18n.h"
 
 #define TAG "comic"
 #define PSRAM_CAPS (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
@@ -484,19 +485,19 @@ static void draw_series_stack(uint8_t* fb, int x, int y, int w, int h) {
 }
 
 static void draw_shelf(uint8_t* fb) {
-    tr_title(fb, "漫画");
+    tr_title(fb, T("漫画"));
     tr_icon(fb, TR_ICON_IMPORT, IMPORT_X + 20, TR_S(116), false);
     char line[96];
-    snprintf(line, sizeof(line), "%d 部 · %s", s_count, s_sort_name ? "按名字" : "按最近");
+    snprintf(line, sizeof(line), T("%d 部 · %s"), s_count, s_sort_name ? T("按名字") : T("按最近"));
     tr_text_dim(fb, TR_MARGIN, TR_S(156), TR_S(28), line, EPD_DRAW_ALIGN_LEFT);
-    tr_pill(fb, SORT_PILL, s_sort_name ? "按名字" : "按最近", false, TR_S(28));
+    tr_pill(fb, SORT_PILL, s_sort_name ? T("按名字") : T("按最近"), false, TR_S(28));
     if (s_message[0]) {
         tr_message(fb, TR_W - TR_MARGIN, TR_S(220), TR_S(210), 400, TR_S(26), s_message, EPD_DRAW_ALIGN_RIGHT, false);
     }
     if (!s_count) {
         tr_wrap(fb, TR_MARGIN, TR_S(330), TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(46),
-                "还没有漫画。设置 → Wi-Fi 与传书，用手机网页上传 CBZ；也可以用读卡器把 CBZ 放进 TF 卡的 comics 文件夹，"
-                "一部漫画的多话放在同一个子文件夹里。", BIG ? 9 : 6);
+                T("还没有漫画。设置 → Wi-Fi 与传书，用手机网页上传 CBZ；也可以用读卡器把 CBZ 放进 TF 卡的 comics 文件夹，"
+                "一部漫画的多话放在同一个子文件夹里。"), BIG ? 9 : 6);
         tr_tab_bar(fb, TR_TAB_COMIC);
         return;
     }
@@ -508,9 +509,9 @@ static void draw_shelf(uint8_t* fb) {
         ui_fill_round_rect(fb, card, TR_S(24), TR_GRAY_SURFACE);
         draw_cover(fb, (EpdRect){56, card.y + (card.height - MINI_H) / 2, MINI_W, MINI_H}, s_last_owner, s_last_title,
                    true);
-        tr_text_on(fb, 148, card.y + TR_S(14), TR_S(24), "继续看", EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY,
+        tr_text_on(fb, 148, card.y + TR_S(14), TR_S(24), T("继续看"), EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY,
                    TR_GRAY_SURFACE);
-        tr_text_on(fb, TR_W - 60, card.y + TR_S(14), TR_S(24), "接着看 →", EPD_DRAW_ALIGN_RIGHT, true, UI_GRAY_BLACK,
+        tr_text_on(fb, TR_W - 60, card.y + TR_S(14), TR_S(24), T("接着看 →"), EPD_DRAW_ALIGN_RIGHT, true, UI_GRAY_BLACK,
                    TR_GRAY_SURFACE);
         char title[200];
         snprintf(title, sizeof(title), "%s", s_last_title);
@@ -539,13 +540,13 @@ static void draw_shelf(uint8_t* fb) {
         tr_text(fb, x, y + g.h + TR_S(8), TR_S(24), name, EPD_DRAW_ALIGN_LEFT, true);
         const bool done = e->series ? e->done == e->volumes : e->done;
         if (e->series) {
-            if (done) snprintf(line, sizeof(line), "%u 话 · 看完", (unsigned)e->volumes);
-            else if (e->done) snprintf(line, sizeof(line), "%u 话 · 看完 %u", (unsigned)e->volumes, (unsigned)e->done);
-            else snprintf(line, sizeof(line), "%u 话 · %s", (unsigned)e->volumes, e->stamp ? "在看" : "未看");
+            if (done) snprintf(line, sizeof(line), T("%u 话 · 看完"), (unsigned)e->volumes);
+            else if (e->done) snprintf(line, sizeof(line), T("%u 话 · 看完 %u"), (unsigned)e->volumes, (unsigned)e->done);
+            else snprintf(line, sizeof(line), T("%u 话 · %s"), (unsigned)e->volumes, e->stamp ? T("在看") : T("未看"));
         } else {
-            if (done) snprintf(line, sizeof(line), "单本 · 看完");
-            else if (e->stamp) snprintf(line, sizeof(line), "单本 · %u%%", (unsigned)e->pct);
-            else snprintf(line, sizeof(line), "单本 · 未看");
+            if (done) snprintf(line, sizeof(line), T("单本 · 看完"));
+            else if (e->stamp) snprintf(line, sizeof(line), T("单本 · %u%%"), (unsigned)e->pct);
+            else snprintf(line, sizeof(line), T("单本 · 未看"));
         }
         // 看完的加粗黑字，其余深灰；一页一行时放不下就在“ · ”处折行，两行时截短。/ Finished ones are bold black,
         // the rest dark gray; with one row a line that does not fit folds at " · ", with two rows it is shortened.
@@ -578,7 +579,7 @@ typedef struct {
 } series_geo_t;
 
 static void series_stats_line(char* out, size_t cap) {
-    snprintf(out, cap, "共 %d 话 · 看完 %d 话", s_vol_count, s_ser_done);
+    snprintf(out, cap, T("共 %d 话 · 看完 %d 话"), s_vol_count, s_ser_done);
 }
 
 static series_geo_t series_geo(void) {
@@ -652,7 +653,7 @@ static void draw_series(uint8_t* fb) {
     char title[COMIC_NAME_MAX];
     snprintf(title, sizeof(title), "%s", e->name);
     char line[96];
-    snprintf(line, sizeof(line), "%d 话", s_vol_count);
+    snprintf(line, sizeof(line), T("%d 话"), s_vol_count);
     // 标题让出右边话数的宽度。/ The title leaves room for the episode count on the right.
     tr_fit(title, TR_S(40), BIG ? TR_W - TR_S(96) - TR_MARGIN - ttf_text_width_px(TR_S(28), line) - TR_S(16)
                                 : TR_W - 96 - 160);
@@ -669,18 +670,18 @@ static void draw_series(uint8_t* fb) {
     if (s_vol_count) {
         vol_path(resume, path, sizeof(path));
         base_title(path, vol, sizeof(vol));
-        snprintf(line, sizeof(line), " 第 %u 页", (unsigned)s_ser_page + 1);
+        snprintf(line, sizeof(line), T(" 第 %u 页"), (unsigned)s_ser_page + 1);
         text[0] = 0;
-        utf8_append(text, sizeof(text), "接着看：");
+        utf8_append(text, sizeof(text), T("接着看："));
         utf8_append(text, sizeof(text), vol);
         utf8_append(text, sizeof(text), line);
         tr_fit(text, TR_S(28), TR_W - TR_MARGIN - 222);
         tr_text_dim(fb, 222, g.resume_y, TR_S(28), text, EPD_DRAW_ALIGN_LEFT);
     }
-    tr_text_dim(fb, 222, g.dir_y, TR_S(28), s_ser_dir == 1 ? "翻页：从右往左" : "翻页：从左往右", EPD_DRAW_ALIGN_LEFT);
+    tr_text_dim(fb, 222, g.dir_y, TR_S(28), s_ser_dir == 1 ? T("翻页：从右往左") : T("翻页：从左往右"), EPD_DRAW_ALIGN_LEFT);
     if (s_vol_count) {
         text[0] = 0;
-        utf8_append(text, sizeof(text), "继续看 ");
+        utf8_append(text, sizeof(text), T("继续看 "));
         utf8_append(text, sizeof(text), vol);
         tr_fit(text, TR_S(30), g.pill.width - TR_S(40));
         tr_pill(fb, g.pill, text, true, TR_S(30));
@@ -696,9 +697,9 @@ static void draw_series(uint8_t* fb) {
         const bool has = comic_progress_get(path, &p);
         const bool now = has && i == resume && !p.done;
         char state[32];
-        if (!has) snprintf(state, sizeof(state), "未看");
-        else if (p.done) snprintf(state, sizeof(state), "看完");
-        else snprintf(state, sizeof(state), "%s%u / %u", now ? "在看 " : "", (unsigned)p.page + 1, (unsigned)p.pages);
+        if (!has) snprintf(state, sizeof(state), T("未看"));
+        else if (p.done) snprintf(state, sizeof(state), T("看完"));
+        else snprintf(state, sizeof(state), "%s%u / %u", now ? T("在看 ") : "", (unsigned)p.page + 1, (unsigned)p.pages);
         // 话名让出右边状态的宽度。/ The episode name leaves room for the state on the right.
         tr_fit(vol, TR_S(32), BIG ? TR_W - 2 * TR_MARGIN - ttf_text_width_px(TR_S(28), state) - TR_S(20)
                                   : TR_W - 2 * TR_MARGIN - 200);
@@ -846,7 +847,7 @@ static bool comicinfo_rtl(zip_reader_t* z) {
 static bool reader_open(const char* path, const char* owner, int vol_index, int start) {
     zip_reader_t* z = NULL;
     if (zip_open(path, &z) != ESP_OK) {
-        snprintf(s_message, sizeof(s_message), "打不开这个 CBZ（文件损坏或不是 ZIP）");
+        snprintf(s_message, sizeof(s_message), T("打不开这个 CBZ（文件损坏或不是 ZIP）"));
         return false;
     }
     const size_t n = zip_entry_count(z);
@@ -870,7 +871,7 @@ static bool reader_open(const char* path, const char* owner, int vol_index, int 
     if (!count) {
         heap_caps_free(pages);
         zip_close(z);
-        snprintf(s_message, sizeof(s_message), "这个 CBZ 里没有能显示的图片（支持 JPEG / PNG）");
+        snprintf(s_message, sizeof(s_message), T("这个 CBZ 里没有能显示的图片（支持 JPEG / PNG）"));
         return false;
     }
     if (s_page_count) save_progress(true);
@@ -929,7 +930,7 @@ static bool open_path(const char* path) {
             if (comic_progress_get(path, &p) && p.done && v + 1 < s_vol_count) return open_volume(v + 1, 0);
             return open_volume(v, -1);
         }
-        snprintf(s_message, sizeof(s_message), "找不到上次看的那一话");
+        snprintf(s_message, sizeof(s_message), T("找不到上次看的那一话"));
         s_view = V_SHELF;
         return false;
     }
@@ -974,11 +975,11 @@ static app_redraw_t turn(int delta) {
             // 打不开就停在这话，reader_open 已经写好原因。/ On failure stay here; reader_open set the reason.
             return open_volume(s_vol_index + 1, 0) ? APP_REDRAW_FULL : APP_REDRAW_PAGE;
         }
-        snprintf(s_message, sizeof(s_message), "已经是最后一页");
+        snprintf(s_message, sizeof(s_message), T("已经是最后一页"));
         return APP_REDRAW_PAGE;
     }
     if (s_vol_index > 0) return open_volume(s_vol_index - 1, -2) ? APP_REDRAW_FULL : APP_REDRAW_PAGE;
-    snprintf(s_message, sizeof(s_message), "已经是第一页");
+    snprintf(s_message, sizeof(s_message), T("已经是第一页"));
     return APP_REDRAW_PAGE;
 }
 
@@ -989,7 +990,7 @@ static app_redraw_t turn_right(void) { return turn(s_rtl ? -1 : 1); }
 static void draw_reader(uint8_t* fb) {
     const pagebuf_t* b = &s_buf[0];
     if (b->px) ui_draw_gray(fb, (AREA_W - b->w) / 2, (AREA_H - b->h) / 2, b->w, b->h, b->px, false);
-    else tr_wrap(fb, TR_MARGIN, TR_S(520), TR_W - 2 * TR_MARGIN, TR_S(32), TR_S(48), "这一页设备解不了（渐进式 JPEG 太大，或格式不支持）。用传书网页重新上传这部漫画会自动转换。左右翻页继续。", BIG ? 6 : 4);
+    else tr_wrap(fb, TR_MARGIN, TR_S(520), TR_W - 2 * TR_MARGIN, TR_S(32), TR_S(48), T("这一页设备解不了（渐进式 JPEG 太大，或格式不支持）。用传书网页重新上传这部漫画会自动转换。左右翻页继续。"), BIG ? 6 : 4);
     char label[200];
     snprintf(label, sizeof(label), "%d / %d", s_cur + 1, s_page_count);
     char name[200];
@@ -1006,7 +1007,7 @@ static void draw_reader(uint8_t* fb) {
     // 工具条：顶部返回和标题，底部页码、进度、按钮。/ Toolbar: back and title on top; pages, progress and buttons below.
     epd_fill_rect((EpdRect){0, 0, TR_W, TR_S(120)}, UI_GRAY_WHITE, fb);
     tr_hline(fb, TR_S(120) - 2, 0, TR_W, true);
-    tr_text(fb, TR_MARGIN, TR_S(40), TR_S(32), "‹ 漫画", EPD_DRAW_ALIGN_LEFT, false);
+    tr_text(fb, TR_MARGIN, TR_S(40), TR_S(32), T("‹ 漫画"), EPD_DRAW_ALIGN_LEFT, false);
     char title[200];
     if (s_vol_index >= 0 && s_series >= 0) snprintf(title, sizeof(title), "%.80s · %.80s", s_shelf[s_series].name, s_book_title);
     else snprintf(title, sizeof(title), "%s", s_book_title);
@@ -1018,10 +1019,10 @@ static void draw_reader(uint8_t* fb) {
     ui_draw_round_rect(fb, (EpdRect){0, BAR_TOP + 1, TR_W, TR_S(120)}, TR_S(32), TR_GRAY_LINE);
     epd_fill_rect((EpdRect){2, BAR_TOP + TR_S(40), TR_W - 4, TR_S(82)}, UI_GRAY_WHITE, fb);
     ui_fill_round_rect(fb, (EpdRect){TR_W / 2 - TR_S(36), BAR_TOP + TR_S(8), TR_S(72), TR_S(8)}, TR_S(4), TR_GRAY_SELECTED);
-    snprintf(label, sizeof(label), "第 %d / %d 页", s_cur + 1, s_page_count);
+    snprintf(label, sizeof(label), T("第 %d / %d 页"), s_cur + 1, s_page_count);
     tr_text_dim(fb, TR_MARGIN, BAR_TOP + TR_S(32), TR_S(28), label, EPD_DRAW_ALIGN_LEFT);
     if (s_vol_index >= 0) {
-        snprintf(label, sizeof(label), "第 %d / %d 话", s_vol_index + 1, s_vol_count);
+        snprintf(label, sizeof(label), T("第 %d / %d 话"), s_vol_index + 1, s_vol_count);
         tr_text_dim(fb, TR_W - TR_MARGIN, BAR_TOP + TR_S(32), TR_S(28), label, EPD_DRAW_ALIGN_RIGHT);
     }
     tr_progress(fb, TR_MARGIN, SEEK_Y, TR_W - 2 * TR_MARGIN, s_page_count ? (s_cur + 1) * 100 / s_page_count : 0);
@@ -1033,16 +1034,16 @@ static void draw_reader(uint8_t* fb) {
                            TR_GRAY_SURFACE);
         if (i == 0) {
             tr_icon_on(fb, TR_ICON_TOC, cx, TOOL_Y + TR_S(24), UI_GRAY_BLACK, TR_GRAY_SURFACE);
-            tr_text_on(fb, cx, TOOL_Y + TR_S(56), TR_S(28), s_vol_index >= 0 ? "话列表" : "详情", EPD_DRAW_ALIGN_CENTER,
+            tr_text_on(fb, cx, TOOL_Y + TR_S(56), TR_S(28), s_vol_index >= 0 ? T("话列表") : T("详情"), EPD_DRAW_ALIGN_CENTER,
                        false, UI_GRAY_BLACK, TR_GRAY_SURFACE);
         } else if (i == 1) {
             tr_text_on(fb, cx, TOOL_Y + TR_S(4), TR_S(36), s_rtl ? "←" : "→", EPD_DRAW_ALIGN_CENTER, true, UI_GRAY_BLACK,
                        TR_GRAY_SURFACE);
-            tr_text_on(fb, cx, TOOL_Y + TR_S(56), TR_S(28), s_rtl ? "右→左" : "左→右", EPD_DRAW_ALIGN_CENTER, false,
+            tr_text_on(fb, cx, TOOL_Y + TR_S(56), TR_S(28), s_rtl ? T("右→左") : T("左→右"), EPD_DRAW_ALIGN_CENTER, false,
                        UI_GRAY_BLACK, TR_GRAY_SURFACE);
         } else {
             tr_icon_on(fb, TR_ICON_COMIC, cx, TOOL_Y + TR_S(24), UI_GRAY_BLACK, TR_GRAY_SURFACE);
-            tr_text_on(fb, cx, TOOL_Y + TR_S(56), TR_S(28), "漫画", EPD_DRAW_ALIGN_CENTER, false, UI_GRAY_BLACK,
+            tr_text_on(fb, cx, TOOL_Y + TR_S(56), TR_S(28), T("漫画"), EPD_DRAW_ALIGN_CENTER, false, UI_GRAY_BLACK,
                        TR_GRAY_SURFACE);
         }
     }
@@ -1050,8 +1051,8 @@ static void draw_reader(uint8_t* fb) {
     tr_hline(fb, AUTO_Y + AUTO_TURN_ROW_H + TR_S(18), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     if (s_vol_index >= 0) {
         const int w = (TR_W - 2 * TR_MARGIN - TR_S(24)) / 2;
-        tr_pill(fb, (EpdRect){TR_MARGIN, STEP_Y, w, TR_S(76)}, "‹ 上一话", false, TR_S(30));
-        tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - w, STEP_Y, w, TR_S(76)}, "下一话 ›", false, TR_S(30));
+        tr_pill(fb, (EpdRect){TR_MARGIN, STEP_Y, w, TR_S(76)}, T("‹ 上一话"), false, TR_S(30));
+        tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - w, STEP_Y, w, TR_S(76)}, T("下一话 ›"), false, TR_S(30));
     }
     if (s_message[0]) tr_text(fb, TR_W / 2, TR_H - TR_S(40), TR_S(24), s_message, EPD_DRAW_ALIGN_CENTER, false);
 }
@@ -1073,14 +1074,14 @@ static void open_detail(const char* path, const char* name, bool series, view_t 
         char (*names)[COMIC_NAME_MAX] = heap_caps_malloc(COMIC_NAME_MAX * COMIC_VOLUME_MAX, PSRAM_CAPS);
         const int n = names ? comic_store_volumes(path, names, COMIC_VOLUME_MAX) : 0;
         heap_caps_free(names);
-        snprintf(s_detail_info[0], sizeof(s_detail_info[0]), "系列 · %d 话", n);
+        snprintf(s_detail_info[0], sizeof(s_detail_info[0]), T("系列 · %d 话"), n);
     } else {
         if (stat(path, &st) == 0) snprintf(s_detail_info[0], sizeof(s_detail_info[0]), "CBZ · %.1f MB", st.st_size / 1048576.0);
         else snprintf(s_detail_info[0], sizeof(s_detail_info[0]), "CBZ");
         comic_progress_t p;
         if (comic_progress_get(path, &p)) {
-            if (p.done) snprintf(s_detail_info[1], sizeof(s_detail_info[1]), "已看完");
-            else snprintf(s_detail_info[1], sizeof(s_detail_info[1]), "看到第 %u / %u 页", (unsigned)p.page + 1, (unsigned)p.pages);
+            if (p.done) snprintf(s_detail_info[1], sizeof(s_detail_info[1]), T("已看完"));
+            else snprintf(s_detail_info[1], sizeof(s_detail_info[1]), T("看到第 %u / %u 页"), (unsigned)p.page + 1, (unsigned)p.pages);
         }
     }
 }
@@ -1090,14 +1091,14 @@ static void open_detail(const char* path, const char* name, bool series, view_t 
 
 static void draw_detail(uint8_t* fb) {
     tr_text(fb, TR_MARGIN, TR_S(92), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_S(96), TR_S(100), TR_S(36), s_detail_series ? "系列详情" : "漫画详情", EPD_DRAW_ALIGN_LEFT, true);
+    tr_text(fb, TR_S(96), TR_S(100), TR_S(36), s_detail_series ? T("系列详情") : T("漫画详情"), EPD_DRAW_ALIGN_LEFT, true);
     tr_wrap(fb, TR_MARGIN, TR_S(190), TR_W - 2 * TR_MARGIN, TR_S(40), TR_S(56), s_detail_name, 3);
     tr_text_dim(fb, TR_MARGIN, TR_S(380), TR_S(30), s_detail_info[0], EPD_DRAW_ALIGN_LEFT);
     if (s_detail_info[1][0]) tr_text_dim(fb, TR_MARGIN, TR_S(430), TR_S(30), s_detail_info[1], EPD_DRAW_ALIGN_LEFT);
     tr_text_dim(fb, TR_MARGIN, TR_S(520), TR_S(26),
-                s_detail_series ? "删除会删掉这个文件夹里的全部 CBZ。" : "删除只删这一个 CBZ 文件。", EPD_DRAW_ALIGN_LEFT);
-    tr_pill(fb, DETAIL_CLEAR, s_detail_series ? "清除这部的全部进度" : "清除进度", false, TR_S(32));
-    tr_pill(fb, DETAIL_DELETE, s_confirm_delete ? "再点一次确认删除" : "删除", s_confirm_delete, TR_S(32));
+                s_detail_series ? T("删除会删掉这个文件夹里的全部 CBZ。") : T("删除只删这一个 CBZ 文件。"), EPD_DRAW_ALIGN_LEFT);
+    tr_pill(fb, DETAIL_CLEAR, s_detail_series ? T("清除这部的全部进度") : T("清除进度"), false, TR_S(32));
+    tr_pill(fb, DETAIL_DELETE, s_confirm_delete ? T("再点一次确认删除") : T("删除"), s_confirm_delete, TR_S(32));
     if (s_message[0]) tr_text(fb, TR_W / 2, TR_S(870), TR_S(28), s_message, EPD_DRAW_ALIGN_CENTER, false);
 }
 
@@ -1114,7 +1115,7 @@ static app_redraw_t touch_detail(uint16_t x, uint16_t y) {
     if (y < TR_S(160) && x < TR_S(160)) return detail_back();
     if (ui_rect_hit(DETAIL_CLEAR, x, y)) {
         comic_progress_forget(s_detail_path);
-        snprintf(s_message, sizeof(s_message), comic_progress_flush() == ESP_OK ? "进度已清除" : "保存失败，检查 TF 卡");
+        snprintf(s_message, sizeof(s_message), comic_progress_flush() == ESP_OK ? T("进度已清除") : T("保存失败，检查 TF 卡"));
         // 内存里的表已经清掉；按它重算“继续看”，卡片不再指向刚清的那一话。
         // The in-memory table is already cleared; recompute "continue" from it so the card no longer points at the cleared episode.
         load_last();
@@ -1130,7 +1131,7 @@ static app_redraw_t touch_detail(uint16_t x, uint16_t y) {
         // episode returns to the list.
         const bool episode = s_detail_back == V_SERIES && !s_detail_series;
         scan();
-        snprintf(s_message, sizeof(s_message), err == ESP_OK ? "已删除" : "删除没有完成，检查 TF 卡");
+        snprintf(s_message, sizeof(s_message), err == ESP_OK ? T("已删除") : T("删除没有完成，检查 TF 卡"));
         if (episode && s_series >= 0 && s_series < s_count) {
             s_detail_back = V_SERIES;
             return detail_back();
@@ -1273,7 +1274,7 @@ static app_redraw_t tap_reader(uint16_t x, uint16_t y) {
     if (s_vol_index >= 0 && y >= STEP_Y && y < STEP_Y + TR_S(76)) {
         const int vol = x < TR_W / 2 ? s_vol_index - 1 : s_vol_index + 1;
         if (vol < 0 || vol >= s_vol_count) {
-            snprintf(s_message, sizeof(s_message), vol < 0 ? "已经是第一话" : "已经是最后一话");
+            snprintf(s_message, sizeof(s_message), vol < 0 ? T("已经是第一话") : T("已经是最后一话"));
             return APP_REDRAW_PAGE;
         }
         save_progress(true);
@@ -1401,7 +1402,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
             if (last) {
                 s_auto_done = true;
                 auto_turn_set_active(false);
-                snprintf(s_message, sizeof(s_message), "已到最后一页，自动翻页停了");
+                snprintf(s_message, sizeof(s_message), T("已到最后一页，自动翻页停了"));
                 return APP_REDRAW_PAGE;
             }
             s_message[0] = 0;
@@ -1533,8 +1534,8 @@ static void on_media_lost(app_ctx_t* ctx) {
 }
 
 const app_desc_t app_comic = {
-    .title = "漫画",
-    .detail = "TF 卡上的 CBZ",
+    .title = N_("漫画"),
+    .detail = N_("TF 卡上的 CBZ"),
     .enter_full = true,
     .owns_keys = true,
     .tab_nav = true,

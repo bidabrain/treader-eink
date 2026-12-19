@@ -40,20 +40,20 @@ static void hr_cands(const char* comp, int n) {
 }
 
 void hr_scenes(void) {
-    hr_open(TR_KBD_PINYIN, true, "搜索");
+    hr_open(TR_KBD_PINYIN, true, HR_T("搜索"));
     hr_field("三体");
     tr_kbd_draw(hr_fb, &s_k);
     hr_no_bar_check();
     hr_shot("pinyin_empty");
 
-    hr_open(TR_KBD_PINYIN, true, "搜索");
+    hr_open(TR_KBD_PINYIN, true, HR_T("搜索"));
     hr_cands("nihao", 12);
     hr_field("三体");
     tr_kbd_draw(hr_fb, &s_k);
     hr_no_bar_check();
     hr_shot("pinyin_cands");
 
-    hr_open(TR_KBD_PINYIN, true, "搜索");
+    hr_open(TR_KBD_PINYIN, true, HR_T("搜索"));
     hr_cands("nihao", 12);
     s_k.cand_first = 6;
     hr_field("三体");
@@ -61,32 +61,32 @@ void hr_scenes(void) {
     hr_no_bar_check();
     hr_shot("pinyin_cands_more");
 
-    hr_open(TR_KBD_T9, true, "搜索");
+    hr_open(TR_KBD_T9, true, HR_T("搜索"));
     hr_field("");
     tr_kbd_draw(hr_fb, &s_k);
     hr_no_bar_check();
     hr_shot("t9_empty");
 
-    hr_open(TR_KBD_T9, true, "搜索");
+    hr_open(TR_KBD_T9, true, HR_T("搜索"));
     hr_cands("64426", 5);
     hr_field("");
     tr_kbd_draw(hr_fb, &s_k);
     hr_no_bar_check();
     hr_shot("t9_cands");
 
-    hr_open(TR_KBD_ENGLISH, true, "下一步");
+    hr_open(TR_KBD_ENGLISH, true, HR_T("下一步"));
     hr_field("http://192.168.1.10");
     tr_kbd_draw(hr_fb, &s_k);
     hr_no_bar_check();
     hr_shot("english");
 
-    hr_open(TR_KBD_ENGLISH, false, "保存");
+    hr_open(TR_KBD_ENGLISH, false, HR_T("保存"));
     hr_field("abc");
     tr_kbd_draw(hr_fb, &s_k);
     hr_no_bar_check();
     hr_shot("english_no_lexicon");
 
-    hr_open(TR_KBD_SYMBOL, true, "确定");
+    hr_open(TR_KBD_SYMBOL, true, HR_T("确定"));
     s_k.letters = TR_KBD_PINYIN;
     hr_field("123");
     tr_kbd_draw(hr_fb, &s_k);

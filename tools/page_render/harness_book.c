@@ -143,7 +143,7 @@ void hr_scenes(void) {
     // 空书架。/ Empty shelf.
     hr_reset();
     s_count = s_visible_count = 0;
-    snprintf(s_message, sizeof(s_message), "暂无图书，请传入 TXT 或 EPUB");
+    snprintf(s_message, sizeof(s_message), HR_T("暂无图书，请传入 TXT 或 EPUB"));
     render(&ctx, hr_fb);
     hr_shot("shelf_empty");
     // 有书但筛选没结果。/ Books exist but the filter matches none.
@@ -184,7 +184,7 @@ void hr_scenes(void) {
     hr_allow_fit();
     hr_shot("manage");
     s_clear_confirm = s_delete_confirm = true;
-    snprintf(s_manage_message, sizeof(s_manage_message), "文件删除失败，请检查存储后重试");
+    snprintf(s_manage_message, sizeof(s_manage_message), HR_T("文件删除失败，请检查存储后重试"));
     render(&ctx, hr_fb);
     hr_allow_fit();
     hr_shot("manage_confirm");
@@ -283,7 +283,7 @@ void hr_scenes(void) {
     hr_allow_fit();
     hr_no_bar_check();
     hr_shot("toc_page2");
-    // 目录最后一页：按钮变成“第一章”。/ The TOC's last page: the button reads "第一章".
+    // 目录最后一页：按钮变成“第一章”。/ The TOC's last page: the button reads HR_T("第一章").
     ctx.leaf = leaves() - 1;
     render(&ctx, hr_fb);
     hr_allow_fit();
@@ -293,7 +293,7 @@ void hr_scenes(void) {
     // 图片预览（没加载成功）。/ Image preview (load failed).
     s_view = READING;
     s_image_open = true;
-    s_image_error = "图片超出大小限制或文件损坏";
+    s_image_error = HR_T("图片超出大小限制或文件损坏");
     snprintf(s_image_origin, sizeof(s_image_origin), "已读最早：第 3 节 · 第3章 一个非常非常长的章节标题");
     render(&ctx, hr_fb);
     hr_allow_fit();

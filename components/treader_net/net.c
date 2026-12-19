@@ -39,6 +39,7 @@
 #include "freertos/task.h"
 #include "read_pico_transfer.h"
 #include "net_internal.h"
+#include "tr_i18n.h"
 
 #define TAG "tr_net"
 #define BIT_IP BIT0
@@ -174,7 +175,7 @@ static esp_err_t transfer_busy(void) {
     // The transfer page holds Wi-Fi: return ESP_ERR_NOT_SUPPORTED, distinct from a cancel (ESP_ERR_INVALID_STATE), so the
     // message is not swallowed.
     if (ts.state != READ_PICO_TRANSFER_STOPPED) {
-        tr_http_set_detail("传书还在占用 Wi-Fi");
+        tr_http_set_detail(T("传书还在占用 Wi-Fi"));
         return ESP_ERR_NOT_SUPPORTED;
     }
     return s_netif ? ESP_ERR_NOT_SUPPORTED : ESP_OK;
@@ -237,8 +238,8 @@ static esp_err_t net_join_locked(const char* ssid, const char* pass, int timeout
         bits = xEventGroupWaitBits(s_bits, BIT_IP | BIT_FAIL, pdFALSE, pdFALSE, pdMS_TO_TICKS(250));
     }
     err = (bits & BIT_IP) ? ESP_OK : (bits & BIT_FAIL) ? ESP_FAIL : (cancel && *cancel) ? ESP_ERR_INVALID_STATE : ESP_ERR_TIMEOUT;
-    if (err == ESP_FAIL) tr_http_set_detail("密码不对或信号太弱");
-    else if (err == ESP_ERR_TIMEOUT) tr_http_set_detail("连上了但没拿到 IP");
+    if (err == ESP_FAIL) tr_http_set_detail(T("密码不对或信号太弱"));
+    else if (err == ESP_ERR_TIMEOUT) tr_http_set_detail(T("连上了但没拿到 IP"));
     if (err != ESP_OK) goto fail;
     // 联网期间关掉 Wi-Fi 省电：默认的 modem sleep 在有的路由器上把下载拖到每秒几百字节。只在后台任务联网时开着，
     // 用完就断，耗电影响很小。
@@ -392,7 +393,7 @@ esp_err_t tr_net_test(int timeout_ms, char* msg, size_t cap) {
     // 后台任务自己会联网断网，这时试连会抢 Wi-Fi。/ A background job brings Wi-Fi up and down itself; a test would
     // fight it for the radio.
     if (tr_net_busy()) {
-        snprintf(msg, cap, "后台正在联网，稍后再试");
+        snprintf(msg, cap, T("后台正在联网，稍后再试"));
         return ESP_ERR_INVALID_STATE;
     }
     tr_http_clear_detail();
@@ -402,10 +403,10 @@ esp_err_t tr_net_test(int timeout_ms, char* msg, size_t cap) {
     net_lock();
     esp_err_t err = net_up_locked(timeout_ms, NULL, false);
     net_unlock();
-    if (err == ESP_OK) snprintf(msg, cap, "连上了");
-    else if (err == ESP_ERR_NOT_FOUND) snprintf(msg, cap, "没有保存的网络");
-    else if (tr_http_detail()[0]) snprintf(msg, cap, "连不上：%s", tr_http_detail());
-    else snprintf(msg, cap, "连不上（%s）", esp_err_to_name(err));
+    if (err == ESP_OK) snprintf(msg, cap, T("连上了"));
+    else if (err == ESP_ERR_NOT_FOUND) snprintf(msg, cap, T("没有保存的网络"));
+    else if (tr_http_detail()[0]) snprintf(msg, cap, T("连不上：%s"), tr_http_detail());
+    else snprintf(msg, cap, T("连不上（%s）"), esp_err_to_name(err));
     tr_net_down();
     return err;
 }

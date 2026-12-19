@@ -11,13 +11,13 @@
  * retries per run, and across runs), renaming it into place only when size and SHA-256 match. Writing the app slot,
  * switching boot and restarting stay with the system upgrade page and its TF card flow.
  *
- * 冻结：只从这个仓库的 treader2-latest 取；文件名只收 treader-<版本><TR_NET_OTA_SUFFIX>（中文版 -upgrade.bin、
- * 英文版 -upgrade-en.bin：有了英文版固件以后，两种语言各升各的，不能互相升过去）；校验不对的文件删掉，绝不改名到位；
+ * 冻结：只从这个仓库的 treader2-latest 取；文件名只收 treader-<版本><TR_NET_OTA_SUFFIX>（-upgrade.bin；
+ * 2.0 起一个固件带中英韩三种界面，不再有 -upgrade-en.bin 英文版）；校验不对的文件删掉，绝不改名到位；
  * 不在这里写 flash。2.0 起通道从 treader-latest 换成 treader2-latest：1.x 设备仍读 treader-latest（停在 1.2.21），
  * 不会被在线升级静默换成删了联网内容的 2.0。
- * Frozen: fetch only this repo's treader2-latest; accept only treader-<version><TR_NET_OTA_SUFFIX> names (-upgrade.bin
- * for Chinese, -upgrade-en.bin for English: with an English firmware each language must update to itself, never to
- * the other); delete a file that fails verification and never rename it into place; never write flash here. From 2.0
+ * Frozen: fetch only this repo's treader2-latest; accept only treader-<version><TR_NET_OTA_SUFFIX> names (-upgrade.bin;
+ * from 2.0 one firmware carries the Chinese, English and Korean UI, so there is no -upgrade-en.bin English build any
+ * more); delete a file that fails verification and never rename it into place; never write flash here. From 2.0
  * the channel moved from treader-latest to treader2-latest: 1.x devices still read treader-latest (held at 1.2.21) and
  * are never silently upgraded to a 2.0 without the online content.
  */
@@ -37,6 +37,7 @@
 #include "freertos/task.h"
 #include "psa/crypto.h"
 #include "net_internal.h"
+#include "tr_i18n.h"
 
 #define TAG "tr_ota"
 #define RELEASE_URL "https://api.github.com/repos/bidabrain/treader-eink/releases/tags/treader2-latest"
@@ -94,7 +95,7 @@ esp_err_t tr_net_ota_check(tr_net_ota_info_t* out, const volatile bool* cancel, 
     size_t len = 0;
     esp_err_t err = tr_http_get(RELEASE_URL, RELEASE_MAX, false, &body, &len, cancel);
     if (err != ESP_OK) {
-        snprintf(msg, cap, "读不到线上版本信息");
+        snprintf(msg, cap, T("读不到线上版本信息"));
         return err;
     }
     cJSON* root = cJSON_ParseWithLength((const char*)body, len);
@@ -121,11 +122,11 @@ esp_err_t tr_net_ota_check(tr_net_ota_info_t* out, const volatile bool* cancel, 
     const bool parsed = root != NULL;
     cJSON_Delete(root);
     if (err != ESP_OK) {
-        snprintf(msg, cap, parsed ? "线上没有找到升级包" : "线上版本信息格式不对");
+        snprintf(msg, cap, parsed ? T("线上没有找到升级包") : T("线上版本信息格式不对"));
         return err;
     }
     ESP_LOGI(TAG, "online %s, %lu bytes, sha256 %s", out->name, (unsigned long)out->size, out->has_sha256 ? "yes" : "no");
-    snprintf(msg, cap, "线上版本 %s", out->version);
+    snprintf(msg, cap, T("线上版本 %s"), out->version);
     return ESP_OK;
 }
 
@@ -258,12 +259,12 @@ esp_err_t tr_net_ota_download(const tr_net_ota_info_t* info, const volatile bool
                               void (*progress)(int, int), char* msg, size_t cap) {
     char version[sizeof(info->version)];
     if (!parse_name(info->name, version, sizeof(version)) || !info->size || strncmp(info->url, "https://", 8)) {
-        snprintf(msg, cap, "升级包信息不对，请重新检查");
+        snprintf(msg, cap, T("升级包信息不对，请重新检查"));
         return ESP_ERR_INVALID_ARG;
     }
     if (mkdir(TR_NET_OTA_DIR, 0777) != 0 && errno != EEXIST) {
         tr_http_clear_detail();
-        snprintf(msg, cap, "无法在 TF 卡上建 update 文件夹");
+        snprintf(msg, cap, T("无法在 TF 卡上建 update 文件夹"));
         return ESP_FAIL;
     }
     char part[sizeof(TR_NET_OTA_DIR) + sizeof(info->name) + 8], final[sizeof(TR_NET_OTA_DIR) + sizeof(info->name) + 2];
@@ -273,7 +274,7 @@ esp_err_t tr_net_ota_download(const tr_net_ota_info_t* info, const volatile bool
     dl_t d = {.hash = psa_hash_operation_init()};
     // 下载期间 TLS 也在用内部 RAM，缓冲放 PSRAM。/ TLS also needs internal RAM while downloading; the buffer lives in PSRAM.
     d.buf = heap_caps_malloc(IO_CHUNK, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!d.buf) { snprintf(msg, cap, "内存不足"); return ESP_ERR_NO_MEM; }
+    if (!d.buf) { snprintf(msg, cap, T("内存不足")); return ESP_ERR_NO_MEM; }
     // 上次已经下好、校验过的正式文件还在（比如写入前电量不够），核对一遍就直接用。
     // A verified package from an earlier run (say, battery was low before writing) is reused after a re-check.
     struct stat st;
@@ -282,7 +283,7 @@ esp_err_t tr_net_ota_download(const tr_net_ota_info_t* info, const volatile bool
         hash_file(final, d.buf, sum) && !memcmp(sum, info->sha256, sizeof(sum))) {
         remove(part);
         if (progress) progress((int)info->size, (int)info->size);
-        snprintf(msg, cap, "已下载过，校验通过");
+        snprintf(msg, cap, T("已下载过，校验通过"));
         heap_caps_free(d.buf);
         return ESP_OK;
     }
@@ -295,7 +296,7 @@ esp_err_t tr_net_ota_download(const tr_net_ota_info_t* info, const volatile bool
     if (esp_vfs_fat_info("/sdcard", &total, &free_bytes) == ESP_OK &&
         free_bytes < (uint64_t)(info->size - d.have) + SPACE_MARGIN) {
         tr_http_clear_detail();
-        snprintf(msg, cap, "TF 卡空间不足，还需要 %.1f MB",
+        snprintf(msg, cap, T("TF 卡空间不足，还需要 %.1f MB"),
                  ((uint64_t)(info->size - d.have) + SPACE_MARGIN - free_bytes) / 1048576.0);
         err = ESP_ERR_NO_MEM;
         goto out;
@@ -318,19 +319,19 @@ esp_err_t tr_net_ota_download(const tr_net_ota_info_t* info, const volatile bool
         d.f = NULL;
     }
     if (*cancel) {
-        snprintf(msg, cap, "已暂停，已下载 %.1f MB，再点会接着下", d.have / 1048576.0);
+        snprintf(msg, cap, T("已暂停，已下载 %.1f MB，再点会接着下"), d.have / 1048576.0);
         err = ESP_ERR_INVALID_STATE;
         goto out;
     }
     if (err == ESP_ERR_INVALID_STATE) {
         // 卡的问题与网络无关，不带网络原因，也不能和“暂停”混在一起。/ A card failure: no network cause, and not a pause.
         tr_http_clear_detail();
-        snprintf(msg, cap, "写 TF 卡失败，检查卡和剩余空间");
+        snprintf(msg, cap, T("写 TF 卡失败，检查卡和剩余空间"));
         err = ESP_FAIL;
         goto out;
     }
     if (err != ESP_OK) {
-        snprintf(msg, cap, "下载中断，已下载 %.1f MB，再点会接着下", d.have / 1048576.0);
+        snprintf(msg, cap, T("下载中断，已下载 %.1f MB，再点会接着下"), d.have / 1048576.0);
         goto out;
     }
 
@@ -339,7 +340,7 @@ esp_err_t tr_net_ota_download(const tr_net_ota_info_t* info, const volatile bool
     if (d.have != info->size || !hashed || (info->has_sha256 && memcmp(sum, info->sha256, sizeof(sum)))) {
         ESP_LOGW(TAG, "verify failed: %lu of %lu bytes", (unsigned long)d.have, (unsigned long)info->size);
         remove(part);
-        snprintf(msg, cap, "文件校验失败，已删除，请重新下载");
+        snprintf(msg, cap, T("文件校验失败，已删除，请重新下载"));
         err = ESP_ERR_INVALID_CRC;
         goto out;
     }
@@ -347,12 +348,12 @@ esp_err_t tr_net_ota_download(const tr_net_ota_info_t* info, const volatile bool
     remove(final);
     if (rename(part, final) != 0) {
         tr_http_clear_detail();
-        snprintf(msg, cap, "下载好了但改名失败，检查 TF 卡");
+        snprintf(msg, cap, T("下载好了但改名失败，检查 TF 卡"));
         err = ESP_FAIL;
         goto out;
     }
     ESP_LOGI(TAG, "downloaded %s", final);
-    snprintf(msg, cap, "下载完成，校验通过");
+    snprintf(msg, cap, T("下载完成，校验通过"));
 out:
     if (d.f) fclose(d.f);
     psa_hash_abort(&d.hash);

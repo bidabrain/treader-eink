@@ -53,6 +53,7 @@ static void ttf_free(void* ptr, void* userdata) {
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
 #include "stb_truetype.h"
+#include "tr_i18n.h"
 #pragma GCC diagnostic pop
 
 /* ---- 调参 / Tunables ---- */
@@ -145,6 +146,7 @@ static char font_path[TTF_FONT_PATH_MAX];
 
 extern const uint8_t builtin_ttf_start[] asm("_binary_builtin_ttf_start");
 extern const uint8_t builtin_ttf_end[] asm("_binary_builtin_ttf_end");
+extern const uint8_t builtin_ko_ttf_start[] asm("_binary_builtin_ko_ttf_start");
 static int packed_root = -1;
 static int packed_weight = -1;
 static uint32_t file_glyf_off;
@@ -633,7 +635,7 @@ bool ttf_font_is_builtin(void) {
 
 const char* ttf_font_display_name(void) {
     static char name[TTF_FONT_NAME_MAX];
-    if (ttf_font_is_builtin() || ttf_font_path_is_builtin(font_path)) return "内建";
+    if (ttf_font_is_builtin() || ttf_font_path_is_builtin(font_path)) return T("内建");
     if (font_path[0] == '\0') return "";
     font_stem(font_path, name, sizeof(name));
     return name;
@@ -1742,6 +1744,39 @@ static int glyph_index(uint32_t codepoint) {
     return 0;
 }
 
+/* ---- 韩文回退 / Korean fallback ---- */
+
+// 主字体（内置的寒蝉端黑体或卡上字体）缺字时，韩文从内置的韩文子集里取（固定字重，整个在 flash 里，不用分块读）。
+// 粗体按像素横向加粗。/ When the main font (the built-in Chill Duan Hei or a card font) lacks a glyph, Hangul comes
+// from the built-in Korean subset (one fixed weight, whole in flash, no block reads). Bold is widened by pixels.
+static stbtt_fontinfo ko_info;
+static int ko_state;   // 0 没试过、1 能用、-1 打不开 / 0 untried, 1 ready, -1 unusable
+
+static bool ko_face(void) {
+    if (ko_state == 0) ko_state = stbtt_InitFont(&ko_info, builtin_ko_ttf_start, 0) ? 1 : -1;
+    return ko_state > 0;
+}
+
+// 韩文（音节、字母、兼容字母）主字体没有、韩文子集有时返回它在韩文子集里的字形号，否则 0。只看韩文的码位，排版中文
+// 书时不多查一次。/ For Hangul (syllables, jamo, compatibility jamo) the main font lacks and the subset has, the
+// glyph id in the subset; 0 otherwise. Only Hangul code points are checked, so laying out a Chinese book costs no
+// extra lookup.
+static int ko_glyph(uint32_t codepoint) {
+    const bool hangul = (codepoint >= 0xAC00 && codepoint <= 0xD7A3) || (codepoint >= 0x1100 && codepoint <= 0x11FF) ||
+                        (codepoint >= 0x3130 && codepoint <= 0x318F);
+    if (!hangul || stbtt_FindGlyphIndex(&font_info, (int)codepoint) != 0 || !ko_face()) return 0;
+    return stbtt_FindGlyphIndex(&ko_info, (int)codepoint);
+}
+
+// 粗体多出来的像素宽：字重每高出常规 100 加大约字高的 1/40。/ Extra pixels for bold: about 1/40 of the pixel
+// height per 100 of weight above regular.
+static int ko_bold_px(int pixel_height) {
+    const int over = current_weight - 400;
+    if (over <= 0) return 0;
+    const int px = pixel_height * over / 4000;
+    return px < 1 ? 1 : px;
+}
+
 static void ttf_cover_lut_init(void);
 static uint8_t s_cover[256];
 
@@ -1779,12 +1814,19 @@ static inline uint8_t glyph_level(const glyph_entry_t* glyph, int gx, int gy) {
 }
 
 static glyph_entry_t* rasterize_glyph(uint32_t codepoint, int pixel_height) {
-    int gid = glyph_index(codepoint);
-    if (!pack_glyph_tree(gid)) return NULL;
+    const int ko_gid = ko_glyph(codepoint);
+    const stbtt_fontinfo* info = ko_gid ? &ko_info : &font_info;
+    const int bold = ko_gid ? ko_bold_px(pixel_height) : 0;
+    int gid = ko_gid;
+    if (!ko_gid) {
+        gid = glyph_index(codepoint);
+        if (!pack_glyph_tree(gid)) return NULL;
+    }
 
-    float scale = stbtt_ScaleForPixelHeight(&font_info, (float)pixel_height);
+    float scale = stbtt_ScaleForPixelHeight(info, (float)pixel_height);
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-    stbtt_GetGlyphBitmapBox(&font_info, gid, scale, scale, &x0, &y0, &x1, &y1);
+    stbtt_GetGlyphBitmapBox(info, gid, scale, scale, &x0, &y0, &x1, &y1);
+    if (x1 > x0) x1 += bold;
 
     int width = x1 - x0;
     int height = y1 - y0;
@@ -1808,14 +1850,24 @@ static glyph_entry_t* rasterize_glyph(uint32_t codepoint, int pixel_height) {
             return NULL;
         }
         PERF_T0(t_raster);
-        stbtt_MakeGlyphBitmap(&font_info, raw, width, height, width, scale, scale, gid);
+        stbtt_MakeGlyphBitmap(info, raw, width - bold, height, width, scale, scale, gid);
+        // 加粗：先清掉右边多出的 bold 列（暂存区里是上一个字的残留），再每行从右往左取左边 bold 个像素里最深的。
+        // Bold: clear the extra bold columns on the right first (the scratch holds the last glyph's leftovers), then
+        // each pixel takes the darkest of the bold pixels to its left, right to left along the row.
+        for (int y = 0; bold && y < height; y++) {
+            uint8_t* row = raw + (size_t)y * width;
+            memset(row + width - bold, 0, (size_t)bold);
+            for (int x = width - 1; x > 0; x--) {
+                for (int k = 1; k <= bold && x - k >= 0; k++) if (row[x - k] > row[x]) row[x] = row[x - k];
+            }
+        }
         pack_levels(raw, width, height, entry->bitmap);
         perf_glyph_add(PERF_US(t_raster));
     }
 
     int advance = 0;
     int lsb = 0;
-    stbtt_GetGlyphHMetrics(&font_info, gid, &advance, &lsb);
+    stbtt_GetGlyphHMetrics(info, gid, &advance, &lsb);
 
     entry->codepoint = codepoint;
     entry->size = (uint8_t)pixel_height;
@@ -1824,7 +1876,7 @@ static glyph_entry_t* rasterize_glyph(uint32_t codepoint, int pixel_height) {
     entry->height = (int16_t)height;
     entry->left = (int16_t)x0;
     entry->top = (int16_t)(-y0);
-    entry->advance_x = (int16_t)lroundf(advance * scale);
+    entry->advance_x = (int16_t)(lroundf(advance * scale) + bold);
     entry->bitmap_bytes = bitmap_bytes;
 
     unsigned bucket = cache_bucket(codepoint, pixel_height);
@@ -1894,6 +1946,13 @@ static int measure_width(int pixel_height, const char* text) {
     while (*cursor != '\0') {
         uint32_t cp = decode_utf8(&cursor);
         int advance = 0, lsb = 0;
+        const int ko_gid = ko_glyph(cp);
+        if (ko_gid) {
+            stbtt_GetGlyphHMetrics(&ko_info, ko_gid, &advance, &lsb);
+            width += (int)lroundf(advance * stbtt_ScaleForPixelHeight(&ko_info, (float)pixel_height)) +
+                     ko_bold_px(pixel_height);
+            continue;
+        }
         int gid = glyph_index(cp);
         stbtt_GetGlyphHMetrics(&font_info, gid, &advance, &lsb);
         width += (int)lroundf(advance * scale);

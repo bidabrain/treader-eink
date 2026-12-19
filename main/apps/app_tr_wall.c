@@ -40,6 +40,7 @@
 #include "ui_kit.h"
 #include "ui_menu.h"
 #include "ui_wifi_qr.h"
+#include "tr_i18n.h"
 
 #define WALL_DIR "/sdcard/wallpapers"
 #define WALL_MAX 60
@@ -63,6 +64,10 @@
 extern const app_desc_t app_tr_settings;
 extern const char wall_upload_start[] asm("_binary_wall_upload_html_start");
 extern const char wall_upload_end[] asm("_binary_wall_upload_html_end");
+extern const char wall_upload_en_start[] asm("_binary_wall_upload_en_html_start");
+extern const char wall_upload_en_end[] asm("_binary_wall_upload_en_html_end");
+extern const char wall_upload_ko_start[] asm("_binary_wall_upload_ko_html_start");
+extern const char wall_upload_ko_end[] asm("_binary_wall_upload_ko_html_end");
 
 typedef enum { V_LIST, V_LOADING, V_PREVIEW, V_UPLOAD } view_t;
 
@@ -141,24 +146,24 @@ static void free_preview(void) {
 static void draw_list(uint8_t* fb) {
     tr_status_bar(fb);
     tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), "锁屏壁纸", EPD_DRAW_ALIGN_LEFT, true);
-    if (!s_no_card) tr_pill(fb, UPLOAD_RECT, "手机上传", false, TR_S(28));
+    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T("锁屏壁纸"), EPD_DRAW_ALIGN_LEFT, true);
+    if (!s_no_card) tr_pill(fb, UPLOAD_RECT, T("手机上传"), false, TR_S(28));
     char line[160];
     const char* cur = strrchr(s_current, '/');
-    snprintf(line, sizeof(line), "当前：%.120s", s_current[0] ? (cur ? cur + 1 : s_current) : "书卡样式（不用壁纸）");
+    snprintf(line, sizeof(line), T("当前：%.120s"), s_current[0] ? (cur ? cur + 1 : s_current) : T("书卡样式（不用壁纸）"));
     tr_fit(line, TR_S(28), TR_W - 2 * TR_MARGIN - (s_current[0] ? TR_S(190) : 0));
     tr_text(fb, TR_MARGIN, TR_S(172), TR_S(28), line, EPD_DRAW_ALIGN_LEFT, false);
     if (s_current[0])
-        tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - TR_S(170), TR_S(160), TR_S(170), TR_S(56)}, "不用壁纸", false, TR_S(28));
+        tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - TR_S(170), TR_S(160), TR_S(170), TR_S(56)}, T("不用壁纸"), false, TR_S(28));
     if (s_msg[0]) tr_text(fb, TR_MARGIN, TR_S(228), TR_S(26), s_msg, EPD_DRAW_ALIGN_LEFT, true);
 
     if (s_no_card) {
-        tr_wrap(fb, TR_MARGIN, LIST_TOP + TR_S(20), TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(46), "没有检测到 TF 卡。", 2);
+        tr_wrap(fb, TR_MARGIN, LIST_TOP + TR_S(20), TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(46), T("没有检测到 TF 卡。"), 2);
         return;
     }
     if (!s_count) {
         tr_wrap(fb, TR_MARGIN, LIST_TOP + TR_S(20), TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(46),
-                "点右上角“手机上传”，用手机浏览器把图片传上来；也可以把 JPG 或 PNG 放进 TF 卡的 wallpapers 文件夹。建议竖图 684×1216，单张不超过 2 MB。", 5);
+                T("点右上角“手机上传”，用手机浏览器把图片传上来；也可以把 JPG 或 PNG 放进 TF 卡的 wallpapers 文件夹。建议竖图 684×1216，单张不超过 2 MB。"), 5);
         return;
     }
     for (int row = 0; row < ROWS; row++) {
@@ -172,7 +177,7 @@ static void draw_list(uint8_t* fb) {
         tr_fit(line, TR_S(32), TR_W - TR_MARGIN - TEXT_X);
         tr_text(fb, TEXT_X, top + TR_S(22), TR_S(32), line, EPD_DRAW_ALIGN_LEFT, false);
         const bool current = !strcmp(path, s_current);
-        snprintf(line, sizeof(line), "%.1f MB%s", s_sizes[i] / 1048576.0, current ? " · 当前壁纸" : "");
+        snprintf(line, sizeof(line), "%.1f MB%s", s_sizes[i] / 1048576.0, current ? T(" · 当前壁纸") : "");
         if (current) tr_text(fb, TEXT_X, top + TR_S(72), TR_S(26), line, EPD_DRAW_ALIGN_LEFT, true);
         else tr_text_dim(fb, TEXT_X, top + TR_S(72), TR_S(26), line, EPD_DRAW_ALIGN_LEFT);
         tr_hline(fb, top + ROW_H - 2, TEXT_X, TR_W - TR_MARGIN - TEXT_X, true);
@@ -187,9 +192,9 @@ static void draw_preview(uint8_t* fb) {
     // 三个按钮：设为壁纸、删除（点一次变黑底“确认删除”）、返回。/ Three buttons: set, delete (one tap turns it into a
     // filled "confirm"), back.
     const int w = band_btn_w(), y = BAND_Y + TR_S(40), h = TR_S(80), px = TR_S(30);
-    tr_pill(fb, (EpdRect){TR_MARGIN, y, w, h}, "设为壁纸", true, px);
-    tr_pill(fb, (EpdRect){band_mid_x(), y, w, h}, s_confirm_del ? "确认删除" : "删除", s_confirm_del, px);
-    tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - w, y, w, h}, "返回", false, px);
+    tr_pill(fb, (EpdRect){TR_MARGIN, y, w, h}, T("设为壁纸"), true, px);
+    tr_pill(fb, (EpdRect){band_mid_x(), y, w, h}, s_confirm_del ? T("确认删除") : T("删除"), s_confirm_del, px);
+    tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - w, y, w, h}, T("返回"), false, px);
 }
 
 /* ---- 手机上传 / Upload from phone ---- */
@@ -205,16 +210,20 @@ static void up_qr(void) {
 // 有保存的 Wi-Fi 就连它，否则开设备热点。/ Join the saved Wi-Fi if any, else open the device hotspot.
 static app_redraw_t up_start(void) {
     if (tr_net_busy()) {
-        snprintf(s_msg, sizeof(s_msg), "后台正在联网，完成后再试");
+        snprintf(s_msg, sizeof(s_msg), T("后台正在联网，完成后再试"));
         return APP_REDRAW_PAGE;
     }
     if (book_store_upload_root(&s_up_root) != ESP_OK || s_up_root.is_flash) {
-        snprintf(s_msg, sizeof(s_msg), "没有 TF 卡，传不了壁纸");
+        snprintf(s_msg, sizeof(s_msg), T("没有 TF 卡，传不了壁纸"));
         return APP_REDRAW_PAGE;
     }
     bool configured = false;
     char ssid[33];
     read_pico_transfer_get_saved_wifi(ssid, &configured);
+    // 网页跟设备的界面语言。/ The page follows the device's UI language.
+    const tr_lang_t lang = tr_lang();
+    const char* page = lang == TR_LANG_EN ? wall_upload_en_start : lang == TR_LANG_KO ? wall_upload_ko_start : wall_upload_start;
+    const char* page_end = lang == TR_LANG_EN ? wall_upload_en_end : lang == TR_LANG_KO ? wall_upload_ko_end : wall_upload_end;
     const read_pico_transfer_cfg_t cfg = {
         .mode = configured ? READ_PICO_TRANSFER_MODE_STA : READ_PICO_TRANSFER_MODE_AP,
         .root_dir = WALL_DIR,
@@ -222,8 +231,8 @@ static app_redraw_t up_start(void) {
         .free_bytes_cb = up_free,
         .free_bytes_ctx = &s_up_root,
         .images = true,
-        .page_html = wall_upload_start,
-        .page_html_len = (size_t)(wall_upload_end - wall_upload_start - 1),
+        .page_html = page,
+        .page_html_len = (size_t)(page_end - page - 1),
     };
     mkdir(WALL_DIR, 0775);
     // 后台任务做完还留着的 Wi-Fi 先断开，热点才开得起来。/ Drop Wi-Fi lingering after a background job so the hotspot
@@ -231,7 +240,7 @@ static app_redraw_t up_start(void) {
     tr_net_idle_off();
     const esp_err_t err = read_pico_transfer_start(&cfg);
     if (err != ESP_OK) {
-        snprintf(s_msg, sizeof(s_msg), "打不开网页服务（%s）", esp_err_to_name(err));
+        snprintf(s_msg, sizeof(s_msg), T("打不开网页服务（%s）"), esp_err_to_name(err));
         return APP_REDRAW_PAGE;
     }
     s_up_on = true;
@@ -259,7 +268,7 @@ static app_redraw_t up_done(void) {
     up_stop();
     scan();
     s_page = 0;
-    if (got) snprintf(s_msg, sizeof(s_msg), "收到 %u 张新壁纸", got);
+    if (got) snprintf(s_msg, sizeof(s_msg), T("收到 %u 张新壁纸"), got);
     else s_msg[0] = 0;
     s_view = V_LIST;
     return APP_REDRAW_PAGE;
@@ -272,21 +281,21 @@ static EpdRect up_done_btn(void) {
 static void draw_upload(uint8_t* fb) {
     tr_status_bar(fb);
     tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), "手机上传壁纸", EPD_DRAW_ALIGN_LEFT, true);
+    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T("手机上传壁纸"), EPD_DRAW_ALIGN_LEFT, true);
     const int bx = TR_MARGIN, by = UP_BOX_Y, bw = TR_W - 2 * TR_MARGIN, pad = TR_S(28);
     char line[200];
     int y = by + pad;
     if (!s_up.network_ready) {
         y += tr_wrap(fb, bx + pad, y, bw - 2 * pad, TR_S(28), TR_S(42),
-                     s_up.state == READ_PICO_TRANSFER_ERROR ? "连不上 Wi-Fi。检查设置 › Wi-Fi 里保存的网络，或点“完成”再试。"
-                                                           : "正在打开网页服务…", 4) * TR_S(42);
+                     s_up.state == READ_PICO_TRANSFER_ERROR ? T("连不上 Wi-Fi。检查设置 › Wi-Fi 里保存的网络，或点“完成”再试。")
+                                                           : T("正在打开网页服务…"), 4) * TR_S(42);
     } else {
         const EpdRect qr = {bx + pad, y, UP_QR, UP_QR};
         ui_wifi_qr_draw(fb, qr);
         const int tx = qr.x + qr.width + TR_S(20), tw = bx + bw - pad - tx;
         const bool sta = s_up.mode == READ_PICO_TRANSFER_MODE_STA;
-        if (sta) snprintf(line, sizeof(line), "手机连上同一个 Wi-Fi（%s），扫码或在浏览器打开：", s_up.wifi_ssid);
-        else snprintf(line, sizeof(line), "扫码连上设备热点 %s（口令 %s），再在浏览器打开：", s_up.ssid,
+        if (sta) snprintf(line, sizeof(line), T("手机连上同一个 Wi-Fi（%s），扫码或在浏览器打开："), s_up.wifi_ssid);
+        else snprintf(line, sizeof(line), T("扫码连上设备热点 %s（口令 %s），再在浏览器打开："), s_up.ssid,
                       READ_PICO_TRANSFER_PASSWORD);
         const int n = tr_wrap(fb, tx, y + TR_S(8), tw, TR_S(26), TR_S(38), line, 6);
         // 网址是内容：放不下就把字号缩到放得下。/ The address is content: shrink its size until it fits.
@@ -301,22 +310,22 @@ static void draw_upload(uint8_t* fb) {
     tr_hline(fb, y, bx + pad, bw - 2 * pad, true);
     y += TR_S(20);
     if (s_up.state == READ_PICO_TRANSFER_UPLOADING && s_up.cur_name[0]) {
-        snprintf(line, sizeof(line), "正在接收：%s", s_up.cur_name);
+        snprintf(line, sizeof(line), T("正在接收：%s"), s_up.cur_name);
         tr_fit(line, TR_S(28), bw - 2 * pad);
     } else if (s_up.done_count) {
-        snprintf(line, sizeof(line), "已收到 %u 张", s_up.done_count);
+        snprintf(line, sizeof(line), T("已收到 %u 张"), s_up.done_count);
     } else {
-        snprintf(line, sizeof(line), "等待手机上传…");
+        snprintf(line, sizeof(line), T("等待手机上传…"));
     }
     tr_text(fb, bx + pad, y, TR_S(28), line, EPD_DRAW_ALIGN_LEFT, s_up.done_count > 0);
     y += TR_S(52);
     y += tr_wrap(fb, bx + pad, y, bw - 2 * pad, TR_S(24), TR_S(36),
-                 "网页会把图片缩成屏幕大小的灰度图再传，可选铺满（裁边）或完整（留白）。传完点“完成”，在列表里点一张设为壁纸。"
-                 "离开这一页就停止。", 6) * TR_S(36);
+                 T("网页会把图片缩成屏幕大小的灰度图再传，可选铺满（裁边）或完整（留白）。传完点“完成”，在列表里点一张设为壁纸。"
+                 "离开这一页就停止。"), 6) * TR_S(36);
     const EpdRect b = {bx, by, bw, y + TR_S(20) - by};
     ui_draw_round_rect(fb, b, TR_S(24), TR_GRAY_OUTLINE);
     ui_draw_round_rect(fb, ui_inset_rect(b, 1), TR_S(24) - 1, TR_GRAY_OUTLINE);
-    tr_pill(fb, up_done_btn(), "完成", true, TR_S(32));
+    tr_pill(fb, up_done_btn(), T("完成"), true, TR_S(32));
 }
 
 static void render(app_ctx_t* ctx, uint8_t* fb) {
@@ -346,15 +355,15 @@ static app_redraw_t delete_selected(void) {
     char path[NAME_LEN + 24];
     path_of(s_sel, path, sizeof(path));
     if (remove(path) != 0) {
-        snprintf(s_msg, sizeof(s_msg), "删不掉这张图，检查 TF 卡");
+        snprintf(s_msg, sizeof(s_msg), T("删不掉这张图，检查 TF 卡"));
         return back_to_list();
     }
     if (!strcmp(path, s_current)) {
         tr_lock_wallpaper_set(NULL);
         s_current[0] = 0;
-        snprintf(s_msg, sizeof(s_msg), "已删除，锁屏改回书卡样式");
+        snprintf(s_msg, sizeof(s_msg), T("已删除，锁屏改回书卡样式"));
     } else {
-        snprintf(s_msg, sizeof(s_msg), "已删除");
+        snprintf(s_msg, sizeof(s_msg), T("已删除"));
     }
     scan();
     if (s_page >= pages()) s_page = pages() - 1;
@@ -392,7 +401,7 @@ static app_redraw_t tap(app_ctx_t* ctx, int x, int y) {
             path_of(s_sel, path, sizeof(path));
             tr_lock_wallpaper_set(path);
             snprintf(s_current, sizeof(s_current), "%s", path);
-            snprintf(s_msg, sizeof(s_msg), "已设为锁屏壁纸");
+            snprintf(s_msg, sizeof(s_msg), T("已设为锁屏壁纸"));
         }
         return back_to_list();
     }
@@ -402,7 +411,7 @@ static app_redraw_t tap(app_ctx_t* ctx, int x, int y) {
     if (s_current[0] && y >= TR_S(150) && y < TR_S(226) && x > TR_W - TR_MARGIN - TR_S(190)) {
         tr_lock_wallpaper_set(NULL);
         s_current[0] = 0;
-        snprintf(s_msg, sizeof(s_msg), "锁屏改回书卡样式");
+        snprintf(s_msg, sizeof(s_msg), T("锁屏改回书卡样式"));
         return APP_REDRAW_PAGE;
     }
     int turn = tr_pager_hit(PAGER_Y, (uint16_t)x, (uint16_t)y);
@@ -412,7 +421,7 @@ static app_redraw_t tap(app_ctx_t* ctx, int x, int y) {
         if (i >= s_count) return APP_REDRAW_NONE;
         s_sel = i;
         s_view = V_LOADING;
-        snprintf(s_msg, sizeof(s_msg), "正在处理图片，请稍候…");
+        snprintf(s_msg, sizeof(s_msg), T("正在处理图片，请稍候…"));
         return APP_REDRAW_PAGE;
     }
     return APP_REDRAW_NONE;
@@ -462,7 +471,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
             s_view = V_PREVIEW;
             return APP_REDRAW_FULL;
         }
-        snprintf(s_msg, sizeof(s_msg), "这张图打不开：太大（超过 2 MB）或格式不支持");
+        snprintf(s_msg, sizeof(s_msg), T("这张图打不开：太大（超过 2 MB）或格式不支持"));
         s_view = V_LIST;
         return APP_REDRAW_PAGE;
     }
@@ -493,8 +502,8 @@ static void page_on_exit(app_ctx_t* ctx) {
 }
 
 const app_desc_t app_tr_wall = {
-    .title = "锁屏壁纸",
-    .detail = "TF 卡 wallpapers 文件夹里的图片",
+    .title = N_("锁屏壁纸"),
+    .detail = N_("TF 卡 wallpapers 文件夹里的图片"),
     .enter_full = true,
     .tab_nav = true,   // 预览底部的按钮不让给菜单把手 / Keep the preview's bottom buttons away from the menu handle
     .render = render,

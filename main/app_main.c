@@ -73,6 +73,9 @@ static bool images_match_panel(void) {
     return false;
 }
 
+// 选界面语言的页（apps/app_lang.c）。/ The UI language page (apps/app_lang.c).
+extern const app_desc_t app_lang;
+
 void app_main(void) {
     read_pico_handle_t hw;
     if (read_pico_init(&hw) != ESP_OK) return;
@@ -129,8 +132,8 @@ void app_main(void) {
         .acc = hw.sensor,
         .tp = hw.touch,
         .sensor_ready = hw.sensor_ready,
-        // 自检跑到一半断电的话，重新上电直接回自检页接着跑。
-        // Resume the self-test page if a power-cut interrupted it.
-        .first_app = st_resume ? app_selftest_page() : app_home_page(),
+        // 自检跑到一半断电的话，重新上电直接回自检页接着跑；还没选过界面语言就先选语言。
+        // Resume the self-test page if a power-cut interrupted it. With no UI language chosen yet, choose one first.
+        .first_app = st_resume ? app_selftest_page() : !app_settings_lang_chosen() ? &app_lang : app_home_page(),
     });
 }

@@ -126,7 +126,7 @@ void hr_scenes(void) {
 #ifndef HR_BASELINE   // 改动前确认页写的是唯一保存的网络 / Before this change the confirm view named the one saved network
     snprintf(s_forget_ssid, sizeof(s_forget_ssid), "%s", s_saved_ssid);
 #endif
-    snprintf(s_network_message, sizeof(s_network_message), "遗忘失败，请重试或取消");
+    snprintf(s_network_message, sizeof(s_network_message), HR_T("遗忘失败，请重试或取消"));
     hr_allow_fit();
     shot("networks_forget");
     s_forget_confirm = false;
@@ -156,10 +156,10 @@ void hr_scenes(void) {
     snprintf(s_saved_ssid, sizeof(s_saved_ssid), "A-Very-Long-Network-Name-For-Test");
     s_network_page = 0;
     s_network_count = 8;
-    snprintf(s_network_message, sizeof(s_network_message), "正在连接…");
+    snprintf(s_network_message, sizeof(s_network_message), HR_T("正在连接…"));
     hr_allow_fit();
     shot("manage_testing");
-    snprintf(s_network_message, sizeof(s_network_message), "连不上：%s", "连上了但没拿到 IP，检查路由器的 DHCP 设置");
+    snprintf(s_network_message, sizeof(s_network_message), HR_T("连不上：%s"), "连上了但没拿到 IP，检查路由器的 DHCP 设置");
     hr_allow_fit();
     shot("manage_failed");
 
@@ -189,7 +189,7 @@ void hr_scenes(void) {
     shot("saved_list_page2");
     s_known_page = 0;
     s_known[0].saved = false;
-    snprintf(s_network_message, sizeof(s_network_message), "%s 不在范围内", "Cafe-Free-WiFi");
+    snprintf(s_network_message, sizeof(s_network_message), HR_T("%s 不在范围内"), "Cafe-Free-WiFi");
     hr_allow_fit();
     shot("saved_session_message");
     s_known[0].saved = true;
@@ -203,7 +203,7 @@ void hr_scenes(void) {
     s_selected = s_networks[0];
     s_password[0] = 0;
     s_save_checked = true;
-    snprintf(s_network_message, sizeof(s_network_message), "密码可能已更改，请重新输入");
+    snprintf(s_network_message, sizeof(s_network_message), HR_T("密码可能已更改，请重新输入"));
     hr_allow_fit();
     shot("password_save_checked");
     s_save_checked = false;

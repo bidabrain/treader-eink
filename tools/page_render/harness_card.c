@@ -25,7 +25,7 @@ void hr_scenes(void) {
     s_view = V_INFO;
     s_msg[0] = 0;
     shot("info");
-    snprintf(s_msg, sizeof(s_msg), "格式化完成，但有文件夹没建好，请重新挂载后再试。");
+    snprintf(s_msg, sizeof(s_msg), HR_T("格式化完成，但有文件夹没建好，请重新挂载后再试。"));
     shot("info_message");
     s_msg[0] = 0;
     s_info.mounted = false;

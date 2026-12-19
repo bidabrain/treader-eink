@@ -1,0 +1,268 @@
+<!-- ko of components/read_pico_transfer/upload.html sha256:be96e1ccaf7b8070f8156187900624dd1093c3220f54204dc3ac6bd433e8e295 -->
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 mindreset
+SPDX-License-Identifier: Apache-2.0
+双模式传书与热点配网表单；服务器决定容量和凭据是否有效。
+Dual-mode upload and AP provisioning form; the server validates capacity and credentials.
+冻结：逐个发送原始文件，不使用 multipart；仅热点显示配网且不自动断网。
+Frozen: send raw files sequentially without multipart; AP-only provisioning never disconnects automatically.
+冻结：漫画例外，CBZ 一律先在浏览器里转成灰度 JPEG（不超过 648×1000、太长的页切成几屏），再打成不压缩的 ZIP 逐个上传；
+设备只解 JPEG（2026-11-18 加漫画标签）。
+Frozen: comics are the exception: every CBZ is converted in the browser to grayscale JPEG (at most 648x1000, very tall
+pages split into screens) and re-packed as a stored ZIP before a sequential upload; the device decodes JPEG only.
+-->
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Read Pico · 전송</title>
+<style>
+body{font:17px/1.6 system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 24px;color:#222;background:#faf9f5}h1{font-size:28px}button,input{font:inherit;max-width:100%}button{padding:8px 16px;margin:8px 8px 0 0}li{overflow-wrap:anywhere;margin:16px 0}.hint{color:#555}progress{width:100%}small{display:block}button:disabled{opacity:.5}
+</style>
+<h1>Read Pico · Wi-Fi 책 전송</h1>
+<p class="hint">휴대폰과 기기를 같은 네트워크에 연결해 두세요. 책은 TXT / EPUB, 만화는 CBZ를 지원해요. 같은 이름의 파일이 있으면 바꿀지 건너뛸지 직접 골라요.</p>
+<p id="info" role="status">저장 공간 확인 중…</p>
+<input id="files" aria-label="책 선택" type="file" accept=".txt,.epub" multiple>
+<br><button id="send" disabled>업로드 시작</button><button id="cancel" disabled>현재 및 대기 중인 업로드 취소</button>
+<section><h2>글꼴 업로드</h2>
+<p id="fontInfo" class="hint">글꼴 업로드 조건 확인 중…</p>
+<input id="fontFiles" aria-label="TTF 글꼴 선택" type="file" accept=".ttf" multiple disabled>
+<br><button id="sendFonts" disabled>글꼴 업로드</button>
+<p class="hint">사용 권한이 있는 완전한 중국어 TrueType(TTF) 글꼴을 골라 주세요. 업로드가 끝나면 전송을 멈추고 기기의 ‘글꼴’ 페이지에서 선택하세요. 글꼴을 바꿀 때는 확인을 거치고, 전송 중에는 기기가 내장 글꼴을 써요.</p></section>
+<section><h2>만화 업로드</h2>
+<p id="comicInfo" class="hint">만화 업로드 조건 확인 중…</p>
+<label>CBZ 파일 선택<br><input id="comicFiles" type="file" accept=".cbz,.zip" multiple disabled></label><br>
+<label>또는 폴더 선택(한 만화의 여러 화)<br><input id="comicDir" type="file" webkitdirectory multiple disabled></label><br>
+<label>시리즈(단권은 비워 두세요. 폴더를 고르면 폴더 이름이 기본값이에요)<br><input id="series" maxlength="60" disabled></label>
+<p class="hint">업로드 전에 이 휴대폰에서 모든 페이지를 기기 화면 크기의 흑백 JPEG로 바꾸고, 아주 긴 세로 만화는 화면 단위로 잘라요. 파일 크기는 약 1/5로 줄고 기기에서 페이지가 더 빨리 넘어가요. 변환하는 동안 이 페이지를 열어 두고 화면을 켜 두세요.</p>
+<button id="sendComics" disabled>변환 후 업로드</button></section>
+<p class="hint">기기에서 멈추거나 전송 페이지를 나가면 현재 업로드가 중단돼요. 끝나지 않았거나 검증에 실패한 파일은 원래 파일을 바꾸지 않아요.</p>
+<p id="progressText" role="status"></p><progress id="progress" value="0" max="1"></progress>
+<ul id="results" aria-live="polite"></ul>
+<section><hr><h2>현재 저장소의 책</h2><p id="scope"></p>
+<form id="searchForm"><input id="search" aria-label="제목 검색" placeholder="제목 / 병음 / 첫 글자" maxlength="64"><button id="searchButton">검색</button></form>
+<p class="hint">전체 병음과 첫 글자 모두 검색돼요. 영어는 대소문자를 구분하지 않고, ü는 v로 입력하세요.</p>
+<p id="listState" role="status"></p><ul id="books"></ul>
+<button id="previous" disabled>이전</button><button id="next" disabled>다음</button>
+</section>
+<section id="network" hidden>
+<hr><h2>기존 Wi-Fi 설정</h2>
+<p class="hint">2.4 GHz Wi-Fi를 사용하세요. 저장한 뒤에도 핫스폿은 계속 동작해요. 기기에서 ‘기존 Wi-Fi’를 고른 다음 휴대폰을 같은 네트워크에 연결하세요.</p>
+<p id="saved"></p>
+<form id="wifiForm">
+<label for="ssid">네트워크 이름(SSID)</label><br><input id="ssid" name="ssid" maxlength="32" autocomplete="off" required><br>
+<label for="password">Wi-Fi 비밀번호(개방형 네트워크는 비워 두세요)</label><br><input id="password" name="password" type="password" maxlength="64" autocomplete="new-password"><br>
+<button id="saveWifi" type="submit">네트워크 저장</button>
+<button id="forgetWifi" type="button">네트워크 삭제</button>
+</form><p id="wifiResult" role="status"></p>
+</section>
+<script>
+const $=id=>document.getElementById(id);let policy,busy=false,cancelled=false,activeXHR=null,page=0,pages=0;
+const size=n=>n>=1048576?(n/1048576).toFixed(2)+' MB':Math.ceil(n/1024)+' KB';
+async function info(){
+  const r=await fetch('/info',{cache:'no-store'});if(!r.ok)throw Error('저장 공간을 확인할 수 없어요');policy=await r.json();
+  $('info').textContent=(policy.mode==='sta'?'기존 Wi-Fi':'기기 핫스폿')+' · 책 저장 위치: '+(policy.is_flash?'내장 저장소':'SD 카드')+' · 업로드 가능 '+size(policy.free_bytes)+(policy.reserve_bytes?' (시스템용 '+size(policy.reserve_bytes)+' 예약됨)':'')+' · 책 파일 크기 '+(policy.file_limit?'최대 '+size(policy.file_limit):'제한 없음');
+  $('comicInfo').textContent=policy.comics_enabled?'만화는 SD 카드의 comics 폴더에 저장돼요. 한 만화의 여러 화는 같은 시리즈 폴더에 넣으세요.':'만화를 올리려면 SD 카드가 필요해요. 카드를 넣고 전송을 다시 여세요.';
+  $('fontInfo').textContent=policy.fonts_enabled?'글꼴은 SD 카드의 '+policy.font_root+'에 저장돼요 · 파일당 최대 '+size(policy.font_limit):'글꼴을 올리려면 SD 카드가 필요해요. 카드를 넣고 전송을 다시 여세요.';
+  $('fontFiles').disabled=$('sendFonts').disabled=busy||!policy.fonts_enabled;
+  $('network').hidden=policy.mode!=='ap';$('saved').textContent=policy.wifi_configured?'저장됨: '+policy.wifi_ssid:'저장된 네트워크가 없어요';
+}
+function lock(value){busy=value;$('send').disabled=$('files').disabled=$('searchButton').disabled=$('previous').disabled=$('next').disabled=value;$('fontFiles').disabled=$('sendFonts').disabled=value||!policy?.fonts_enabled;$('comicFiles').disabled=$('comicDir').disabled=$('series').disabled=$('sendComics').disabled=value||!policy?.comics_enabled;$('cancel').disabled=!value;document.querySelectorAll('[data-mutate]').forEach(b=>b.disabled=value);if(!value){$('previous').disabled=page<=0;$('next').disabled=page+1>=pages;}}
+function button(parent,label,action){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.mutate='1';b.disabled=busy;b.onclick=action;parent.append(b);return b;}
+async function request(url,options){const response=await fetch(url,options);let body;try{body=await response.json();}catch(e){throw Error('기기 응답을 읽을 수 없어요. 연결을 확인하고 다시 시도하세요');}return {status:response.status,body};}
+function cleanupButton(row,name){button(row,'읽기 진행 기록 다시 지우기',async()=>{if(busy)return;lock(true);try{const r=await request('/books?name='+encodeURIComponent(name)+'&action=retry_progress',{method:'POST'});if(r.status!==200)throw Error(r.body.error||'지우기 실패');row.textContent=name+': 읽기 진행 기록을 지웠어요';}catch(e){const note=document.createElement('small');note.textContent=e.message;row.append(note);}finally{lock(false);}});}
+async function loadBooks(){if(new TextEncoder().encode($('search').value).length>64)throw Error('검색어는 최대 64바이트예요. 줄여서 다시 시도하세요');const r=await request('/books?page='+page+'&q='+encodeURIComponent($('search').value));if(r.status!==200)throw Error(r.body.error||'책 목록을 불러올 수 없어요');const data=r.body;pages=data.pages;if(page&&page>=pages){page=0;return loadBooks();}$('scope').textContent='현재 업로드 대상만 관리해요: '+data.root_label+' ('+data.root+'). 다른 저장소의 책은 이 목록에 없어요.';$('listState').textContent='총 '+data.total+'권 · '+(pages?page+1:0)+' / '+pages+' 페이지';$('books').replaceChildren();for(const item of data.items){const row=document.createElement('li'),title=document.createElement('span'),detail=document.createElement('small');title.textContent=item.name;detail.textContent=size(item.size)+' · '+item.size+' 바이트 · '+data.root_label;row.append(title,detail);button(row,'삭제',()=>removeBook(item,row));$('books').append(row);}$('previous').disabled=busy||page<=0;$('next').disabled=busy||page+1>=pages;}
+async function removeBook(item,row){if(busy||!confirm('현재 저장소에서 이 책을 영구 삭제할까요?\n\n'+item.name+'\n'+size(item.size)+'\n\n되돌릴 수 없어요.'))return;lock(true);try{const r=await request('/books?name='+encodeURIComponent(item.name),{method:'DELETE'});if(r.body.progress_cleanup_failed){const notice=document.createElement('li');notice.textContent=item.name+': '+r.body.error;$('results').append(notice);cleanupButton(notice,r.body.name||item.name);}else if(r.status!==200)throw Error(r.body.error||'삭제 실패');page=0;await info();await loadBooks();}catch(e){const note=document.createElement('small');note.textContent=e.message;row.append(note);}finally{lock(false);}}
+function upload(file,overwrite,kind='book'){return new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();activeXHR=xhr;let last=0;xhr.open('PUT',(kind==='font'?'/fonts':'/upload')+'?name='+encodeURIComponent(file.name)+(overwrite?'&overwrite=1':''));xhr.upload.onprogress=e=>{const now=Date.now();if(now-last<250&&e.loaded!==e.total)return;last=now;$('progress').max=e.total||file.size;$('progress').value=e.loaded;$('progressText').textContent=file.name+' · '+size(e.loaded)+' / '+size(e.total||file.size)+(e.loaded===e.total?' · 기기가 저장하기를 기다리는 중…':'');};xhr.onload=()=>{activeXHR=null;try{resolve({status:xhr.status,body:JSON.parse(xhr.responseText)});}catch(e){reject(Error('기기 응답을 읽을 수 없어요. 파일이 저장됐는지 확인하세요'));}};xhr.onerror=()=>{activeXHR=null;reject(Error('네트워크가 끊겼어요. 연결을 확인하고 다시 시도하세요'));};xhr.onabort=()=>{activeXHR=null;reject(Error('취소했어요. 기기가 이미 저장을 마쳤을 수 있으니 저장 결과를 확인하세요'));};xhr.send(file);});}
+async function run(items){
+  if(busy)return;cancelled=false;lock(true);
+  for(let i=0;i<items.length;i++){
+    const {file,row,kind='book'}=items[i],font=kind==='font';
+    const retry=()=>run([{file,row,kind}]);
+    if(cancelled){row.textContent=file.name+': 업로드 안 됨(대기열 취소됨)';button(row,'이 파일 다시 시도',retry);continue;}
+    row.textContent=file.name+': 파일 확인 중…';
+    try{
+      await info();if(cancelled)throw Error('취소됨');
+      if(font&&!policy.fonts_enabled)throw Error('글꼴을 올리려면 SD 카드가 필요해요. 카드를 넣고 전송을 다시 여세요');
+      if(!(font?/\.ttf$/i:/\.(txt|epub)$/i).test(file.name))throw Error(font?'글꼴은 TTF만 지원해요':'책은 TXT / EPUB만 지원해요');
+      if(!file.size)throw Error('빈 파일이에요');
+      const limit=font?policy.font_limit:policy.file_limit;
+      if(limit&&file.size>limit)throw Error('파일당 크기 제한을 넘었어요');
+      if(file.size>policy.free_bytes)throw Error('공간이 부족해요(SD 카드는 시스템용으로 '+size(policy.reserve_bytes||0)+'를 남겨 둬요. 파일을 바꿀 때도 새 파일 전체를 임시로 저장할 공간이 필요해요)');
+      const existing=await request((font?'/fonts':'/books')+'?name='+encodeURIComponent(file.name));
+      let overwrite=false;
+      if(existing.status===200){
+        overwrite=confirm('같은 이름의 '+(font?'글꼴':'책')+'이 이미 있어요:\n\n'+file.name+'\n\n확인: '+(font?'글꼴 바꾸기':'바꾸고 이전 읽기 진행 기록 지우기')+'\n취소: 이 파일 건너뛰기');
+        if(!overwrite){row.textContent=file.name+': 건너뜀';continue;}
+      }else if(existing.status!==404)throw Error(existing.body.error||'파일을 확인할 수 없어요');
+      if(cancelled)throw Error('취소됨');
+      row.textContent=file.name+': 업로드 중('+(i+1)+' / '+items.length+')';
+      let r=await upload(file,overwrite,kind);
+      if(r.status===409&&!cancelled){
+        if(confirm('파일이 방금 바뀌었어요: '+file.name+'\n확인을 누르면 바꾸고, 취소를 누르면 건너뛰어요.'))r=await upload(file,true,kind);
+        else{row.textContent=file.name+': 건너뜀';continue;}
+      }
+      if(r.body.progress_cleanup_failed){row.textContent=file.name+': '+r.body.error+(r.body.warning?' · '+r.body.warning:'');cleanupButton(row,r.body.name||file.name);}
+      else if(r.status!==200)throw Error(r.body.error||'업로드 실패');
+      else row.textContent=file.name+': 저장됨'+(font?'. 전송을 멈춘 뒤 기기의 ‘글꼴’ 페이지에서 선택하세요':'')+(r.body.warning?' · '+r.body.warning:'');
+    }catch(e){row.textContent=file.name+': '+e.message;button(row,'이 파일 다시 시도',retry);}
+  }
+  $('progressText').textContent=cancelled?'대기열을 취소했어요. 완료된 항목을 확인하세요.':'업로드 대기열이 끝났어요. 파일마다 결과를 확인하세요.';
+  try{page=0;await info();await loadBooks();}catch(e){$('listState').textContent=e.message;}lock(false);
+}
+function queueFiles(id,kind){const files=[...$(id).files];if(!files.length)return;const items=files.map(file=>{const row=document.createElement('li');row.textContent=file.name+': 대기 중';$('results').append(row);return {file,row,kind};});run(items);}
+$('send').onclick=()=>queueFiles('files','book');
+$('sendFonts').onclick=()=>queueFiles('fontFiles','font');
+$('cancel').onclick=()=>{cancelled=true;if(activeXHR)activeXHR.abort();};
+$('searchForm').onsubmit=e=>{e.preventDefault();if(busy)return;page=0;loadBooks().catch(e=>$('listState').textContent=e.message);};
+$('previous').onclick=()=>{if(busy||page<=0)return;--page;loadBooks().catch(e=>$('listState').textContent=e.message);};
+$('next').onclick=()=>{if(busy||page+1>=pages)return;++page;loadBooks().catch(e=>$('listState').textContent=e.message);};
+info().then(()=>{lock(false);return loadBooks();}).catch(e=>$('info').textContent=e.message+'. 페이지를 새로 고쳐 다시 시도하세요.');
+async function configure(method,body){$('saveWifi').disabled=$('forgetWifi').disabled=true;$('wifiResult').textContent='저장 중…';try{const r=await fetch('/wifi',{method,headers:{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const result=await r.json();if(!r.ok)throw Error(result.error||'설정 실패');$('password').value='';$('wifiResult').textContent=method==='DELETE'?'네트워크를 삭제했어요.':'저장했어요. 기기에서 ‘기존 Wi-Fi’를 고르세요. 핫스폿 연결은 당분간 유지돼요.';await info();}catch(e){$('wifiResult').textContent=e.message;}finally{$('saveWifi').disabled=$('forgetWifi').disabled=false;}}
+$('wifiForm').onsubmit=e=>{e.preventDefault();const ssid=$('ssid').value,password=$('password').value;if(new TextEncoder().encode(ssid).length>32){$('wifiResult').textContent='SSID가 32바이트를 넘어요. 더 짧은 이름을 쓰세요.';return;}configure('POST',{ssid,password});};
+$('forgetWifi').onclick=()=>configure('DELETE');
+// ---- 漫画：浏览器里解 CBZ、转灰度 JPEG、打成不压缩的 ZIP 再上传 / Comics: unpack, convert, re-pack and upload ----
+const IMG_RE=/\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+const natural=(a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'});
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRC[(c^u8[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+// 只按需读文件片段，不把整个 CBZ 读进内存。/ Read slices on demand instead of loading the whole CBZ.
+async function readZip(file){
+  const tailLen=Math.min(file.size,65558),tail=await file.slice(file.size-tailLen).arrayBuffer();
+  const tv=new DataView(tail);let e=-1;
+  for(let i=tail.byteLength-22;i>=0;i--)if(tv.getUint32(i,true)===0x06054b50){e=i;break;}
+  if(e<0)throw Error('올바른 CBZ / ZIP 파일이 아니에요');
+  const count=tv.getUint16(e+10,true),size=tv.getUint32(e+12,true),start=tv.getUint32(e+16,true);
+  if(start===0xFFFFFFFF||count===0xFFFF)throw Error('아주 큰 ZIP64 파일은 지원하지 않아요');
+  if(start+size>file.size)throw Error('ZIP 목록이 손상됐어요');
+  const cd=await file.slice(start,start+size).arrayBuffer(),v=new DataView(cd),u=new Uint8Array(cd);
+  const utf=new TextDecoder('utf-8',{fatal:true});let gbk;try{gbk=new TextDecoder('gbk');}catch(_){gbk=new TextDecoder('utf-8');}
+  const out=[];let p=0;
+  for(let k=0;k<count;k++){
+    if(p+46>u.length||v.getUint32(p,true)!==0x02014b50)throw Error('ZIP 목록이 손상됐어요');
+    const method=v.getUint16(p+10,true),csize=v.getUint32(p+20,true),nlen=v.getUint16(p+28,true),xlen=v.getUint16(p+30,true),clen=v.getUint16(p+32,true),off=v.getUint32(p+42,true);
+    const raw=u.subarray(p+46,p+46+nlen);let name;try{name=utf.decode(raw);}catch(_){name=gbk.decode(raw);}
+    out.push({name,method,csize,off});p+=46+nlen+xlen+clen;
+  }
+  return out;
+}
+async function entryData(file,ent){
+  const h=new DataView(await file.slice(ent.off,ent.off+30).arrayBuffer());
+  if(h.byteLength<30||h.getUint32(0,true)!==0x04034b50)throw Error('ZIP 데이터가 손상됐어요');
+  const start=ent.off+30+h.getUint16(26,true)+h.getUint16(28,true),blob=file.slice(start,start+ent.csize);
+  if(ent.method===0)return new Uint8Array(await blob.arrayBuffer());
+  if(ent.method!==8)throw Error('지원하지 않는 압축 방식이에요');
+  return new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+}
+// 一张图转成一张或几张（太长就按屏切）灰度 JPEG，每张不超过 648×1000。/ One image to one or more grayscale JPEGs.
+async function toJpegs(data){
+  let bmp;try{bmp=await createImageBitmap(new Blob([data]));}catch(_){return null;}
+  const W=bmp.width,H=bmp.height,R=1160/684,slices=[];
+  if(H/W>R*1.5){const sh=Math.round(W*R);for(let y=0;y<H;y+=sh)slices.push([y,Math.min(sh,H-y)]);
+    // 最后一小截并进上一屏，免得多出一页几乎空白。/ Merge a tiny last strip into the previous screen.
+    if(slices.length>1&&slices[slices.length-1][1]<sh*0.2)slices[slices.length-2][1]+=slices.pop()[1];}else slices.push([0,H]);
+  const out=[];
+  for(const [sy,sh] of slices){
+    const s=Math.min(1,648/W,1000/sh),w=Math.max(1,Math.round(W*s)),h=Math.max(1,Math.round(sh*s));
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,w,h);g.imageSmoothingQuality='high';
+    g.drawImage(bmp,0,sy,W,sh,0,0,w,h);
+    const img=g.getImageData(0,0,w,h),d=img.data;
+    for(let i=0;i<d.length;i+=4){const y=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;d[i]=d[i+1]=d[i+2]=y;}
+    g.putImageData(img,0,0);
+    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.85));if(blob)out.push(blob);
+  }
+  if(bmp.close)bmp.close();
+  return out.length?out:null;
+}
+function buildZip(items){
+  const enc=new TextEncoder(),parts=[],central=[];let off=0;
+  for(const it of items){
+    const n=enc.encode(it.name),crc=crc32(it.data),len=it.data.length;
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);
+    h.setUint32(14,crc,true);h.setUint32(18,len,true);h.setUint32(22,len,true);h.setUint16(26,n.length,true);parts.push(h.buffer,n,it.data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x800,true);
+    c.setUint32(16,crc,true);c.setUint32(20,len,true);c.setUint32(24,len,true);c.setUint16(28,n.length,true);c.setUint32(42,off,true);central.push(c.buffer,n);
+    off+=30+n.length+len;
+  }
+  let csize=0;for(const p of central)csize+=p.byteLength;
+  const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,items.length,true);e.setUint16(10,items.length,true);e.setUint32(12,csize,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...central,e.buffer],{type:'application/zip'});
+}
+async function convertCbz(file,onPage,stopped){
+  const entries=(await readZip(file)).filter(e=>!e.name.endsWith('/')&&!/(^|\/)(__MACOSX|\.)/.test(e.name));
+  const imgs=entries.filter(e=>IMG_RE.test(e.name)).sort((a,b)=>natural(a.name,b.name));
+  if(!imgs.length)throw Error('압축 파일에 이미지가 없어요');
+  if(imgs.length>4000)throw Error('이미지가 너무 많아요(4000장 초과). 더 작은 압축 파일로 나누세요');
+  const info=entries.find(e=>/(^|\/)comicinfo\.xml$/i.test(e.name)),items=[];let skipped=0,n=0;
+  for(let i=0;i<imgs.length;i++){
+    if(stopped())throw Error('취소됨');
+    onPage(i+1,imgs.length);
+    let jpgs=null;try{jpgs=await toJpegs(await entryData(file,imgs[i]));}catch(_){}
+    if(!jpgs){skipped++;continue;}
+    for(const b of jpgs)items.push({name:String(++n).padStart(4,'0')+'.jpg',data:new Uint8Array(await b.arrayBuffer())});
+    if(items.length>60000)throw Error('자른 뒤 페이지가 너무 많아요. 더 작은 압축 파일로 나누세요');
+  }
+  if(!items.length)throw Error('디코딩할 수 있는 이미지가 없어요');
+  if(info)try{items.push({name:'ComicInfo.xml',data:await entryData(file,info)});}catch(_){}
+  return {blob:buildZip(items),pages:n,skipped};
+}
+// 设备只收合法文件名：去掉 / \ : * ? " < > | 和控制字符，按 UTF-8 字节截短。/ Make a name the device accepts.
+function cleanName(text,maxBytes){
+  const tidy=t=>t.replace(/[\/\:*?"<>|\u0000-\u001f\u007f]/g,'_').replace(/\.{2,}/g,'.').trim().replace(/^[. ]+|[. ]+$/g,'');
+  // 按整字截短，截完再整理一次，结尾不会留下点或空格。/ Cut whole characters, then tidy again so no dot or space ends it.
+  const chars=Array.from(tidy(text)),enc=new TextEncoder();
+  while(chars.length&&enc.encode(chars.join('')).length>maxBytes)chars.pop();
+  return tidy(chars.join(''));
+}
+const safeName=name=>(cleanName(name.replace(/\.(cbz|zip)$/i,''),110)||'Comic')+'.cbz';
+function sendComic(blob,name,series,overwrite){return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();activeXHR=xhr;let last=0;
+  xhr.open('PUT','/comics?name='+encodeURIComponent(name)+(series?'&series='+encodeURIComponent(series):'')+(overwrite?'&overwrite=1':''));
+  xhr.upload.onprogress=e=>{const now=Date.now();if(now-last<250&&e.loaded!==e.total)return;last=now;$('progress').max=e.total||blob.size;$('progress').value=e.loaded;};
+  xhr.onload=()=>{activeXHR=null;try{resolve({status:xhr.status,body:JSON.parse(xhr.responseText)});}catch(e){reject(Error('기기 응답을 읽을 수 없어요. 파일이 저장됐는지 확인하세요'));}};
+  xhr.onerror=()=>{activeXHR=null;reject(Error('네트워크가 끊겼어요. 연결을 확인하고 다시 시도하세요'));};
+  xhr.onabort=()=>{activeXHR=null;reject(Error('취소됨'));};
+  xhr.send(blob);});}
+$('comicDir').onchange=()=>{const f=$('comicDir').files[0];if(f&&!$('series').value.trim()){const top=(f.webkitRelativePath||'').split('/')[0];$('series').value=cleanName(top,60);}};
+async function runComics(){
+  if(busy)return;
+  const files=[...$('comicFiles').files,...[...$('comicDir').files].filter(f=>/\.(cbz|zip)$/i.test(f.name))];
+  if(!files.length){$('progressText').textContent='먼저 CBZ 파일이나 폴더를 고르세요';return;}
+  if(typeof DecompressionStream==='undefined'||typeof createImageBitmap==='undefined'){$('progressText').textContent='이 브라우저는 너무 오래돼서 만화를 변환할 수 없어요. 최신 Chrome, Edge, Safari를 쓰세요';return;}
+  files.sort((a,b)=>natural(a.webkitRelativePath||a.name,b.webkitRelativePath||b.name));
+  const series=cleanName($('series').value,60);
+  cancelled=false;lock(true);
+  const rows=files.map(f=>{const li=document.createElement('li');li.textContent=f.name+': 대기 중';$('results').append(li);return li;});
+  const label=series?'만화 업로드 · '+series:'만화 업로드';let done=0;
+  $('progressText').textContent=label+' · 전체 0 / '+files.length;
+  // 一边转下一话一边传上一话，同时只转一话。/ Convert the next episode while uploading the previous; one conversion at a time.
+  const convert=i=>convertCbz(files[i],(p,t)=>{rows[i].textContent=files[i].name+': 페이지 변환 중 '+p+' / '+t;},()=>cancelled).then(r=>({ok:true,...r}),e=>({ok:false,error:e.message}));
+  let next=convert(0);
+  for(let i=0;i<files.length;i++){
+    const conv=await next;next=i+1<files.length&&!cancelled?convert(i+1):null;
+    const f=files[i],row=rows[i],name=safeName(f.name);
+    if(cancelled){row.textContent=f.name+': 업로드 안 됨(취소됨)';continue;}
+    if(!conv.ok){row.textContent=f.name+': '+conv.error;continue;}
+    try{
+      await info();
+      if(conv.blob.size>policy.free_bytes)throw Error('공간이 부족해요(SD 카드는 시스템용으로 '+size(policy.reserve_bytes||0)+'를 남겨 둬요)');
+      row.textContent=name+': 업로드 중';
+      let r=await sendComic(conv.blob,name,series,false);
+      if(r.status===409&&!cancelled){
+        if(confirm('같은 이름의 만화가 이미 있어요: '+(series?series+' / ':'')+name+'\n\n확인: 바꾸기\n취소: 건너뛰기'))r=await sendComic(conv.blob,name,series,true);
+        else{row.textContent=name+': 건너뜀';continue;}
+      }
+      if(r.status!==200)throw Error(r.body.error||'업로드 실패');
+      done++;row.textContent='✓ '+name+' · '+conv.pages+'페이지 · '+size(conv.blob.size)+' (원본 '+size(f.size)+')'+(conv.skipped?' · 디코딩할 수 없는 이미지 '+conv.skipped+'장 건너뜀':'');
+    }catch(e){row.textContent=f.name+': '+e.message;}
+    $('progressText').textContent=label+' · 전체 '+(i+1)+' / '+files.length;
+  }
+  if(next)await next;
+  $('progressText').textContent=cancelled?'취소했어요. 전송을 나간 뒤 기기의 ‘만화’ 페이지에서 업로드된 만화를 확인하세요.':'만화 업로드 완료: '+done+' / '+files.length+' 성공. 전송을 나간 뒤 기기의 ‘만화’ 페이지에서 확인하세요.';
+  $('comicFiles').value='';$('comicDir').value='';
+  try{await info();}catch(_){}lock(false);
+}
+$('sendComics').onclick=runComics;
+</script>
+</html>

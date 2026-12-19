@@ -29,6 +29,7 @@
 #include "ttf_font.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
+#include "tr_i18n.h"
 
 #define TAG "tr_card"
 // 长度随显示大小放大；按钮行放在说明下面，放大后跟着往下让。/ Lengths scale with the display size; the button
@@ -92,33 +93,33 @@ static void info_row(uint8_t* fb, int y, const char* label, const char* value) {
 }
 
 static const char* state_text(void) {
-    if (s_info_err == ESP_ERR_NOT_FINISHED) return "正在检测…";
-    if (!s_info.present) return "没有插卡";
-    if (s_info.mounted) return "正常";
-    if (s_info.needs_format) return "无法读取，可能需要格式化";
-    return "已插入，未挂载";
+    if (s_info_err == ESP_ERR_NOT_FINISHED) return T("正在检测…");
+    if (!s_info.present) return T("没有插卡");
+    if (s_info.mounted) return T("正常");
+    if (s_info.needs_format) return T("无法读取，可能需要格式化");
+    return T("已插入，未挂载");
 }
 
 static void draw_info(uint8_t* fb) {
     char line[96];
-    info_row(fb, TR_S(200), "状态", state_text());
+    info_row(fb, TR_S(200), T("状态"), state_text());
     if (card_ok()) {
         snprintf(line, sizeof(line), "%.1f GB", s_info.capacity_bytes / 1073741824.0);
-        info_row(fb, TR_S(276), "容量", line);
+        info_row(fb, TR_S(276), T("容量"), line);
         snprintf(line, sizeof(line), "%.1f GB", s_info.free_bytes / 1073741824.0);
-        info_row(fb, TR_S(352), "可用", line);
+        info_row(fb, TR_S(352), T("可用"), line);
     }
     // 放大后文件夹说明往上提、行距收紧，给提示和按钮留出位置。/ At larger sizes the folder notes move up with
     // tighter lines, leaving room for the message and buttons.
     const bool tight = ui_scale_pct != 100;
     const int head = TR_S(460) - (tight ? TR_S(40) : 0), step = tight ? TR_S(34) : TR_S(40);
-    tr_text_dim(fb, TR_MARGIN, head, TR_S(26), "Treader 用到的文件夹", EPD_DRAW_ALIGN_LEFT);
+    tr_text_dim(fb, TR_MARGIN, head, TR_S(26), T("Treader 用到的文件夹"), EPD_DRAW_ALIGN_LEFT);
     static const char* const LINES[] = {
-        "books　书籍（TXT、EPUB）",
-        "comics　漫画（CBZ，一部多话放一个子文件夹）",
-        "fonts　中文字体（TTF）",
-        "ime　拼音词库",
-        "wallpapers　锁屏壁纸（JPG、PNG）",
+        N_("books　书籍（TXT、EPUB）"),
+        N_("comics　漫画（CBZ，一部多话放一个子文件夹）"),
+        N_("fonts　中文字体（TTF）"),
+        N_("ime　拼音词库"),
+        N_("wallpapers　锁屏壁纸（JPG、PNG）"),
     };
     const int lines = (int)(sizeof(LINES) / sizeof(LINES[0]));
     // 文件夹说明放进浅灰卡片（这一页整页刷新）。/ The folder notes sit on a light gray card (whole-page refresh).
@@ -126,26 +127,26 @@ static void draw_info(uint8_t* fb) {
     ui_fill_round_rect(fb, (EpdRect){TR_MARGIN - TR_S(16), card_y, TR_W - 2 * TR_MARGIN + 2 * TR_S(16), card_h},
                        TR_S(24), TR_GRAY_SURFACE);
     for (int i = 0; i < lines; i++)
-        tr_text_on(fb, TR_MARGIN, card_y + TR_S(12) + i * step, TR_S(28), LINES[i], EPD_DRAW_ALIGN_LEFT, false,
+        tr_text_on(fb, TR_MARGIN, card_y + TR_S(12) + i * step, TR_S(28), T(LINES[i]), EPD_DRAW_ALIGN_LEFT, false,
                    UI_GRAY_BLACK, TR_GRAY_SURFACE);
     const int note = card_y + card_h + TR_S(6);
-    tr_text_dim(fb, TR_MARGIN, note, TR_S(26), "书、图片和缓存只存在 TF 卡上，不占系统存储。", EPD_DRAW_ALIGN_LEFT);
+    tr_text_dim(fb, TR_MARGIN, note, TR_S(26), T("书、图片和缓存只存在 TF 卡上，不占系统存储。"), EPD_DRAW_ALIGN_LEFT);
     if (s_msg[0]) tr_wrap(fb, TR_MARGIN, note + TR_S(46), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40), s_msg, 2);
-    if (s_info.present) draw_buttons(fb, "重新挂载", false, TR_S(30), "格式化 TF 卡", true, TR_S(30));
+    if (s_info.present) draw_buttons(fb, T("重新挂载"), false, TR_S(30), T("格式化 TF 卡"), true, TR_S(30));
 }
 
 static void draw_ask(uint8_t* fb) {
-    tr_text(fb, TR_MARGIN, TR_S(200), TR_S(44), "格式化 TF 卡？", EPD_DRAW_ALIGN_LEFT, true);
+    tr_text(fb, TR_MARGIN, TR_S(200), TR_S(44), T("格式化 TF 卡？"), EPD_DRAW_ALIGN_LEFT, true);
     tr_wrap(fb, TR_MARGIN, TR_S(290), TR_W - 2 * TR_MARGIN, TR_S(32), TR_S(48),
-            "TF 卡上的所有文件都会被删除，无法恢复：书籍和阅读用的文件、字体、拼音词库、壁纸。", 5);
+            T("TF 卡上的所有文件都会被删除，无法恢复：书籍和阅读用的文件、字体、拼音词库、壁纸。"), 5);
     tr_wrap(fb, TR_MARGIN, TR_S(560), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42),
-            "格式化后会建好 Treader 需要的文件夹。字体和拼音词库要从电脑重新复制到 fonts 和 ime。", 3);
-    draw_buttons(fb, "取消", true, TR_S(32), s_armed ? "再点一次确认" : "清空并格式化", false, TR_S(30));
+            T("格式化后会建好 Treader 需要的文件夹。字体和拼音词库要从电脑重新复制到 fonts 和 ime。"), 3);
+    draw_buttons(fb, T("取消"), true, TR_S(32), s_armed ? T("再点一次确认") : T("清空并格式化"), false, TR_S(30));
     if (!s_armed) return;
     // 按钮下面放不下这行提醒时放到按钮上面。/ When the warning does not fit below the buttons it goes above them.
     int y = BTN_Y + BTN_H + TR_S(30);
     if (y + TR_S(28) > TR_H - TR_S(8)) y = BTN_Y - TR_S(30) - TR_S(28);
-    tr_text(fb, TR_W / 2, y, TR_S(28), "这一步不能撤销", EPD_DRAW_ALIGN_CENTER, true);
+    tr_text(fb, TR_W / 2, y, TR_S(28), T("这一步不能撤销"), EPD_DRAW_ALIGN_CENTER, true);
 }
 
 static void render(app_ctx_t* ctx, uint8_t* fb) {
@@ -153,10 +154,10 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     ui_clear_page(fb);
     tr_status_bar(fb);
     if (s_view != V_WORKING) tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), "TF 卡", EPD_DRAW_ALIGN_LEFT, true);
+    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T("TF 卡"), EPD_DRAW_ALIGN_LEFT, true);
     if (s_view == V_ASK) draw_ask(fb);
     else if (s_view == V_WORKING)
-        tr_text(fb, TR_W / 2, TR_S(560), TR_S(36), "正在格式化，请勿拔卡…", EPD_DRAW_ALIGN_CENTER, true);
+        tr_text(fb, TR_W / 2, TR_S(560), TR_S(36), T("正在格式化，请勿拔卡…"), EPD_DRAW_ALIGN_CENTER, true);
     else draw_info(fb);
 }
 
@@ -192,10 +193,10 @@ static void do_format(void) {
     if (err == ESP_OK) {
         bool dirs = make_dirs();
         tr_lock_wallpaper_set(NULL);   // 原壁纸已被删除 / The old wallpaper is gone
-        snprintf(s_msg, sizeof(s_msg), dirs ? "格式化完成，文件夹已建好。请从电脑复制字体和词库。"
-                                            : "格式化完成，但有文件夹没建好，请重新挂载后再试。");
+        snprintf(s_msg, sizeof(s_msg), dirs ? T("格式化完成，文件夹已建好。请从电脑复制字体和词库。")
+                                            : T("格式化完成，但有文件夹没建好，请重新挂载后再试。"));
     } else {
-        snprintf(s_msg, sizeof(s_msg), "格式化失败（%s），请检查卡或换一张卡。", esp_err_to_name(err));
+        snprintf(s_msg, sizeof(s_msg), T("格式化失败（%s），请检查卡或换一张卡。"), esp_err_to_name(err));
     }
     ESP_LOGI(TAG, "format: %s", esp_err_to_name(err));
     refresh();
@@ -222,7 +223,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
     }
     if (!s_info.present) return APP_REDRAW_NONE;
     if (tr_net_busy()) {
-        snprintf(s_msg, sizeof(s_msg), "后台联网还在进行，等它结束再操作。");
+        snprintf(s_msg, sizeof(s_msg), T("后台联网还在进行，等它结束再操作。"));
         return APP_REDRAW_PAGE;
     }
     if (left) {
@@ -231,7 +232,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
         book_cover_release();
         pinyin_ime_unload();
         s_remounting = read_pico_sd_remount() == ESP_ERR_NOT_FINISHED;
-        snprintf(s_msg, sizeof(s_msg), s_remounting ? "正在挂载…" : "挂载失败");
+        snprintf(s_msg, sizeof(s_msg), s_remounting ? T("正在挂载…") : T("挂载失败"));
         refresh();
         return APP_REDRAW_PAGE;
     }
@@ -261,7 +262,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
     refresh();
     if (s_remounting && s_info_err != ESP_ERR_NOT_FINISHED) {
         s_remounting = false;
-        snprintf(s_msg, sizeof(s_msg), card_ok() ? "已挂载" : "挂载失败，可以试试格式化");
+        snprintf(s_msg, sizeof(s_msg), card_ok() ? T("已挂载") : T("挂载失败，可以试试格式化"));
         return APP_REDRAW_PAGE;
     }
     if (before.present != s_info.present || before.mounted != s_info.mounted || before_err != s_info_err)
@@ -285,8 +286,8 @@ static void page_on_exit(app_ctx_t* ctx) {
 }
 
 const app_desc_t app_tr_card = {
-    .title = "TF 卡",
-    .detail = "状态、重新挂载与格式化",
+    .title = N_("TF 卡"),
+    .detail = N_("状态、重新挂载与格式化"),
     .enter_full = true,
     .tab_nav = true,
     .render = render,

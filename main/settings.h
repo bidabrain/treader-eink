@@ -53,6 +53,11 @@ void app_settings_set_fast_turn(bool on);
 /// Text darkness: 0 standard, 1 dark, 2 darker (standard is the old dark), for the UI and reading text alike.
 uint8_t app_settings_text_depth(void);
 void app_settings_set_text_depth(uint8_t level);
+/// 界面语言选过没有（没选过开机先进选语言页）。当前语言见 tr_lang()；开机读设置时已经设好。/ Whether a UI language
+/// was chosen (if not, boot opens the language page first). The current one is tr_lang(), set when settings load.
+bool app_settings_lang_chosen(void);
+/// 改界面语言（tr_lang_t），马上生效并存 NVS。/ Change the UI language (tr_lang_t); takes effect at once and is saved.
+void app_settings_set_lang(uint8_t lang);
 /// 阅读默认字号，36..72、步长 4，默认 48。/ Default reading size, 36..72 in steps of 4, initially 48.
 uint8_t app_settings_book_px(void);
 /// 无效字号恢复 48。/ Invalid sizes fall back to 48.

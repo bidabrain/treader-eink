@@ -21,10 +21,11 @@
 #include "ttf_font.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
+#include "tr_i18n.h"
 
-#define HOME_TITLE "关于本机"
+#define HOME_TITLE T("关于本机")
 #define HOME_ABOUT_ZH \
-    "此设备为墨水屏开发板。你可以自行编写固件，也可以使用社区生态已适配的开源固件。"
+    T("此设备为墨水屏开发板。你可以自行编写固件，也可以使用社区生态已适配的开源固件。")
 #define HOME_ABOUT_EN \
     "This is an EPD development set. \nYou can write your own firmware, or use community open-source firmware already ported to it."
 #define HOME_ABOUT_PX UI_PX_BODY
@@ -54,22 +55,22 @@ static EpdRect s_dm_rect;
 static bool s_have_dm;
 
 static const char* charge_text(const pmu_snapshot_t* s) {
-    if (!s->status_ok) return "未读到";
+    if (!s->status_ok) return T("未读到");
     switch (s->charge_state) {
-        case PMU_CHARGE_NOT_CHARGING: return "未充电";
-        case PMU_CHARGE_CHARGING: return "充电中";
-        case PMU_CHARGE_FULL_INFERRED: return "已满";
-        case PMU_CHARGE_FAULT: return "故障";
-        default: return "未知";
+        case PMU_CHARGE_NOT_CHARGING: return T("未充电");
+        case PMU_CHARGE_CHARGING: return T("充电中");
+        case PMU_CHARGE_FULL_INFERRED: return T("已满");
+        case PMU_CHARGE_FAULT: return T("故障");
+        default: return T("未知");
     }
 }
 
 static void fmt_battery(char* buf, size_t n, const pmu_snapshot_t* s) {
     if (!s->status_ok) {
-        snprintf(buf, n, "未读到");
+        snprintf(buf, n, T("未读到"));
         return;
     }
-    snprintf(buf, n, "%u.%03u V　%u%%",
+    snprintf(buf, n, T("%u.%03u V　%u%%"),
              s->battery_mv / 1000, s->battery_mv % 1000, s->soc_permille / 10);
 }
 
@@ -108,7 +109,7 @@ static void fill_census(home_layout_t* L) {
 }
 
 static EpdRect miss_slot(const home_layout_t* L) {
-    int w = ttf_text_width_px(HOME_MISS_PX, "不在线");
+    int w = ttf_text_width_px(HOME_MISS_PX, T("不在线"));
     for (int i = 0; i < L->miss_n; i++) {
         const int nw = ttf_text_width_px(HOME_MISS_PX, L->miss[i]);
         if (nw > w) w = nw;
@@ -134,7 +135,7 @@ static int home_st_side(void) {
 
 static home_layout_t home_layout(void) {
     home_layout_t L = { 0 };
-    snprintf(L.sub, sizeof(L.sub), "%s / %s", READ_PICO_DEVICE_NAME, READ_PICO_PRODUCT_NAME);
+    snprintf(L.sub, sizeof(L.sub), "%s / %s", T("小纸 Pico"), READ_PICO_PRODUCT_NAME);
     char mac[24];
     char uid[32];
     fmt_mac_code(mac, sizeof(mac));
@@ -293,7 +294,7 @@ static void draw_header_mark(uint8_t* fb, const home_layout_t* L) {
 static void draw_offline(uint8_t* fb, const home_layout_t* L) {
     if (L->dm.width < 8) return;
     int y = L->dm.y;
-    ui_text(fb, L->dm.x, y, HOME_MISS_PX, "不在线", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, L->dm.x, y, HOME_MISS_PX, T("不在线"), EPD_DRAW_ALIGN_LEFT, false);
     y += HOME_MISS_LH;
     for (int i = 0; i < L->miss_n; i++) {
         ui_text(fb, L->dm.x, y, HOME_MISS_PX, L->miss[i], EPD_DRAW_ALIGN_LEFT, false);
@@ -313,16 +314,16 @@ static void draw_status_page(uint8_t* fb) {
         draw_header_mark(fb, &L);
 
         int y = UI_CONTENT_TOP;
-        y = ui_draw_section(fb, y, "供电");
+        y = ui_draw_section(fb, y, T("供电"));
         fmt_battery(line, sizeof(line), pmu);
-        y = ui_draw_row(fb, y, "电池", line);
-        y = ui_draw_row(fb, y, "充电", charge_text(pmu));
+        y = ui_draw_row(fb, y, T("电池"), line);
+        y = ui_draw_row(fb, y, T("充电"), charge_text(pmu));
 
-        y = ui_draw_section(fb, y + UI_SECTION_GAP, "固件");
+        y = ui_draw_section(fb, y + UI_SECTION_GAP, T("固件"));
         snprintf(line, sizeof(line), "%s", desc->version);
-        y = ui_draw_row(fb, y, "主机", line);
+        y = ui_draw_row(fb, y, T("主机"), line);
         snprintf(line, sizeof(line), "%s %s", desc->date, desc->time);
-        const char* build_label = "构建 UTC 时间";
+        const char* build_label = T("构建 UTC 时间");
         int build_px = UI_PX_VALUE;
         while (build_px > 20 && ttf_text_width_px(build_px, build_label) +
                ttf_text_width_px(build_px, line) + UI_PAD > ui_content_width()) --build_px;
@@ -335,15 +336,15 @@ static void draw_status_page(uint8_t* fb) {
                 line, sizeof(line), "%u.%u.%u",
                 pmu->fw_major, pmu->fw_minor, pmu->fw_patch
             );
-            y = ui_draw_row(fb, y, "PMU 版本", line);
+            y = ui_draw_row(fb, y, T("PMU 版本"), line);
             snprintf(line, sizeof(line), "%u", pmu->hw_rev);
-            y = ui_draw_row(fb, y, "硬件", line);
+            y = ui_draw_row(fb, y, T("硬件"), line);
         } else {
-            y = ui_draw_row(fb, y, "PMU 版本", "未连上");
-            y = ui_draw_row(fb, y, "硬件", "未连上");
+            y = ui_draw_row(fb, y, T("PMU 版本"), T("未连上"));
+            y = ui_draw_row(fb, y, T("硬件"), T("未连上"));
         }
 
-        y = ui_draw_section(fb, y + UI_SECTION_GAP, "说明");
+        y = ui_draw_section(fb, y + UI_SECTION_GAP, T("说明"));
         y = draw_about_para(fb, y, HOME_ABOUT_ZH, L.dm);
         draw_about_para(fb, y + 8, HOME_ABOUT_EN, L.dm);
         if (!L.pass) draw_offline(fb, &L);
@@ -407,8 +408,8 @@ static void on_enter(app_ctx_t* ctx) {
 }
 
 const app_desc_t app_home = {
-    .title = "关于本机",
-    .detail = "设备识别码与状态",
+    .title = N_("关于本机"),
+    .detail = N_("设备识别码与状态"),
     .fixed_scale = true,
     .enter_full = true,
     .render = render,

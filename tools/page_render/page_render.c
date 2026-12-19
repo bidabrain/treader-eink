@@ -20,6 +20,9 @@
 #include <zlib.h>
 
 #include "page_render.h"
+#ifndef HR_BASELINE
+#include "tr_i18n.h"
+#endif
 
 // 页面里缩放封面用；链接了真实 book_cover.c 的页面用真的。/ Cover scaling for pages; pages linking the real
 // book_cover.c use that one.
@@ -422,6 +425,12 @@ int main(int argc, char** argv) {
     }
     setenv("TZ", "UTC", 1);
     tzset();
+#ifndef HR_BASELINE
+    // PR_LANG 选界面语言（zh / en / ko），默认中文。/ PR_LANG picks the UI language (zh / en / ko); Chinese by default.
+    const char* lang = getenv("PR_LANG");
+    const int code = lang != NULL ? tr_lang_parse(lang) : -1;
+    if (code >= 0) tr_lang_set((tr_lang_t)code);
+#endif
     signal(SIGSEGV, on_crash);
     signal(SIGBUS, on_crash);
     static const int scales[] = {100, 115, 130};

@@ -58,6 +58,7 @@
 #include "ui_kit.h"
 #include "ui_menu.h"
 #include "ui_wifi_qr.h"
+#include "tr_i18n.h"
 
 static const char* TAG = "transfer_page";
 static book_store_root_t s_root;
@@ -175,7 +176,7 @@ static int scan_index(const char* ssid) {
 // 下一轮试连保存的网络（先把“正在连接”画出来）。/ Try the saved network next tick (after "connecting" is drawn).
 static void start_test(void) {
     s_test_pending = true;
-    snprintf(s_network_message, sizeof(s_network_message), "正在连接…");
+    snprintf(s_network_message, sizeof(s_network_message), T("正在连接…"));
 }
 
 static void render(app_ctx_t* ctx, uint8_t* fb);
@@ -253,7 +254,7 @@ static pw_geo_t pw_geo(void) {
 static EpdRect password_control_rect(int id) {
     const pw_geo_t g = pw_geo();
     if (id == 47) {
-        const int w = SAVE_BOX + UI_S(10) + ttf_text_width_px(UI_PX_CAPTION, "保存这个网络") + UI_S(8);
+        const int w = SAVE_BOX + UI_S(10) + ttf_text_width_px(UI_PX_CAPTION, T("保存这个网络")) + UI_S(8);
         return (EpdRect){ui_content_right() - w, g.caption - UI_S(10), w, UI_S(48)};
     }
     if (id < 40) {
@@ -282,39 +283,39 @@ static void provisioning_button(uint8_t* fb, EpdRect rect, const char* text, int
 static void draw_networks(uint8_t* fb) {
     ui_clear_page(fb);
     if (s_forget_confirm) {
-        ui_draw_header(fb, "遗忘已保存网络？", "仅清除 WiFi 连接信息，不影响图书");
+        ui_draw_header(fb, T("遗忘已保存网络？"), T("仅清除 WiFi 连接信息，不影响图书"));
         char name[33];
         snprintf(name, sizeof(name), "%s", s_forget_ssid);
         fit_label(name, UI_PX_BODY, ui_content_width());
         ui_text(fb, UI_MARGIN, UI_S(350), UI_PX_BODY, name, EPD_DRAW_ALIGN_LEFT, false);
         ui_text(fb, UI_MARGIN, UI_S(450), UI_PX_CAPTION, s_network_message, EPD_DRAW_ALIGN_LEFT, false);
-        provisioning_button(fb, network_control_rect(11), "确认遗忘", 11);
-        provisioning_button(fb, network_control_rect(12), "取消", 12);
+        provisioning_button(fb, network_control_rect(11), T("确认遗忘"), 11);
+        provisioning_button(fb, network_control_rect(12), T("取消"), 12);
         ui_draw_menu_handle(fb, false);
         return;
     }
-    if (s_manage) ui_draw_header(fb, "Wi-Fi", "只支持 2.4 GHz 网络，保存的网络加密存在 TF 卡");
-    else ui_draw_header(fb, "选择 WiFi", "选择 2.4 GHz 网络，连接后同网传书");
+    if (s_manage) ui_draw_header(fb, "Wi-Fi", T("只支持 2.4 GHz 网络，保存的网络加密存在 TF 卡"));
+    else ui_draw_header(fb, T("选择 WiFi"), T("选择 2.4 GHz 网络，连接后同网传书"));
     // 有当前网络或保存过网络时，上面放两个按钮和当前网络名。/ With a current or saved network, two buttons and the
     // current name sit on top.
     const bool top = s_saved_configured || s_known_count;
     if (top) {
         if (s_saved_configured)
-            provisioning_button(fb, network_control_rect(6), s_manage ? "测试连接" : "连接已保存", 6);
-        if (s_known_count) provisioning_button(fb, network_control_rect(11), "已保存的网络", 11);
+            provisioning_button(fb, network_control_rect(6), s_manage ? T("测试连接") : T("连接已保存"), 6);
+        if (s_known_count) provisioning_button(fb, network_control_rect(11), T("已保存的网络"), 11);
         char saved[64];
-        if (s_saved_configured) snprintf(saved, sizeof(saved), "当前网络：%s", s_saved_ssid);
-        else snprintf(saved, sizeof(saved), "当前网络：无");
+        if (s_saved_configured) snprintf(saved, sizeof(saved), T("当前网络：%s"), s_saved_ssid);
+        else snprintf(saved, sizeof(saved), T("当前网络：无"));
         int name_px = UI_PX_CAPTION;
         while (name_px > 12 && ttf_text_width_px(name_px, saved) > ui_content_width()) --name_px;
         ui_text(fb, UI_MARGIN, UI_S(270), name_px, saved, EPD_DRAW_ALIGN_LEFT, false);
-    } else ui_text(fb, UI_MARGIN, UI_S(196), UI_PX_CAPTION, "尚未保存 WiFi，点下方网络配网", EPD_DRAW_ALIGN_LEFT, false);
+    } else ui_text(fb, UI_MARGIN, UI_S(196), UI_PX_CAPTION, T("尚未保存 WiFi，点下方网络配网"), EPD_DRAW_ALIGN_LEFT, false);
     char count[64];
-    snprintf(count, sizeof(count), "%u 个网络 · 第 %u/%u 页", (unsigned)s_network_count,
+    snprintf(count, sizeof(count), T("%u 个网络 · 第 %u/%u 页"), (unsigned)s_network_count,
              (unsigned)s_network_page + 1, (unsigned)(s_network_count ? (s_network_count + NETWORK_ROWS - 1) / NETWORK_ROWS : 1));
     // 提示可能带连不上的原因，按屏宽截断。/ The note may carry a failure reason; cut it to the screen width.
     char note[sizeof(s_network_message)];
-    snprintf(note, sizeof(note), "%s", s_scan_pending ? "正在扫描，请稍候…" : s_network_message[0] ? s_network_message : count);
+    snprintf(note, sizeof(note), "%s", s_scan_pending ? T("正在扫描，请稍候…") : s_network_message[0] ? s_network_message : count);
     fit_label(note, UI_PX_CAPTION, ui_content_width());
     ui_text(fb, UI_MARGIN, top ? UI_S(310) : UI_S(280), UI_PX_CAPTION, note, EPD_DRAW_ALIGN_LEFT, false);
     for (int row = 0; row < NETWORK_ROWS; ++row) {
@@ -330,14 +331,14 @@ static void draw_networks(uint8_t* fb) {
         fit_label(name, UI_PX_BTN, rect.width - 2 * UI_PAD);
         ui_text(fb, rect.x + UI_PAD, rect.y + UI_S(8), UI_PX_BTN, name, EPD_DRAW_ALIGN_LEFT, false);
         snprintf(detail, sizeof(detail), "%d dBm · %s", network->rssi,
-                 s_net_current[index] ? "当前" : s_net_saved[index] ? "已保存" :
-                 !network->supported ? "暂不支持" : network->requires_password ? "需要密码" : "开放网络");
+                 s_net_current[index] ? T("当前") : s_net_saved[index] ? T("已保存") :
+                 !network->supported ? T("暂不支持") : network->requires_password ? T("需要密码") : T("开放网络"));
         ui_text(fb, rect.x + UI_PAD, rect.y + UI_S(50), UI_PX_CAPTION, detail, EPD_DRAW_ALIGN_LEFT, false);
     }
-    provisioning_button(fb, network_control_rect(7), "上一页", 7);
-    provisioning_button(fb, network_control_rect(8), "重新扫描", 8);
-    provisioning_button(fb, network_control_rect(9), "下一页", 9);
-    provisioning_button(fb, network_control_rect(10), s_manage ? "返回设置" : "返回传书", 10);
+    provisioning_button(fb, network_control_rect(7), T("上一页"), 7);
+    provisioning_button(fb, network_control_rect(8), T("重新扫描"), 8);
+    provisioning_button(fb, network_control_rect(9), T("下一页"), 9);
+    provisioning_button(fb, network_control_rect(10), s_manage ? T("返回设置") : T("返回传书"), 10);
     ui_draw_menu_handle(fb, false);
 }
 
@@ -350,18 +351,18 @@ static void last_ok_label(uint32_t last_ok, char* out, size_t cap) {
     localtime_r(&then, &a);
     localtime_r(&now, &b);
     const long days = (long)((now - then) / 86400);
-    if (a.tm_year == b.tm_year && a.tm_yday == b.tm_yday) snprintf(out, cap, "今天");
-    else if (days < 30) snprintf(out, cap, "%ld 天前", days < 1 ? 1 : days);
+    if (a.tm_year == b.tm_year && a.tm_yday == b.tm_yday) snprintf(out, cap, T("今天"));
+    else if (days < 30) snprintf(out, cap, T("%ld 天前"), days < 1 ? 1 : days);
     else snprintf(out, cap, "%04d-%02d-%02d", a.tm_year + 1900, a.tm_mon + 1, a.tm_mday);
 }
 
 static void draw_saved(uint8_t* fb) {
     ui_clear_page(fb);
-    ui_draw_header(fb, "已保存的网络", tr_wifi_card_ok() ? "点网络名连接，点忘记删除" : "插入 TF 卡可保存多个网络");
+    ui_draw_header(fb, T("已保存的网络"), tr_wifi_card_ok() ? T("点网络名连接，点忘记删除") : T("插入 TF 卡可保存多个网络"));
     const int pages = s_known_count ? (s_known_count + NETWORK_ROWS - 1) / NETWORK_ROWS : 1;
     char note[sizeof(s_network_message)];
     if (s_network_message[0]) snprintf(note, sizeof(note), "%s", s_network_message);
-    else snprintf(note, sizeof(note), "%d 个网络 · 第 %d/%d 页", s_known_count, s_known_page + 1, pages);
+    else snprintf(note, sizeof(note), T("%d 个网络 · 第 %d/%d 页"), s_known_count, s_known_page + 1, pages);
     fit_label(note, UI_PX_CAPTION, ui_content_width());
     ui_text(fb, UI_MARGIN, UI_S(280), UI_PX_CAPTION, note, EPD_DRAW_ALIGN_LEFT, false);
     for (int row = 0; row < NETWORK_ROWS; ++row) {
@@ -378,22 +379,22 @@ static void draw_saved(uint8_t* fb) {
         fit_label(name, UI_PX_BTN, text_w);
         ui_text(fb, rect.x + UI_PAD, rect.y + UI_S(8), UI_PX_BTN, name, EPD_DRAW_ALIGN_LEFT, false);
         last_ok_label(item->last_ok, when, sizeof(when));
-        const char* state = item->current ? (item->saved ? "当前" : "当前 · 未保存") : when;
+        const char* state = item->current ? (item->saved ? T("当前") : T("当前 · 未保存")) : when;
         const bool away = !s_scan_pending && scan_index(item->ssid) < 0;
-        snprintf(detail, sizeof(detail), "%s%s%s", state, state[0] && away ? " · " : "", away ? "不在范围内" : "");
+        snprintf(detail, sizeof(detail), "%s%s%s", state, state[0] && away ? " · " : "", away ? T("不在范围内") : "");
         fit_label(detail, UI_PX_CAPTION, text_w);
         ui_text(fb, rect.x + UI_PAD, rect.y + UI_S(50), UI_PX_CAPTION, detail, EPD_DRAW_ALIGN_LEFT, false);
-        provisioning_button(fb, forget, "忘记", 20 + row);
+        provisioning_button(fb, forget, T("忘记"), 20 + row);
     }
-    provisioning_button(fb, saved_control_rect(7), "上一页", 7);
-    provisioning_button(fb, saved_control_rect(9), "下一页", 9);
-    provisioning_button(fb, saved_control_rect(10), "返回", 10);
+    provisioning_button(fb, saved_control_rect(7), T("上一页"), 7);
+    provisioning_button(fb, saved_control_rect(9), T("下一页"), 9);
+    provisioning_button(fb, saved_control_rect(10), T("返回"), 10);
     ui_draw_menu_handle(fb, false);
 }
 
 static void draw_password(uint8_t* fb) {
     ui_clear_page(fb);
-    ui_draw_header(fb, "WiFi 密码", "输入完成后点连接，连上后才保存");
+    ui_draw_header(fb, T("WiFi 密码"), T("输入完成后点连接，连上后才保存"));
     char name[33];
     snprintf(name, sizeof(name), "%s", s_selected.ssid);
     fit_label(name, UI_PX_BODY, ui_content_width());
@@ -401,7 +402,7 @@ static void draw_password(uint8_t* fb) {
     ui_text(fb, UI_MARGIN, g.name, UI_PX_BODY, name, EPD_DRAW_ALIGN_LEFT, false);
     char caption[80];
     size_t len = strlen(s_password);
-    snprintf(caption, sizeof(caption), "%s · %u/%u", s_selected.requires_password ? "密码" : "开放网络，无需密码", (unsigned)len, PASSWORD_MAX);
+    snprintf(caption, sizeof(caption), "%s · %u/%u", s_selected.requires_password ? T("密码") : T("开放网络，无需密码"), (unsigned)len, PASSWORD_MAX);
     // 说明文字给右边的“保存这个网络”让出位置。/ The caption leaves room for "save this network" on the right.
     const EpdRect save = password_control_rect(47);
     fit_label(caption, UI_PX_CAPTION, save.x - UI_S(12) - UI_MARGIN);
@@ -412,7 +413,7 @@ static void draw_password(uint8_t* fb) {
     epd_draw_rect(box, UI_GRAY_BLACK, fb);
     epd_draw_rect(ui_inset_rect(box, 1), UI_GRAY_BLACK, fb);
     if (s_save_checked) epd_fill_rect(ui_inset_rect(box, UI_S(6)), UI_GRAY_BLACK, fb);
-    ui_text_vc(fb, box.x + SAVE_BOX + UI_S(10), save.y + save.height / 2, UI_PX_CAPTION, "保存这个网络",
+    ui_text_vc(fb, box.x + SAVE_BOX + UI_S(10), save.y + save.height / 2, UI_PX_CAPTION, T("保存这个网络"),
                EPD_DRAW_ALIGN_LEFT, false);
     EpdRect field = g.field;
     ui_draw_round_rect(fb, field, UI_BTN_RADIUS, UI_GRAY_BLACK);
@@ -428,14 +429,14 @@ static void draw_password(uint8_t* fb) {
         provisioning_button(fb, password_control_rect(i), label, i);
     }
     provisioning_button(fb, password_control_rect(40), s_keyboard_mode == 1 ? "abc" : "ABC", 40);
-    provisioning_button(fb, password_control_rect(41), s_keyboard_mode == 2 ? "字母" : "#+=", 41);
-    provisioning_button(fb, password_control_rect(42), "空格", 42);
-    provisioning_button(fb, password_control_rect(43), "退格", 43);
+    provisioning_button(fb, password_control_rect(41), s_keyboard_mode == 2 ? T("字母") : "#+=", 41);
+    provisioning_button(fb, password_control_rect(42), T("空格"), 42);
+    provisioning_button(fb, password_control_rect(43), T("退格"), 43);
     ui_text(fb, UI_MARGIN, g.msg, UI_PX_CAPTION,
-            s_network_message[0] ? s_network_message : "支持字母、数字、符号和空格", EPD_DRAW_ALIGN_LEFT, false);
-    provisioning_button(fb, password_control_rect(44), "取消", 44);
-    provisioning_button(fb, password_control_rect(45), s_password_visible ? "隐藏" : "显示", 45);
-    provisioning_button(fb, password_control_rect(46), "连接", 46);
+            s_network_message[0] ? s_network_message : T("支持字母、数字、符号和空格"), EPD_DRAW_ALIGN_LEFT, false);
+    provisioning_button(fb, password_control_rect(44), T("取消"), 44);
+    provisioning_button(fb, password_control_rect(45), s_password_visible ? T("隐藏") : T("显示"), 45);
+    provisioning_button(fb, password_control_rect(46), T("连接"), 46);
     ui_draw_menu_handle(fb, false);
 }
 
@@ -479,7 +480,7 @@ static bool connect_network(const char* ssid, const char* pass, bool save, bool 
         s_try_save = save;
         s_try_from_saved = from_saved;
         s_try_pending = true;
-        snprintf(s_network_message, sizeof(s_network_message), "正在连接 %s…", ssid);
+        snprintf(s_network_message, sizeof(s_network_message), T("正在连接 %s…"), ssid);
         return true;
     }
     clear_sta();
@@ -519,13 +520,13 @@ static void finish_try(void) {
     if (err == ESP_OK) {
         const esp_err_t saved = s_try_save ? tr_wifi_commit(s_try_ssid, s_try_pass)
                                            : tr_wifi_use_once(s_try_ssid, s_try_pass);
-        snprintf(s_network_message, sizeof(s_network_message), "%s", saved != ESP_OK ? "已连上，但保存失败" :
-                 s_try_save ? "已连接并保存" : "已连接（未保存，重启后失效）");
+        snprintf(s_network_message, sizeof(s_network_message), "%s", saved != ESP_OK ? T("已连上，但保存失败") :
+                 s_try_save ? T("已连接并保存") : T("已连接（未保存，重启后失效）"));
         clear_password();
         if (s_view == TRANSFER_PASSWORD) s_view = TRANSFER_NETWORKS;
         refresh_known();
     } else if (err == ESP_ERR_INVALID_STATE) {
-        snprintf(s_network_message, sizeof(s_network_message), "后台正在联网，稍后再试");
+        snprintf(s_network_message, sizeof(s_network_message), T("后台正在联网，稍后再试"));
     } else if (why == TR_NET_FAIL_AUTH && s_try_from_saved) {
         // 保存的密码对不上：多半路由器改了密码，进密码页重输。/ The saved password failed, most likely changed on the
         // router: ask for it again.
@@ -540,11 +541,11 @@ static void finish_try(void) {
         s_keyboard_mode = 0;
         s_save_checked = true;
         s_view = TRANSFER_PASSWORD;
-        snprintf(s_network_message, sizeof(s_network_message), "密码可能已更改，请重新输入");
+        snprintf(s_network_message, sizeof(s_network_message), T("密码可能已更改，请重新输入"));
     } else if (why == TR_NET_FAIL_AUTH) {
-        snprintf(s_network_message, sizeof(s_network_message), "密码不对，请重新输入");
+        snprintf(s_network_message, sizeof(s_network_message), T("密码不对，请重新输入"));
     } else {
-        snprintf(s_network_message, sizeof(s_network_message), "连接失败，请靠近路由器后重试");
+        snprintf(s_network_message, sizeof(s_network_message), T("连接失败，请靠近路由器后重试"));
     }
     clear_try();
 }
@@ -573,9 +574,9 @@ static app_redraw_t network_ui_tick(app_ctx_t* ctx) {
     esp_err_t err = read_pico_transfer_scan_wifi(s_networks, &s_network_count);
     if (err != ESP_OK) {
         s_network_count = 0;
-        snprintf(s_network_message, sizeof(s_network_message), "扫描失败，请点重新扫描");
+        snprintf(s_network_message, sizeof(s_network_message), T("扫描失败，请点重新扫描"));
     }
-    else if (!s_network_count) snprintf(s_network_message, sizeof(s_network_message), "未发现网络，请靠近路由器后重扫");
+    else if (!s_network_count) snprintf(s_network_message, sizeof(s_network_message), T("未发现网络，请靠近路由器后重扫"));
     else s_network_message[0] = 0;
     refresh_known();
     s_pressed = -1;
@@ -622,7 +623,7 @@ static app_redraw_t saved_action(int id) {
     } else if (id < NETWORK_ROWS_MAX) {
         const tr_wifi_item_t* item = &s_known[s_known_page * NETWORK_ROWS + id];
         const int i = scan_index(item->ssid);
-        if (i < 0) snprintf(s_network_message, sizeof(s_network_message), "%s 不在范围内", item->ssid);
+        if (i < 0) snprintf(s_network_message, sizeof(s_network_message), T("%s 不在范围内"), item->ssid);
         else connect_saved(&s_networks[i]);
     } else if (id == 7 && s_known_page) --s_known_page;
     else if (id == 9 && (s_known_page + 1) * NETWORK_ROWS < s_known_count) ++s_known_page;
@@ -639,8 +640,8 @@ static app_redraw_t provisioning_action(int id) {
                 s_forget_confirm = false;
                 refresh_known();
                 if (!s_known_count) s_view = TRANSFER_NETWORKS;
-                snprintf(s_network_message, sizeof(s_network_message), "已遗忘网络");
-            } else snprintf(s_network_message, sizeof(s_network_message), "遗忘失败，请重试或取消");
+                snprintf(s_network_message, sizeof(s_network_message), T("已遗忘网络"));
+            } else snprintf(s_network_message, sizeof(s_network_message), T("遗忘失败，请重试或取消"));
         }
         return APP_REDRAW_PAGE;
     }
@@ -650,7 +651,7 @@ static app_redraw_t provisioning_action(int id) {
             const size_t index = s_network_page * NETWORK_ROWS + id;
             s_selected = s_networks[index];
             if (!s_selected.supported) {
-                snprintf(s_network_message, sizeof(s_network_message), "此网络认证暂不支持，请选择其他网络");
+                snprintf(s_network_message, sizeof(s_network_message), T("此网络认证暂不支持，请选择其他网络"));
                 return APP_REDRAW_PAGE;
             }
             if (s_net_saved[index]) {
@@ -682,7 +683,7 @@ static app_redraw_t provisioning_action(int id) {
             s_password[len] = id == 42 ? ' ' : keyboard_chars()[id];
             s_password[len + 1] = 0;
             s_network_message[0] = 0;
-        } else snprintf(s_network_message, sizeof(s_network_message), "密码最多 64 个字符");
+        } else snprintf(s_network_message, sizeof(s_network_message), T("密码最多 64 个字符"));
     } else if (id == 40) s_keyboard_mode = s_keyboard_mode == 1 ? 0 : 1;
     else if (id == 41) s_keyboard_mode = s_keyboard_mode == 2 ? 0 : 2;
     else if (id == 43) { if (len) s_password[len - 1] = 0; s_network_message[0] = 0; }
@@ -691,12 +692,12 @@ static app_redraw_t provisioning_action(int id) {
     else if (id == 47) s_save_checked = !s_save_checked;
     else if (id == 46) {
         if (s_selected.requires_password && len < 8) {
-            snprintf(s_network_message, sizeof(s_network_message), "加密网络密码至少 8 个字符");
+            snprintf(s_network_message, sizeof(s_network_message), T("加密网络密码至少 8 个字符"));
         } else if (connect_network(s_selected.ssid, s_selected.requires_password ? s_password : "", s_save_checked,
                                    false)) {
             return APP_REDRAW_PAGE;
         } else {
-            snprintf(s_network_message, sizeof(s_network_message), "密码须 8～63 字符或 64 位十六进制");
+            snprintf(s_network_message, sizeof(s_network_message), T("密码须 8～63 字符或 64 位十六进制"));
         }
     }
     return APP_REDRAW_AREA;
@@ -742,19 +743,19 @@ static home_geo_t home_geo(void) {
     if (!BIG)
         return (home_geo_t){274, 326, 370, 412, 350, 528, 578, {UI_MARGIN, 454, 350, 60}, {404, 274, 240, 240},
                             {UI_MARGIN, 610, ui_content_width(), 430}};
-    static const char* const CAPTIONS[] = {"口令：" READ_PICO_TRANSFER_PASSWORD, "设备已连接；手机需同网",
-                                           "正在连接已保存网络…", "已保存，尚未连接", "点已有 WiFi 扫描选网", "等待网络地址…"};
-    static const char* const HINTS[] = {"等待网络连接…", "二维码失败，请手输网址", "扫码打开网页", "扫码连接 WiFi"};
+    static const char* const CAPTIONS[] = {N_("口令：") READ_PICO_TRANSFER_PASSWORD, N_("设备已连接；手机需同网"),
+                                           N_("正在连接已保存网络…"), N_("已保存，尚未连接"), N_("点已有 WiFi 扫描选网"), N_("等待网络地址…")};
+    static const char* const HINTS[] = {N_("等待网络连接…"), N_("二维码失败，请手输网址"), N_("扫码打开网页"), N_("扫码连接 WiFi")};
     int col = 350;
     for (size_t i = 0; i < sizeof(CAPTIONS) / sizeof(CAPTIONS[0]); ++i) {
-        const int w = ttf_text_width_px(UI_PX_CAPTION, CAPTIONS[i]);
+        const int w = ttf_text_width_px(UI_PX_CAPTION, T(CAPTIONS[i]));
         if (w > col) col = w;
     }
     for (size_t i = 0; i < sizeof(HINTS) / sizeof(HINTS[0]); ++i) {
-        const int w = ttf_text_width_px(UI_S(24), HINTS[i]);
+        const int w = ttf_text_width_px(UI_S(24), T(HINTS[i]));
         if (w > col) col = w;
     }
-    const int toggle_w = ttf_text_width_px(UI_PX_BTN, "切换为 WiFi 码") + 2 * UI_PAD;
+    const int toggle_w = ttf_text_width_px(UI_PX_BTN, T("切换为 WiFi 码")) + 2 * UI_PAD;
     if (toggle_w > col) col = toggle_w;
     home_geo_t g;
     const int pitch = UI_PX_CAPTION + UI_S(10);
@@ -792,9 +793,9 @@ static void draw_capacity(uint8_t* fb) {
     char capacity[96];
     const int y = home_geo().cap;
     ui_clear_rect_fast(fb, (EpdRect){UI_MARGIN, y - UI_S(10), ui_content_width(), UI_S(42)});
-    if (s_media_lost) snprintf(capacity, sizeof(capacity), "TF 卡已移除，原存储已停用");
-    else if (s_root.is_flash) snprintf(capacity, sizeof(capacity), "内置 · 剩余 %.1f MB · 单文件 ≤ 1 MB", s_free / 1048576.0);
-    else snprintf(capacity, sizeof(capacity), "TF 卡 · 可上传 %.1f MB（预留 %.0f MB）", s_free / 1048576.0,
+    if (s_media_lost) snprintf(capacity, sizeof(capacity), T("TF 卡已移除，原存储已停用"));
+    else if (s_root.is_flash) snprintf(capacity, sizeof(capacity), T("内置 · 剩余 %.1f MB · 单文件 ≤ 1 MB"), s_free / 1048576.0);
+    else snprintf(capacity, sizeof(capacity), T("TF 卡 · 可上传 %.1f MB（预留 %.0f MB）"), s_free / 1048576.0,
                   s_reserve / 1048576.0);
     ui_text(fb, UI_MARGIN, y, UI_PX_CAPTION, capacity, EPD_DRAW_ALIGN_LEFT, false);
 }
@@ -802,18 +803,18 @@ static void draw_capacity(uint8_t* fb) {
 static void draw_status(uint8_t* fb) {
     EpdRect area = status_rect();
     ui_clear_rect_fast(fb, area);
-    const char* state = "网络已停止";
-    if (s_start_pending || s_status.state == READ_PICO_TRANSFER_STARTING) state = "正在准备传书…";
-    else if (s_status.state == READ_PICO_TRANSFER_READY) state = "等待上传";
-    else if (s_status.state == READ_PICO_TRANSFER_UPLOADING) state = "正在接收";
-    else if (s_status.state == READ_PICO_TRANSFER_ERROR) state = s_status.network_ready ? "上传失败，请重试" : "连接失败，可重试或切回热点";
-    if (s_media_lost) state = "存储已移除，传书已停止";
+    const char* state = T("网络已停止");
+    if (s_start_pending || s_status.state == READ_PICO_TRANSFER_STARTING) state = T("正在准备传书…");
+    else if (s_status.state == READ_PICO_TRANSFER_READY) state = T("等待上传");
+    else if (s_status.state == READ_PICO_TRANSFER_UPLOADING) state = T("正在接收");
+    else if (s_status.state == READ_PICO_TRANSFER_ERROR) state = s_status.network_ready ? T("上传失败，请重试") : T("连接失败，可重试或切回热点");
+    if (s_media_lost) state = T("存储已移除，传书已停止");
     ui_text(fb, area.x, area.y, UI_PX_BODY, state, EPD_DRAW_ALIGN_LEFT, false);
     char line[160];
-    if (s_media_lost) snprintf(line, sizeof(line), "插入 TF 卡后重新进入传书");
+    if (s_media_lost) snprintf(line, sizeof(line), T("插入 TF 卡后重新进入传书"));
     else if (s_mode == READ_PICO_TRANSFER_MODE_AP)
-        snprintf(line, sizeof(line), "已连接 %u 台 · 已完成 %u 个文件", s_status.sta_count, s_status.done_count);
-    else snprintf(line, sizeof(line), "同网浏览器上传 · 已完成 %u 个文件", s_status.done_count);
+        snprintf(line, sizeof(line), T("已连接 %u 台 · 已完成 %u 个文件"), s_status.sta_count, s_status.done_count);
+    else snprintf(line, sizeof(line), T("同网浏览器上传 · 已完成 %u 个文件"), s_status.done_count);
     // 放大后文件名和字节数并成一行（文件名在左、可截断），各行间距收紧。
     // Scaled up, the file name and byte count share one line (name on the left, truncatable) and rows sit closer.
     const int y_line = BIG ? UI_S(46) : 64, y_name = BIG ? UI_S(84) : 116, y_track = BIG ? UI_S(130) : 224;
@@ -839,9 +840,9 @@ static void draw_status(uint8_t* fb) {
         epd_fill_rect(track, UI_GRAY_BLACK, fb);
     }
     if (s_status.last_error != ESP_OK)
-        ui_text(fb, area.x, area.y + y_err, UI_PX_CAPTION, s_status.network_ready ? "上传未完成，请在浏览器查看原因" : "检查WiFi配置后重新选择接入方式", EPD_DRAW_ALIGN_LEFT, false);
-    ui_text(fb, area.x, area.y + y_tip1, UI_PX_CAPTION, s_status.state == READ_PICO_TRANSFER_UPLOADING ? "上传完成后可切换接入方式" : "离开本页会断开网络", EPD_DRAW_ALIGN_LEFT, false);
-    ui_text(fb, area.x, area.y + y_tip2, UI_PX_CAPTION, "同名文件上传后将覆盖", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, area.x, area.y + y_err, UI_PX_CAPTION, s_status.network_ready ? T("上传未完成，请在浏览器查看原因") : T("检查WiFi配置后重新选择接入方式"), EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, area.x, area.y + y_tip1, UI_PX_CAPTION, s_status.state == READ_PICO_TRANSFER_UPLOADING ? T("上传完成后可切换接入方式") : T("离开本页会断开网络"), EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, area.x, area.y + y_tip2, UI_PX_CAPTION, T("同名文件上传后将覆盖"), EPD_DRAW_ALIGN_LEFT, false);
 }
 
 static EpdRect control_rect(int id) {
@@ -855,11 +856,11 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     if (s_view == TRANSFER_PASSWORD) { draw_password(fb); return; }
     (void)ctx;
     ui_clear_page(fb);
-    ui_draw_header(fb, "传书", "浏览器上传图书或 TTF 字体");
+    ui_draw_header(fb, T("传书"), T("浏览器上传图书或 TTF 字体"));
     for (int i = 0; i < 2; ++i) {
         EpdRect r = control_rect(i);
         if (s_pressed == i) ui_draw_pressed_round_rect(fb, r, UI_BTN_RADIUS);
-        ui_draw_button(fb, r, i == 0 ? "设备热点" : "已有 WiFi", (int)s_mode == i);
+        ui_draw_button(fb, r, i == 0 ? T("设备热点") : T("已有 WiFi"), (int)s_mode == i);
     }
     char name[64];
     snprintf(name, sizeof(name), "%s", s_mode == READ_PICO_TRANSFER_MODE_AP ? s_status.ssid : s_status.wifi_ssid);
@@ -868,24 +869,26 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     int name_width = g.col;
     while (name_px > 12 && ttf_text_width_px(name_px, name) > name_width) --name_px;
     ui_text(fb, UI_MARGIN, g.name, name_px, name, EPD_DRAW_ALIGN_LEFT, false);
+    char pass_line[64];
+    snprintf(pass_line, sizeof(pass_line), "%s" READ_PICO_TRANSFER_PASSWORD, T("口令："));
     ui_text(fb, UI_MARGIN, g.pass, UI_PX_CAPTION,
-            s_mode == READ_PICO_TRANSFER_MODE_AP ? "口令：" READ_PICO_TRANSFER_PASSWORD :
-            s_status.network_ready ? "设备已连接；手机需同网" :
-            s_start_pending || s_status.state == READ_PICO_TRANSFER_STARTING ? "正在连接已保存网络…" :
-            s_status.wifi_configured ? "已保存，尚未连接" : "点已有 WiFi 扫描选网",
+            s_mode == READ_PICO_TRANSFER_MODE_AP ? pass_line :
+            s_status.network_ready ? T("设备已连接；手机需同网") :
+            s_start_pending || s_status.state == READ_PICO_TRANSFER_STARTING ? T("正在连接已保存网络…") :
+            s_status.wifi_configured ? T("已保存，尚未连接") : T("点已有 WiFi 扫描选网"),
             EPD_DRAW_ALIGN_LEFT, false);
     int url_px = UI_PX_CAPTION;
     while (url_px > 12 && ttf_text_width_px(url_px, s_status.url) > g.col) --url_px;
     ui_text(fb, UI_MARGIN, g.url, url_px,
-            s_status.network_ready ? s_status.url : "等待网络地址…", EPD_DRAW_ALIGN_LEFT, false);
+            s_status.network_ready ? s_status.url : T("等待网络地址…"), EPD_DRAW_ALIGN_LEFT, false);
     ui_text(fb, UI_MARGIN, g.hint, UI_S(24),
-            !s_status.network_ready ? "等待网络连接…" : !s_qr_ready ? "二维码失败，请手输网址" :
-            s_qr_url || s_mode == READ_PICO_TRANSFER_MODE_STA ? "扫码打开网页" : "扫码连接 WiFi",
+            !s_status.network_ready ? T("等待网络连接…") : !s_qr_ready ? T("二维码失败，请手输网址") :
+            s_qr_url || s_mode == READ_PICO_TRANSFER_MODE_STA ? T("扫码打开网页") : T("扫码连接 WiFi"),
             EPD_DRAW_ALIGN_LEFT, false);
     if (s_mode == READ_PICO_TRANSFER_MODE_AP && s_status.network_ready) {
         EpdRect toggle = control_rect(3);
         if (s_pressed == 3) ui_draw_pressed_round_rect(fb, toggle, UI_BTN_RADIUS);
-        ui_draw_button(fb, toggle, s_qr_url ? "切换为 WiFi 码" : "切换为网页码", false);
+        ui_draw_button(fb, toggle, s_qr_url ? T("切换为 WiFi 码") : T("切换为网页码"), false);
     }
     if (s_status.network_ready && s_qr_ready)
         ui_wifi_qr_draw(fb, g.qr);
@@ -894,7 +897,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     draw_status(fb);
     EpdRect back = control_rect(2);
     if (s_pressed == 2) ui_draw_pressed_round_rect(fb, back, UI_BTN_RADIUS);
-    ui_draw_button(fb, back, "停止并返回", false);
+    ui_draw_button(fb, back, T("停止并返回"), false);
     ui_draw_menu_handle(fb, false);
 }
 
@@ -1115,7 +1118,7 @@ static bool present(app_ctx_t* ctx, app_redraw_t redraw) {
 
 const app_desc_t app_transfer = {
     .on_media_lost = transfer_on_media_lost,
-    .title = "传书", .detail = "热点或已有 WiFi，浏览器上传", .enter_full = true,
+    .title = N_("传书"), .detail = N_("热点或已有 WiFi，浏览器上传"), .enter_full = true,
     .blocks_idle_sleep = true,
     .on_enter = on_enter, .on_exit = transfer_on_exit, .render = render, .present = present,
     .on_tick = on_tick, .on_gesture = on_gesture,

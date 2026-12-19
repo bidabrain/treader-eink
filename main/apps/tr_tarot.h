@@ -16,11 +16,11 @@
 
 /// 一张牌：中文名、英文名，下标 0 正位、1 逆位。/ One card: Chinese and English names; index 0 upright, 1 reversed.
 typedef struct {
-    const char* name;          ///< 中文名（英文版换成英文名）/ Chinese name (English in the English build)
-    const char* name_en;       ///< 英文名，两版都显示 / English name, shown in both builds
-    const char* keywords[2];   ///< 英文关键词 / English keywords
-    const char* message[2];    ///< 今日讯息 / Today's message
-    const char* advice[2];     ///< 今日建议 / Today's advice
+    const char* name;          ///< 中文名，显示时经 T() 换成当前语言 / Chinese name, passed through T() for the current language
+    const char* name_en;       ///< 英文名，每种语言都显示 / English name, shown in every language
+    const char* keywords[2];   ///< 英文关键词（翻译表的键），显示时经 T() / English keywords (table keys), shown through T()
+    const char* message[2];    ///< 今日讯息，显示时经 T() / Today's message, shown through T()
+    const char* advice[2];     ///< 今日建议，显示时经 T() / Today's advice, shown through T()
 } tr_tarot_card_t;
 
 /// 今天抽到的牌。/ Today's draw.

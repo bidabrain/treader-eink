@@ -40,6 +40,7 @@
 #include "ttf_font.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
+#include "tr_i18n.h"
 
 // 长度都随显示大小放大（TR_S）；表里的 y 是正常档的值，用的时候再换算。/ Lengths scale with the display size
 // (TR_S); y values in the tables are normal-size values, scaled where used.
@@ -49,6 +50,7 @@
 #define BACK_RECT (EpdRect){0, TR_S(70), 320, TR_S(90)}
 
 extern const app_desc_t app_font_pick;
+extern const app_desc_t app_lang;
 extern const app_desc_t app_sleep;
 extern const app_desc_t app_transfer;
 void app_transfer_open_wifi(void);
@@ -76,49 +78,50 @@ typedef struct {
 } row_t;
 
 enum {
-    R_SIZE, R_FONT, R_WALL, R_TAROT, R_TURN, R_FTURN, R_DEPTH,
+    R_LANG, R_SIZE, R_FONT, R_WALL, R_TAROT, R_TURN, R_FTURN, R_DEPTH,
     R_SLEEP, R_IDLE, R_PIN, R_TIME, R_CARD, R_ABOUT,
     R_TAUTO, R_TZONE, R_TSET,
     R_PX_ON, R_PX_TYPE, R_PX_ADDR, R_PX_USER, R_PX_PASS,
 };
 
 static const row_t DISPLAY_ROWS[] = {
-    {R_SIZE, NULL, "显示大小", 190},
-    {R_FONT, NULL, "字体", 262},
-    {R_WALL, NULL, "锁屏壁纸", 334},
-    {R_TAROT, NULL, "今日塔罗", 406},
-    {R_TURN, NULL, "翻页区域", 478},
-    {R_FTURN, NULL, "翻页刷新", 550},
-    {R_DEPTH, NULL, "文字深浅", 622},
+    {R_LANG, NULL, N_("语言"), 190},
+    {R_SIZE, NULL, N_("显示大小"), 262},
+    {R_FONT, NULL, N_("字体"), 334},
+    {R_WALL, NULL, N_("锁屏壁纸"), 406},
+    {R_TAROT, NULL, N_("今日塔罗"), 478},
+    {R_TURN, NULL, N_("翻页区域"), 550},
+    {R_FTURN, NULL, N_("翻页刷新"), 622},
+    {R_DEPTH, NULL, N_("文字深浅"), 694},
 };
 // 看书时的翻页区域：名称和一句说明，顺序同 app_turn_zone_t。/ Reader tap zones: name and one-line note, in
 // app_turn_zone_t order.
-static const char* const TURN_NAMES[APP_TURN_ZONES] = {"左右", "中下翻页", "点哪都翻"};
+static const char* const TURN_NAMES[APP_TURN_ZONES] = {N_("左右"), N_("中下翻页"), N_("点哪都翻")};
 static const char* const TURN_NOTES[APP_TURN_ZONES] = {
-    "点左边上一页，右边下一页，中间开工具条",
-    "点上面开工具条；下面左边一条上一页，其余下一页",
-    "点上面开工具条，其余都是下一页；上一页用右滑或左键",
+    N_("点左边上一页，右边下一页，中间开工具条"),
+    N_("点上面开工具条；下面左边一条上一页，其余下一页"),
+    N_("点上面开工具条，其余都是下一页；上一页用右滑或左键"),
 };
 
 static const row_t PROXY_ROWS[] = {
-    {R_PX_ON, NULL, "使用代理", 190},
-    {R_PX_TYPE, NULL, "协议", 262},
-    {R_PX_ADDR, NULL, "代理地址", 334},
-    {R_PX_USER, NULL, "用户名", 406},
-    {R_PX_PASS, NULL, "密码", 478},
+    {R_PX_ON, NULL, N_("使用代理"), 190},
+    {R_PX_TYPE, NULL, N_("协议"), 262},
+    {R_PX_ADDR, NULL, N_("代理地址"), 334},
+    {R_PX_USER, NULL, N_("用户名"), 406},
+    {R_PX_PASS, NULL, N_("密码"), 478},
 };
 static const row_t POWER_ROWS[] = {
-    {R_SLEEP, NULL, "睡眠与锁屏", 190},
-    {R_IDLE, NULL, "自动锁屏", 262},
-    {R_PIN, NULL, "锁屏密码", 334},
-    {R_TIME, NULL, "时间与时区", 406},
-    {R_CARD, NULL, "TF 卡", 478},
-    {R_ABOUT, NULL, "关于 Treader", 550},
+    {R_SLEEP, NULL, N_("睡眠与锁屏"), 190},
+    {R_IDLE, NULL, N_("自动锁屏"), 262},
+    {R_PIN, NULL, N_("锁屏密码"), 334},
+    {R_TIME, NULL, N_("时间与时区"), 406},
+    {R_CARD, NULL, N_("TF 卡"), 478},
+    {R_ABOUT, NULL, N_("关于 Treader"), 550},
 };
 static const row_t TIME_ROWS[] = {
-    {R_TAUTO, NULL, "自动校时", 190},
-    {R_TZONE, NULL, "时区", 262},
-    {R_TSET, NULL, "手动设置时间", 334},
+    {R_TAUTO, NULL, N_("自动校时"), 190},
+    {R_TZONE, NULL, N_("时区"), 262},
+    {R_TSET, NULL, N_("手动设置时间"), 334},
 };
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
@@ -132,9 +135,9 @@ typedef enum {
 
 static const struct { const char* title; const char* hint; const char* go; } EDIT[] = {
     [E_NONE] = {"", "", ""},
-    [E_PX_ADDR] = {"代理地址", "例如 192.168.1.5:7890，也可以写 socks5://… 或 http://…", "保存"},
-    [E_PX_USER] = {"代理用户名", "代理不需要认证就留空", "下一步"},
-    [E_PX_PASS] = {"代理密码", "留空表示不改", "保存"},
+    [E_PX_ADDR] = {N_("代理地址"), N_("例如 192.168.1.5:7890，也可以写 socks5://… 或 http://…"), N_("保存")},
+    [E_PX_USER] = {N_("代理用户名"), N_("代理不需要认证就留空"), N_("下一步")},
+    [E_PX_PASS] = {N_("代理密码"), N_("留空表示不改"), N_("保存")},
 };
 
 static edit_t s_edit;
@@ -162,47 +165,49 @@ static void load(void) {
 }
 
 static void font_name(char* out, size_t cap) {
-    snprintf(out, cap, "%s", ttf_font_is_builtin() ? "内置字体" : ttf_font_display_name());
+    snprintf(out, cap, "%s", ttf_font_is_builtin() ? T("内置字体") : ttf_font_display_name());
 }
 
 static void wall_name(char* out, size_t cap) {
     char path[288];
     const char* base = tr_lock_wallpaper_get(path, sizeof(path)) ? strrchr(path, '/') : NULL;
-    snprintf(out, cap, "%.100s", base ? base + 1 : "书卡样式");
+    snprintf(out, cap, "%.100s", base ? base + 1 : T("书卡样式"));
 }
 
 static void card_value(char* out, size_t cap) {
     read_pico_sd_info_t info = {0};
     esp_err_t err = read_pico_sd_get_info(&info);
-    if (err == ESP_OK && info.mounted) snprintf(out, cap, "可用 %.1f GB", info.free_bytes / 1073741824.0);
-    else snprintf(out, cap, !info.present ? "没有插卡" : "需要处理");
+    if (err == ESP_OK && info.mounted) snprintf(out, cap, T("可用 %.1f GB"), info.free_bytes / 1073741824.0);
+    else snprintf(out, cap, !info.present ? T("没有插卡") : T("需要处理"));
 }
 
 static void row_value(int id, char* out, size_t cap) {
     char tmp[120];
     switch (id) {
+    case R_LANG: snprintf(out, cap, "%s ›", tr_lang_name(tr_lang())); break;
     case R_SIZE: snprintf(out, cap, "%s ›", app_settings_display_label(app_settings_display_size())); break;
     case R_FONT: font_name(tmp, sizeof(tmp)); snprintf(out, cap, "%s ›", tmp); break;
     case R_WALL: wall_name(tmp, sizeof(tmp)); snprintf(out, cap, "%s ›", tmp); break;
-    case R_TURN: snprintf(out, cap, "%s ›", TURN_NAMES[app_settings_turn_zone() % APP_TURN_ZONES]); break;
-    case R_FTURN: snprintf(out, cap, "%s ›", app_settings_fast_turn() ? "快速" : "正常"); break;
+    case R_TURN: snprintf(out, cap, "%s ›", T(TURN_NAMES[app_settings_turn_zone() % APP_TURN_ZONES])); break;
+    case R_FTURN: snprintf(out, cap, "%s ›", app_settings_fast_turn() ? T("快速") : T("正常")); break;
     case R_DEPTH: {
-        static const char* const NAMES[TR_TEXT_DEPTHS] = {"标准", "深", "更深"};
-        snprintf(out, cap, "%s ›", NAMES[app_settings_text_depth() % TR_TEXT_DEPTHS]);
+        static const char* const NAMES[TR_TEXT_DEPTHS] = {N_("标准"), N_("深"), N_("更深")};
+        snprintf(out, cap, "%s ›", T(NAMES[app_settings_text_depth() % TR_TEXT_DEPTHS]));
         break;
     }
     case R_PX_TYPE: snprintf(out, cap, "%s ›", s_px.type == TR_NET_PROXY_HTTP ? "HTTP" : "SOCKS5"); break;
     case R_PX_ADDR:
         if (s_px.host[0]) snprintf(out, cap, "%.100s:%u ›", s_px.host, (unsigned)s_px.port);
-        else snprintf(out, cap, "未设置 ›");
+        else snprintf(out, cap, T("未设置 ›"));
         break;
-    case R_PX_USER: snprintf(out, cap, "%.60s ›", s_px.user[0] ? s_px.user : "未填写"); break;
-    case R_PX_PASS: snprintf(out, cap, "%s ›", s_px.pass[0] ? "已填写" : "未填写"); break;
+    case R_PX_USER: snprintf(out, cap, "%.60s ›", s_px.user[0] ? s_px.user : T("未填写")); break;
+    case R_PX_PASS: snprintf(out, cap, "%s ›", s_px.pass[0] ? T("已填写") : T("未填写")); break;
     case R_SLEEP: snprintf(out, cap, "›"); break;
     case R_IDLE: snprintf(out, cap, "%s ›", app_settings_lock_idle_label(app_settings_lock_idle())); break;
-    case R_PIN: snprintf(out, cap, "%s ›", app_settings_pin_enabled() ? "已开启" : "关闭"); break;
+    case R_PIN: snprintf(out, cap, "%s ›", app_settings_pin_enabled() ? T("已开启") : T("已关闭")); break;
     case R_TIME: {
-        char clock[24] = "未设置";
+        char clock[24];
+        snprintf(clock, sizeof(clock), "%s", T("未设置"));
         const time_t now = time(NULL);
         if (tr_time_valid()) {
             struct tm tm;
@@ -216,8 +221,8 @@ static void row_value(int id, char* out, size_t cap) {
         snprintf(out, cap, "%s %s ›", app_settings_tz_name(app_settings_tz()), app_settings_tz_offset(app_settings_tz()));
         break;
     case R_TSET: {
-        if (app_settings_time_auto()) { snprintf(out, cap, "关掉自动校时后可调"); break; }
-        if (!tr_time_valid()) { snprintf(out, cap, "未设置 ›"); break; }
+        if (app_settings_time_auto()) { snprintf(out, cap, T("关掉自动校时后可调")); break; }
+        if (!tr_time_valid()) { snprintf(out, cap, T("未设置 ›")); break; }
         const time_t now = time(NULL);
         struct tm tm;
         localtime_r(&now, &tm);
@@ -226,7 +231,7 @@ static void row_value(int id, char* out, size_t cap) {
         break;
     }
     case R_CARD: card_value(tmp, sizeof(tmp)); snprintf(out, cap, "%s ›", tmp); break;
-    case R_ABOUT: snprintf(out, cap, "版本、开源致谢 ›"); break;
+    case R_ABOUT: snprintf(out, cap, T("版本、开源致谢 ›")); break;
     default: out[0] = 0; break;
     }
 }
@@ -235,7 +240,7 @@ static void row_value(int id, char* out, size_t cap) {
 // s_message says why.
 static bool make_room(void) {
     if (!tr_net_busy()) return true;
-    snprintf(s_message, sizeof(s_message), "后台正在联网，完成后再试");
+    snprintf(s_message, sizeof(s_message), T("后台正在联网，完成后再试"));
     return false;
 }
 
@@ -269,39 +274,39 @@ static void cat_summary(cat_t c, char* out, size_t cap) {
     case C_DISPLAY:
         font_name(a, sizeof(a));
         wall_name(b, sizeof(b));
-        snprintf(out, cap, "显示大小 %s · %.60s · 锁屏壁纸 %.50s",
+        snprintf(out, cap, T("显示大小 %s · %.60s · 锁屏壁纸 %.50s"),
                  app_settings_display_label(app_settings_display_size()), a, b);
         break;
     case C_NET:
-        if (s_wifi[0]) snprintf(out, cap, "当前：%s · 已保存 %d 个", s_wifi, s_wifi_count);
-        else if (s_wifi_count) snprintf(out, cap, "已保存 %d 个网络", s_wifi_count);
-        else snprintf(out, cap, "未保存网络");
+        if (s_wifi[0]) snprintf(out, cap, T("当前：%s · 已保存 %d 个"), s_wifi, s_wifi_count);
+        else if (s_wifi_count) snprintf(out, cap, T("已保存 %d 个网络"), s_wifi_count);
+        else snprintf(out, cap, T("未保存网络"));
         break;
-    case C_WIFI: snprintf(out, cap, "Wi-Fi 传书 · USB 传书"); break;
+    case C_WIFI: snprintf(out, cap, T("Wi-Fi 传书 · USB 传书")); break;
     case C_PROXY:
         if (s_px.on && s_px.host[0]) snprintf(out, cap, "%s %.100s:%u", s_px.type == TR_NET_PROXY_HTTP ? "HTTP" : "SOCKS5",
                                               s_px.host, (unsigned)s_px.port);
-        else snprintf(out, cap, "未开启 · 所有联网直连");
+        else snprintf(out, cap, T("未开启 · 所有联网直连"));
         break;
     case C_POWER:
         card_value(a, sizeof(a));
-        snprintf(out, cap, "自动锁屏 %s%s · TF 卡%s", app_settings_lock_idle_label(app_settings_lock_idle()),
-                 app_settings_pin_enabled() ? " · 有密码" : "", a);
+        snprintf(out, cap, T("自动锁屏 %s%s · TF 卡%s"), app_settings_lock_idle_label(app_settings_lock_idle()),
+                 app_settings_pin_enabled() ? T(" · 有密码") : "", a);
         break;
     default: out[0] = 0; break;
     }
 }
 
 static void draw_home(uint8_t* fb) {
-    static const char* const NAMES[C_COUNT] = {"Wi-Fi", "代理", "显示与阅读", "传书", "电源与设备"};
+    static const char* const NAMES[C_COUNT] = {"Wi-Fi", N_("代理"), N_("显示与阅读"), N_("传书"), N_("电源与设备")};
     static const tr_icon_t ICONS[C_COUNT] = {TR_ICON_WIFI, TR_ICON_PROXY, TR_ICON_FONT, TR_ICON_IMPORT, TR_ICON_POWER};
-    tr_title(fb, "设置");
+    tr_title(fb, T("设置"));
     draw_message(fb);
     const int h = home_cat_h();
     for (int i = 0; i < C_COUNT; i++) {
         char sum[200];
         cat_summary((cat_t)i, sum, sizeof(sum));
-        draw_cat(fb, CAT_TOP + i * h, h, ICONS[i], NAMES[i], sum, i + 1 == C_COUNT);
+        draw_cat(fb, CAT_TOP + i * h, h, ICONS[i], T(NAMES[i]), sum, i + 1 == C_COUNT);
     }
     if (h < CAT_H) return;
     const esp_app_desc_t* app = esp_app_get_description();
@@ -330,15 +335,15 @@ static void draw_cat(uint8_t* fb, int y, int h, tr_icon_t icon, const char* name
 }
 
 static void draw_transfer(uint8_t* fb) {
-    draw_back_title(fb, "传书");
+    draw_back_title(fb, T("传书"));
     draw_message(fb);
     char wifi[80];
-    snprintf(wifi, sizeof(wifi), "手机或电脑浏览器上传%s%s", s_wifi[0] ? " · " : "", s_wifi);
-    draw_cat(fb, CAT_TOP, CAT_H, TR_ICON_WIFI, "Wi-Fi 传书", wifi, false);
-    draw_cat(fb, CAT_TOP + CAT_H, CAT_H, TR_ICON_USB, "USB 传书",
-             tr_net_busy() ? "后台正在联网，完成后再用" : "连电脑当 U 盘，拷大文件更方便", true);
+    snprintf(wifi, sizeof(wifi), T("手机或电脑浏览器上传%s%s"), s_wifi[0] ? " · " : "", s_wifi);
+    draw_cat(fb, CAT_TOP, CAT_H, TR_ICON_WIFI, T("Wi-Fi 传书"), wifi, false);
+    draw_cat(fb, CAT_TOP + CAT_H, CAT_H, TR_ICON_USB, T("USB 传书"),
+             tr_net_busy() ? T("后台正在联网，完成后再用") : T("连电脑当 U 盘，拷大文件更方便"), true);
     tr_wrap(fb, TR_MARGIN, CAT_TOP + 2 * CAT_H + TR_S(28), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(36),
-            "Wi-Fi 传书一边传一边能用设备，只收书、字体和漫画；USB 传书整张卡都能管理，但传输期间设备暂停，结束后重启恢复。", 4);
+            T("Wi-Fi 传书一边传一边能用设备，只收书、字体和漫画；USB 传书整张卡都能管理，但传输期间设备暂停，结束后重启恢复。"), 4);
 }
 
 // Material 3 开关：开是黑轨道加白圆钮；关是深灰描边轨道加小一圈的深灰圆钮。深灰在 DU 下按黑处理。
@@ -361,8 +366,8 @@ static void draw_rows(uint8_t* fb, const row_t* rows, int n) {
     for (int i = 0; i < n; i++) {
         const row_t* r = &rows[i];
         const int y = TR_S(r->y), h = ROW_H;
-        if (r->section) tr_text_dim(fb, TR_MARGIN, y - TR_S(36), TR_S(26), r->section, EPD_DRAW_ALIGN_LEFT);
-        tr_text(fb, TR_MARGIN, y + (h - TR_S(32)) / 2 - TR_S(2), TR_S(32), r->label, EPD_DRAW_ALIGN_LEFT, false);
+        if (r->section) tr_text_dim(fb, TR_MARGIN, y - TR_S(36), TR_S(26), T(r->section), EPD_DRAW_ALIGN_LEFT);
+        tr_text(fb, TR_MARGIN, y + (h - TR_S(32)) / 2 - TR_S(2), TR_S(32), T(r->label), EPD_DRAW_ALIGN_LEFT, false);
         if (r->id == R_TAUTO) {
             draw_switch(fb, TR_W - TR_MARGIN, y + (h - TR_S(54)) / 2, app_settings_time_auto());
         } else if (r->id == R_TAROT) {
@@ -373,7 +378,7 @@ static void draw_rows(uint8_t* fb, const row_t* rows, int n) {
             // 右边的值让开左边的名字（正常档至少留 220）。/ The value keeps clear of the label (220 at least).
             char value[160];
             row_value(r->id, value, sizeof(value));
-            int label = ttf_text_width_px(TR_S(32), r->label) + TR_S(28);
+            int label = ttf_text_width_px(TR_S(32), T(r->label)) + TR_S(28);
             if (label < 220) label = 220;
             tr_fit(value, TR_S(28), TR_W - 2 * TR_MARGIN - label);
             tr_text_dim(fb, TR_W - TR_MARGIN, y + (h - TR_S(28)) / 2, TR_S(28), value, EPD_DRAW_ALIGN_RIGHT);
@@ -385,7 +390,7 @@ static void draw_rows(uint8_t* fb, const row_t* rows, int n) {
 
 static void draw_edit(uint8_t* fb) {
     tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), EDIT[s_edit].title, EPD_DRAW_ALIGN_LEFT, true);
+    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T(EDIT[s_edit].title), EPD_DRAW_ALIGN_LEFT, true);
     // 键盘随显示大小往上长；两行提示放不下时，输入框变矮、提示行距收紧，整体贴着键盘往上排。
     // The keyboard grows upward with the display size; when two hint lines no longer fit, the field gets shorter and
     // the hint tighter, stacked up from the keyboard.
@@ -419,7 +424,7 @@ static void draw_edit(uint8_t* fb) {
     tr_text(fb, f.x + TR_S(20), f.y + TR_S(22) - inset, px, tail, EPD_DRAW_ALIGN_LEFT, false);
     epd_fill_rect((EpdRect){f.x + TR_S(22) + ttf_text_width_px(px, tail), f.y + TR_S(18) - inset, TR_S(3), TR_S(46)},
                   UI_GRAY_BLACK, fb);
-    const char* hint = EDIT[s_edit].hint;
+    const char* hint = EDIT[s_edit].hint ? T(EDIT[s_edit].hint) : NULL;
     if (s_message[0]) hint = s_message;   // 输入不对时的提示 / Why the input was refused
     tr_wrap(fb, TR_MARGIN, hy, TR_W - 2 * TR_MARGIN, TR_S(26), lh, hint, 2);
     tr_kbd_draw(fb, &s_kbd);
@@ -439,12 +444,12 @@ static int about_test_y(void) { return about_device_y() + TR_S(76); }
 #define ABOUT_PAGER_Y (TR_H - TR_S(110))
 
 static const char* const CREDITS[] = {
-    "MindReset Read Pico 示例固件 · Apache-2.0",
-    "epdiy 墨水屏驱动 · LGPL-3.0",
-    "XH View OS 拼音引擎 · Apache-2.0",
-    "jieba、pypinyin 词库数据 · MIT",
-    "寒蝉端黑体 · SIL OFL 1.1",
-    "stb_truetype、stb_image、TJpgDec、cJSON",
+    N_("MindReset Read Pico 示例固件 · Apache-2.0"),
+    N_("epdiy 墨水屏驱动 · LGPL-3.0"),
+    N_("XH View OS 拼音引擎 · Apache-2.0"),
+    N_("jieba、pypinyin 词库数据 · MIT"),
+    N_("寒蝉端黑体 · SIL OFL 1.1"),
+    N_("stb_truetype、stb_image、TJpgDec、cJSON"),
 };
 
 static void about_row(uint8_t* fb, int y, const char* label, const char* value) {
@@ -456,21 +461,21 @@ static void about_row(uint8_t* fb, int y, const char* label, const char* value) 
 }
 
 static void draw_credits(uint8_t* fb, int y) {
-    tr_text_dim(fb, TR_MARGIN, y, TR_S(26), "开源致谢", EPD_DRAW_ALIGN_LEFT);
+    tr_text_dim(fb, TR_MARGIN, y, TR_S(26), T("开源致谢"), EPD_DRAW_ALIGN_LEFT);
     y += TR_S(44);
     // 放大后一条放不下就折成两行，不截断。/ At larger sizes a credit that does not fit wraps instead of being cut.
     for (size_t i = 0; i < sizeof(CREDITS) / sizeof(CREDITS[0]); i++) {
-        const int n = tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(36), CREDITS[i], 2);
+        const int n = tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(36), T(CREDITS[i]), 2);
         y += TR_S(42) + (n - 1) * TR_S(36);
     }
     tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(26), TR_S(38),
-            "非官方固件，与 MindReset 没有隶属关系。各组件按各自许可使用，详见项目仓库。", 3);
+            T("非官方固件，与 MindReset 没有隶属关系。各组件按各自许可使用，详见项目仓库。"), 3);
 }
 
 static void draw_about(uint8_t* fb) {
     const esp_app_desc_t* app = esp_app_get_description();
     char line[64];
-    draw_back_title(fb, "关于 Treader");
+    draw_back_title(fb, T("关于 Treader"));
     const bool paged = about_paged();
     if (paged) tr_pager(fb, ABOUT_PAGER_Y, s_about_page, 2);
     if (paged && s_about_page == 1) {
@@ -480,22 +485,22 @@ static void draw_about(uint8_t* fb) {
     tr_text(fb, TR_MARGIN, TR_S(184), TR_S(60), "Treader", EPD_DRAW_ALIGN_LEFT, true);
     // 一行放不下（约 730 px），折成两行。/ Too wide for one line (~730 px); wrap to two.
     tr_wrap(fb, TR_MARGIN, TR_S(256), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(34),
-            "小纸 Pico 阅读固件 · 书库、漫画、本地阅读", 2);
-    snprintf(line, sizeof(line), "%.20s · TF 卡升级 ›", app->version);
-    about_row(fb, TR_S(336), "版本", line);
+            T("小纸 Pico 阅读固件 · 书库、漫画、本地阅读"), 2);
+    snprintf(line, sizeof(line), T("%.20s · TF 卡升级 ›"), app->version);
+    about_row(fb, TR_S(336), T("版本"), line);
     tr_hline(fb, TR_S(390), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     snprintf(line, sizeof(line), "%s %s UTC", app->date, app->time);
-    about_row(fb, TR_S(410), "构建时间", line);
+    about_row(fb, TR_S(410), T("构建时间"), line);
     tr_hline(fb, TR_S(464), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
-    about_row(fb, TR_S(484), "项目主页", "github.com/bidabrain/treader-eink");
+    about_row(fb, TR_S(484), T("项目主页"), "github.com/bidabrain/treader-eink");
     if (!paged) draw_credits(fb, TR_S(584));
     const int dev = about_device_y(), test = about_test_y();
     tr_hline(fb, dev - TR_S(20), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
-    tr_text(fb, TR_MARGIN, dev + TR_S(10), TR_S(32), "设备信息", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text_dim(fb, TR_W - TR_MARGIN, dev + TR_S(14), TR_S(28), "电量、存储、芯片 ›", EPD_DRAW_ALIGN_RIGHT);
+    tr_text(fb, TR_MARGIN, dev + TR_S(10), TR_S(32), T("设备信息"), EPD_DRAW_ALIGN_LEFT, false);
+    tr_text_dim(fb, TR_W - TR_MARGIN, dev + TR_S(14), TR_S(28), T("电量、存储、芯片 ›"), EPD_DRAW_ALIGN_RIGHT);
     tr_hline(fb, test - 2, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
-    tr_text(fb, TR_MARGIN, test + TR_S(10), TR_S(32), "设备自检", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text_dim(fb, TR_W - TR_MARGIN, test + TR_S(14), TR_S(28), "屏幕、触摸、电源 ›", EPD_DRAW_ALIGN_RIGHT);
+    tr_text(fb, TR_MARGIN, test + TR_S(10), TR_S(32), T("设备自检"), EPD_DRAW_ALIGN_LEFT, false);
+    tr_text_dim(fb, TR_W - TR_MARGIN, test + TR_S(14), TR_S(28), T("屏幕、触摸、电源 ›"), EPD_DRAW_ALIGN_RIGHT);
 }
 
 /* ---- 时间与时区 / Time and zone ---- */
@@ -546,12 +551,12 @@ static EpdRect tset_col(int k, int y, int h) {
 }
 
 static void draw_time_page(uint8_t* fb) {
-    draw_back_title(fb, "时间与时区");
+    draw_back_title(fb, T("时间与时区"));
     draw_message(fb);
     draw_rows(fb, TIME_ROWS, COUNT(TIME_ROWS));
     tr_wrap(fb, TR_MARGIN, TR_S(440), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(36),
-            "自动校时开着时，设备每次联网（传书、在线升级等）都会顺便对一次时，按上面的时区显示。关掉后只用手动设置的时间。"
-            "时间存在电源芯片的时钟里，断电也继续走。", 5);
+            T("自动校时开着时，设备每次联网（传书、在线升级等）都会顺便对一次时，按上面的时区显示。关掉后只用手动设置的时间。"
+            "时间存在电源芯片的时钟里，断电也继续走。"), 5);
 }
 
 // 翻页区域：每个选项左边一块小屏示意，浅灰上一页、深灰下一页、白色开工具条。
@@ -593,21 +598,21 @@ static void draw_turn_sketch(uint8_t* fb, int x, int y, int mode) {
 }
 
 static void draw_turn_page(uint8_t* fb) {
-    draw_back_title(fb, "翻页区域");
+    draw_back_title(fb, T("翻页区域"));
     const int cur = app_settings_turn_zone();
     const int tx = TR_MARGIN + TURN_SKETCH_W + TR_S(28), tw = TR_W - TR_MARGIN - tx;
     for (int i = 0; i < APP_TURN_ZONES; i++) {
         const int y = TURN_TOP + i * TURN_OPT_H, sy = y + (TURN_OPT_H - TURN_SKETCH_H) / 2;
         draw_turn_sketch(fb, TR_MARGIN, sy, i);
-        tr_text(fb, tx, sy + TR_S(6), TR_S(32), TURN_NAMES[i], EPD_DRAW_ALIGN_LEFT, i == cur);
-        if (i == cur) tr_text(fb, TR_W - TR_MARGIN, sy + TR_S(10), TR_S(26), "当前", EPD_DRAW_ALIGN_RIGHT, true);
-        tr_wrap(fb, tx, sy + TR_S(56), tw, TR_S(24), TR_S(34), TURN_NOTES[i], 3);
+        tr_text(fb, tx, sy + TR_S(6), TR_S(32), T(TURN_NAMES[i]), EPD_DRAW_ALIGN_LEFT, i == cur);
+        if (i == cur) tr_text(fb, TR_W - TR_MARGIN, sy + TR_S(10), TR_S(26), T("当前"), EPD_DRAW_ALIGN_RIGHT, true);
+        tr_wrap(fb, tx, sy + TR_S(56), tw, TR_S(24), TR_S(34), T(TURN_NOTES[i]), 3);
         if (i + 1 < APP_TURN_ZONES) tr_hline(fb, y + TURN_OPT_H - 2, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     }
 }
 
 static void draw_tz_page(uint8_t* fb) {
-    draw_back_title(fb, "时区");
+    draw_back_title(fb, T("时区"));
     const int cur = app_settings_tz(), per = tz_per_page(), n = app_settings_tz_count();
     const int h = TZ_ROW_H;
     for (int k = 0; k < per; k++) {
@@ -617,7 +622,7 @@ static void draw_tz_page(uint8_t* fb) {
         tr_text(fb, TR_MARGIN, y + (h - TR_S(30)) / 2 - TR_S(2), TR_S(30), app_settings_tz_name((uint8_t)i),
                 EPD_DRAW_ALIGN_LEFT, i == cur);
         char right[32];
-        snprintf(right, sizeof(right), "%s%s", app_settings_tz_offset((uint8_t)i), i == cur ? " · 当前" : "");
+        snprintf(right, sizeof(right), "%s%s", app_settings_tz_offset((uint8_t)i), i == cur ? T(" · 当前") : "");
         if (i == cur) tr_text(fb, TR_W - TR_MARGIN, y + (h - TR_S(26)) / 2, TR_S(26), right, EPD_DRAW_ALIGN_RIGHT, true);
         else tr_text_dim(fb, TR_W - TR_MARGIN, y + (h - TR_S(26)) / 2, TR_S(26), right, EPD_DRAW_ALIGN_RIGHT);
         if (i + 1 < n && k + 1 < per) tr_hline(fb, y + h - 2, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
@@ -626,11 +631,11 @@ static void draw_tz_page(uint8_t* fb) {
 }
 
 static void draw_tset_page(uint8_t* fb) {
-    draw_back_title(fb, "手动设置时间");
-    static const char* const LABELS[TSET_COLS] = {"年", "月", "日", "时", "分"};
+    draw_back_title(fb, T("手动设置时间"));
+    static const char* const LABELS[TSET_COLS] = {N_("年"), N_("月"), N_("日"), N_("时"), N_("分")};
     for (int k = 0; k < TSET_COLS; k++) {
         const EpdRect c = tset_col(k, 0, 0);
-        tr_text_dim(fb, c.x + TSET_COL_W / 2, TSET_LABEL_Y, TR_S(26), LABELS[k], EPD_DRAW_ALIGN_CENTER);
+        tr_text_dim(fb, c.x + TSET_COL_W / 2, TSET_LABEL_Y, TR_S(26), T(LABELS[k]), EPD_DRAW_ALIGN_CENTER);
         tr_pill(fb, tset_col(k, TSET_UP_Y, TSET_BTN_H), "+", false, TR_S(40));
         char v[8];
         snprintf(v, sizeof(v), k == 0 ? "%04d" : "%02d", s_tset[k] % 10000);
@@ -641,9 +646,9 @@ static void draw_tset_page(uint8_t* fb) {
                 EPD_DRAW_ALIGN_CENTER, true);
         tr_pill(fb, tset_col(k, TSET_DOWN_Y, TSET_BTN_H), "−", false, TR_S(40));
     }
-    tr_pill(fb, TSET_SAVE, "保存", true, TR_S(32));
+    tr_pill(fb, TSET_SAVE, T("保存"), true, TR_S(32));
     char hint[96];
-    snprintf(hint, sizeof(hint), "按%s %s的本地时间填写，保存后立刻生效。", app_settings_tz_name(app_settings_tz()),
+    snprintf(hint, sizeof(hint), T("按%s %s的本地时间填写，保存后立刻生效。"), app_settings_tz_name(app_settings_tz()),
              app_settings_tz_offset(app_settings_tz()));
     tr_wrap(fb, TR_MARGIN, TR_S(720), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(36), hint, 2);
 }
@@ -665,7 +670,7 @@ static app_redraw_t touch_tset(uint16_t x, uint16_t y) {
     if (ui_rect_hit(TSET_SAVE, x, y)) {
         const esp_err_t err = tr_time_set_local(s_tset[0], s_tset[1], s_tset[2], s_tset[3], s_tset[4]);
         s_page = P_TIME;
-        snprintf(s_message, sizeof(s_message), "%s", err == ESP_OK ? "时间已设置" : "这个时间不对，没有保存");
+        snprintf(s_message, sizeof(s_message), "%s", err == ESP_OK ? T("时间已设置") : T("这个时间不对，没有保存"));
         return APP_REDRAW_PAGE;
     }
     for (int k = 0; k < TSET_COLS; k++) {
@@ -696,17 +701,17 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     switch (s_page) {
     case P_HOME: draw_home(fb); break;
     case P_PROXY:
-        draw_back_title(fb, "代理");
+        draw_back_title(fb, T("代理"));
         draw_message(fb);
         draw_rows(fb, PROXY_ROWS, COUNT(PROXY_ROWS));
         tr_wrap(fb, TR_MARGIN, TR_S(572), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(36),
-                "打开后，固件升级的联网经这台局域网代理；"
-                "局域网里的地址直连，校时不走代理。", 5);
+                T("打开后，固件升级的联网经这台局域网代理；"
+                "局域网里的地址直连，校时不走代理。"), 5);
         break;
-    case P_DISPLAY: draw_back_title(fb, "显示与阅读"); draw_rows(fb, DISPLAY_ROWS, COUNT(DISPLAY_ROWS)); break;
+    case P_DISPLAY: draw_back_title(fb, T("显示与阅读")); draw_rows(fb, DISPLAY_ROWS, COUNT(DISPLAY_ROWS)); break;
     case P_TRANSFER: draw_transfer(fb); break;
     case P_POWER:
-        draw_back_title(fb, "电源与设备");
+        draw_back_title(fb, T("电源与设备"));
         draw_message(fb);
         draw_rows(fb, POWER_ROWS, COUNT(POWER_ROWS));
         break;
@@ -723,7 +728,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
 
 static void begin_edit(edit_t step, const char* initial) {
     s_edit = step;
-    tr_kbd_open(&s_kbd, initial, false, EDIT[step].go);
+    tr_kbd_open(&s_kbd, initial, false, T(EDIT[step].go));
 }
 
 static app_redraw_t finish_edit(void) {
@@ -732,7 +737,7 @@ static app_redraw_t finish_edit(void) {
         tr_net_proxy_t next = s_px;
         if (!tr_net_proxy_parse(s_kbd.text, &next)) {
             memset(&next, 0, sizeof(next));
-            snprintf(s_message, sizeof(s_message), "格式是 地址:端口，例如 192.168.1.5:7890");
+            snprintf(s_message, sizeof(s_message), T("格式是 地址:端口，例如 192.168.1.5:7890"));
             return APP_REDRAW_PAGE;   // 留在键盘里改 / Stay in the keyboard to fix it
         }
         err = tr_net_proxy_save(&next);
@@ -750,7 +755,7 @@ static app_redraw_t finish_edit(void) {
         s_px_user_set = false;
     }
     memset(&s_kbd, 0, sizeof(s_kbd));
-    snprintf(s_message, sizeof(s_message), err == ESP_OK ? "已保存" : "保存失败");
+    snprintf(s_message, sizeof(s_message), err == ESP_OK ? T("已保存") : T("保存失败"));
     load();
     s_edit = E_NONE;
     return APP_REDRAW_PAGE;
@@ -839,25 +844,25 @@ static app_redraw_t touch_transfer(app_ctx_t* ctx, uint16_t y) {
 static app_redraw_t touch_pin(app_ctx_t* ctx) {
     char a[5], b[5];
     if (app_settings_pin_enabled()) {
-        if (tr_pin_pad(ctx->hl, ctx->tp, "关闭锁屏密码", "输入当前密码", true, 60000, 0, a) != TR_PIN_ENTERED) {
+        if (tr_pin_pad(ctx->hl, ctx->tp, T("关闭锁屏密码"), T("输入当前密码"), true, 60000, 0, a) != TR_PIN_ENTERED) {
             return APP_REDRAW_FULL;
         }
         const bool ok = app_settings_pin_check(a);
         memset(a, 0, sizeof(a));
-        if (!ok) snprintf(s_message, sizeof(s_message), "密码不对，没有关闭");
-        else if (app_settings_pin_set(NULL) == ESP_OK) snprintf(s_message, sizeof(s_message), "已关闭锁屏密码");
-        else snprintf(s_message, sizeof(s_message), "关闭失败，再试一次");
+        if (!ok) snprintf(s_message, sizeof(s_message), T("密码不对，没有关闭"));
+        else if (app_settings_pin_set(NULL) == ESP_OK) snprintf(s_message, sizeof(s_message), T("已关闭锁屏密码"));
+        else snprintf(s_message, sizeof(s_message), T("关闭失败，再试一次"));
         return APP_REDRAW_FULL;
     }
-    if (tr_pin_pad(ctx->hl, ctx->tp, "设置锁屏密码", "输入 4 位数字", true, 60000, 0, a) != TR_PIN_ENTERED) {
+    if (tr_pin_pad(ctx->hl, ctx->tp, T("设置锁屏密码"), T("输入 4 位数字"), true, 60000, 0, a) != TR_PIN_ENTERED) {
         return APP_REDRAW_FULL;
     }
-    const tr_pin_result_t r = tr_pin_pad(ctx->hl, ctx->tp, "设置锁屏密码", "再输一次确认", true, 60000, 0, b);
+    const tr_pin_result_t r = tr_pin_pad(ctx->hl, ctx->tp, T("设置锁屏密码"), T("再输一次确认"), true, 60000, 0, b);
     if (r == TR_PIN_ENTERED && !strcmp(a, b)) {
         snprintf(s_message, sizeof(s_message), "%s", app_settings_pin_set(a) == ESP_OK ?
-                 "已开启：开机和解锁都要输密码" : "保存失败，再试一次");
+                 T("已开启：开机和解锁都要输密码") : T("保存失败，再试一次"));
     } else if (r == TR_PIN_ENTERED) {
-        snprintf(s_message, sizeof(s_message), "两次不一样，没有设置");
+        snprintf(s_message, sizeof(s_message), T("两次不一样，没有设置"));
     }
     memset(a, 0, sizeof(a));
     memset(b, 0, sizeof(b));
@@ -867,6 +872,7 @@ static app_redraw_t touch_pin(app_ctx_t* ctx) {
 static app_redraw_t touch_row(app_ctx_t* ctx, int id) {
     s_message[0] = 0;
     switch (id) {
+    case R_LANG: ctx->request_app = &app_lang; return APP_REDRAW_NONE;
     case R_FONT: ctx->request_app = &app_font_pick; return APP_REDRAW_NONE;
     case R_WALL: ctx->request_app = &app_tr_wall; return APP_REDRAW_NONE;
     case R_TURN: return open_page(P_TURN);
@@ -890,7 +896,7 @@ static app_redraw_t touch_row(app_ctx_t* ctx, int id) {
     case R_TAUTO:
         app_settings_set_time_auto(!app_settings_time_auto());
         tr_time_apply_settings();
-        snprintf(s_message, sizeof(s_message), "%s", app_settings_time_auto() ? "下次联网时自动对时" : "已关闭自动校时");
+        snprintf(s_message, sizeof(s_message), "%s", app_settings_time_auto() ? T("下次联网时自动对时") : T("已关闭自动校时"));
         return APP_REDRAW_PAGE;
     case R_TZONE:
         // 从当前时区所在的那一页开始。/ Start on the page holding the current zone.
@@ -898,7 +904,7 @@ static app_redraw_t touch_row(app_ctx_t* ctx, int id) {
         return open_page(P_TZ);
     case R_TSET:
         if (app_settings_time_auto()) {
-            snprintf(s_message, sizeof(s_message), "先关掉自动校时");
+            snprintf(s_message, sizeof(s_message), T("先关掉自动校时"));
             return APP_REDRAW_PAGE;
         }
         tset_begin();
@@ -907,21 +913,21 @@ static app_redraw_t touch_row(app_ctx_t* ctx, int id) {
     case R_ABOUT: s_about_page = 0; return open_page(P_ABOUT);
     case R_TAROT:
         app_settings_set_tarot(!app_settings_tarot());
-        snprintf(s_message, sizeof(s_message), app_settings_tarot() ? "锁屏壁纸上显示今日塔罗" : "已关闭今日塔罗");
+        snprintf(s_message, sizeof(s_message), app_settings_tarot() ? T("锁屏壁纸上显示今日塔罗") : T("已关闭今日塔罗"));
         return APP_REDRAW_PAGE;
     case R_PX_ON:
         if (!s_px.on && (!s_px.host[0] || !s_px.port)) {
-            snprintf(s_message, sizeof(s_message), "先填代理地址");
+            snprintf(s_message, sizeof(s_message), T("先填代理地址"));
             return APP_REDRAW_PAGE;
         }
         s_px.on = !s_px.on;
-        snprintf(s_message, sizeof(s_message), tr_net_proxy_save(&s_px) == ESP_OK ? (s_px.on ? "已开启，新建的连接走代理" : "已关闭")
-                                                                                  : "保存失败");
+        snprintf(s_message, sizeof(s_message), tr_net_proxy_save(&s_px) == ESP_OK ? (s_px.on ? T("已开启，新建的连接走代理") : T("已关闭"))
+                                                                                  : T("保存失败"));
         load();
         return APP_REDRAW_PAGE;
     case R_PX_TYPE:
         s_px.type = s_px.type == TR_NET_PROXY_HTTP ? TR_NET_PROXY_SOCKS5 : TR_NET_PROXY_HTTP;
-        snprintf(s_message, sizeof(s_message), tr_net_proxy_save(&s_px) == ESP_OK ? "已保存" : "保存失败");
+        snprintf(s_message, sizeof(s_message), tr_net_proxy_save(&s_px) == ESP_OK ? T("已保存") : T("保存失败"));
         load();
         return APP_REDRAW_PAGE;
     case R_PX_ADDR: {
@@ -984,7 +990,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
         app_settings_set_tz((uint8_t)i);
         tr_time_apply_settings();
         s_page = P_TIME;
-        snprintf(s_message, sizeof(s_message), "时区已改为%s", app_settings_tz_name((uint8_t)i));
+        snprintf(s_message, sizeof(s_message), T("时区已改为%s"), app_settings_tz_name((uint8_t)i));
         return APP_REDRAW_PAGE;
     }
     default: break;
@@ -1030,8 +1036,8 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
 }
 
 const app_desc_t app_tr_settings = {
-    .title = "设置",
-    .detail = "显示、Wi-Fi、传书与设备",
+    .title = N_("设置"),
+    .detail = N_("显示、Wi-Fi、传书与设备"),
     .enter_full = true,
     .tab_nav = true,
     .render = render,

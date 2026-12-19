@@ -33,6 +33,7 @@
 #include "ttf_font.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
+#include "tr_i18n.h"
 
 #define TAG "app_usb"
 #define CW (TR_W - 2 * TR_MARGIN)
@@ -46,8 +47,8 @@
 #define FORCE_BTN force_btn()
 #define METER_TOP (BIG ? TR_S(420) : 520)
 #define METER_H TR_S(80)
-#define DIALOG_TEXT "现在结束，电脑上还没写完的文件可能会坏掉。建议先在电脑上弹出。"
-#define RESTART_SUB "重启后检查 TF 卡、重新扫描书库和漫画"
+#define DIALOG_TEXT T("现在结束，电脑上还没写完的文件可能会坏掉。建议先在电脑上弹出。")
+#define RESTART_SUB T("重启后检查 TF 卡、重新扫描书库和漫画")
 #define GONE_END_MS 3000
 #define POLL_MS 1000
 
@@ -180,11 +181,11 @@ static void draw_usb_icon(uint8_t* fb, int cx, int top, int size) {
 static void draw_intro(uint8_t* fb) {
     tr_status_bar(fb);
     tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_S(96), TR_S(100), TR_S(36), "USB 传书", EPD_DRAW_ALIGN_LEFT, true);
+    tr_text(fb, TR_S(96), TR_S(100), TR_S(36), T("USB 传书"), EPD_DRAW_ALIGN_LEFT, true);
     // 放大后去掉装饰图标，给文字让地方。/ Larger sizes drop the decorative icon to make room for text.
     if (!BIG) draw_usb_icon(fb, TR_W / 2, 190, 120);
-    static const char* const STEPS[4] = {"用数据线连上电脑", "点“开始”，电脑上出现 U 盘", "拷完在电脑上“弹出”这个 U 盘",
-                                         "回到设备点“结束传输”"};
+    static const char* const STEPS[4] = {N_("用数据线连上电脑"), N_("点“开始”，电脑上出现 U 盘"), N_("拷完在电脑上“弹出”这个 U 盘"),
+                                         N_("回到设备点“结束传输”")};
     int y = BIG ? TR_S(158) : 350;
     for (int i = 0; i < 4; i++) {
         epd_fill_circle(TR_MARGIN + TR_S(21), y + TR_S(21), TR_S(21), UI_GRAY_BLACK, fb);
@@ -192,37 +193,37 @@ static void draw_intro(uint8_t* fb) {
         snprintf(n, sizeof(n), "%d", i + 1);
         tr_text_inv(fb, TR_MARGIN + TR_S(21), y + TR_S(6), TR_S(24), n, EPD_DRAW_ALIGN_CENTER, true);
         const int lines =
-            tr_wrap(fb, TR_MARGIN + TR_S(58), y + TR_S(2), CW - TR_S(58), TR_S(28), TR_S(36), STEPS[i], 2);
+            tr_wrap(fb, TR_MARGIN + TR_S(58), y + TR_S(2), CW - TR_S(58), TR_S(28), TR_S(36), T(STEPS[i]), 2);
         y += TR_S(46) + (lines - 1) * TR_S(36);
     }
     // 注意事项放在浅灰填充卡片里（说明页整页刷新）；放大后一条可能折两行，卡片跟着长高。
     // The notes sit on a light gray filled card (the intro refreshes as a whole page); scaled up a note may take two
     // lines and the card grows with it.
-    static const char* const NOTES[4] = {"开始后：", "· 设备其他功能全部暂停，只显示传输页", "· 换成内置字体，结束后自动换回",
-                                         "· Wi-Fi 和后台联网都会停掉"};
+    static const char* const NOTES[4] = {N_("开始后："), N_("· 设备其他功能全部暂停，只显示传输页"), N_("· 换成内置字体，结束后自动换回"),
+                                         N_("· Wi-Fi 和后台联网都会停掉")};
     const int pad = TR_S(26), inner = CW - 2 * pad, lh = TR_S(42);
     int note_lines = 0;
-    for (int i = 0; i < 4; i++) note_lines += wrap_on(NULL, 0, 0, inner, TR_S(28), lh, NOTES[i], i == 0, 0);
+    for (int i = 0; i < 4; i++) note_lines += wrap_on(NULL, 0, 0, inner, TR_S(28), lh, T(NOTES[i]), i == 0, 0);
     const EpdRect w = {TR_MARGIN, y + (BIG ? TR_S(16) : 46), CW, TR_S(20) + note_lines * lh + TR_S(22)};
     ui_fill_round_rect(fb, w, TR_S(24), TR_GRAY_SURFACE);
     for (int i = 0, ny = w.y + TR_S(20); i < 4; i++)
-        ny += lh * wrap_on(fb, w.x + pad, ny, inner, TR_S(28), lh, NOTES[i], i == 0, TR_GRAY_SURFACE);
+        ny += lh * wrap_on(fb, w.x + pad, ny, inner, TR_S(28), lh, T(NOTES[i]), i == 0, TR_GRAY_SURFACE);
     uint64_t free_bytes = 0;
     const bool card = card_ready(&free_bytes);
     char line[200], size[24];
     fmt_bytes(free_bytes, size, sizeof(size));
     if (card)
-        snprintf(line, sizeof(line), "TF 卡可用 %s。书放 books/，漫画放 comics/（一部一个文件夹），字体放 fonts/，壁纸放 wallpapers/。", size);
+        snprintf(line, sizeof(line), T("TF 卡可用 %s。书放 books/，漫画放 comics/（一部一个文件夹），字体放 fonts/，壁纸放 wallpapers/。"), size);
     else
-        snprintf(line, sizeof(line), "没有可用的 TF 卡，插好卡再来。");
+        snprintf(line, sizeof(line), T("没有可用的 TF 卡，插好卡再来。"));
     tr_wrap(fb, TR_MARGIN, w.y + w.height + (BIG ? TR_S(16) : 46), CW, TR_S(24), TR_S(36), s_msg[0] ? s_msg : line,
             BIG ? 4 : 3);
     const EpdRect b = BUTTON_RECT;
     if (card) {
-        tr_pill(fb, b, "开始", true, TR_S(34));
+        tr_pill(fb, b, T("开始"), true, TR_S(34));
     } else {
         ui_draw_round_rect(fb, b, b.height / 2, TR_GRAY_LINE);
-        tr_text(fb, TR_W / 2, b.y + TR_S(30), TR_S(34), "没有 TF 卡", EPD_DRAW_ALIGN_CENTER, false);
+        tr_text(fb, TR_W / 2, b.y + TR_S(30), TR_S(34), T("没有 TF 卡"), EPD_DRAW_ALIGN_CENTER, false);
     }
 }
 
@@ -232,8 +233,8 @@ static void draw_meters(uint8_t* fb) {
     fmt_bytes(s_st.read_bytes, b, sizeof(b));
     const bool busy = esp_timer_get_time() / 1000 - s_st.io_ms < 2000 && s_st.io_ms;
     s_was_busy = busy;
-    const char* state = s_st.ejected ? "已弹出" : busy ? "正在读写…" : "空闲";
-    const char* labels[3] = {"电脑写入", "电脑读取", "状态"};
+    const char* state = s_st.ejected ? T("已弹出") : busy ? T("正在读写…") : T("空闲");
+    const char* labels[3] = {T("电脑写入"), T("电脑读取"), T("状态")};
     const char* values[3] = {a, b, state};
     for (int i = 0; i < 3; i++) {
         const int y = METER_TOP + i * METER_H;
@@ -246,30 +247,30 @@ static void draw_meters(uint8_t* fb) {
 
 static void draw_run(uint8_t* fb) {
     tr_status_bar(fb);
-    tr_title(fb, "USB 传书中");
+    tr_title(fb, T("USB 传书中"));
     // 放大后图标、状态和读数靠得紧一些。/ Scaled up, the icon, status and meters sit closer together.
     draw_usb_icon(fb, TR_W / 2, BIG ? TR_S(150) : 200, 140);
     const int big_y = BIG ? TR_S(296) : 370;
     const bool gone = s_st.state == READ_PICO_USB_GONE;
-    const char* big = s_failed ? "USB 没能启动" :
-                      s_st.ejected ? "电脑已弹出，可以结束" :
-                      s_st.state == READ_PICO_USB_WAITING ? "等待连接电脑…" :
-                      s_st.state == READ_PICO_USB_CONNECTED ? "已连接电脑" :
-                      s_power ? "电脑暂停了 U 盘" : "数据线已拔下";
+    const char* big = s_failed ? T("USB 没能启动") :
+                      s_st.ejected ? T("电脑已弹出，可以结束") :
+                      s_st.state == READ_PICO_USB_WAITING ? T("等待连接电脑…") :
+                      s_st.state == READ_PICO_USB_CONNECTED ? T("已连接电脑") :
+                      s_power ? T("电脑暂停了 U 盘") : T("数据线已拔下");
     center_text(fb, big_y, TR_S(40), TR_S(48), big, false);
     const char* sub = s_failed ? s_msg :
-                      s_st.ejected ? "点下面的按钮恢复设备" :
-                      s_st.state == READ_PICO_USB_WAITING ? "用数据线连上电脑，电脑上会出现 U 盘" :
-                      s_st.state == READ_PICO_USB_CONNECTED ? "在电脑上打开新出现的 U 盘" :
-                      s_power ? "电脑可能在睡眠或省电，等它恢复" : "马上自动结束…";
+                      s_st.ejected ? T("点下面的按钮恢复设备") :
+                      s_st.state == READ_PICO_USB_WAITING ? T("用数据线连上电脑，电脑上会出现 U 盘") :
+                      s_st.state == READ_PICO_USB_CONNECTED ? T("在电脑上打开新出现的 U 盘") :
+                      s_power ? T("电脑可能在睡眠或省电，等它恢复") : T("马上自动结束…");
     center_text(fb, big_y + TR_S(60), TR_S(28), TR_S(36), sub, true);
     (void)gone;
     if (!s_failed) draw_meters(fb);
     tr_wrap(fb, TR_MARGIN, BIG ? METER_TOP + 3 * METER_H + TR_S(24) : 800, CW, TR_S(26), TR_S(40),
-            s_failed ? "TF 卡已经从设备上卸下，点“结束传输”重启恢复。" :
-            "拷完先在电脑上“弹出”U 盘（Windows 右下角“安全删除硬件”，Mac 拖到废纸篓或点“推出”），再点下面的按钮。",
+            s_failed ? T("TF 卡已经从设备上卸下，点“结束传输”重启恢复。") :
+            T("拷完先在电脑上“弹出”U 盘（Windows 右下角“安全删除硬件”，Mac 拖到废纸篓或点“推出”），再点下面的按钮。"),
             BIG ? 4 : 3);
-    tr_pill(fb, BUTTON_RECT, "结束传输", s_failed || s_st.ejected || s_st.state == READ_PICO_USB_WAITING, TR_S(34));
+    tr_pill(fb, BUTTON_RECT, T("结束传输"), s_failed || s_st.ejected || s_st.state == READ_PICO_USB_WAITING, TR_S(34));
 }
 
 static void draw_confirm(uint8_t* fb) {
@@ -281,16 +282,16 @@ static void draw_confirm(uint8_t* fb) {
     epd_fill_rect(d, UI_GRAY_WHITE, fb);
     ui_draw_round_rect(fb, d, TR_S(28), TR_GRAY_OUTLINE);
     ui_draw_round_rect(fb, ui_inset_rect(d, 1), TR_S(28) - 1, TR_GRAY_OUTLINE);
-    tr_text(fb, TR_W / 2, d.y + TR_S(40), TR_S(36), "电脑还没弹出 U 盘", EPD_DRAW_ALIGN_CENTER, true);
+    tr_text(fb, TR_W / 2, d.y + TR_S(40), TR_S(36), T("电脑还没弹出 U 盘"), EPD_DRAW_ALIGN_CENTER, true);
     tr_wrap(fb, d.x + TR_S(36), d.y + TR_S(108), d.width - 2 * TR_S(36), TR_S(28), TR_S(42), DIALOG_TEXT, lines);
-    tr_pill(fb, back, "返回", false, TR_S(30));
-    tr_pill(fb, force, "仍然结束", true, TR_S(30));
+    tr_pill(fb, back, T("返回"), false, TR_S(30));
+    tr_pill(fb, force, T("仍然结束"), true, TR_S(30));
 }
 
 static void draw_restart(uint8_t* fb) {
-    tr_text(fb, TR_W / 2, TR_S(470), TR_S(44), "正在恢复…", EPD_DRAW_ALIGN_CENTER, true);
+    tr_text(fb, TR_W / 2, TR_S(470), TR_S(44), T("正在恢复…"), EPD_DRAW_ALIGN_CENTER, true);
     const int n = center_text(fb, TR_S(550), TR_S(28), TR_S(36), RESTART_SUB, true);
-    tr_text_dim(fb, TR_W / 2, TR_S(594) + (n - 1) * TR_S(36), TR_S(28), "约 5 秒", EPD_DRAW_ALIGN_CENTER);
+    tr_text_dim(fb, TR_W / 2, TR_S(594) + (n - 1) * TR_S(36), TR_S(28), T("约 5 秒"), EPD_DRAW_ALIGN_CENTER);
 }
 
 static void render(app_ctx_t* ctx, uint8_t* fb) {
@@ -311,7 +312,7 @@ static app_redraw_t start(void) {
     if (!card_ready(NULL)) return APP_REDRAW_PAGE;
     // 后台在联网（检查或下载升级）就不开始。/ Refuse while the background network job runs (upgrade check or download).
     if (tr_net_busy()) {
-        snprintf(s_msg, sizeof(s_msg), "后台正在联网，完成后再用 USB 传书。");
+        snprintf(s_msg, sizeof(s_msg), T("后台正在联网，完成后再用 USB 传书。"));
         return APP_REDRAW_PAGE;
     }
     // 先放下所有卡上的东西：字体、封面、词库。/ Let go of everything on the card: font, covers, lexicon.
@@ -321,13 +322,13 @@ static app_redraw_t start(void) {
     void* card = NULL;
     esp_err_t err = read_pico_sd_take_for_usb(&card);
     if (err == ESP_ERR_NOT_FINISHED || err == ESP_ERR_NOT_FOUND) {
-        snprintf(s_msg, sizeof(s_msg), err == ESP_ERR_NOT_FOUND ? "没有 TF 卡。" : "TF 卡正忙，稍后再试。");
+        snprintf(s_msg, sizeof(s_msg), err == ESP_ERR_NOT_FOUND ? T("没有 TF 卡。") : T("TF 卡正忙，稍后再试。"));
         return APP_REDRAW_PAGE;
     }
     if (err == ESP_OK) err = read_pico_usb_start(card);
     s_view = V_RUN;
     s_failed = err != ESP_OK;
-    if (s_failed) snprintf(s_msg, sizeof(s_msg), "（%s）", esp_err_to_name(err));
+    if (s_failed) snprintf(s_msg, sizeof(s_msg), T("（%s）"), esp_err_to_name(err));
     memset(&s_st, 0, sizeof(s_st));
     ESP_LOGI(TAG, "usb transfer start: %s", esp_err_to_name(err));
     return APP_REDRAW_FULL;
@@ -437,8 +438,8 @@ static void on_enter(app_ctx_t* ctx) {
 }
 
 const app_desc_t app_usb = {
-    .title = "USB 传书",
-    .detail = "TF 卡当 U 盘连电脑",
+    .title = N_("USB 传书"),
+    .detail = N_("TF 卡当 U 盘连电脑"),
     .enter_full = true,
     .owns_keys = true,     // 中键不回书库、KEY3 不开菜单 / The middle key does not go home; KEY3 opens no menu
     .holds_pmu = true,     // 电源键不锁屏、不自动睡眠 / The power key does not lock; no idle sleep

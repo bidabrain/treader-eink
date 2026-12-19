@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "esp_heap_caps.h"
+#include "tr_i18n.h"
 
 #define PSRAM_CAPS (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
 
@@ -288,7 +289,7 @@ esp_err_t html_to_blocks(const char* html, size_t len, html_text_t* out) {
                     if (err != ESP_OK) goto fail;
                     bool heading = w.heading;
                     w.heading = false;
-                    const char* label = "[图片]";
+                    const char* label = T("[图片]");
                     for (size_t i = 0; label[i];) {
                         uint32_t cp;
                         size_t n = utf8(label + i, strlen(label + i), &cp);

@@ -24,31 +24,10 @@ esp_err_t read_pico_sd_get_info(read_pico_sd_info_t* info) {
     info->free_bytes = 12884901888ull;
     return ESP_OK;
 }
-#ifdef HR_BASELINE   // 改动前的设置页还读番茄和验证器 / The pre-change settings still read Tomato and the authenticator
-esp_err_t tomato_store_url_load(char* out, size_t cap) { snprintf(out, cap, "https://rank.example.org"); return ESP_OK; }
-void tomato_sync_get_status(tomato_status_t* out) { memset(out, 0, sizeof(*out)); }
-int tomato_red_list_limit(void) { return 50; }
-int tomato_wb_list_limit(void) { return 30; }
-int tomato_x_list_limit(void) { return 20; }
-int tomato_wt_lang(void) { return 0; }
-const char* tomato_wt_lang_name(int lang) { (void)lang; return "繁体中文"; }
-bool tomato_wt_simp(void) { return true; }
-int tomato_wt_max(void) { return 10; }
-bool tomato_sync_busy(void) { return s_mock_busy; }
-bool tomato_sync_preemptible(void) { return false; }
-bool tomato_config_has_builtin(void) { return false; }
-bool tomato_feed_more_on(void) { return false; }
-tr_auth_state_t tr_auth_state(void) { return TR_AUTH_LOCKED; }
-int tr_auth_count(void) { return -1; }
-esp_err_t tomato_proxy_load(tomato_proxy_t* out) { memset(out, 0, sizeof(*out)); return ESP_OK; }
-esp_err_t tomato_proxy_save(const tomato_proxy_t* cfg) { (void)cfg; return ESP_OK; }
-bool tomato_proxy_parse(const char* text, tomato_proxy_t* cfg) { (void)text; (void)cfg; return true; }
-#else
 bool tr_net_busy(void) { return s_mock_busy; }
 esp_err_t tr_net_proxy_load(tr_net_proxy_t* out) { memset(out, 0, sizeof(*out)); return ESP_OK; }
 esp_err_t tr_net_proxy_save(const tr_net_proxy_t* cfg) { (void)cfg; return ESP_OK; }
 bool tr_net_proxy_parse(const char* text, tr_net_proxy_t* cfg) { (void)text; (void)cfg; return true; }
-#endif
 bool tr_time_valid(void) { return s_mock_time; }
 static const esp_app_desc_t s_desc = {.version = "1.42.0", .date = "Nov 21 2026", .time = "15:43:00"};
 const esp_app_desc_t* esp_app_get_description(void) { return &s_desc; }
@@ -86,7 +65,7 @@ void hr_scenes(void) {
 
     hr_allow_fit();
     page(P_HOME, "home");
-    snprintf(s_message, sizeof(s_message), "已保存");
+    snprintf(s_message, sizeof(s_message), HR_T("已保存"));
     hr_allow_fit();
     page(P_HOME, "home_message");
     s_message[0] = 0;
@@ -122,28 +101,24 @@ void hr_scenes(void) {
     edit(E_PX_ADDR, "192.168.1.5:7890", "proxy_edit_addr");
     edit(E_PX_PASS, "", "proxy_edit_pass");
     memset(&s_px, 0, sizeof(s_px));
-    snprintf(s_message, sizeof(s_message), "先填代理地址");
+    snprintf(s_message, sizeof(s_message), HR_T("先填代理地址"));
     hr_allow_fit();
     page(P_PROXY, "proxy_need_addr");
     s_message[0] = 0;
 #endif
     hr_allow_fit();
     page(P_DISPLAY, "display");
-#ifndef HR_BASELINE   // 改动前没有翻页区域 / No turn-zone setting before this change
     page(P_TURN, "turn");
     app_settings_set_turn_zone(APP_TURN_LOWER);
     page(P_TURN, "turn_lower");
     page(P_DISPLAY, "display_turn_lower");
-#ifndef HR_BASELINE   // 改动前没有文字深浅 / No text darkness before this change
     // 最深一档：设置首页和显示页。/ The darkest level: the settings home and the display page.
     tr_text_depth_apply(2);
     page(P_DISPLAY, "display_darker");
     hr_allow_fit();
     page(P_HOME, "home_darker");
     tr_text_depth_apply(0);
-#endif
     app_settings_set_turn_zone(APP_TURN_SIDES);
-#endif
     hr_allow_fit();
     page(P_TRANSFER, "transfer");
     s_mock_busy = true;

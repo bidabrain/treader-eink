@@ -366,6 +366,7 @@ static int list_books(const char *root, const char *query, size_t page, transfer
 #include "nvs.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "tr_i18n.h"
 
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static read_pico_transfer_status_t s_status;
@@ -383,6 +384,10 @@ static bool s_config_busy;
 static transfer_connection_t s_connection;
 extern const char upload_start[] asm("_binary_upload_html_start");
 extern const char upload_end[] asm("_binary_upload_html_end");
+extern const char upload_en_start[] asm("_binary_upload_en_html_start");
+extern const char upload_en_end[] asm("_binary_upload_en_html_end");
+extern const char upload_ko_start[] asm("_binary_upload_ko_html_start");
+extern const char upload_ko_end[] asm("_binary_upload_ko_html_end");
 
 void read_pico_transfer_get_status(read_pico_transfer_status_t *out) {
     if (!out) return;
@@ -691,13 +696,13 @@ static esp_err_t respond_error(httpd_req_t *req, int code) {
     const char *status = code == 422 ? "422 Unprocessable Content" : code == 413 ? "413 Content Too Large" : code == 507 ? "507 Insufficient Storage" :
                          code == 408 ? "408 Request Timeout" : code == 409 ? "409 Conflict" :
                          code == 404 ? "404 Not Found" : code == 500 ? "500 Internal Server Error" : "400 Bad Request";
-    const char *body = code == 422 ? "{\"error\":\"字体校验失败，需要完整的 TrueType TTF（不支持 OTF/CFF、TTC 或 WOFF）\"}" :
-                       code == 413 ? "{\"error\":\"文件超过单文件上限\"}" :
-                       code == 507 ? "{\"error\":\"空间不足（TF 卡要给系统留出预留空间）或写入失败\"}" :
-                       code == 408 ? "{\"error\":\"连接中断或接收超时，请重试\"}" :
-                       code == 409 ? "{\"error\":\"同名文件已存在，请明确选择替换或跳过\",\"conflict\":true}" :
-                       code == 404 ? "{\"error\":\"文件不存在\"}" :
-                       code == 500 ? "{\"error\":\"操作失败，请重试\"}" : "{\"error\":\"文件名或请求无效：图书仅 TXT/EPUB，字体仅 TTF，漫画仅 CBZ\"}";
+    const char *body = code == 422 ? T("{\"error\":\"字体校验失败，需要完整的 TrueType TTF（不支持 OTF/CFF、TTC 或 WOFF）\"}") :
+                       code == 413 ? T("{\"error\":\"文件超过单文件上限\"}") :
+                       code == 507 ? T("{\"error\":\"空间不足（TF 卡要给系统留出预留空间）或写入失败\"}") :
+                       code == 408 ? T("{\"error\":\"连接中断或接收超时，请重试\"}") :
+                       code == 409 ? T("{\"error\":\"同名文件已存在，请明确选择替换或跳过\",\"conflict\":true}") :
+                       code == 404 ? T("{\"error\":\"文件不存在\"}") :
+                       code == 500 ? T("{\"error\":\"操作失败，请重试\"}") : T("{\"error\":\"文件名或请求无效：图书仅 TXT/EPUB，字体仅 TTF，漫画仅 CBZ\"}");
     set_error(code == 408 ? ESP_ERR_TIMEOUT : code == 507 ? ESP_FAIL : ESP_ERR_INVALID_ARG);
     httpd_resp_set_status(req, status);
     httpd_resp_set_type(req, "application/json; charset=utf-8");
@@ -711,7 +716,11 @@ static esp_err_t index_handler(httpd_req_t *req) {
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     if (s_cfg.form_html) return httpd_resp_send(req, s_cfg.form_html, (ssize_t)s_cfg.form_html_len);
     if (s_cfg.page_html) return httpd_resp_send(req, s_cfg.page_html, (ssize_t)s_cfg.page_html_len);
-    return httpd_resp_send(req, upload_start, upload_end - upload_start - 1);
+    // 网页跟设备的界面语言。/ The page follows the device's UI language.
+    const tr_lang_t lang = tr_lang();
+    const char* a = lang == TR_LANG_EN ? upload_en_start : lang == TR_LANG_KO ? upload_ko_start : upload_start;
+    const char* b = lang == TR_LANG_EN ? upload_en_end : lang == TR_LANG_KO ? upload_ko_end : upload_end;
+    return httpd_resp_send(req, a, b - a - 1);
 }
 
 static esp_err_t info_handler(httpd_req_t *req) {
@@ -784,24 +793,24 @@ static int receive_body(void *ctx, char *buf, size_t n) { return httpd_req_recv(
 
 static esp_err_t wifi_handler(httpd_req_t *req) {
     if (!provisioning_request(req))
-        return wifi_response(req, "403 Forbidden", "{\"error\":\"请在设备热点页面配置网络\"}");
+        return wifi_response(req, "403 Forbidden", T("{\"error\":\"请在设备热点页面配置网络\"}"));
     if (req->method == HTTP_DELETE) {
-        if (req->content_len) return wifi_response(req, "400 Bad Request", "{\"error\":\"遗忘请求不应包含正文\"}");
+        if (req->content_len) return wifi_response(req, "400 Bad Request", T("{\"error\":\"遗忘请求不应包含正文\"}"));
         esp_err_t err = read_pico_transfer_forget_wifi();
         return wifi_response(req, err == ESP_OK ? "200 OK" : "500 Internal Server Error",
-            err == ESP_OK ? "{\"ok\":true}" : "{\"error\":\"无法遗忘网络，请重试\"}");
+            err == ESP_OK ? "{\"ok\":true}" : T("{\"error\":\"无法遗忘网络，请重试\"}"));
     }
     if (!req->content_len || req->content_len > 256)
-        return wifi_response(req, "400 Bad Request", "{\"error\":\"网络配置正文长度无效\"}");
+        return wifi_response(req, "400 Bad Request", T("{\"error\":\"网络配置正文长度无效\"}"));
     char body[257] = {0};
     if (!receive_credentials_body(body, req->content_len, receive_body, receive_stopped, receive_now, req)) {
         clear_secret(body, sizeof(body));
-        return wifi_response(req, "408 Request Timeout", "{\"error\":\"接收配置超时，请重试\"}");
+        return wifi_response(req, "408 Request Timeout", T("{\"error\":\"接收配置超时，请重试\"}"));
     }
     transfer_credentials_t next;
     bool valid = parse_credentials(body, req->content_len, &next);
     clear_secret(body, sizeof(body));
-    if (!valid) return wifi_response(req, "400 Bad Request", "{\"error\":\"SSID须为1至32字节；密码留空，或8至63个ASCII字符、64位十六进制密钥\"}");
+    if (!valid) return wifi_response(req, "400 Bad Request", T("{\"error\":\"SSID须为1至32字节；密码留空，或8至63个ASCII字符、64位十六进制密钥\"}"));
     esp_err_t err = ESP_ERR_INVALID_STATE;
     if (claim_config()) {
         err = store_credentials(&next);
@@ -816,7 +825,7 @@ static esp_err_t wifi_handler(httpd_req_t *req) {
     }
     clear_secret(&next, sizeof(next));
     return wifi_response(req, err == ESP_OK ? "200 OK" : "500 Internal Server Error",
-        err == ESP_OK ? "{\"ok\":true}" : "{\"error\":\"保存网络失败，原配置未主动清除，请重试\"}");
+        err == ESP_OK ? "{\"ok\":true}" : T("{\"error\":\"保存网络失败，原配置未主动清除，请重试\"}"));
 }
 
 // 网页表单：GET 取当前值，POST 提交；POST 要同源（和配网一样防别的网页代填）。
@@ -829,7 +838,7 @@ static esp_err_t form_handler(httpd_req_t *req) {
     const size_t body_max = s_cfg.form_body_max ? s_cfg.form_body_max : 1024;
     const size_t reply_max = s_cfg.form_reply_max ? s_cfg.form_reply_max : 512;
     char *reply = calloc(1, reply_max);
-    if (!reply) return wifi_response(req, "500 Internal Server Error", "{\"error\":\"内存不足\"}");
+    if (!reply) return wifi_response(req, "500 Internal Server Error", T("{\"error\":\"内存不足\"}"));
     snprintf(reply, reply_max, "{}");
     int status = 200;
     if (req->method == HTTP_GET) {
@@ -837,22 +846,22 @@ static esp_err_t form_handler(httpd_req_t *req) {
     } else {
         if (!management_request(req)) {
             free(reply);
-            return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开网页\"}");
+            return wifi_response(req, "403 Forbidden", T("{\"error\":\"请从设备显示的地址打开网页\"}"));
         }
         if (!req->content_len || req->content_len > body_max) {
             free(reply);
-            return wifi_response(req, "400 Bad Request", "{\"error\":\"内容长度不对\"}");
+            return wifi_response(req, "400 Bad Request", T("{\"error\":\"内容长度不对\"}"));
         }
         char *body = calloc(1, body_max + 1);
         if (!body) {
             free(reply);
-            return wifi_response(req, "500 Internal Server Error", "{\"error\":\"内存不足\"}");
+            return wifi_response(req, "500 Internal Server Error", T("{\"error\":\"内存不足\"}"));
         }
         if (!receive_credentials_body(body, req->content_len, receive_body, receive_stopped, receive_now, req)) {
             clear_secret(body, body_max + 1);
             free(body);
             free(reply);
-            return wifi_response(req, "408 Request Timeout", "{\"error\":\"接收超时，请重试\"}");
+            return wifi_response(req, "408 Request Timeout", T("{\"error\":\"接收超时，请重试\"}"));
         }
         status = s_cfg.form_cb(body, req->content_len, reply, reply_max);
         clear_secret(body, body_max + 1);
@@ -914,13 +923,13 @@ static esp_err_t file_response(httpd_req_t *req, file_result_t result, bool dele
         cJSON_AddBoolToObject(json, "ok", !result.progress_cleanup_failed);
         if (result.progress_cleanup_failed) {
             cJSON_AddBoolToObject(json, "progress_cleanup_failed", true);
-            cJSON_AddStringToObject(json, "error", deletion ? "文件已删除，但阅读进度清理失败；请重试清理进度" :
-                "文件已保存，但旧阅读进度清理失败；请重试清理进度");
+            cJSON_AddStringToObject(json, "error", deletion ? T("文件已删除，但阅读进度清理失败；请重试清理进度") :
+                T("文件已保存，但旧阅读进度清理失败；请重试清理进度"));
             httpd_resp_set_status(req, "500 Internal Server Error");
         }
         if (result.storage_cleanup_failed) {
             cJSON_AddBoolToObject(json, "storage_cleanup_failed", true);
-            cJSON_AddStringToObject(json, "warning", "文件已保存，旧文件备份清理失败；备份已保留，请勿重复上传");
+            cJSON_AddStringToObject(json, "warning", T("文件已保存，旧文件备份清理失败；备份已保留，请勿重复上传"));
             ESP_LOGW("transfer", "committed with retained backup");
         }
         return send_json(req, json);
@@ -940,7 +949,7 @@ static esp_err_t file_response(httpd_req_t *req, file_result_t result, bool dele
 }
 
 static esp_err_t books_handler(httpd_req_t *req) {
-    if (!management_request(req)) return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开管理页面\"}");
+    if (!management_request(req)) return wifi_response(req, "403 Forbidden", T("{\"error\":\"请从设备显示的地址打开管理页面\"}"));
     char query[1024] = {0}, encoded[766], name[256] = {0}, path[448];
     if (httpd_req_get_url_query_len(req) && httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK) return respond_error(req, 400);
     esp_err_t name_err = httpd_query_key_value(query, "name", encoded, sizeof(encoded));
@@ -952,12 +961,12 @@ static esp_err_t books_handler(httpd_req_t *req) {
         cJSON *json = cJSON_CreateObject();
         if (!json) return ESP_ERR_NO_MEM;
         cJSON_AddStringToObject(json, "root", s_root);
-        cJSON_AddStringToObject(json, "root_label", s_cfg.is_flash ? "内置存储" : "TF 卡");
+        cJSON_AddStringToObject(json, "root_label", s_cfg.is_flash ? T("内置存储") : T("TF 卡"));
         if (named) {
             struct stat st;
             if (stat(path, &st)) {
                 int result = errno == ENOENT ? 404 : 507; cJSON_Delete(json);
-                if (result == 404) return wifi_response(req, "404 Not Found", "{\"error\":\"图书不存在\"}");
+                if (result == 404) return wifi_response(req, "404 Not Found", T("{\"error\":\"图书不存在\"}"));
                 return respond_error(req, result);
             }
             if (!S_ISREG(st.st_mode)) { cJSON_Delete(json); return respond_error(req, 400); }
@@ -997,7 +1006,7 @@ static esp_err_t books_handler(httpd_req_t *req) {
     portENTER_CRITICAL(&s_lock);
     bool accepted = admission_begin(s_stopping, &s_upload_active);
     portEXIT_CRITICAL(&s_lock);
-    if (!accepted) return wifi_response(req, "409 Conflict", "{\"error\":\"正在上传或切换网络，请稍后重试\"}");
+    if (!accepted) return wifi_response(req, "409 Conflict", T("{\"error\":\"正在上传或切换网络，请稍后重试\"}"));
     file_result_t result = retry ? (file_result_t){.status = !s_cfg.file_changed_cb || s_cfg.file_changed_cb(path) == ESP_OK ? 200 : 500} :
         delete_managed(path, s_cfg.file_changed_cb);
     portENTER_CRITICAL(&s_lock);
@@ -1073,16 +1082,16 @@ static esp_err_t images_reject(httpd_req_t *req, int code, const char *body) {
 }
 
 static esp_err_t upload_handler(httpd_req_t *req) {
-    if (!management_request(req)) return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开管理页面\"}");
+    if (!management_request(req)) return wifi_response(req, "403 Forbidden", T("{\"error\":\"请从设备显示的地址打开管理页面\"}"));
     char query[512], encoded[361], name[121], path[288], part[296], replace[8], series[65] = "", dir[240];
     const int kind = (int)(intptr_t)req->user_ctx;
     const bool font = kind == 1, comic = kind == 2;
-    if (font && !s_font_root[0]) return wifi_response(req, "409 Conflict", "{\"error\":\"字体需要 TF 卡，请挂载后重新进入传书\"}");
-    if (comic && !s_comic_root[0]) return wifi_response(req, "409 Conflict", "{\"error\":\"漫画需要 TF 卡，请挂载后重新进入传书\"}");
+    if (font && !s_font_root[0]) return wifi_response(req, "409 Conflict", T("{\"error\":\"字体需要 TF 卡，请挂载后重新进入传书\"}"));
+    if (comic && !s_comic_root[0]) return wifi_response(req, "409 Conflict", T("{\"error\":\"漫画需要 TF 卡，请挂载后重新进入传书\"}"));
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
         httpd_query_key_value(query, "name", encoded, sizeof(encoded)) != ESP_OK ||
         !(font ? decode_font_name(encoded, name) : comic ? decode_comic_name(encoded, name) : decode_name(encoded, name)))
-        return s_images ? images_reject(req, 400, "{\"error\":\"文件名太长或含有设备不收的字符\"}") : respond_error(req, 400);
+        return s_images ? images_reject(req, 400, T("{\"error\":\"文件名太长或含有设备不收的字符\"}")) : respond_error(req, 400);
     snprintf(dir, sizeof(dir), "%s", font ? s_font_root : comic ? s_comic_root : s_root);
     if (comic && httpd_query_key_value(query, "series", encoded, sizeof(encoded)) == ESP_OK) {
         if (!decode_series(encoded, series)) return respond_error(req, 400);
@@ -1112,8 +1121,8 @@ static esp_err_t upload_handler(httpd_req_t *req) {
             if (!resolved) memcpy(name, cand, sizeof(name));
         }
     }
-    if (resolved && s_images) return images_reject(req, resolved, resolved == 507 ? "{\"error\":\"TF 卡读写出错\"}"
-                                                                 : "{\"error\":\"同名的图太多，请改个文件名\"}");
+    if (resolved && s_images) return images_reject(req, resolved, resolved == 507 ? T("{\"error\":\"TF 卡读写出错\"}")
+                                                                 : T("{\"error\":\"同名的图太多，请改个文件名\"}"));
     // 没传成就把刚建的空系列文件夹删掉（不空时 rmdir 不会删）。/ On failure drop a just-created empty series folder
     // (rmdir leaves non-empty ones alone).
     if (resolved) { if (series[0]) rmdir(dir); return respond_error(req, resolved); }
@@ -1123,7 +1132,7 @@ static esp_err_t upload_handler(httpd_req_t *req) {
     if (!admission_begin(s_stopping, &s_upload_active)) {
         portEXIT_CRITICAL(&s_lock);
         if (series[0]) rmdir(dir);
-        return wifi_response(req, "503 Service Unavailable", "{\"error\":\"网络正在切换，请连接后重试\"}");
+        return wifi_response(req, "503 Service Unavailable", T("{\"error\":\"网络正在切换，请连接后重试\"}"));
     }
     s_status.state = READ_PICO_TRANSFER_UPLOADING; s_status.last_error = ESP_OK;
     // 漫画显示“系列 / 文件名”，放不下就只显示文件名。/ Comics show "series / name", or the name alone when too long.
@@ -1153,8 +1162,8 @@ static esp_err_t upload_handler(httpd_req_t *req) {
 }
 
 static esp_err_t font_info_handler(httpd_req_t *req) {
-    if (!management_request(req)) return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开管理页面\"}");
-    if (!s_font_root[0]) return wifi_response(req, "409 Conflict", "{\"error\":\"字体需要 TF 卡，请挂载后重新进入传书\"}");
+    if (!management_request(req)) return wifi_response(req, "403 Forbidden", T("{\"error\":\"请从设备显示的地址打开管理页面\"}"));
+    if (!s_font_root[0]) return wifi_response(req, "409 Conflict", T("{\"error\":\"字体需要 TF 卡，请挂载后重新进入传书\"}"));
     char query[512], encoded[361], name[121], path[288];
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
         httpd_query_key_value(query, "name", encoded, sizeof(encoded)) != ESP_OK || !decode_font_name(encoded, name))

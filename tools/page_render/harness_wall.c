@@ -40,7 +40,7 @@ void hr_scenes(void) {
     s_view = V_LIST;
     s_page = 0;
     snprintf(s_current, sizeof(s_current), WALL_DIR "/beach.png");
-    snprintf(s_msg, sizeof(s_msg), "这张图打不开：太大（超过 2 MB）或格式不支持");
+    snprintf(s_msg, sizeof(s_msg), HR_T("这张图打不开：太大（超过 2 MB）或格式不支持"));
     hr_allow_fit();
     shot("list");
     s_msg[0] = 0;

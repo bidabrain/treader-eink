@@ -17,6 +17,7 @@
 #include "tr_ui.h"
 #include "ttf_font.h"
 #include "ui_kit.h"
+#include "tr_i18n.h"
 
 // 高度和字号随显示大小放大；横向受屏宽限制，见 key_w() 和 layout()。/ Heights and font sizes scale with the
 // display size; widths are capped by the screen, see key_w() and layout().
@@ -107,19 +108,19 @@ static int layout(const tr_kbd_t* kbd, kb_key_t* keys) {
 
 static const char* key_label(const tr_kbd_t* kbd, int id, char buf[4]) {
     switch (id) {
-    case K_FN_LEFT: return composing_mode(kbd) ? "分词" : ".";
-    case K_BACK: return "删除";
-    case K_CLEAR: return "清空";
+    case K_FN_LEFT: return composing_mode(kbd) ? T("分词") : ".";
+    case K_BACK: return T("删除");
+    case K_CLEAR: return T("清空");
     case K_MODE:
         if (kbd->mode != TR_KBD_SYMBOL) return "123";
-        return kbd->letters == TR_KBD_ENGLISH ? "abc" : "拼音";
+        return kbd->letters == TR_KBD_ENGLISH ? "abc" : T("拼音");
     case K_LANG: {
         // 数字符号下显示切回后的语言。/ In symbol mode, show the language it returns to.
         tr_kbd_mode_t m = kbd->mode == TR_KBD_SYMBOL ? kbd->letters : kbd->mode;
-        return m == TR_KBD_PINYIN ? "全拼" : m == TR_KBD_T9 ? "九键" : "英文";
+        return m == TR_KBD_PINYIN ? T("全拼") : m == TR_KBD_T9 ? T("九键") : T("英文");
     }
-    case K_SPACE: return "空格";
-    case K_GO: return kbd->go_label ? kbd->go_label : "确定";
+    case K_SPACE: return T("空格");
+    case K_GO: return kbd->go_label ? kbd->go_label : T("确定");
     default:
         if (kbd->mode == TR_KBD_T9 && id >= '2' && id <= '9') return T9_LETTERS[id - '0'];
         buf[0] = (char)id;
@@ -239,13 +240,13 @@ void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd) {
         if (more) tr_text(fb, TR_W - TR_MARGIN, CAND_Y + TR_S(14), CAND_PX, "›", EPD_DRAW_ALIGN_RIGHT, false);
         if (!kbd->comp[0]) {
             tr_text(fb, TR_MARGIN, CAND_Y + TR_S(18), TR_S(28),
-                    kbd->mode == TR_KBD_T9 ? "按字母所在的键，点候选上屏" : "输入拼音，点候选上屏", EPD_DRAW_ALIGN_LEFT,
+                    kbd->mode == TR_KBD_T9 ? T("按字母所在的键，点候选上屏") : T("输入拼音，点候选上屏"), EPD_DRAW_ALIGN_LEFT,
                     false);
         }
     } else if (kbd->want_ime && !kbd->ime_ok && kbd->mode == TR_KBD_ENGLISH) {
         // 放大后一行放不下就分两行，仍在候选条里。/ When too wide once scaled it takes two lines, still in the bar.
         tr_message(fb, TR_MARGIN, CAND_Y + TR_S(18), CAND_Y + TR_S(6), TR_W - 2 * TR_MARGIN, TR_S(26),
-                   "没有拼音词库：把 ime/pinyin-v1.bin 放进 TF 卡", EPD_DRAW_ALIGN_LEFT, false);
+                   T("没有拼音词库：把 ime/pinyin-v1.bin 放进 TF 卡"), EPD_DRAW_ALIGN_LEFT, false);
     }
     tr_hline(fb, CAND_Y + CAND_H + TR_S(10), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
 

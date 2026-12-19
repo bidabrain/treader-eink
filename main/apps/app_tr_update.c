@@ -47,6 +47,7 @@
 #include "tr_update.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
+#include "tr_i18n.h"
 
 #define TAG "tr_update"
 #define FILE_MAX 8
@@ -94,7 +95,7 @@ static int btn_w(void) {
 
 static void draw_buttons(uint8_t* fb, const char* right) {
     const int w = btn_w();
-    tr_pill(fb, (EpdRect){TR_MARGIN, BTN_Y, w, BTN_H}, "取消", false, TR_S(32));
+    tr_pill(fb, (EpdRect){TR_MARGIN, BTN_Y, w, BTN_H}, T("取消"), false, TR_S(32));
     tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - w, BTN_Y, w, BTN_H}, right, true, TR_S(32));
 }
 
@@ -159,7 +160,7 @@ static bool read_desc(FILE* f, uint32_t base, fw_file_t* out, uint16_t* chip) {
         snprintf(out->date, sizeof(out->date), "%.15s", (const char*)d);
         memcpy(out->elf_sha, d + 0x30, SHA_KEEP);
     }
-    if (strcmp(project, "Read_Pico")) out->problem = "不是 Treader 固件";
+    if (strcmp(project, "Read_Pico")) out->problem = T("不是 Treader 固件");
     return true;
 }
 
@@ -167,7 +168,7 @@ static void inspect(fw_file_t* fw) {
     struct stat st;
     FILE* f = fopen(fw->path, "rb");
     if (!f || stat(fw->path, &st) != 0) {
-        fw->problem = "读不了这个文件";
+        fw->problem = T("读不了这个文件");
         if (f) fclose(f);
         return;
     }
@@ -178,14 +179,14 @@ static void inspect(fw_file_t* fw) {
         // 合并镜像：只取 0x10000 之后的主程序。/ Merged image: take only the app after 0x10000.
         fw->app_offset = MERGED_APP_OFFSET;
     } else {
-        fw->problem = "不是 ESP32 固件";
+        fw->problem = T("不是 ESP32 固件");
         fclose(f);
         return;
     }
     fclose(f);
     fw->app_size = (uint32_t)st.st_size - fw->app_offset;
-    if (chip != 9) fw->problem = "不是给 ESP32-S3 的固件";
-    else if (s_target && fw->app_size > s_target->size) fw->problem = "固件比程序槽还大";
+    if (chip != 9) fw->problem = T("不是给 ESP32-S3 的固件");
+    else if (s_target && fw->app_size > s_target->size) fw->problem = T("固件比程序槽还大");
 }
 
 static void scan_dir(const char* dir) {
@@ -244,14 +245,14 @@ static bool start_write(void) {
     s_buf = heap_caps_malloc(CHUNK, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     s_fp = fopen(fw->path, "rb");
     if (!s_buf || !s_fp || fseek(s_fp, (long)fw->app_offset, SEEK_SET) != 0) {
-        snprintf(s_msg, sizeof(s_msg), "打不开固件文件");
+        snprintf(s_msg, sizeof(s_msg), T("打不开固件文件"));
         stop_write();
         return false;
     }
     // 边写边擦，不在一个 tick 里卡住几十秒。/ Erase as we write so no single tick blocks for seconds.
     esp_err_t err = esp_ota_begin(s_target, OTA_WITH_SEQUENTIAL_WRITES, &s_ota);
     if (err != ESP_OK) {
-        snprintf(s_msg, sizeof(s_msg), "无法开始写入（%s）", esp_err_to_name(err));
+        snprintf(s_msg, sizeof(s_msg), T("无法开始写入（%s）"), esp_err_to_name(err));
         stop_write();
         return false;
     }
@@ -277,22 +278,22 @@ static int write_some(void) {
     const fw_file_t* fw = s_fw;
     for (int i = 0; i < CHUNKS_PER_TICK && s_done < fw->app_size; i++) {
         size_t want = fw->app_size - s_done < CHUNK ? fw->app_size - s_done : CHUNK;
-        if (fread(s_buf, 1, want, s_fp) != want) { snprintf(s_msg, sizeof(s_msg), "读固件文件出错，检查 TF 卡"); return -1; }
+        if (fread(s_buf, 1, want, s_fp) != want) { snprintf(s_msg, sizeof(s_msg), T("读固件文件出错，检查 TF 卡")); return -1; }
         esp_err_t err = esp_ota_write(s_ota, s_buf, want);
-        if (err != ESP_OK) { snprintf(s_msg, sizeof(s_msg), "写入失败（%s）", esp_err_to_name(err)); return -1; }
+        if (err != ESP_OK) { snprintf(s_msg, sizeof(s_msg), T("写入失败（%s）"), esp_err_to_name(err)); return -1; }
         s_done += want;
     }
     if (s_done < fw->app_size) return 0;
     esp_err_t err = esp_ota_end(s_ota);
     s_ota_open = false;
     if (err != ESP_OK) {
-        snprintf(s_msg, sizeof(s_msg), err == ESP_ERR_OTA_VALIDATE_FAILED ? "固件校验失败，文件可能损坏"
-                                                                         : "写入收尾失败（%s）", esp_err_to_name(err));
+        snprintf(s_msg, sizeof(s_msg), err == ESP_ERR_OTA_VALIDATE_FAILED ? T("固件校验失败，文件可能损坏")
+                                                                         : T("写入收尾失败（%s）"), esp_err_to_name(err));
         return -1;
     }
     if (fw == &s_online_fw) remember_package(fw);
     err = esp_ota_set_boot_partition(s_target);
-    if (err != ESP_OK) { snprintf(s_msg, sizeof(s_msg), "无法切换启动分区（%s）", esp_err_to_name(err)); return -1; }
+    if (err != ESP_OK) { snprintf(s_msg, sizeof(s_msg), T("无法切换启动分区（%s）"), esp_err_to_name(err)); return -1; }
     return 1;
 }
 
@@ -368,13 +369,13 @@ static bool try_start(void) {
     if (tr_net_busy() && tr_net_seq() == s_job) return false;
     if (tr_net_busy()) {
         s_start_pending = false;
-        fail_online("后台正在联网，等它结束再试");
+        fail_online(T("后台正在联网，等它结束再试"));
         return true;
     }
     const esp_err_t err = s_pending_dl ? tr_net_start_ota_download(&s_info) : tr_net_start_ota_check();
     if (err == ESP_ERR_INVALID_STATE) return false;   // 刚好又有任务，下个 tick 再试 / Raced; retry next tick
     s_start_pending = false;
-    if (err != ESP_OK) { fail_online("无法开始，内存不足"); return true; }
+    if (err != ESP_OK) { fail_online(T("无法开始，内存不足")); return true; }
     s_job = tr_net_seq();
     s_job_dl = s_pending_dl;
     s_on = s_pending_dl ? O_DOWNLOADING : O_CHECKING;
@@ -397,10 +398,10 @@ static void begin_job(bool download) {
 // 下载前的检查；不通过就把原因写进状态。/ Pre-download checks; on failure the reason goes into the state.
 static bool can_download(void) {
     int pct;
-    if (!s_target) { fail_online("当前分区表不支持升级，请先用网页刷机做一次“完整安装”"); return false; }
-    if (s_info.size > s_target->size) { fail_online("固件超过分区大小，需要用网页刷机做“完整安装”"); return false; }
-    if (!card_mounted()) { fail_online("没有 TF 卡：在线升级要先把升级包下载到卡上"); return false; }
-    if (!battery_ok(&pct)) { fail_online("电量低于 30%，请先充电"); return false; }
+    if (!s_target) { fail_online(T("当前分区表不支持升级，请先用网页刷机做一次“完整安装”")); return false; }
+    if (s_info.size > s_target->size) { fail_online(T("固件超过分区大小，需要用网页刷机做“完整安装”")); return false; }
+    if (!card_mounted()) { fail_online(T("没有 TF 卡：在线升级要先把升级包下载到卡上")); return false; }
+    if (!battery_ok(&pct)) { fail_online(T("电量低于 30%，请先充电")); return false; }
     return true;
 }
 
@@ -421,8 +422,8 @@ static void flash_download(void) {
     inspect(fw);
     int pct;
     if (fw->problem) { fail_online(fw->problem); return; }
-    if (fw->app_offset || strcmp(fw->version, s_info.version)) { fail_online("下载的固件和线上版本对不上"); return; }
-    if (!battery_ok(&pct)) { fail_online("已下载好，但电量低于 30%，充电后再点升级"); return; }
+    if (fw->app_offset || strcmp(fw->version, s_info.version)) { fail_online(T("下载的固件和线上版本对不上")); return; }
+    if (!battery_ok(&pct)) { fail_online(T("已下载好，但电量低于 30%，充电后再点升级")); return; }
     s_fw = fw;
     s_msg[0] = 0;
     if (!start_write()) { fail_online(s_msg); return; }
@@ -433,7 +434,7 @@ static void flash_download(void) {
 static void finish_job(const tr_net_status_t* st) {
     if (!s_job_dl) {
         if (st->phase == TR_NET_DONE && tr_net_ota_info(&s_info)) evaluate_check();
-        else fail_online(st->message[0] ? st->message : "检查失败");
+        else fail_online(st->message[0] ? st->message : T("检查失败"));
         return;
     }
     if (card_mounted()) refresh_part();
@@ -444,7 +445,7 @@ static void finish_job(const tr_net_status_t* st) {
         snprintf(s_on_msg, sizeof(s_on_msg), "%s", st->message);
         return;
     }
-    fail_online(st->message[0] ? st->message : "下载失败");
+    fail_online(st->message[0] ? st->message : T("下载失败"));
 }
 
 // 离开页面或丢卡时停下我们的任务。/ Stop our job when leaving the page or losing the card.
@@ -510,44 +511,44 @@ static void info_row(uint8_t* fb, int y, const char* label, const char* value) {
 static void draw_header(uint8_t* fb, bool back) {
     tr_status_bar(fb);
     if (back) tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), "系统升级", EPD_DRAW_ALIGN_LEFT, true);
+    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T("系统升级"), EPD_DRAW_ALIGN_LEFT, true);
 }
 
 static const char* online_button(void) {
     switch (s_on) {
     case O_CHECKING: return NULL;
-    case O_DOWNLOADING: return "暂停";
-    case O_LATEST: return "重新安装";
-    case O_AVAILABLE: return s_part ? "继续下载" : "下载并升级";
-    case O_FAILED: return s_has_info && s_want_dl ? "重试" : "检查更新";
-    default: return "检查更新";
+    case O_DOWNLOADING: return T("暂停");
+    case O_LATEST: return T("重新安装");
+    case O_AVAILABLE: return s_part ? T("继续下载") : T("下载并升级");
+    case O_FAILED: return s_has_info && s_want_dl ? T("重试") : T("检查更新");
+    default: return T("检查更新");
     }
 }
 
 static void draw_online(uint8_t* fb) {
-    tr_text(fb, TR_MARGIN, ONLINE_Y + TR_S(4), TR_S(32), "在线升级", EPD_DRAW_ALIGN_LEFT, true);
+    tr_text(fb, TR_MARGIN, ONLINE_Y + TR_S(4), TR_S(32), T("在线升级"), EPD_DRAW_ALIGN_LEFT, true);
     const char* button = online_button();
     if (button) tr_pill(fb, ONLINE_BTN, button, s_on == O_AVAILABLE, TR_S(28));
     char line[128];
     const char* note = NULL;
     switch (s_on) {
-    case O_IDLE: snprintf(line, sizeof(line), "从 GitHub 下载最新版本，先存到 TF 卡，校验后再写入"); break;
-    case O_CHECKING: snprintf(line, sizeof(line), s_dl_phase == TR_NET_CONNECTING ? "连接 Wi-Fi…" : "正在检查线上版本…"); break;
+    case O_IDLE: snprintf(line, sizeof(line), T("从 GitHub 下载最新版本，先存到 TF 卡，校验后再写入")); break;
+    case O_CHECKING: snprintf(line, sizeof(line), s_dl_phase == TR_NET_CONNECTING ? T("连接 Wi-Fi…") : T("正在检查线上版本…")); break;
     case O_LATEST:
-        snprintf(line, sizeof(line), "已是最新（线上 %s）", s_info.version);
-        note = s_on_msg[0] ? s_on_msg : "“重新安装”会装上 GitHub 上这个版本号的最新构建";
+        snprintf(line, sizeof(line), T("已是最新（线上 %s）"), s_info.version);
+        note = s_on_msg[0] ? s_on_msg : T("“重新安装”会装上 GitHub 上这个版本号的最新构建");
         break;
-    case O_LOCAL_NEWER: snprintf(line, sizeof(line), "当前版本比线上新（线上 %s）", s_info.version); break;
+    case O_LOCAL_NEWER: snprintf(line, sizeof(line), T("当前版本比线上新（线上 %s）"), s_info.version); break;
     case O_AVAILABLE:
-        if (s_part) snprintf(line, sizeof(line), "发现 %s · %.1f MB · 已下载 %.1f MB", s_info.version,
+        if (s_part) snprintf(line, sizeof(line), T("发现 %s · %.1f MB · 已下载 %.1f MB"), s_info.version,
                              s_info.size / 1048576.0, s_part / 1048576.0);
-        else snprintf(line, sizeof(line), "发现 %s · %.1f MB", s_info.version, s_info.size / 1048576.0);
-        note = s_on_msg[0] ? s_on_msg : "先下载到 TF 卡 update 文件夹，校验通过后自动写入并重启";
+        else snprintf(line, sizeof(line), T("发现 %s · %.1f MB"), s_info.version, s_info.size / 1048576.0);
+        note = s_on_msg[0] ? s_on_msg : T("先下载到 TF 卡 update 文件夹，校验通过后自动写入并重启");
         break;
     case O_DOWNLOADING: {
-        if (s_dl_phase == TR_NET_CONNECTING) { snprintf(line, sizeof(line), "连接 Wi-Fi…"); break; }
+        if (s_dl_phase == TR_NET_CONNECTING) { snprintf(line, sizeof(line), T("连接 Wi-Fi…")); break; }
         const int pct = s_dl_total ? (int)((uint64_t)s_dl_done * 100 / s_dl_total) : 0;
-        snprintf(line, sizeof(line), "下载中 %d%% · %.1f / %.1f MB", pct, s_dl_done / 1048576.0, s_dl_total / 1048576.0);
+        snprintf(line, sizeof(line), T("下载中 %d%% · %.1f / %.1f MB"), pct, s_dl_done / 1048576.0, s_dl_total / 1048576.0);
         tr_progress(fb, TR_MARGIN, ONLINE_Y + TR_S(104), TR_W - 2 * TR_MARGIN, pct);
         break;
     }
@@ -569,25 +570,25 @@ static void draw_list(uint8_t* fb) {
     const esp_app_desc_t* app = esp_app_get_description();
     const esp_partition_t* running = esp_ota_get_running_partition();
     char line[96];
-    snprintf(line, sizeof(line), "%s（%s %s）", app->version, app->date, app->time);
-    info_row(fb, TR_S(190), "当前版本", line);
-    info_row(fb, TR_S(266), "运行位置", running ? running->label : "—");
+    snprintf(line, sizeof(line), T("%s（%s %s）"), app->version, app->date, app->time);
+    info_row(fb, TR_S(190), T("当前版本"), line);
+    info_row(fb, TR_S(266), T("运行位置"), running ? running->label : "—");
     int pct;
     bool ok = battery_ok(&pct);
-    if (pct >= 0) snprintf(line, sizeof(line), "%d%%%s", pct, ok ? "" : " · 低于 30%，请先充电");
-    else snprintf(line, sizeof(line), "未知");
-    info_row(fb, TR_S(342), "电量", line);
+    if (pct >= 0) snprintf(line, sizeof(line), "%d%%%s", pct, ok ? "" : T(" · 低于 30%，请先充电"));
+    else snprintf(line, sizeof(line), T("未知"));
+    info_row(fb, TR_S(342), T("电量"), line);
     if (s_msg[0]) tr_text(fb, TR_MARGIN, TR_S(410), TR_S(28), s_msg, EPD_DRAW_ALIGN_LEFT, true);
     draw_online(fb);
-    tr_text(fb, TR_MARGIN, TF_TITLE_Y, TR_S(32), "TF 卡升级", EPD_DRAW_ALIGN_LEFT, true);
+    tr_text(fb, TR_MARGIN, TF_TITLE_Y, TR_S(32), T("TF 卡升级"), EPD_DRAW_ALIGN_LEFT, true);
     if (!s_target) {
         tr_wrap(fb, TR_MARGIN, LIST_TOP, TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(46),
-                "当前分区表不支持 TF 卡升级。请先用电脑或网页刷机做一次“完整安装”。", 3);
+                T("当前分区表不支持 TF 卡升级。请先用电脑或网页刷机做一次“完整安装”。"), 3);
         return;
     }
     if (!s_count) {
         tr_wrap(fb, TR_MARGIN, LIST_TOP, TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(46),
-                "把编译出的 Read_Pico.bin（或 treader-full.bin）放进 TF 卡的 update 文件夹，再回到这里。", 4);
+                T("把编译出的 Read_Pico.bin（或 treader-full.bin）放进 TF 卡的 update 文件夹，再回到这里。"), 4);
         return;
     }
     for (int i = 0; i < s_count; i++) {
@@ -598,8 +599,8 @@ static void draw_list(uint8_t* fb) {
         tr_fit(line, TR_S(32), TR_W - 2 * TR_MARGIN);
         tr_text(fb, TR_MARGIN, y + TR_S(12), TR_S(32), line, EPD_DRAW_ALIGN_LEFT, !fw->problem);
         if (fw->problem) snprintf(line, sizeof(line), "%s", fw->problem);
-        else snprintf(line, sizeof(line), "版本 %s · %s · %.1f MB%s", fw->version, fw->date, fw->app_size / 1048576.0,
-                      strcmp(fw->version, app->version) ? "" : " · 与当前相同");
+        else snprintf(line, sizeof(line), T("版本 %s · %s · %.1f MB%s"), fw->version, fw->date, fw->app_size / 1048576.0,
+                      strcmp(fw->version, app->version) ? "" : T(" · 与当前相同"));
         tr_fit(line, TR_S(26), TR_W - 2 * TR_MARGIN);
         if (fw->problem) tr_text(fb, TR_MARGIN, y + TR_S(60), TR_S(26), line, EPD_DRAW_ALIGN_LEFT, false);
         else tr_text_dim(fb, TR_MARGIN, y + TR_S(60), TR_S(26), line, EPD_DRAW_ALIGN_LEFT);
@@ -611,30 +612,30 @@ static void draw_confirm(uint8_t* fb) {
     draw_header(fb, true);
     const fw_file_t* fw = s_fw;
     char line[160];
-    snprintf(line, sizeof(line), "升级到 %s？", fw->version);
+    snprintf(line, sizeof(line), T("升级到 %s？"), fw->version);
     tr_text(fb, TR_MARGIN, TR_S(200), TR_S(44), line, EPD_DRAW_ALIGN_LEFT, true);
-    snprintf(line, sizeof(line), "文件：%s（%s %s）", fw->name, fw->date, fw->time);
+    snprintf(line, sizeof(line), T("文件：%s（%s %s）"), fw->name, fw->date, fw->time);
     tr_wrap(fb, TR_MARGIN, TR_S(284), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42), line, 2);
     tr_wrap(fb, TR_MARGIN, TR_S(400), TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(48),
-            "写入约 1 分钟，期间不要拔 TF 卡。完成后自动重启。设置、阅读进度和 TF 卡上的书都会保留。"
-            "新固件启动失败时会自动退回当前版本。", 6);
-    draw_buttons(fb, "开始升级");
+            T("写入约 1 分钟，期间不要拔 TF 卡。完成后自动重启。设置、阅读进度和 TF 卡上的书都会保留。"
+            "新固件启动失败时会自动退回当前版本。"), 6);
+    draw_buttons(fb, T("开始升级"));
 }
 
 static void draw_ota_confirm(uint8_t* fb) {
     draw_header(fb, true);
     char line[160];
-    if (s_reinstall) snprintf(line, sizeof(line), "重新安装 %s？", s_info.version);
-    else snprintf(line, sizeof(line), "升级到 %s？", s_info.version);
+    if (s_reinstall) snprintf(line, sizeof(line), T("重新安装 %s？"), s_info.version);
+    else snprintf(line, sizeof(line), T("升级到 %s？"), s_info.version);
     tr_text(fb, TR_MARGIN, TR_S(200), TR_S(44), line, EPD_DRAW_ALIGN_LEFT, true);
     int y = TR_S(290);
     if (s_reinstall)
         y += TR_S(48) * tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(48),
-                                "会装上 GitHub 上这个版本号的最新构建，替换当前固件。", 3) + TR_S(24);
-    snprintf(line, sizeof(line), "先下载 %.1f MB 到 TF 卡 update 文件夹，校验通过后自动写入并重启。网络断了可以接着下。",
+                                T("会装上 GitHub 上这个版本号的最新构建，替换当前固件。"), 3) + TR_S(24);
+    snprintf(line, sizeof(line), T("先下载 %.1f MB 到 TF 卡 update 文件夹，校验通过后自动写入并重启。网络断了可以接着下。"),
              s_info.size / 1048576.0);
     tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(48), line, 4);
-    draw_buttons(fb, "开始");
+    draw_buttons(fb, T("开始"));
 }
 
 static void draw_writing(uint8_t* fb) {
@@ -642,17 +643,17 @@ static void draw_writing(uint8_t* fb) {
     const fw_file_t* fw = s_fw;
     const int pct = fw->app_size ? (int)((uint64_t)s_done * 100 / fw->app_size) : 0;
     char line[64];
-    snprintf(line, sizeof(line), "正在写入 %s", fw->version);
+    snprintf(line, sizeof(line), T("正在写入 %s"), fw->version);
     tr_text(fb, TR_MARGIN, TR_S(420), TR_S(40), line, EPD_DRAW_ALIGN_LEFT, true);
     tr_progress(fb, TR_MARGIN, TR_S(520), TR_W - 2 * TR_MARGIN, pct);
     snprintf(line, sizeof(line), "%d%% · %.1f / %.1f MB", pct, s_done / 1048576.0, fw->app_size / 1048576.0);
     tr_text(fb, TR_MARGIN, TR_S(560), TR_S(30), line, EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_MARGIN, TR_S(640), TR_S(30), "不要拔 TF 卡，也不要关机。", EPD_DRAW_ALIGN_LEFT, false);
+    tr_text(fb, TR_MARGIN, TR_S(640), TR_S(30), T("不要拔 TF 卡，也不要关机。"), EPD_DRAW_ALIGN_LEFT, false);
 }
 
 static void draw_done(uint8_t* fb) {
     draw_header(fb, false);
-    tr_text(fb, TR_W / 2, TR_S(520), TR_S(40), "升级完成，正在重启…", EPD_DRAW_ALIGN_CENTER, true);
+    tr_text(fb, TR_W / 2, TR_S(520), TR_S(40), T("升级完成，正在重启…"), EPD_DRAW_ALIGN_CENTER, true);
 }
 
 static void render(app_ctx_t* ctx, uint8_t* fb) {
@@ -707,8 +708,8 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
             return APP_REDRAW_PAGE;
         }
         int pct;
-        if (!battery_ok(&pct)) { snprintf(s_msg, sizeof(s_msg), "电量低于 30%%，请先充电"); return APP_REDRAW_PAGE; }
-        if (tr_net_busy()) { snprintf(s_msg, sizeof(s_msg), "后台还在联网，等它结束再升级"); return APP_REDRAW_PAGE; }
+        if (!battery_ok(&pct)) { snprintf(s_msg, sizeof(s_msg), T("电量低于 30%%，请先充电")); return APP_REDRAW_PAGE; }
+        if (tr_net_busy()) { snprintf(s_msg, sizeof(s_msg), T("后台还在联网，等它结束再升级")); return APP_REDRAW_PAGE; }
         s_msg[0] = 0;
         if (!start_write()) return APP_REDRAW_PAGE;
         s_view = V_WRITING;
@@ -769,7 +770,7 @@ static app_redraw_t tick_online(app_ctx_t* ctx) {
         return phase_changed ? APP_REDRAW_PAGE : APP_REDRAW_AREA;
     }
     if (ours) finish_job(&st);
-    else fail_online("后台任务被打断，请重试");
+    else fail_online(T("后台任务被打断，请重试"));
     return APP_REDRAW_PAGE;
 }
 
@@ -834,10 +835,10 @@ static void page_on_exit(app_ctx_t* ctx) {
 
 static void on_media_lost(app_ctx_t* ctx) {
     (void)ctx;
-    if (s_view == V_WRITING) snprintf(s_msg, sizeof(s_msg), "TF 卡被拔出，升级已取消，当前版本不受影响");
+    if (s_view == V_WRITING) snprintf(s_msg, sizeof(s_msg), T("TF 卡被拔出，升级已取消，当前版本不受影响"));
     if (s_on == O_DOWNLOADING) {
         stop_online();
-        snprintf(s_on_msg, sizeof(s_on_msg), "TF 卡被拔出，下载已停下；插回后可以接着下");
+        snprintf(s_on_msg, sizeof(s_on_msg), T("TF 卡被拔出，下载已停下；插回后可以接着下"));
     }
     stop_write();
     s_view = V_LIST;
@@ -846,8 +847,8 @@ static void on_media_lost(app_ctx_t* ctx) {
 }
 
 const app_desc_t app_tr_update = {
-    .title = "系统升级",
-    .detail = "在线或从 TF 卡升级固件",
+    .title = N_("系统升级"),
+    .detail = N_("在线或从 TF 卡升级固件"),
     .enter_full = true,
     .tab_nav = true,
     .holds_pmu = true,           // 升级时电源键不锁屏 / The power key does not lock during an upgrade

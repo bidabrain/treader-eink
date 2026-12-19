@@ -25,6 +25,7 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 #include "net_internal.h"
+#include "tr_i18n.h"
 
 #define TAG "tr_http"
 #define IO_CHUNK 4096
@@ -243,12 +244,12 @@ static void note(esp_err_t err, int status, esp_http_client_handle_t c) {
     if (err == ESP_OK || err == ESP_ERR_INVALID_STATE) return;
     const esp_err_t tls_err = conn()->tls_err;
     if (status && (status < 200 || status >= 300)) snprintf(s_detail, sizeof(s_detail), "HTTP %d", status);
-    else if (tls_err == ESP_ERR_ESP_TLS_CANNOT_RESOLVE_HOSTNAME) snprintf(s_detail, sizeof(s_detail), "域名解析失败");
+    else if (tls_err == ESP_ERR_ESP_TLS_CANNOT_RESOLVE_HOSTNAME) snprintf(s_detail, sizeof(s_detail), T("域名解析失败"));
     else if (tls_err == ESP_ERR_MBEDTLS_SSL_HANDSHAKE_FAILED || tls_err == ESP_ERR_MBEDTLS_X509_CRT_PARSE_FAILED)
-        snprintf(s_detail, sizeof(s_detail), "HTTPS 握手失败");
-    else if (tls_err == ESP_ERR_ESP_TLS_CONNECTION_TIMEOUT) snprintf(s_detail, sizeof(s_detail), "连接服务器超时");
-    else if (err == ESP_ERR_HTTP_CONNECT) snprintf(s_detail, sizeof(s_detail), "连不上服务器 errno %d", c ? esp_http_client_get_errno(c) : 0);
-    else if (err == ESP_ERR_HTTP_EAGAIN) snprintf(s_detail, sizeof(s_detail), "服务器响应超时");
+        snprintf(s_detail, sizeof(s_detail), T("HTTPS 握手失败"));
+    else if (tls_err == ESP_ERR_ESP_TLS_CONNECTION_TIMEOUT) snprintf(s_detail, sizeof(s_detail), T("连接服务器超时"));
+    else if (err == ESP_ERR_HTTP_CONNECT) snprintf(s_detail, sizeof(s_detail), T("连不上服务器 errno %d"), c ? esp_http_client_get_errno(c) : 0);
+    else if (err == ESP_ERR_HTTP_EAGAIN) snprintf(s_detail, sizeof(s_detail), T("服务器响应超时"));
     else snprintf(s_detail, sizeof(s_detail), "%.40s", esp_err_to_name(err));
 }
 

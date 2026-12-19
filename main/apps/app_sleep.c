@@ -26,12 +26,13 @@
 #include "tr_pin.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
+#include "tr_i18n.h"
 
 extern const app_desc_t app_sleep;
 
 #define TAG "app_sleep"
 
-#define SLEEP_TITLE "睡眠与唤醒"
+#define SLEEP_TITLE T("睡眠与唤醒")
 #define SLEEP_POLL_MS 1500
 // 随显示大小放大。/ Scales with the display size.
 #define SLEEP_CHIP_H UI_S(56)
@@ -69,15 +70,15 @@ static sleep_ui_t s_ui;
 static int64_t s_last_poll_ms;
 
 static const char* const k_mode_btn[] = {
-    "浅睡", "深睡", "关机",
+    N_("浅睡"), N_("深睡"), N_("关机"),
 };
 static const int k_mode_ids[] = {
     SLEEP_HIT_LIGHT, SLEEP_HIT_DEEP, SLEEP_HIT_OFF,
 };
 static const char* const k_chip_btn[] = {
-    "按键", "拿起", "闹钟", "来电开机",
+    N_("按键"), N_("拿起"), N_("闹钟"), N_("来电开机"),
 };
-static const char* const k_bar_btn[] = { "试睡", "读取" };
+static const char* const k_bar_btn[] = { N_("试睡"), N_("读取") };
 
 static EpdRect sleep_chip_rect(int i, int y) {
     const int w = (ui_content_width() - (SLEEP_CHIP_COLS - 1) * SLEEP_CHIP_GAP)
@@ -121,7 +122,7 @@ static void sleep_draw_grid(
     for (int i = 0; i < cols; i++) {
         sleep_draw_btn(
             framebuffer, ui_grid_rect(i, cols, 0, y0, UI_BTN_H),
-            labels[i], on != NULL && on[i]
+            T(labels[i]), on != NULL && on[i]
         );
     }
 }
@@ -132,39 +133,39 @@ static bool sleep_pickup_on(void) {
 
 static const char* trial_text(app_wake_source_t src) {
     switch (src) {
-        case APP_WAKE_KEY: return "按键";
-        case APP_WAKE_PICKUP: return "拿起";
+        case APP_WAKE_KEY: return T("按键");
+        case APP_WAKE_PICKUP: return T("拿起");
         default: return "-";
     }
 }
 
 static const char* boot_text(uint8_t reason) {
     static const char* const t[] = {
-        "未知",
-        "通过冷启动",
-        "通过按键",
-        "通过主机",
-        "通过看门狗",
-        "通过来电开机",
-        "通过闹钟",
+        N_("未知"),
+        N_("通过冷启动"),
+        N_("通过按键"),
+        N_("通过主机"),
+        N_("通过看门狗"),
+        N_("通过来电开机"),
+        N_("通过闹钟"),
     };
-    if (reason < sizeof(t) / sizeof(t[0])) return t[reason];
-    return "其它";
+    if (reason < sizeof(t) / sizeof(t[0])) return T(t[reason]);
+    return T("其它");
 }
 
 static void sleep_mode_note(app_sleep_mode_t mode, bool pickup, const char** zh, const char** en) {
     switch (mode) {
         case APP_SLEEP_DEEP:
-            *zh = "断电，再短按开机。";
+            *zh = T("断电，再短按开机。");
             *en = "Power off. Short-press to boot.";
             break;
         case APP_SLEEP_OFF:
-            *zh = "断电，长按约 1 秒开机。";
+            *zh = T("断电，长按约 1 秒开机。");
             *en = "Power off. Long-press about 1 s to boot.";
             break;
         case APP_SLEEP_LIGHT:
         default:
-            *zh = pickup ? "短按或拿起，回到当前页。" : "短按电源键，回到当前页。";
+            *zh = pickup ? T("短按或拿起，回到当前页。") : T("短按电源键，回到当前页。");
             *en = pickup ? "Short-press or pick up to resume."
                          : "Short-press the power key to resume.";
             break;
@@ -174,16 +175,16 @@ static void sleep_mode_note(app_sleep_mode_t mode, bool pickup, const char** zh,
 static void sleep_notice_text(app_sleep_mode_t mode, const char** zh, const char** en) {
     switch (mode) {
         case APP_SLEEP_DEEP:
-            *zh = "已深度睡眠";
+            *zh = T("已深度睡眠");
             *en = "Deepsleep";
             break;
         case APP_SLEEP_OFF:
-            *zh = "已关机";
+            *zh = T("已关机");
             *en = "Power Off";
             break;
         case APP_SLEEP_LIGHT:
         default:
-            *zh = "已浅度睡眠";
+            *zh = T("已浅度睡眠");
             *en = "Lightsleep";
             break;
     }
@@ -197,7 +198,7 @@ static void draw_wake_chips(uint8_t* framebuffer, int y) {
         s_ui.pmu_ok && s_ui.wake_on_charge != 0,
     };
     for (int i = 0; i < SLEEP_CHIP_COLS; i++) {
-        ui_draw_chip(framebuffer, sleep_chip_rect(i, y), k_chip_btn[i], on[i]);
+        ui_draw_chip(framebuffer, sleep_chip_rect(i, y), T(k_chip_btn[i]), on[i]);
     }
 }
 
@@ -263,24 +264,24 @@ static void draw_sleep_page(uint8_t* framebuffer) {
     ui_clear_page(framebuffer);
     ui_draw_header(
         framebuffer, SLEEP_TITLE,
-        s_ui.pmu_ok ? app_sleep.detail : "CW32 无应答"
+        s_ui.pmu_ok ? T(app_sleep.detail) : T("CW32 无应答")
     );
 
     uint8_t boot = shown_boot();
-    int y = ui_draw_section(framebuffer, g.wake_y, "唤醒源");
+    int y = ui_draw_section(framebuffer, g.wake_y, T("唤醒源"));
     y = ui_draw_row2(
-        framebuffer, y, "上次", last_text(),
-        "开机", boot != 0 ? boot_text(boot) : "-"
+        framebuffer, y, T("上次"), last_text(),
+        T("开机"), boot != 0 ? boot_text(boot) : "-"
     );
     ui_draw_row2(
-        framebuffer, y, "闹钟",
-        s_ui.pmu_ok && s_ui.alarm_mode != 0 ? "已设" : "关",
-        "来电开机",
-        s_ui.pmu_ok && s_ui.wake_on_charge != 0 ? "开" : "关"
+        framebuffer, y, T("闹钟"),
+        s_ui.pmu_ok && s_ui.alarm_mode != 0 ? T("已设") : T("关"),
+        T("来电开机"),
+        s_ui.pmu_ok && s_ui.wake_on_charge != 0 ? T("开") : T("关")
     );
     draw_wake_chips(framebuffer, g.chip_y);
 
-    ui_draw_section(framebuffer, g.lock_y, "锁屏后");
+    ui_draw_section(framebuffer, g.lock_y, T("锁屏后"));
     bool mode_on[] = {
         mode == APP_SLEEP_LIGHT,
         mode == APP_SLEEP_DEEP,
@@ -288,7 +289,7 @@ static void draw_sleep_page(uint8_t* framebuffer) {
     };
     sleep_draw_grid(framebuffer, 3, g.mode_y, k_mode_btn, mode_on);
 
-    int y_desc = ui_draw_section(framebuffer, g.desc_y, "说明");
+    int y_desc = ui_draw_section(framebuffer, g.desc_y, T("说明"));
     ui_text(
         framebuffer, UI_MARGIN, y_desc, UI_PX_BODY, note_zh,
         EPD_DRAW_ALIGN_LEFT, false
@@ -298,8 +299,8 @@ static void draw_sleep_page(uint8_t* framebuffer) {
         EPD_DRAW_ALIGN_LEFT, false
     );
 
-    ui_draw_button(framebuffer, g.try_btn, k_bar_btn[0], false);
-    ui_draw_button(framebuffer, g.read_btn, k_bar_btn[1], false);
+    ui_draw_button(framebuffer, g.try_btn, T(k_bar_btn[0]), false);
+    ui_draw_button(framebuffer, g.read_btn, T(k_bar_btn[1]), false);
     ui_draw_menu_handle(framebuffer, false);
 }
 
@@ -390,8 +391,8 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
 }
 
 const app_desc_t app_sleep = {
-    .title = SLEEP_TITLE,
-    .detail = "试睡与锁屏",
+    .title = N_("睡眠与唤醒"),
+    .detail = N_("试睡与锁屏"),
     .enter_full = true,
     .render = render,
     .on_enter = on_enter,

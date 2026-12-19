@@ -17,6 +17,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "net_internal.h"
+#include "tr_i18n.h"
 
 #define TAG "tr_net_job"
 // HTTPS 握手吃栈。/ TLS handshakes need stack.
@@ -61,7 +62,7 @@ static void fail(esp_err_t err, const char* message) {
     const char* detail = tr_http_detail();
     if (message && detail[0] && err != ESP_ERR_INVALID_STATE) {
         char full[104];
-        snprintf(full, sizeof(full), "%.56s（%.36s）", message, detail);
+        snprintf(full, sizeof(full), T("%.56s（%.36s）"), message, detail);
         set_phase(TR_NET_FAILED, full);
         return;
     }
@@ -100,18 +101,18 @@ bool tr_net_stop(int timeout_ms) {
 static void job_task(void* arg) {
     (void)arg;
     tr_http_clear_detail();
-    set_phase(TR_NET_CONNECTING, "连接 Wi-Fi");
+    set_phase(TR_NET_CONNECTING, T("连接 Wi-Fi"));
     esp_err_t err = tr_net_up(NET_TIMEOUT_MS, &s_cancel);
     if (err != ESP_OK) {
         // 只有真的取消才用 ESP_ERR_INVALID_STATE，页面据此不提示；其余失败一律 ESP_FAIL 带原因。
         // Only a real cancel reports ESP_ERR_INVALID_STATE (pages stay quiet); other failures are ESP_FAIL with a cause.
         fail(s_cancel ? ESP_ERR_INVALID_STATE : err == ESP_ERR_NOT_FOUND ? ESP_ERR_NOT_FOUND : ESP_FAIL,
-             s_cancel ? "已取消" : err == ESP_ERR_NOT_FOUND ? "未设置 Wi-Fi" : "Wi-Fi 连接失败");
+             s_cancel ? T("已取消") : err == ESP_ERR_NOT_FOUND ? T("未设置 Wi-Fi") : T("Wi-Fi 连接失败"));
         goto out;
     }
     switch (s_op) {
     case OP_OTA_CHECK: {
-        set_phase(TR_NET_CHECKING, "正在检查");
+        set_phase(TR_NET_CHECKING, T("正在检查"));
         char msg[96] = "";
         tr_net_ota_info_t info;
         err = tr_net_ota_check(&info, &s_cancel, msg, sizeof(msg));
@@ -122,12 +123,12 @@ static void job_task(void* arg) {
             portEXIT_CRITICAL(&s_lock);
             set_phase(TR_NET_DONE, msg);
         } else {
-            fail(err, s_cancel ? "已取消" : msg);
+            fail(err, s_cancel ? T("已取消") : msg);
         }
         break;
     }
     case OP_OTA_DOWNLOAD: {
-        set_phase(TR_NET_DOWNLOADING, "正在下载");
+        set_phase(TR_NET_DOWNLOADING, T("正在下载"));
         char msg[96] = "";
         tr_net_ota_info_t info;
         portENTER_CRITICAL(&s_lock);
@@ -139,9 +140,9 @@ static void job_task(void* arg) {
         break;
     }
     case OP_TIME:
-        set_phase(TR_NET_CHECKING, "正在校时");
-        if (tr_net_sync_time(8000)) set_phase(TR_NET_DONE, "已校时");
-        else fail(ESP_FAIL, "校时失败，连不上时间服务器");
+        set_phase(TR_NET_CHECKING, T("正在校时"));
+        if (tr_net_sync_time(8000)) set_phase(TR_NET_DONE, T("已校时"));
+        else fail(ESP_FAIL, T("校时失败，连不上时间服务器"));
         break;
     }
     // Wi-Fi 先留一会儿：紧接着的任务（检查完马上下载）不用重新连。/ Keep Wi-Fi a little: a job right after this one

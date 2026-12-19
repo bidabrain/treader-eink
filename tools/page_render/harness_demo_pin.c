@@ -12,11 +12,11 @@ const char* hr_page = "demo_pin";
 void hr_scenes(void) {
     // 设密码：已输两位。/ Setting a PIN with two digits entered.
     hr_no_bar_check();
-    draw_all(hr_fb, "设置锁屏密码", "输入 4 位数字", 2, true);
+    draw_all(hr_fb, HR_T("设置锁屏密码"), HR_T("输入 4 位数字"), 2, true);
     hr_shot("set");
     // 解锁：输错一次。/ Unlocking after one wrong try.
     hr_no_bar_check();
-    draw_all(hr_fb, "输入密码解锁", "密码不对，还能试 4 次", 0, false);
+    draw_all(hr_fb, HR_T("输入密码解锁"), "密码不对，还能试 4 次", 0, false);
     hr_shot("gate");
     // 输错太多次的倒计时。/ Lockout countdown after too many tries.
     hr_no_bar_check();
@@ -26,10 +26,10 @@ void hr_scenes(void) {
     // 设计文档 ui.html 的图（编号见 docs/local/ui-figures.json）。/ Figures for the design doc ui.html (numbers from
     // docs/local/ui-figures.json).
     hr_no_bar_check();
-    draw_all(hr_fb, "设置锁屏密码", "输入 4 位数字", 2, true);
+    draw_all(hr_fb, HR_T("设置锁屏密码"), HR_T("输入 4 位数字"), 2, true);
     hr_shot("ui63");
     hr_no_bar_check();
-    draw_all(hr_fb, "输入密码解锁", "", 1, false);
+    draw_all(hr_fb, HR_T("输入密码解锁"), "", 1, false);
     hr_shot("ui64");
     // 第 6 次输错后要等 60 秒，倒计时走了几秒。/ After the sixth miss the wait is 60 s, a few seconds in.
     hr_no_bar_check();

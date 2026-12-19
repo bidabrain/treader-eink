@@ -5,6 +5,7 @@ set(main_requires
     read_pico_search
     read_pico_wifi_vault
     treader_net
+    tr_i18n
     pinyin_ime
     espressif__qrcode
     continuous_du
@@ -49,6 +50,7 @@ idf_component_register(
         "app/tr_wifi.c"
         "app/auto_turn.c"
         "apps/app_tr_settings.c"
+        "apps/app_lang.c"
         "apps/app_tr_wall.c"
         "apps/app_tr_card.c"
         "apps/app_tr_update.c"
@@ -87,8 +89,11 @@ idf_component_register(
         "assets/lock_4bpp.bin"
         "assets/loading_4bpp.bin"
         "assets/builtin.ttf"
+        "assets/builtin_ko.ttf"
     EMBED_TXTFILES
         "apps/wall_upload.html"
+        "apps/wall_upload_en.html"
+        "apps/wall_upload_ko.html"
 )
 
 # 图片解码器碰到损坏的图会让有符号整数溢出，用 -fwrapv 把它定义为回绕（与原来生成的结果一致）。

@@ -21,6 +21,7 @@
 #include <string.h>
 #include "esp_heap_caps.h"
 #include "ttf_font.h"
+#include "tr_i18n.h"
 
 #define PAGE_MAX 4096u
 #define PSRAM_CAPS (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
@@ -101,14 +102,14 @@ static void draw_placeholder(uint8_t* fb, const blk_t* block, EpdRect rect) {
     }
     int px = s_px < 32 ? s_px : 32;
     bool repeat = block->image_repeated && !block->image_title;
-    const char* label = block->image_title ? "标题图 · 点击查看" : repeat ? "重复图片 · 点击查看" : "点击查看图片";
+    const char* label = block->image_title ? T("标题图 · 点击查看") : repeat ? T("重复图片 · 点击查看") : T("点击查看图片");
     if (ttf_text_width_px(px, label) > rect.width - 16) return;
     int lines = repeat ? 2 : 1;
     int top = rect.y + (rect.height - lines * (px + 4)) / 2;
     ttf_draw_text_px(fb, rect.x + rect.width / 2, top + ttf_ascender_px(px), px,
                      label, EPD_DRAW_ALIGN_CENTER, 0, 15);
     if (repeat) {
-        char origin[64]; snprintf(origin, sizeof(origin), "已读最早：第 %u 节", (unsigned)block->image_first_chapter + 1);
+        char origin[64]; snprintf(origin, sizeof(origin), T("已读最早：第 %u 节"), (unsigned)block->image_first_chapter + 1);
         int small = px < 24 ? px : 24;
         if (ttf_text_width_px(small, origin) <= rect.width - 16)
             ttf_draw_text_px(fb, rect.x + rect.width / 2, top + px + 4 + ttf_ascender_px(small), small,

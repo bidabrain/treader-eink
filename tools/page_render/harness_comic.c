@@ -89,7 +89,7 @@ void hr_scenes(void) {
     setup();
     s_view = V_SHELF;
     shot("shelf", true);
-    snprintf(s_message, sizeof(s_message), "打不开这个 CBZ（文件损坏或不是 ZIP）");
+    snprintf(s_message, sizeof(s_message), HR_T("打不开这个 CBZ（文件损坏或不是 ZIP）"));
     s_sort_name = true;
     s_page = 1;
     shot("shelf_page2_msg", true);
@@ -114,11 +114,11 @@ void hr_scenes(void) {
     s_rtl = true;
     s_toolbar = false;
     shot("reader", true);
-    snprintf(s_message, sizeof(s_message), "已经是最后一页");
+    snprintf(s_message, sizeof(s_message), HR_T("已经是最后一页"));
     shot("reader_msg", true);
     s_toolbar = true;
     s_auto_level = 4;
-    snprintf(s_message, sizeof(s_message), "已经是最后一话");
+    snprintf(s_message, sizeof(s_message), HR_T("已经是最后一话"));
     shot("toolbar_series", true);
     s_vol_index = -1;
     s_series = -1;
@@ -143,6 +143,6 @@ void hr_scenes(void) {
     snprintf(s_detail_info[0], sizeof(s_detail_info[0]), "CBZ · 123.4 MB");
     snprintf(s_detail_info[1], sizeof(s_detail_info[1]), "看到第 122 / 186 页");
     s_confirm_delete = true;
-    snprintf(s_message, sizeof(s_message), "删除没有完成，检查 TF 卡");
+    snprintf(s_message, sizeof(s_message), HR_T("删除没有完成，检查 TF 卡"));
     shot("detail_single", true);
 }

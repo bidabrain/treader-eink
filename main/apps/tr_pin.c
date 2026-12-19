@@ -32,6 +32,7 @@
 #include "sleep.h"
 #include "tr_ui.h"
 #include "ui_kit.h"
+#include "tr_i18n.h"
 
 #define TAG "tr_pin"
 #define POLL_MS 20
@@ -110,7 +111,7 @@ static void draw_all(uint8_t* fb, const char* title, const char* hint, int n, bo
         }
         char label[8];
         if (k <= 9) snprintf(label, sizeof(label), "%d", k);
-        else snprintf(label, sizeof(label), "%s", k == 10 ? "取消" : "删除");
+        else snprintf(label, sizeof(label), "%s", k == 10 ? T("取消") : T("删除"));
         const int px = TR_S(k <= 9 ? 56 : 34);
         tr_text_on(fb, r.x + KEY_W / 2, r.y + (KEY_H - px) / 2 - TR_S(4), px, label, EPD_DRAW_ALIGN_CENTER, k <= 9,
                    UI_GRAY_BLACK, k <= 9 ? TR_GRAY_SURFACE : UI_GRAY_WHITE);
@@ -194,7 +195,7 @@ tr_pin_result_t tr_pin_pad(EpdiyHighlevelState* hl, cst836u_handle_t tp, const c
 static EpdRect locked_area(void) { return (EpdRect){0, TITLE_Y - TR_S(20), TR_W, TR_S(140)}; }
 
 static void draw_locked(uint8_t* fb, const char* line) {
-    tr_text(fb, TR_W / 2, TITLE_Y, TR_S(40), "已锁定", EPD_DRAW_ALIGN_CENTER, true);
+    tr_text(fb, TR_W / 2, TITLE_Y, TR_S(40), T("已锁定"), EPD_DRAW_ALIGN_CENTER, true);
     tr_text(fb, TR_W / 2, TITLE_Y + TR_S(72), TR_S(28), line, EPD_DRAW_ALIGN_CENTER, false);
 }
 
@@ -220,7 +221,7 @@ static bool wait_penalty(EpdiyHighlevelState* hl, int seconds, int64_t ignore_po
         if (bucket != shown) {
             shown = bucket;
             char line[64];
-            snprintf(line, sizeof(line), "输错太多次，%d 秒后再试", left);
+            snprintf(line, sizeof(line), T("输错太多次，%d 秒后再试"), left);
             const EpdRect area = locked_area();
             if (shown * 5 >= seconds - 4) {
                 epd_fill_rect((EpdRect){0, 0, TR_W, TR_H}, UI_GRAY_WHITE, fb);
@@ -254,7 +255,7 @@ void tr_pin_gate(EpdiyHighlevelState* hl, cst836u_handle_t tp, sc7a20h_handle_t 
             }
         }
         char pin[5];
-        const tr_pin_result_t r = tr_pin_pad(hl, tp, "输入密码解锁", hint, false, GATE_TIMEOUT_MS, ignore, pin);
+        const tr_pin_result_t r = tr_pin_pad(hl, tp, T("输入密码解锁"), hint, false, GATE_TIMEOUT_MS, ignore, pin);
         if (r == TR_PIN_ENTERED) {
             const bool ok = app_settings_pin_check(pin);
             memset(pin, 0, sizeof(pin));
@@ -267,8 +268,8 @@ void tr_pin_gate(EpdiyHighlevelState* hl, cst836u_handle_t tp, sc7a20h_handle_t 
             if (s_fails < 255) s_fails++;
             app_settings_set_pin_fails((uint8_t)s_fails);
             ESP_LOGW(TAG, "wrong PIN (%d)", s_fails);
-            if (s_fails < FREE_TRIES) snprintf(hint, sizeof(hint), "密码不对，还能试 %d 次", FREE_TRIES - s_fails);
-            else snprintf(hint, sizeof(hint), "密码不对");
+            if (s_fails < FREE_TRIES) snprintf(hint, sizeof(hint), T("密码不对，还能试 %d 次"), FREE_TRIES - s_fails);
+            else snprintf(hint, sizeof(hint), T("密码不对"));
             continue;
         }
         // 太久没输或按了电源键：回到锁屏睡眠，醒来再要密码。/ No input for long, or the power key: back to the

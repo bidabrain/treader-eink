@@ -47,7 +47,7 @@ void hr_scenes(void) {
     shot("empty");
     file(0, "Read_Pico.bin", "1.43.0", NULL);
     file(1, "treader-full-with-a-very-long-file-name-v1.42.0.bin", "1.42.0", NULL);
-    file(2, "notes.bin", "", "不是 ESP32 固件");
+    file(2, "notes.bin", "", HR_T("不是 ESP32 固件"));
     s_count = 3;
     hr_allow_fit();
     shot("files");
@@ -56,7 +56,7 @@ void hr_scenes(void) {
     s_has_info = true;
     s_on = O_AVAILABLE;
     s_part = 1200000;
-    snprintf(s_msg, sizeof(s_msg), "电量低于 30%%，请先充电");
+    snprintf(s_msg, sizeof(s_msg), HR_T("电量低于 30%%，请先充电"));
     hr_allow_fit();
     shot("available");
     s_msg[0] = 0;
@@ -72,7 +72,7 @@ void hr_scenes(void) {
     shot("latest");
     s_on = O_FAILED;
     s_want_dl = true;
-    snprintf(s_on_msg, sizeof(s_on_msg), "当前分区表不支持升级，请先用网页刷机做一次“完整安装”");
+    snprintf(s_on_msg, sizeof(s_on_msg), HR_T("当前分区表不支持升级，请先用网页刷机做一次“完整安装”"));
     hr_allow_fit();
     shot("failed");
     s_on = O_CHECKING;

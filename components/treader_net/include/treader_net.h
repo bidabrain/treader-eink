@@ -65,9 +65,8 @@ esp_err_t tr_net_start_time(void);
 
 /// 下载的升级包放在这里。/ Downloaded upgrade packages go here.
 #define TR_NET_OTA_DIR "/sdcard/update"
-/// 在线升级包文件名的结尾。中文版是 "-upgrade.bin"；英文版由 tools/i18n/en.py 换成 "-upgrade-en.bin"，两种语言各升
-/// 各的。/ The online package name's ending: "-upgrade.bin" for the Chinese firmware; tools/i18n/en.py makes it
-/// "-upgrade-en.bin" for the English one, so each language updates to itself.
+/// 在线升级包文件名的结尾。2.0 起一个固件带三种界面语言，只有这一种包。/ The online package name's ending. From 2.0
+/// one firmware carries all three UI languages, so there is only this one package.
 #define TR_NET_OTA_SUFFIX "-upgrade.bin"
 
 /// GitHub 上 treader2-latest 发布里的升级包。/ The upgrade package in the treader2-latest GitHub release.

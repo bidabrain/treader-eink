@@ -22,6 +22,7 @@
 #include "read_pico_board.h"
 #include "read_pico_pmu.h"
 #include "read_pico_sd.h"
+#include "tr_i18n.h"
 
 #define TAG "pmu_st"
 #define NVS_NS "pmu_st"
@@ -40,26 +41,26 @@ static pmu_st_blob_t s_blob;
 static char s_detail[96];
 
 static const char* const s_names[PMU_ST_COUNT] = {
-    "身份", "握手", "连通", "状态",
-    "快读电池", "采电池", "对时", "设闹钟",
-    "关闹钟", "充电唤醒", "按键事件", "充电灯",
-    "低电通知", "清事件", "指示灯命令",
-    "屏电源轨", "加速度计",
-    "红灯", "白灯", "短按", "插拔充电",
-    "浅睡按键", "浅睡拿起",
-    "深睡开机", "闹钟唤醒", "关机开机",
+    N_("身份"), N_("握手"), N_("连通"), N_("状态"),
+    N_("快读电池"), N_("采电池"), N_("对时"), N_("设闹钟"),
+    N_("关闹钟"), N_("充电唤醒"), N_("按键事件"), N_("充电灯"),
+    N_("低电通知"), N_("清事件"), N_("指示灯命令"),
+    N_("屏电源轨"), N_("加速度计"),
+    N_("红灯"), N_("白灯"), N_("短按"), N_("插拔充电"),
+    N_("浅睡按键"), N_("浅睡拿起"),
+    N_("深睡开机"), N_("闹钟唤醒"), N_("关机开机"),
 };
 
 const char* pmu_selftest_name(int id) {
     if (id < 0 || id >= PMU_ST_COUNT) return "?";
-    return s_names[id];
+    return T(s_names[id]);
 }
 
 const char* pmu_selftest_result_cn(uint8_t result) {
     switch (result) {
-        case PMU_ST_RES_PASS: return "通过 Pass";
-        case PMU_ST_RES_FAIL: return "失败 Fail";
-        case PMU_ST_RES_SKIP: return "跳过 Skip";
+        case PMU_ST_RES_PASS: return T("通过 Pass");
+        case PMU_ST_RES_FAIL: return T("失败 Fail");
+        case PMU_ST_RES_SKIP: return T("跳过 Skip");
         default: return "-";
     }
 }
@@ -321,8 +322,8 @@ void pmu_selftest_bind(sc7a20h_handle_t acc) {
     recount();
     if (s_view.pending_n == 0
         && (s_view.pass_n + s_view.fail_n + s_view.skip_n) > 0) {
-        hint(s_view.fail_n ? "上次探活失败" : "探活通过");
-        note("结果来自上次");
+        hint(s_view.fail_n ? T("上次探活失败") : T("探活通过"));
+        note(T("结果来自上次"));
     }
 }
 
@@ -332,8 +333,8 @@ void pmu_selftest_reset(void) {
     memset(&s_view, 0, sizeof(s_view));
     recount();
     save_blob();
-    hint("已清空，点探测开始");
-    note("已清空");
+    hint(T("已清空，点探测开始"));
+    note(T("已清空"));
 }
 
 bool pmu_selftest_boot_resume(void) {
@@ -348,12 +349,12 @@ void pmu_selftest_run_probe(void) {
     recount();
     if (!read_pico_pmu_ready()) {
         for (int i = 0; i < PMU_ST_CMD_END; i++) {
-            mark(i, PMU_ST_RES_FAIL, "PMU 未就绪");
+            mark(i, PMU_ST_RES_FAIL, T("PMU 未就绪"));
         }
         for (int i = PMU_ST_CMD_END; i < PMU_ST_COUNT; i++) {
             mark(i, PMU_ST_RES_SKIP, NULL);
         }
-        hint("PMU 未就绪");
+        hint(T("PMU 未就绪"));
         recount();
         save_blob();
         return;
@@ -362,21 +363,21 @@ void pmu_selftest_run_probe(void) {
     bool gate_ok = true;
     for (int i = 0; i < PMU_ST_CMD_END; i++) {
         if (!gate_ok) {
-            mark(i, PMU_ST_RES_FAIL, "探活未过");
+            mark(i, PMU_ST_RES_FAIL, T("探活未过"));
             continue;
         }
         if (i2c_dead()) {
-            mark(i, PMU_ST_RES_FAIL, "I2C 中断");
+            mark(i, PMU_ST_RES_FAIL, T("I2C 中断"));
             gate_ok = false;
             continue;
         }
         if (i == PMU_ST_ACCEL && s_acc == NULL) {
-            mark(i, PMU_ST_RES_SKIP, "无加速度计");
+            mark(i, PMU_ST_RES_SKIP, T("无加速度计"));
             continue;
         }
         bool ok = run_case(i);
         mark(i, ok ? PMU_ST_RES_PASS : PMU_ST_RES_FAIL,
-             s_detail[0] ? s_detail : (ok ? "通过" : "断言失败"));
+             s_detail[0] ? s_detail : (ok ? T("通过") : T("断言失败")));
         if (i < PMU_ST_GATE_END && !ok) gate_ok = false;
     }
     for (int i = PMU_ST_CMD_END; i < PMU_ST_COUNT; i++) {
@@ -385,11 +386,11 @@ void pmu_selftest_run_probe(void) {
     recount();
     save_blob();
     if (s_view.fail_n) {
-        hint("探活失败");
-        note("探活失败");
+        hint(T("探活失败"));
+        note(T("探活失败"));
     } else {
-        hint("探活通过");
-        note("探活通过");
+        hint(T("探活通过"));
+        note(T("探活通过"));
     }
 }
 

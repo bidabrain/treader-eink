@@ -17,6 +17,7 @@
 #include "tr_wifi.h"
 #include "ttf_font.h"
 #include "ui_kit.h"
+#include "tr_i18n.h"
 
 uint8_t tr_gray_secondary = 0x33;
 static int s_bold = 750;   // 粗体字重，随文字深浅 / Bold weight, following Text darkness
@@ -514,10 +515,10 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
 
 EpdRect tr_tab_area(void) { return (EpdRect){0, TR_TABS_Y, TR_W, TR_H - TR_TABS_Y}; }
 
-static const char* const TAB_LABELS[TR_TAB_MAX] = {"书库", "漫画", "设置"};
+static const char* const TAB_LABELS[TR_TAB_MAX] = {N_("书库"), N_("漫画"), N_("设置")};
 static const tr_icon_t TAB_ICONS[TR_TAB_MAX] = {TR_ICON_BOOKS, TR_ICON_COMIC, TR_ICON_SETTINGS};
 
-const char* tr_tab_label(tr_tab_t tab) { return tab < TR_TAB_MAX ? TAB_LABELS[tab] : ""; }
+const char* tr_tab_label(tr_tab_t tab) { return tab < TR_TAB_MAX ? T(TAB_LABELS[tab]) : ""; }
 tr_icon_t tr_tab_icon(tr_tab_t tab) { return tab < TR_TAB_MAX ? TAB_ICONS[tab] : TR_ICON_MENU; }
 
 void tr_tab_bar(uint8_t* fb, tr_tab_t active) {
@@ -771,7 +772,7 @@ void tr_title_from_path(const char* path, char* out, size_t cap) {
 static void done_band(uint8_t* fb, EpdRect r, int px) {
     const int band = px + 12;
     epd_fill_rect((EpdRect){r.x, r.y + r.height - band, r.width, band}, UI_GRAY_BLACK, fb);
-    tr_text_inv(fb, r.x + r.width / 2, r.y + r.height - band + 4, px, "读完", EPD_DRAW_ALIGN_CENTER, true);
+    tr_text_inv(fb, r.x + r.width / 2, r.y + r.height - band + 4, px, T("读完"), EPD_DRAW_ALIGN_CENTER, true);
 }
 
 void tr_book_cover(uint8_t* fb, EpdRect r, const char* path, const char* title, const char* author,

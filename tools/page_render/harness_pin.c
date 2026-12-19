@@ -11,10 +11,10 @@ const char* hr_page = "pin";
 
 void hr_scenes(void) {
     hr_no_bar_check();
-    draw_all(hr_fb, "设置锁屏密码", "输入 4 位数字", 0, true);
+    draw_all(hr_fb, HR_T("设置锁屏密码"), HR_T("输入 4 位数字"), 0, true);
     hr_shot("set");
     hr_no_bar_check();
-    draw_all(hr_fb, "输入密码解锁", "密码不对，还能试 3 次", 3, false);
+    draw_all(hr_fb, HR_T("输入密码解锁"), "密码不对，还能试 3 次", 3, false);
     hr_shot("gate");
 #ifndef HR_BASELINE
     hr_no_bar_check();

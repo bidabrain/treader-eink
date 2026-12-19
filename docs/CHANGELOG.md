@@ -11,6 +11,8 @@ User-visible changes by date and author; Git retains implementation history. See
   Removed: Tomato downloads and the store, WeRead, Xiaohongshu, Weibo, X, Hupu, WEBTOON discovery and subscriptions, the Authenticator, WebDAV progress sync, the Settings groups "Content sources", "Bottom tabs" and "Sync" and the phone web form for servers, "save as wallpaper" from post images, and staying awake on the lock screen for downloads. Books downloaded through Tomato or WeRead in 1.x still open as plain TXT / EPUB by file name; the device no longer reads or writes the cache folders those features left on the card, so they can be deleted on a computer.
 - 底部标签固定为书库、漫画、设置三格，没有“全部”页；KEY3 和没有标签栏的页面右下角把手改成切到下一个功能（书库 → 漫画 → 设置 → 书库）。设置首页分五类：Wi-Fi、代理、显示与阅读、传书、电源与设备。
   The tab bar is fixed to Library, Comics and Settings with no All page; KEY3 and the handle on pages without a tab bar go to the next feature (Library → Comics → Settings → Library). Settings home has five groups: Wi-Fi, Proxy, Display & reading, Transfer, Power & device.
+- 界面支持中文、English、한국어，一个固件里随时切换：第一次开机先选语言，之后在 设置 › 显示与阅读 › 语言 里改，马上生效；今日塔罗的讯息、建议和关键词也跟着换；传书和壁纸上传的网页按设备语言显示。内置字体补了韩文（KS X 1001 的 2350 个常用音节和韩文字母），卡上字体缺韩文时也能显示。不再单独发布 `-en` 英文版。
+  The UI comes in Chinese, English and Korean in one firmware: the first boot asks for a language, changed later in Settings › Display & reading › Language with immediate effect; the daily tarot's message, advice and keywords follow it, and the transfer and wallpaper upload pages show in the device language. The built-in font gains Hangul (the 2350 common KS X 1001 syllables and jamo), also shown when a card font lacks it. There is no separate `-en` English build any more.
 
 ## 2026-11-29 · Treader 1.2.21
 

@@ -33,6 +33,7 @@
 #include "tr_ui.h"
 #include "ttf_font.h"
 #include "ui_kit.h"
+#include "tr_i18n.h"
 
 static struct {
     bool ok;
@@ -131,10 +132,10 @@ void tr_lock_prepare(void) {
 // LED, so the old one-size "press the power key" made the device look hung.
 static void wake_hint(char* line, size_t cap) {
     const app_sleep_mode_t mode = app_settings_sleep_mode();
-    const char* how = mode == APP_SLEEP_OFF ? "长按电源键开机"
-                    : mode == APP_SLEEP_DEEP ? "按电源键开机"
-                    : app_settings_pickup_wake() ? "按电源键或拿起设备继续" : "按电源键继续";
-    if (s_card.battery >= 0) snprintf(line, cap, "%s · 电量 %d%%", how, s_card.battery);
+    const char* how = mode == APP_SLEEP_OFF ? T("长按电源键开机")
+                    : mode == APP_SLEEP_DEEP ? T("按电源键开机")
+                    : app_settings_pickup_wake() ? T("按电源键或拿起设备继续") : T("按电源键继续");
+    if (s_card.battery >= 0) snprintf(line, cap, T("%s · 电量 %d%%"), how, s_card.battery);
     else snprintf(line, cap, "%s", how);
 }
 
@@ -354,8 +355,8 @@ static void draw_tarot(uint8_t* fb) {
     const int side = s_tarot.reversed ? 1 : 0;
     const int text_w = TR_W - 2 * TR_MARGIN;
     const int body_px = TR_S(30), body_lh = TR_S(42), label_px = TR_S(24);
-    const int msg_lines = float_wrap(NULL, 0, 0, text_w, body_px, body_lh, c->message[side], 2);
-    const int adv_lines = float_wrap(NULL, 0, 0, text_w, body_px, body_lh, c->advice[side], 2);
+    const int msg_lines = float_wrap(NULL, 0, 0, text_w, body_px, body_lh, T(c->message[side]), 2);
+    const int adv_lines = float_wrap(NULL, 0, 0, text_w, body_px, body_lh, T(c->advice[side]), 2);
     const int card_w = TR_S(124), card_h = TR_S(200);
     const int hint_y = TR_H - TR_S(66), bottom_line = TR_H - TR_S(96);
     const int height = TR_S(72) + card_h + TR_S(34) + TR_S(36) + msg_lines * body_lh + TR_S(18) + TR_S(36) +
@@ -365,7 +366,7 @@ static void draw_tarot(uint8_t* fb) {
     float_line(fb, top);
     int y = top + TR_S(26);
     float_star(fb, TR_MARGIN + TR_S(10), y + TR_S(14), TR_S(11));
-    float_text(fb, TR_MARGIN + TR_S(30), y, TR_S(26), "今日塔罗", EPD_DRAW_ALIGN_LEFT, true);
+    float_text(fb, TR_MARGIN + TR_S(30), y, TR_S(26), T("今日塔罗"), EPD_DRAW_ALIGN_LEFT, true);
     y = top + TR_S(72);
 
     const EpdRect card = {TR_MARGIN, y, card_w, card_h};
@@ -376,24 +377,26 @@ static void draw_tarot(uint8_t* fb) {
     for (char* p = line; *p; p++) if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 'a' + 'A');
     tr_fit(line, TR_S(36), tw);
     float_text(fb, tx, y + TR_S(30), TR_S(36), line, EPD_DRAW_ALIGN_LEFT, true);
-    // 英文版里中文名就是英文名，只写正逆位。/ In the English build the name is the English one, so only the side.
-    const char* pos = s_tarot.reversed ? "逆位" : "正位";
-    if (strcasecmp(c->name, c->name_en)) snprintf(line, sizeof(line), "%s · %s", c->name, pos);
+    // 英文界面里牌名就是上面的英文名，只写正逆位。/ In the English UI the name is the English one above, so only the
+    // side.
+    const char* pos = s_tarot.reversed ? T("逆位") : T("正位");
+    const char* name = T(c->name);
+    if (strcasecmp(name, c->name_en)) snprintf(line, sizeof(line), "%s · %s", name, pos);
     else snprintf(line, sizeof(line), "%s", pos);
     tr_fit(line, TR_S(30), tw);
     float_text(fb, tx, y + TR_S(88), TR_S(30), line, EPD_DRAW_ALIGN_LEFT, false);
-    snprintf(line, sizeof(line), "%s", c->keywords[side]);
+    snprintf(line, sizeof(line), "%s", T(c->keywords[side]));
     tr_fit(line, TR_S(22), tw);
     float_text(fb, tx, y + card_h - TR_S(34), TR_S(22), line, EPD_DRAW_ALIGN_LEFT, false);
     y += card_h + TR_S(34);
 
-    float_text(fb, TR_MARGIN, y, label_px, "今日讯息", EPD_DRAW_ALIGN_LEFT, true);
+    float_text(fb, TR_MARGIN, y, label_px, T("今日讯息"), EPD_DRAW_ALIGN_LEFT, true);
     y += TR_S(36);
-    float_wrap(fb, TR_MARGIN, y, text_w, body_px, body_lh, c->message[side], 2);
+    float_wrap(fb, TR_MARGIN, y, text_w, body_px, body_lh, T(c->message[side]), 2);
     y += msg_lines * body_lh + TR_S(18);
-    float_text(fb, TR_MARGIN, y, label_px, "今日建议", EPD_DRAW_ALIGN_LEFT, true);
+    float_text(fb, TR_MARGIN, y, label_px, T("今日建议"), EPD_DRAW_ALIGN_LEFT, true);
     y += TR_S(36);
-    float_wrap(fb, TR_MARGIN, y, text_w, body_px, body_lh, c->advice[side], 2);
+    float_wrap(fb, TR_MARGIN, y, text_w, body_px, body_lh, T(c->advice[side]), 2);
 
     float_line(fb, bottom_line);
     wake_hint(line, sizeof(line));
@@ -410,7 +413,7 @@ bool tr_lock_draw(uint8_t* fb) {
     // 文字和间距随显示大小放大，封面是缓存的图片，大小不变；卡片下面的标语放不下原位置时，挪到卡片和底部提示的正中。
     // Text and gaps scale with the display size; the cover is a cached image and keeps its size. When the motto no
     // longer fits at its usual offset, it moves halfway between the card and the bottom hint.
-    tr_text_dim(fb, TR_MARGIN, TR_S(120), TR_S(30), "正在读", EPD_DRAW_ALIGN_LEFT);
+    tr_text_dim(fb, TR_MARGIN, TR_S(120), TR_S(30), T("正在读"), EPD_DRAW_ALIGN_LEFT);
     const int cover_y = TR_S(164) + TR_S(16), title_y = cover_y + BOOK_COVER_H + TR_S(50);
     const EpdRect card = {TR_MARGIN - 16, TR_S(164), TR_W - 2 * TR_MARGIN + 32, title_y + TR_S(214) - TR_S(164)};
     ui_fill_round_rect(fb, card, TR_S(28), TR_GRAY_SURFACE);
@@ -423,8 +426,8 @@ bool tr_lock_draw(uint8_t* fb) {
     if (s_card.has_progress) {
         const char* sep = s_card.author[0] ? " · " : "";
         char tail[32];
-        if (s_card.pct >= 100) snprintf(tail, sizeof(tail), "%s读完", sep);
-        else snprintf(tail, sizeof(tail), "%s已读 %u%%", sep, s_card.pct);
+        if (s_card.pct >= 100) snprintf(tail, sizeof(tail), T("%s读完"), sep);
+        else snprintf(tail, sizeof(tail), T("%s已读 %u%%"), sep, s_card.pct);
         // 作者名太长时只截作者，进度一定完整显示。/ A long author name is cut; the progress always shows in full.
         char author[64];
         snprintf(author, sizeof(author), "%s", s_card.author);
@@ -438,7 +441,7 @@ bool tr_lock_draw(uint8_t* fb) {
     int motto_y = card_bottom + TR_S(116);
     const int mid = (card_bottom + hint_y - TR_S(34)) / 2;
     if (motto_y > mid) motto_y = mid;
-    tr_text(fb, TR_W / 2, motto_y, TR_S(34), "慢一点，读几页。", EPD_DRAW_ALIGN_CENTER, false);
+    tr_text(fb, TR_W / 2, motto_y, TR_S(34), T("慢一点，读几页。"), EPD_DRAW_ALIGN_CENTER, false);
     wake_hint(line, sizeof(line));
     tr_text_dim(fb, TR_W / 2, hint_y, TR_S(26), line, EPD_DRAW_ALIGN_CENTER);
 

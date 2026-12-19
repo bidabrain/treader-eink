@@ -17,6 +17,7 @@
 #include "psa/crypto.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "tr_i18n.h"
 
 #define TAG "settings"
 #define NVS_NS "read_pico"
@@ -29,6 +30,7 @@
 #define NVS_KEY_SHELF_GRID "shelfgrid"
 #define NVS_KEY_FAST_TURN "fastturn"
 #define NVS_KEY_TEXT_DEPTH "txtdepth2"
+#define NVS_KEY_LANG "lang"
 // 旧的三档（标准 / 深 / 更深）去掉了最浅的一档，旧值读进来往下挪一档。/ The old three levels lost the lightest, so an
 // old value is read one level down.
 #define NVS_KEY_TEXT_DEPTH_OLD "txtdepth"
@@ -63,6 +65,8 @@ static bool s_tarot = true;
 static bool s_shelf_grid;
 static bool s_fast_turn;
 static uint8_t s_text_depth;
+// 界面语言（tr_lang_t）；0xFF 是还没选过。/ The UI language (tr_lang_t); 0xFF means not chosen yet.
+static uint8_t s_lang = 0xFF;
 static uint8_t s_book_px = 48;
 static bool s_book_shake;
 // 默认：标准行距、小段距、中页边距、按原文缩进、无下划线（和以前的排版一样）。
@@ -84,21 +88,21 @@ static void nvs_put_u8(const char* key, uint8_t value);
 // 时区表：中文名、偏移、POSIX TZ（含夏令时规则）。第 0 项是默认。/ Zone table: name, offset label, POSIX TZ with
 // daylight-saving rules. Entry 0 is the default.
 static const struct { const char* name; const char* offset; const char* posix; } TZ_TABLE[] = {
-    {"北京、上海", "UTC+8", "CST-8"},
-    {"香港、台北", "UTC+8", "HKT-8"},
-    {"东京、首尔", "UTC+9", "JST-9"},
-    {"新加坡、吉隆坡", "UTC+8", "SGT-8"},
-    {"曼谷、河内", "UTC+7", "ICT-7"},
-    {"新德里", "UTC+5:30", "IST-5:30"},
-    {"迪拜", "UTC+4", "GST-4"},
-    {"莫斯科", "UTC+3", "MSK-3"},
-    {"柏林、巴黎", "UTC+1/+2", "CET-1CEST,M3.5.0,M10.5.0/3"},
-    {"伦敦", "UTC+0/+1", "GMT0BST,M3.5.0/1,M10.5.0"},
-    {"协调世界时", "UTC", "UTC0"},
-    {"纽约", "UTC-5/-4", "EST5EDT,M3.2.0,M11.1.0"},
-    {"芝加哥", "UTC-6/-5", "CST6CDT,M3.2.0,M11.1.0"},
-    {"洛杉矶", "UTC-8/-7", "PST8PDT,M3.2.0,M11.1.0"},
-    {"悉尼", "UTC+10/+11", "AEST-10AEDT,M10.1.0,M4.1.0/3"},
+    {N_("北京、上海"), "UTC+8", "CST-8"},
+    {N_("香港、台北"), "UTC+8", "HKT-8"},
+    {N_("东京、首尔"), "UTC+9", "JST-9"},
+    {N_("新加坡、吉隆坡"), "UTC+8", "SGT-8"},
+    {N_("曼谷、河内"), "UTC+7", "ICT-7"},
+    {N_("新德里"), "UTC+5:30", "IST-5:30"},
+    {N_("迪拜"), "UTC+4", "GST-4"},
+    {N_("莫斯科"), "UTC+3", "MSK-3"},
+    {N_("柏林、巴黎"), "UTC+1/+2", "CET-1CEST,M3.5.0,M10.5.0/3"},
+    {N_("伦敦"), "UTC+0/+1", "GMT0BST,M3.5.0/1,M10.5.0"},
+    {N_("协调世界时"), "UTC", "UTC0"},
+    {N_("纽约"), "UTC-5/-4", "EST5EDT,M3.2.0,M11.1.0"},
+    {N_("芝加哥"), "UTC-6/-5", "CST6CDT,M3.2.0,M11.1.0"},
+    {N_("洛杉矶"), "UTC-8/-7", "PST8PDT,M3.2.0,M11.1.0"},
+    {N_("悉尼"), "UTC+10/+11", "AEST-10AEDT,M10.1.0,M4.1.0/3"},
 };
 
 static app_book_style_t unpack_style(uint8_t v) {
@@ -152,6 +156,11 @@ void app_settings_init(void) {
     if (nvs_get_u8(h, NVS_KEY_SHELF_GRID, &grid) == ESP_OK) s_shelf_grid = grid != 0;
     uint8_t fast = 0;
     if (nvs_get_u8(h, NVS_KEY_FAST_TURN, &fast) == ESP_OK) s_fast_turn = fast != 0;
+    uint8_t lang = 0xFF;
+    if (nvs_get_u8(h, NVS_KEY_LANG, &lang) == ESP_OK && lang < TR_LANG_COUNT) {
+        s_lang = lang;
+        tr_lang_set((tr_lang_t)lang);
+    }
     uint8_t depth = 0;
     if (nvs_get_u8(h, NVS_KEY_TEXT_DEPTH, &depth) == ESP_OK) {
         if (depth < 3) s_text_depth = depth;
@@ -286,6 +295,18 @@ void app_settings_set_text_depth(uint8_t level) {
     nvs_put_u8(NVS_KEY_TEXT_DEPTH, level);
 }
 
+bool app_settings_lang_chosen(void) {
+    return s_lang < TR_LANG_COUNT;
+}
+
+void app_settings_set_lang(uint8_t lang) {
+    if (lang >= TR_LANG_COUNT) return;
+    tr_lang_set((tr_lang_t)lang);
+    if (s_lang == lang) return;
+    s_lang = lang;
+    nvs_put_u8(NVS_KEY_LANG, lang);
+}
+
 bool app_settings_fast_turn(void) {
     return s_fast_turn;
 }
@@ -360,7 +381,7 @@ void app_settings_set_book_shake(bool on) {
 /* ---- 显示大小 / Display size ---- */
 
 static const int DISPLAY_PCT[APP_DISPLAY_SIZES] = {100, 115, 130};
-static const char* const DISPLAY_LABEL[APP_DISPLAY_SIZES] = {"正常", "大", "特大"};
+static const char* const DISPLAY_LABEL[APP_DISPLAY_SIZES] = {N_("正常"), N_("大"), N_("特大")};
 
 uint8_t app_settings_display_size(void) { return s_display; }
 
@@ -373,13 +394,13 @@ void app_settings_set_display_size(uint8_t level) {
 int app_settings_display_pct(void) { return DISPLAY_PCT[s_display]; }
 
 const char* app_settings_display_label(uint8_t level) {
-    return level < APP_DISPLAY_SIZES ? DISPLAY_LABEL[level] : "";
+    return level < APP_DISPLAY_SIZES ? T(DISPLAY_LABEL[level]) : "";
 }
 
 /* ---- 自动锁屏 / Idle lock ---- */
 
 static const uint8_t LOCK_IDLE_MIN[APP_LOCK_IDLE_LEVELS] = {1, 2, 5, 10, 0};
-static const char* const LOCK_IDLE_LABEL[APP_LOCK_IDLE_LEVELS] = {"1 分钟", "2 分钟", "5 分钟", "10 分钟", "从不"};
+static const char* const LOCK_IDLE_LABEL[APP_LOCK_IDLE_LEVELS] = {N_("1 分钟"), N_("2 分钟"), N_("5 分钟"), N_("10 分钟"), N_("从不")};
 
 uint8_t app_settings_lock_idle(void) {
     return s_lock_idle;
@@ -396,7 +417,7 @@ int64_t app_settings_lock_idle_ms(void) {
 }
 
 const char* app_settings_lock_idle_label(uint8_t level) {
-    return level < APP_LOCK_IDLE_LEVELS ? LOCK_IDLE_LABEL[level] : "";
+    return level < APP_LOCK_IDLE_LEVELS ? T(LOCK_IDLE_LABEL[level]) : "";
 }
 
 /* ---- 锁屏密码 / Lock PIN ---- */
@@ -499,7 +520,7 @@ void app_settings_set_tz(uint8_t index) {
 }
 
 const char* app_settings_tz_name(uint8_t index) {
-    return index < app_settings_tz_count() ? TZ_TABLE[index].name : "";
+    return index < app_settings_tz_count() ? T(TZ_TABLE[index].name) : "";
 }
 
 const char* app_settings_tz_offset(uint8_t index) {

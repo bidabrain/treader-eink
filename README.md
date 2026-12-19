@@ -119,7 +119,7 @@ idf.py build
 
 **不想自己编译**：GitHub Actions 在固件每次改动后自动编译并发布到 [Releases](https://github.com/bidabrain/treader-eink/releases)：“最新构建”（`treader2-latest`）随时是最新的，每个新版本号另有一个 `treader-v版本号`。用的是和真机一样的配置，可以直接刷；`treader-版本号-full.bin` 第一次刷或分区表有变化时用，`treader-版本号-upgrade.bin` 用来升级，`treader-版本号-sdcard.zip` 是第一次刷机要放进 TF 卡的字体和拼音词库。刷机网页上也有下载按钮。
 
-**英文界面版**：同一个发布里还有 `treader-版本号-full-en.bin` 和 `treader-版本号-upgrade-en.bin`，界面是英文，其他和中文版一样（TF 卡文件共用）。中文版在线升级只升到中文版，英文版只升到英文版；想换语言，刷另一版的升级包就行，设置和阅读进度都保留。英文版是编译前用 `tools/i18n/en.py` 按 `i18n/en.tsv` 把界面中文换成英文编出来的，仓库源码不变。
+**界面语言**：2.0 起一个固件带中文、English、한국어 三种界面，第一次开机选，之后在 设置 › 显示与阅读 › 语言 里改，传书和壁纸上传的网页也跟着换。界面文字的对照表在 `i18n/ui.tsv`，韩文字形来自内置的韩文字体（`main/assets/builtin_ko.ttf`，源样圆体，SIL OFL 1.1）。1.x 的 `-en` 英文版不再单独发布。
 
 ### 3. 刷机
 
@@ -277,6 +277,7 @@ Wi-Fi 按中国信道（1～13）工作。设备只用 IPv4；电脑能打开而
 | [XH View OS For Pico](https://github.com/XHFO/XH-View-OS-For-Pico) | 拼音输入引擎与词库格式（Apache-2.0） |
 | jieba、pypinyin | 拼音词库数据（MIT） |
 | 寒蝉端黑体 ChillDuanSans | 中文字体（SIL OFL-1.1） |
+| 源样圆体 Resource Han Rounded（Cyano Hao，基于 Adobe 思源黑体） | 内置韩文字形子集 `main/assets/builtin_ko.ttf`（SIL OFL-1.1，许可见 `main/assets/builtin_ko-OFL.txt`） |
 | [JPEGDEC](https://github.com/bitbank2/JPEGDEC)（BitBank Software） | 普通基线 JPG 的快速解码，解码时直接转灰度并缩小（Apache-2.0） |
 | stb_truetype、stb_image、TJpgDec、cJSON | 字体渲染、图片解码（其余 JPG 和 PNG）、JSON 解析 |
 

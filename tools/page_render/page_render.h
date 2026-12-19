@@ -18,6 +18,15 @@
 
 #include "epdiy.h"
 
+/// 测试台自己填的界面文字也按当前语言换（基线源码没有翻译表，原样用）。/ UI text the bench fills in itself follows the
+/// current language too (baseline sources have no table and use it as is).
+#ifdef HR_BASELINE
+#define HR_T(s) (s)
+#else
+#include "tr_i18n.h"
+#define HR_T(s) tr_tr(s)
+#endif
+
 /// 当前的帧缓冲（设备格式：横屏 4bpp）。/ The current framebuffer (device layout: landscape 4bpp).
 extern uint8_t* hr_fb;
 
@@ -41,10 +50,5 @@ void hr_allow_fit(void);
 /// seed varies it (covers and images use it in demo mode).
 void hr_gradient(uint8_t* fb, EpdRect r, int seed);
 
-/// 联网阶段名：compare.sh 的基线代码是 TOMATO_*，现在是 TR_NET_*。/ Network phase names: TOMATO_* in the compare.sh
-/// baseline code, TR_NET_* now.
-#ifdef HR_BASELINE
-#define HR_NET(x) TOMATO_##x
-#else
+/// 联网阶段名（2.0 起基线和现在都是 TR_NET_*）。/ Network phase names (TR_NET_* in the baseline and now, from 2.0).
 #define HR_NET(x) TR_NET_##x
-#endif
