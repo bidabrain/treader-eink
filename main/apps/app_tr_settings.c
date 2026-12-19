@@ -59,6 +59,7 @@ extern const app_desc_t app_home;
 extern const app_desc_t app_selftest;
 extern const app_desc_t app_tr_wall;
 extern const app_desc_t app_tr_card;
+extern const app_desc_t app_tr_files;
 extern const app_desc_t app_tr_update;
 
 typedef enum {
@@ -79,7 +80,7 @@ typedef struct {
 
 enum {
     R_LANG, R_SIZE, R_FONT, R_WALL, R_TAROT, R_TURN, R_FTURN, R_DEPTH,
-    R_SLEEP, R_IDLE, R_PIN, R_TIME, R_CARD, R_ABOUT,
+    R_SLEEP, R_IDLE, R_PIN, R_TIME, R_CARD, R_FILES, R_ABOUT,
     R_TAUTO, R_TZONE, R_TSET,
     R_PX_ON, R_PX_TYPE, R_PX_ADDR, R_PX_USER, R_PX_PASS,
 };
@@ -116,7 +117,8 @@ static const row_t POWER_ROWS[] = {
     {R_PIN, NULL, N_("锁屏密码"), 334},
     {R_TIME, NULL, N_("时间与时区"), 406},
     {R_CARD, NULL, N_("TF 卡"), 478},
-    {R_ABOUT, NULL, N_("关于 Treader"), 550},
+    {R_FILES, NULL, N_("文件管理"), 550},
+    {R_ABOUT, NULL, N_("关于 Treader"), 622},
 };
 static const row_t TIME_ROWS[] = {
     {R_TAUTO, NULL, N_("自动校时"), 190},
@@ -231,6 +233,7 @@ static void row_value(int id, char* out, size_t cap) {
         break;
     }
     case R_CARD: card_value(tmp, sizeof(tmp)); snprintf(out, cap, "%s ›", tmp); break;
+    case R_FILES: snprintf(out, cap, T("改名、删除、新建文件夹 ›")); break;
     case R_ABOUT: snprintf(out, cap, T("版本、开源致谢 ›")); break;
     default: out[0] = 0; break;
     }
@@ -910,6 +913,7 @@ static app_redraw_t touch_row(app_ctx_t* ctx, int id) {
         tset_begin();
         return open_page(P_TSET);
     case R_CARD: ctx->request_app = &app_tr_card; return APP_REDRAW_NONE;
+    case R_FILES: ctx->request_app = &app_tr_files; return APP_REDRAW_NONE;
     case R_ABOUT: s_about_page = 0; return open_page(P_ABOUT);
     case R_TAROT:
         app_settings_set_tarot(!app_settings_tarot());

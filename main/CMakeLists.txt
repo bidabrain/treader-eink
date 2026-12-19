@@ -56,6 +56,7 @@ idf_component_register(
         "apps/app_tr_stats.c"
         "apps/app_tr_wall.c"
         "apps/app_tr_card.c"
+        "apps/app_tr_files.c"
         "apps/app_tr_update.c"
         "apps/tr_pin.c"
         "apps/tr_lock.c"

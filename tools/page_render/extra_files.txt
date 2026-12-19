@@ -1,0 +1,2 @@
+@SRC@/components/hangul_ime/hangul_ime.c
+@SRC@/main/ui/tr_kbd.c

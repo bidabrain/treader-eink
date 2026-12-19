@@ -25,6 +25,8 @@ User-visible changes by date and author; Git retains implementation history. See
   Small images in EPUB text now flow with it: icons inside a sentence shrink to one character; images the book floats left or right sit at that side with the text wrapping around them; large images inside a paragraph take a row of their own. Korean justification now widens the spaces between words instead of spreading syllables apart.
 - EPUB 脚注点一下就弹出来看，不用翻到书后；框里“转到原处”可以跳过去。指向别的章节的链接点了直接跳过去。看图页可以点图放大两倍、滑动看别处，正文里的小图和环绕的图也能点开看大图。
   Tap an EPUB footnote to read it in a popup without leaving the page; "Go there" jumps to it. Links to other chapters jump straight there. The image view zooms 2x on a tap and pans with swipes, and images inside the text open in it too.
+- 设置 › 电源与设备 › 文件管理：按文件夹浏览整张 TF 卡，改名、删除（两次确认）、新建文件夹；系统文件夹只能看，正在读的书和字体不能删。
+  Settings › Power & device › Files: browse the whole SD card by folder, rename, delete (two confirmations) and create folders; system folders are view-only and the open book and font cannot be deleted.
 - 英文行尾的长词自动加连字符断开（TeX 的英文断词规则），窄栏和绕图的行不再空得那么开。
   Long English words at a line end are hyphenated (TeX's English patterns), so narrow columns and rows beside images are less gappy.
 - TXT 支持韩文 CP949 / EUC-KR 和 UTF-16，GBK 和 CP949 按解出来的字自动分辨；EPUB 里声明成 GBK、EUC-KR、UTF-16 的章节先转成 UTF-8。
