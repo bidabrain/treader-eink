@@ -17,8 +17,9 @@
 const app_desc_t* tr_nav_tab_app(int tab);
 /// 页面属于哪个功能，不是功能页返回 -1。/ Which feature a page belongs to, or -1 for other pages.
 int tr_nav_app_tab(const app_desc_t* app);
-/// KEY3 和把手的去处：功能页的下一个功能（设置之后回书库），别的页面回书库。/ Where KEY3 and the handle go: the
-/// next feature after a feature page (back to the library after settings), the library from any other page.
+/// KEY3 和把手的去处：功能页的下一个功能（设置之后回阅读首页），别的页面回阅读首页。/ Where KEY3 and the handle
+/// go: the next feature after a feature page (back to the reading home after settings), the reading home from any
+/// other page.
 const app_desc_t* tr_nav_next_app(const app_desc_t* from);
 /// 处理标签栏点击；点中别的标签就请求切页。返回是否点在标签栏上。
 /// Handle a tab-bar tap; request a switch for another tab. Returns whether the tap hit the bar.

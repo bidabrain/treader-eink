@@ -38,6 +38,11 @@
  * Treader 2.0 revision: Tomato, WeRead and the store leave the library (2.0 reads local books only; online content
  * moved to TreaderOS). The shelf loses "书城" at the top right and the update pill on the chip row, the source pill
  * keeps only All / Local, and the detail dialog loses "检查这本更新".
+ * Treader 2.0 修订（2026-12-20，用户要求）：主页改成底栏第一格“阅读”首页，书库不再是开机页；书架上中键回阅读首页，
+ * 不再回第一页或整屏刷新（长按仍整屏刷新）。看书时有动作就给阅读统计计时（reading_stats），离开、锁屏停。
+ * Treader 2.0 revision (2026-12-20, user request): home is now the "Reading" tab, so the library is no longer the boot
+ * page; on the shelf the home key goes to the reading home instead of page one or a full refresh (a hold still
+ * refreshes). Actions in the reader feed reading statistics (reading_stats); leaving or locking stops the timing.
  * User revision: load images only after a tap and return without repagination; cache one viewed image in the current chapter and distinguish visited-chapter origins from the first occurrence in the whole book.
  * Treader 修订：书架和阅读工具条改成 RickyOS 风格（docs/design/ui.html），书架带底部标签栏；工具条的晃动开关换成“菜单”入口，
  * 去掉阅读页常驻菜单把手。功能和交互逻辑不变。
@@ -78,6 +83,7 @@
 #include "book_policy.h"
 #include "book_cover.h"
 #include "book_progress.h"
+#include "reading_stats.h"
 #include "book_source.h"
 #include "book_store.h"
 #include "display.h"
@@ -768,6 +774,7 @@ static void save_progress(void) {
         .px = (uint8_t)s_px, .pct = (uint8_t)percent(s_page),
         .last_open_s = 0,
     };
+    if (p.pct >= 100) reading_stats_book_done(s_path, reading_stats_wall());
     if (!pending->dirty || pending->value.file_size != p.file_size || pending->value.chapter != p.chapter ||
         pending->value.byte_off != p.byte_off || pending->value.px != p.px || pending->value.pct != p.pct) {
         pending->value = p;
@@ -783,6 +790,15 @@ static void save_progress(void) {
     if (was_failed != s_save_failed) invalidate_prep();
 }
 static void invalidate_prep(void) { s_next_page = s_prep_page = -1; }
+
+// 阅读统计：看书页开着时每次动作计一次，不在看书页就停。/ Reading statistics: every action counts while the reader
+// is open; anywhere else the timing stops.
+static void stats_note(const app_ctx_t* ctx) {
+    if (s_view == READING && s_text && s_path[0])
+        reading_stats_activity(READING_BOOK, s_path, ctx->now_ms, reading_stats_wall());
+    else
+        reading_stats_pause(ctx->now_ms, reading_stats_wall());
+}
 
 // 正文上点一下：-1 上一页、1 下一页、0 开关工具条，按设置里的翻页区域分。工具条开着时，中下翻页和点哪都翻
 // 只用点正文收起工具条，不翻页。
@@ -1737,6 +1753,7 @@ static app_redraw_t turn_page(app_ctx_t* ctx, int dir) {
     if (s_unsaved < 8) ++s_unsaved;
     if (s_unsaved >= 8 && !s_save_failed) save_progress();
     ESP_LOGI(TAG, "turn chapter=%u page=%u/%u pct=%u", (unsigned)s_chapter, (unsigned)s_page + 1, (unsigned)book_layout_page_count(), percent(s_page));
+    stats_note(ctx);
     return paint_reading(ctx, MODE_GL16);
 }
 static app_redraw_t resize_text(app_ctx_t* ctx, int dir) {
@@ -2089,6 +2106,7 @@ static void on_enter(app_ctx_t* ctx) {
 }
 static void book_on_exit(app_ctx_t* ctx) {
     auto_turn_set_active(false);
+    reading_stats_pause(ctx->now_ms, reading_stats_wall());
     s_resume_path[0] = 0;
     if (s_view == SEARCH) { memset(&s_search_kbd, 0, sizeof(s_search_kbd)); s_view = SHELF; }
     s_pressed_control = -1;
@@ -2113,7 +2131,7 @@ static void book_on_exit(app_ctx_t* ctx) {
 // 每次锁屏前（含浅睡）存一次进度；不画屏、不停传感器。没打开书时 save_progress 直接返回。
 // Save progress before every lock, light sleep included; no drawing, no sensor shutdown. save_progress is a no-op with no book open.
 static void book_on_lock(app_ctx_t* ctx) {
-    (void)ctx;
+    reading_stats_pause(ctx->now_ms, reading_stats_wall());
     if (!s_text) return;
     lock_draw();
     save_progress();
@@ -2123,6 +2141,7 @@ static void book_on_lock(app_ctx_t* ctx) {
 // Stop old-card handles and font preparation before the loop switches to the builtin font.
 static void book_on_media_lost(app_ctx_t* ctx) {
     s_resume_path[0] = 0;
+    reading_stats_drop();
     lock_draw();
     save_progress();
     free_book();
@@ -2340,10 +2359,10 @@ static app_redraw_t on_key(app_ctx_t* ctx, int key) {
             s_view = READING;
             s_toolbar = false;
         } else {
-            // 书库就是主页：中键（home）回书架第一页，已在第一页就整屏刷新。阅读时它开关工具条。
-            // The library is home: the home key returns to page one, or refreshes fully when already there.
-            if (ctx->leaf != 0) { ctx->leaf = 0; return APP_REDRAW_PAGE; }
-            return APP_REDRAW_FULL;
+            // 中键（home）回阅读首页；书架停在原来那页。阅读时它开关工具条。
+            // The home key goes to the reading home; the shelf keeps its page. While reading it toggles the toolbar.
+            ctx->request_app = app_home_page();
+            return APP_REDRAW_NONE;
         }
         return APP_REDRAW_PAGE;
     }
@@ -2356,6 +2375,7 @@ static app_redraw_t on_key(app_ctx_t* ctx, int key) {
     return APP_REDRAW_PAGE;
 }
 static app_redraw_t on_tick(app_ctx_t* ctx) {
+    if (s_view != READING) reading_stats_pause(ctx->now_ms, reading_stats_wall());
     if (ctx->consumed) return APP_REDRAW_NONE;
     // 定时自动翻页：工具条、插图、确认框开着时暂停，翻到书尾就停，碰一下屏幕再继续。
     // Timed auto turn: paused by the toolbar, images and dialogs; stops at the end until the next touch.
@@ -2459,10 +2479,23 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
 }
 static EpdRect area_hint(app_ctx_t* ctx) { (void)ctx; return s_area; }
 
+// 触摸和按键处理完记一次阅读动作（或离开看书页时停止计时）。/ After touch and key handling, note a reading action
+// (or stop timing when the reader was left).
+static app_redraw_t gesture_stats(app_ctx_t* ctx, const ui_gesture_event_t* ev) {
+    const app_redraw_t r = gesture_event(ctx, ev);
+    stats_note(ctx);
+    return r;
+}
+static app_redraw_t key_stats(app_ctx_t* ctx, int key) {
+    const app_redraw_t r = on_key(ctx, key);
+    stats_note(ctx);
+    return r;
+}
+
 const app_desc_t app_book = {
     .title = N_("书库"), .detail = N_("TF 卡上的 TXT 与 EPUB"), .enter_full = true, .owns_keys = true, .tab_nav = true,
     .render = render, .present = present, .on_enter = on_enter, .on_exit = book_on_exit,
     .on_media_lost = book_on_media_lost, .on_lock = book_on_lock,
-    .on_gesture = gesture_event, .on_key = on_key,
+    .on_gesture = gesture_stats, .on_key = key_stats,
     .on_tick = on_tick, .area_hint = area_hint,
 };

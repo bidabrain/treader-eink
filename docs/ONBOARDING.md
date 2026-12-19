@@ -58,7 +58,7 @@ This document is for **first-time human developers and AI agents**. After readin
 | TF 卡 | 1-bit SDMMC | CLK/CMD/D0 = 38/42/44 | 挂载点 `/sdcard`；字体目录 `/sdcard/assets/fonts`、`/sdcard/fonts` |
 | 蜂鸣器 | 无源，GPIO2 | PWM / 1-bit | 三种驱动路径 CLASSIC / HF / DIRECT_1BIT |
 | I2C 总线 | SCL 40 / SDA 39，400 kHz | Kconfig 菜单 "Read Pico board configuration" 可改 | |
-| 按键 | 屏下三个触摸键区 KEY1/KEY2/KEY3 + 电源键（PMU） | — | KEY2 = 短按回书库、长按整屏 GC16；KEY3 = 切到下一个功能（书库 → 漫画 → 设置 → 书库）；电源键短按 = 锁屏。**没有 BOOT / RESET 物理键** |
+| 按键 | 屏下三个触摸键区 KEY1/KEY2/KEY3 + 电源键（PMU） | — | KEY2 = 短按回阅读首页、长按整屏 GC16；KEY3 = 切到下一个功能（阅读 → 书库 → 漫画 → 设置 → 阅读）；电源键短按 = 锁屏。**没有 BOOT / RESET 物理键** |
 | 调试口 | USB Serial/JTAG（VID 303A, PID 1001） | Windows 显示为 "USB 串行设备 (COMx)" | 端口号因机器而异，记在 `docs/HANDOFF.local.md`。烧写由 esptool `--before default_reset` 自动进下载模式，不需要按键 |
 
 ---
@@ -261,8 +261,8 @@ flowchart TD
 
 1. 读 CST836U → 去抖 → 区分屏内触摸 / 屏下三键区（`ui_menu.h`：`UI_KEY_AREA_TOP` 1300，pitch 160，中心 x=80/240/400）。
 2. 按键路由（全局，不交给页面）：
-   - **KEY2**：除 `owns_keys` 页面自行接管外，短按回书库，长按 0.5 秒整屏 GC16 重画当前页（复用页面 `render()`，所以 `render()` 必须纯）。
-   - **KEY3 / 右下"把手"**：KEY3 在 `owns_keys` 时交给页面；其余情况与把手（只在没有标签栏的页面）都切到下一个功能（`tr_nav_next_app()`：书库 → 漫画 → 设置 → 书库）。
+   - **KEY2**：除 `owns_keys` 页面自行接管外，短按回阅读首页，长按 0.5 秒整屏 GC16 重画当前页（复用页面 `render()`，所以 `render()` 必须纯）。
+   - **KEY3 / 右下"把手"**：KEY3 在 `owns_keys` 时交给页面；其余情况与把手（只在没有标签栏的页面）都切到下一个功能（`tr_nav_next_app()`：阅读 → 书库 → 漫画 → 设置 → 阅读）。
    - **KEY1** → 页面 `on_key(UI_KEY_1)`（页面自己决定含义，通常是翻页）；屏内触摸 → `on_touch()`。
 3. 手势页使用 `on_gesture` 替代 `on_touch`；主循环在全局中断/重绘边界发 CANCEL。
 4. `request_app` / `request_menu` 在 `on_tick` 后统一消费（切页优先）；输入已有请求则跳过旧页 tick。`request_app` 非空 → `switch_to()`：`on_exit` → `on_enter` → `enter_full ? FULL : PAGE`。

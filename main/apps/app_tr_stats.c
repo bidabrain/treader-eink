@@ -1,0 +1,196 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Treader contributors
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * 中文：阅读统计详情页，从阅读首页的统计卡片进来。上面是累计（总时长、看书和看漫画各多少、读过几天、读完几本、
+ * 最长连续），中间是这一年的热力图（一列一周，越黑读得越久），下面按时长列读得最久的书和漫画。左上角返回。
+ *
+ * English: The reading statistics details page, opened from the statistics card on the reading home. At the top the
+ * totals (all time, books and comics apart, days read, books finished, the longest streak); in the middle a heatmap
+ * of the year (one column a week, darker for longer reading); below, the books and comics read longest. Back at the
+ * top left.
+ *
+ * 冻结：只读统计，不写卡。/ Frozen: read the statistics only; never write the card.
+ */
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+#include "app.h"
+#include "reading_stats.h"
+#include "tr_i18n.h"
+#include "tr_time.h"
+#include "tr_ui.h"
+#include "ttf_font.h"
+#include "ui_kit.h"
+#include "ui_menu.h"
+
+#define WEEKS 53
+#define DAYS (WEEKS * 7)
+#define TOP_MAX 8
+#define BACK_RECT (EpdRect){0, TR_S(70), 320, TR_S(90)}
+
+static reading_summary_t s_sum;
+static bool s_ok;
+static uint32_t s_days[DAYS];
+static bool s_days_ok;
+static int s_pad;   // 热力图最后一列里今天之后还剩几天 / Days after today in the heatmap's last column
+static reading_book_stat_t s_top[TOP_MAX];
+static int s_top_n;
+
+static void on_enter(app_ctx_t* ctx) {
+    (void)ctx;
+    const time_t wall = reading_stats_wall();
+    s_ok = reading_stats_summary(wall, &s_sum);
+    // 最后一列从周一开始到今天，前面补满 WEEKS 列。/ The last column runs Monday to today; earlier columns fill WEEKS.
+    s_pad = s_ok && s_sum.dated ? 6 - s_sum.today_wday : 0;
+    s_days_ok = s_ok && s_sum.dated && reading_stats_days(wall, s_days, DAYS - s_pad);
+    s_top_n = s_ok ? reading_stats_top(s_top, TOP_MAX) : 0;
+}
+
+// 秒数写成“3 小时 20 分”或“12 分钟”。/ Seconds as "3 h 20 min" or "12 min".
+static void fmt_time(char* out, size_t cap, uint32_t secs) {
+    const unsigned m = secs / 60, h = m / 60;
+    if (h) snprintf(out, cap, T("%u 小时 %u 分"), h, m % 60);
+    else snprintf(out, cap, T("%u 分钟"), m);
+}
+
+static void draw_total(uint8_t* fb, int x, int y, int w, const char* value, const char* caption) {
+    char v[32];
+    snprintf(v, sizeof(v), "%s", value);
+    tr_fit(v, TR_S(34), w - TR_S(8));
+    tr_text(fb, x, y, TR_S(34), v, EPD_DRAW_ALIGN_LEFT, true);
+    tr_text_dim(fb, x, y + TR_S(44), TR_S(20), caption, EPD_DRAW_ALIGN_LEFT);
+}
+
+static uint8_t heat_gray(uint32_t secs) {
+    if (!secs) return TR_GRAY_SURFACE;
+    if (secs < 15 * 60) return 0xB0;
+    if (secs < 45 * 60) return 0x70;
+    return UI_GRAY_BLACK;
+}
+
+static int draw_heatmap(uint8_t* fb, int y) {
+    tr_text(fb, TR_MARGIN, y, TR_S(28), T("这一年"), EPD_DRAW_ALIGN_LEFT, true);
+    y += TR_S(46);
+    const int w = TR_W - 2 * TR_MARGIN, gap = 2, cell = (w - (WEEKS - 1) * gap) / WEEKS;
+    const int x0 = TR_MARGIN + (w - WEEKS * cell - (WEEKS - 1) * gap) / 2;
+    if (!s_days_ok) {
+        tr_message(fb, TR_MARGIN, y + TR_S(20), y, w, TR_S(24),
+                   !s_ok ? T("插上 TF 卡后开始记录阅读时间") : T("时间设好后按天统计"), EPD_DRAW_ALIGN_LEFT, false);
+        return y + 7 * (cell + gap) + TR_S(10);
+    }
+    const int n = DAYS - s_pad;
+    for (int i = 0; i < n; i++) {
+        const int col = i / 7, row = i % 7;
+        const EpdRect r = {x0 + col * (cell + gap), y + row * (cell + gap), cell, cell};
+        epd_fill_rect(r, heat_gray(s_days[i]), fb);
+        if (i == n - 1) epd_draw_rect(r, UI_GRAY_BLACK, fb);   // 今天描个框 / Outline today
+    }
+    y += 7 * (cell + gap) + TR_S(10);
+    // 图例：少 ■■■■ 多。/ Legend: less ■■■■ more.
+    const uint32_t steps[4] = {0, 60, 20 * 60, 60 * 60};
+    int lx = TR_W - TR_MARGIN - 4 * (TR_S(18) + 4) - ttf_text_width_px(TR_S(20), T("多")) - TR_S(8);
+    tr_text_dim(fb, lx - TR_S(8), y, TR_S(20), T("少"), EPD_DRAW_ALIGN_RIGHT);
+    for (int i = 0; i < 4; i++) {
+        epd_fill_rect((EpdRect){lx, y + TR_S(6), TR_S(18), TR_S(18)}, heat_gray(steps[i]), fb);
+        lx += TR_S(18) + 4;
+    }
+    tr_text_dim(fb, lx + TR_S(4), y, TR_S(20), T("多"), EPD_DRAW_ALIGN_LEFT);
+    char line[64];
+    snprintf(line, sizeof(line), T("读过 %u 天"), (unsigned)s_sum.days_read);
+    tr_text_dim(fb, TR_MARGIN, y, TR_S(20), line, EPD_DRAW_ALIGN_LEFT);
+    return y + TR_S(36);
+}
+
+static void draw_books(uint8_t* fb, int y) {
+    tr_text(fb, TR_MARGIN, y, TR_S(28), T("读得最久"), EPD_DRAW_ALIGN_LEFT, true);
+    y += TR_S(50);
+    if (!s_top_n) {
+        tr_text_dim(fb, TR_MARGIN, y, TR_S(22), T("还没有阅读记录"), EPD_DRAW_ALIGN_LEFT);
+        return;
+    }
+    const int row = TR_S(62);
+    for (int i = 0; i < s_top_n && y + row <= TR_H - TR_S(20); i++) {
+        char title[128], time_s[40];
+        tr_title_from_path(s_top[i].path, title, sizeof(title));
+        // 漫画的一话前面带上系列（所在文件夹）名。/ A comic episode gets its series (folder) name in front.
+        const char* slash = strrchr(s_top[i].path, '/');
+        if (s_top[i].kind == READING_COMIC && slash && slash > s_top[i].path) {
+            const char* p = slash - 1;
+            while (p > s_top[i].path && *p != '/') p--;
+            char series[96];
+            snprintf(series, sizeof(series), "%.*s", (int)(slash - p - 1), p + 1);
+            if (strcmp(series, "comics") != 0) {
+                char ep[128];
+                snprintf(ep, sizeof(ep), "%s", title);
+                snprintf(title, sizeof(title), "%.60s · %.60s", series, ep);
+            }
+        }
+        fmt_time(time_s, sizeof(time_s), s_top[i].secs);
+        int right = TR_W - TR_MARGIN;
+        tr_text(fb, right, y + TR_S(6), TR_S(24), time_s, EPD_DRAW_ALIGN_RIGHT, false);
+        right -= ttf_text_width_px(TR_S(24), time_s) + TR_S(16);
+        if (s_top[i].done) right -= tr_badge(fb, right, y + TR_S(4), T("读完"), true, TR_S(18)) + TR_S(8);
+        if (s_top[i].kind == READING_COMIC)
+            right -= tr_badge(fb, right, y + TR_S(4), T("漫画"), false, TR_S(18)) + TR_S(8);
+        tr_fit(title, TR_S(26), right - TR_MARGIN);
+        tr_text(fb, TR_MARGIN, y + TR_S(4), TR_S(26), title, EPD_DRAW_ALIGN_LEFT, false);
+        tr_hline(fb, y + row - TR_S(8), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+        y += row;
+    }
+}
+
+static void render(app_ctx_t* ctx, uint8_t* fb) {
+    (void)ctx;
+    ui_clear_page(fb);
+    tr_status_bar(fb);
+    tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
+    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T("阅读统计"), EPD_DRAW_ALIGN_LEFT, true);
+    int y = TR_S(180);
+    const int w = (TR_W - 2 * TR_MARGIN) / 3;
+    char all[40], books[40], comics[40], done[24], best[24];
+    fmt_time(all, sizeof(all), s_sum.total_book_s + s_sum.total_comic_s);
+    fmt_time(books, sizeof(books), s_sum.total_book_s);
+    fmt_time(comics, sizeof(comics), s_sum.total_comic_s);
+    snprintf(done, sizeof(done), T("%u 本"), (unsigned)s_sum.total_done);
+    snprintf(best, sizeof(best), T("%u 天"), (unsigned)s_sum.best_streak);
+    draw_total(fb, TR_MARGIN, y, 2 * w, all, T("累计阅读"));
+    draw_total(fb, TR_MARGIN + 2 * w, y, w, done, T("读完"));
+    y += TR_S(96);
+    draw_total(fb, TR_MARGIN, y, w, books, T("看书"));
+    draw_total(fb, TR_MARGIN + w, y, w, comics, T("看漫画"));
+    draw_total(fb, TR_MARGIN + 2 * w, y, w, best, T("最长连续"));
+    y += TR_S(96);
+    tr_hline(fb, y, TR_MARGIN, TR_W - 2 * TR_MARGIN, false);
+    y = draw_heatmap(fb, y + TR_S(24));
+    tr_hline(fb, y, TR_MARGIN, TR_W - 2 * TR_MARGIN, false);
+    draw_books(fb, y + TR_S(24));
+}
+
+static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
+    if (ui_rect_hit(BACK_RECT, touch->x, touch->y)) ctx->request_return = true;
+    return APP_REDRAW_NONE;
+}
+
+static app_redraw_t on_key(app_ctx_t* ctx, int key) {
+    if (key == UI_KEY_1) ctx->request_return = true;
+    return APP_REDRAW_NONE;
+}
+
+static app_redraw_t on_tick(app_ctx_t* ctx) {
+    (void)ctx;
+    tr_time_poll();
+    return APP_REDRAW_NONE;
+}
+
+const app_desc_t app_tr_stats = {
+    .title = N_("阅读统计"),
+    .detail = N_("累计、这一年和读得最久的书"),
+    .enter_full = true,
+    .render = render,
+    .on_enter = on_enter,
+    .on_touch = on_touch,
+    .on_key = on_key,
+    .on_tick = on_tick,
+};

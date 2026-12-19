@@ -10,7 +10,7 @@
 #include "app_registry.h"
 #include "tr_ui.h"
 
-extern const app_desc_t app_book;
+extern const app_desc_t app_tr_home;
 extern const app_desc_t app_selftest;
 
 // 功能清单（2026-11-21 起）在 tr_ui.c 的 TAB_LABELS / TAB_ICONS 和 tr_nav.c 的 tr_nav_tab_app 里；“全部”页和底部
@@ -18,9 +18,10 @@ extern const app_desc_t app_selftest;
 // The feature list (since 2026-11-21) lives in TAB_LABELS / TAB_ICONS in tr_ui.c and tr_nav_tab_app in tr_nav.c;
 // the All page and the bar read it there. Only the boot and self-test pages remain here.
 
-// 开机、回退和中键（home）的目标是书库。/ Boot, fallback and the home key all lead to the library.
+// 开机、回退和中键（home）的目标是阅读首页（2.0 起，以前是书库）。/ Boot, fallback and the home key all lead to the
+// reading home (from 2.0; the library before).
 const app_desc_t* app_home_page(void) {
-    return &app_book;
+    return &app_tr_home;
 }
 
 const app_desc_t* app_selftest_page(void) {

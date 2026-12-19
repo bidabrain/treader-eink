@@ -42,6 +42,7 @@
 #include "ui_gesture.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
+#include "reading_stats.h"
 #include "zip_reader.h"
 #include "tr_i18n.h"
 
@@ -1358,7 +1359,7 @@ static app_redraw_t on_key(app_ctx_t* ctx, int key) {
         return APP_REDRAW_NONE;
     }
     if (key == UI_KEY_2) {
-        // 中键回主页（书库）。/ The home key returns to the library.
+        // 中键回主页（阅读首页）。/ The home key returns to the reading home.
         ctx->request_app = app_home_page();
         return APP_REDRAW_NONE;
     }
@@ -1382,7 +1383,17 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
 
 // 书架上缺的封面一次生成一张，看得见的都齐了整页刷新一次；阅读时预解码下一页。
 // Build one missing visible cover per tick and redraw once they are all there; while reading, prefetch the next page.
+// 阅读统计：看漫画页开着时每次动作计一次，不在看漫画页就停。/ Reading statistics: every action counts while the
+// comic reader is open; anywhere else the timing stops.
+static void stats_note(const app_ctx_t* ctx) {
+    if (s_view == V_READ && s_book[0])
+        reading_stats_activity(READING_COMIC, s_book, ctx->now_ms, reading_stats_wall());
+    else
+        reading_stats_pause(ctx->now_ms, reading_stats_wall());
+}
+
 static app_redraw_t on_tick(app_ctx_t* ctx) {
+    if (s_view != V_READ) reading_stats_pause(ctx->now_ms, reading_stats_wall());
     if (ctx->touch && ctx->touch->touched) { s_auto_ms = ctx->now_ms; return APP_REDRAW_NONE; }
     if (ctx->consumed) return APP_REDRAW_NONE;
     tr_time_poll();
@@ -1406,7 +1417,9 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
                 return APP_REDRAW_PAGE;
             }
             s_message[0] = 0;
-            return turn(1);
+            const app_redraw_t r = turn(1);
+            stats_note(ctx);
+            return r;
         }
         if (s_toolbar || !s_zip) return APP_REDRAW_NONE;
         const int want = s_cur + 1;
@@ -1481,7 +1494,7 @@ static void on_enter(app_ctx_t* ctx) {
 }
 
 static void comic_on_exit(app_ctx_t* ctx) {
-    (void)ctx;
+    reading_stats_pause(ctx->now_ms, reading_stats_wall());
     mem_reclaim_unregister(comic_reclaim);
     auto_turn_set_active(false);
     save_progress(false);
@@ -1511,7 +1524,7 @@ static void comic_on_exit(app_ctx_t* ctx) {
 // Before every lock, light sleep included, write the current page to the card; no drawing, files stay open. Nothing to do
 // when not reading.
 static void comic_on_lock(app_ctx_t* ctx) {
-    (void)ctx;
+    reading_stats_pause(ctx->now_ms, reading_stats_wall());
     if (s_view != V_READ || !s_page_count) return;
     save_progress(true);
 }
@@ -1525,12 +1538,26 @@ static void on_media_lost(app_ctx_t* ctx) {
     reader_close();
     covers_release();
     comic_progress_drop();
+    reading_stats_drop();
     s_book[0] = 0;
     s_view = V_SHELF;
     s_series = -1;
     s_series_path[0] = 0;
     s_count = 0;
     s_last[0] = 0;
+}
+
+// 触摸和按键处理完记一次阅读动作（或离开看漫画页时停止计时）。/ After touch and key handling, note a reading action
+// (or stop timing when the reader was left).
+static app_redraw_t gesture_stats(app_ctx_t* ctx, const ui_gesture_event_t* ev) {
+    const app_redraw_t r = on_gesture(ctx, ev);
+    stats_note(ctx);
+    return r;
+}
+static app_redraw_t key_stats(app_ctx_t* ctx, int key) {
+    const app_redraw_t r = on_key(ctx, key);
+    stats_note(ctx);
+    return r;
 }
 
 const app_desc_t app_comic = {
@@ -1544,7 +1571,7 @@ const app_desc_t app_comic = {
     .on_exit = comic_on_exit,
     .on_media_lost = on_media_lost,
     .on_lock = comic_on_lock,
-    .on_gesture = on_gesture,
-    .on_key = on_key,
+    .on_gesture = gesture_stats,
+    .on_key = key_stats,
     .on_tick = on_tick,
 };

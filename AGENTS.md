@@ -32,9 +32,9 @@ PSRAM 占用诊断版：`idf.py -B build-diag -DTREADER_HEAP_DIAG=1 build`，每
 | --- | --- |
 | `main/app_main.c` | 开机装配：板级 init、读设置、定 VCOM、开机图、字体，然后交给 `app_loop`。/ Boot wiring, then `app_loop`. |
 | `main/app/app.h` | `app_desc_t` / `app_ctx_t` / `app_redraw_t` 契约。/ Page contract. |
-| `main/app/app_loop.c` | 与页面无关的事件循环：触摸去抖、三键与菜单把手（KEY3 / 把手切到下一个功能：书库 → 漫画 → 设置 → 书库）、切页、刷屏、锁屏、SD 字体延迟加载。/ Shared event loop; KEY3 and the handle go to the next feature (library → comics → settings → library). |
+| `main/app/app_loop.c` | 与页面无关的事件循环：触摸去抖、三键与菜单把手（KEY3 / 把手切到下一个功能：阅读 → 书库 → 漫画 → 设置 → 阅读）、切页、刷屏、锁屏、SD 字体延迟加载。/ Shared event loop; KEY3 and the handle go to the next feature (reading → library → comics → settings → reading). |
 | `main/app/app_touch.c` | 触摸采样：主循环 20 ms 没来读（刷屏、解码）时由优先级 6 的小任务替它读，按下、抬起带时间排进短队列，主循环先按顺序拿完再读芯片；按下超过 1.5 秒的整笔丢掉，切页、锁屏、密码键盘之后清空；顺带把主循环提到优先级 5（联网后台任务是 4）。页面自己读触摸时要 `app_touch_pause` / `app_touch_resume`。/ Touch sampling: when the loop has not read for 20 ms (presenting, decoding) a priority-6 task reads for it and queues presses and lifts with times; the loop drains the queue in order before reading the chip; strokes pressed over 1.5 s ago are dropped whole and the queue clears after page switches, locks and the PIN pad; it also raises the loop to priority 5 (the network job runs at 4). A page reading touch itself wraps that in `app_touch_pause` / `app_touch_resume`. |
-| `main/app/app_registry.c` | 只剩开机首页和自检页两个入口；功能列表在 `tr_ui` 的 `tr_tab_t`（固定三个：书库、漫画、设置），切页映射和 KEY3 的下一个功能（`tr_nav_next_app()`）在 `tr_nav.c`。/ Only the boot and self-test entries; features are `tr_tab_t` in `tr_ui` (fixed at three: library, comics, settings), with page mapping and KEY3's next feature (`tr_nav_next_app()`) in `tr_nav.c`. |
+| `main/app/app_registry.c` | 只剩开机首页（阅读首页）和自检页两个入口；功能列表在 `tr_ui` 的 `tr_tab_t`（固定四个：阅读、书库、漫画、设置），切页映射和 KEY3 的下一个功能（`tr_nav_next_app()`）在 `tr_nav.c`。/ Only the boot (the reading home) and self-test entries; features are `tr_tab_t` in `tr_ui` (fixed at four: reading, library, comics, settings), with page mapping and KEY3's next feature (`tr_nav_next_app()`) in `tr_nav.c`. |
 | `main/app/app_config.h` | 均衡 / ALL_DU 刷新档位。/ Refresh profile. |
 | `main/ui/` | `ui_scale.h` 显示大小（`UI_S`/`TR_S`）；`ui_kit` 排版常量与绘制原语；`tr_ui` 新风格控件与底部标签栏；`ui_menu` 只剩菜单把手和屏下三键区。页面互不引用。/ Shared drawing, the tab bar, and the handle / key strip; pages do not include each other. |
 | `main/font/` | stb_truetype 字形缓存。`fallback.h` 是生成位图，勿手改。/ Glyph cache. Do not edit `fallback.h` by hand. |
@@ -86,6 +86,8 @@ One file, one `app_desc_t`.
 | `app_selftest.c` | 设备功能自检入口。/ Device self-test UI. | `pmu_selftest` |
 | `app_comic.c` | 我的漫画（本地 CBZ 封面网格）、系列话列表、一屏一页阅读与工具条；和书库分开，只读 TF 卡 `comics/`。/ Local CBZ comics shelf, series list, one-page reader and toolbar; separate from the library, reads `comics/` only. | `comic_store`, `zip_reader`, `book_image`, `book_cover` |
 | `app_book.c` | TXT / EPUB 书架、目录、字号与逐书进度；晃动翻页实验默认关。/ TXT / EPUB shelf, TOC, size and per-book progress; experimental shake defaults off. | `book_*`, `ttf_font` |
+| `app_tr_home.c` | 阅读首页（底栏第一格，开机和中键的去处）：大号时钟、继续阅读、阅读统计、最近阅读。/ The reading home (first tab; boot and the home key): large clock, continue reading, statistics, recent books. | `reading_stats`, `book_progress`, `book_cover` |
+| `app_tr_stats.c` | 阅读统计详情：累计、这一年的热力图、读得最久的书。/ Reading statistics details: totals, a year heatmap, the books read longest. | `reading_stats` |
 | `app_usb.c` | USB 传书：开始前说明；开始后卸 TF 卡交给电脑当 U 盘，只显示这一页（接管三键、占 PMU、无标签栏）；结束一律重启。/ USB transfer: intro, then the TF card goes to the computer as a USB drive with only this page shown (owns keys and PMU, no tab bar); ending always restarts. | `read_pico_usb`, `read_pico_sd` |
 | `app_transfer.c` | 设备热点/已有 WiFi 传 TXT/EPUB 与 TF 卡 TTF 字体，触屏/网页配网与热点二维码，离页停止；停留期间不计空闲自动休眠；停止按钮返回进入前的位置。选网页标出保存过的网络、点了直接连，密码页“保存这个网络”先连后存，“已保存的网络”页逐个忘记（保存列表在 `main/app/tr_wifi.c`）。从设置 › Wi-Fi 进来（`app_transfer_open_wifi`）直接到选网页，不开传书服务，用 `tr_net_try` 试连。/ AP/STA book and TF font upload with touchscreen/web provisioning and hotspot QR; stops on exit; idle auto-sleep does not run while the page is current; the stop button returns to the entry origin. The network list marks saved networks that join on a tap, the password view's "save this network" connects before saving, and the saved-networks view forgets them one by one (the saved list is `main/app/tr_wifi.c`). Opened from Settings › Wi-Fi (`app_transfer_open_wifi`) it goes straight to the network list without the transfer service and tries networks with `tr_net_try`. | `read_pico_transfer`, `book_store`, `tr_wifi`, `treader_net` |
 
@@ -118,7 +120,7 @@ Defined in [`main/app/app.h`](main/app/app.h). The loop presents via `app_presen
 - `on_touch()` / `on_gesture()` / `on_key()` / `on_tick()`：可有副作用，用返回值要刷屏。/ Side effects OK; return the redraw.
 - `on_key_long()` 可选：仅接管三键的页面在同键单指保持500ms后触发一次，原按下动作先执行；滑出、多点、读错、睡眠、字体重载或切页取消。/ Optional owned-key hold callback fires once at 500ms after the normal press; leaving, multitouch, read errors, sleep, font reload and page switches cancel.
 - `on_gesture()` 可选；提供后不再接收 `on_touch()`。主循环负责识别与全局中断取消，页面解释动作。/ Optional gesture callback replaces `on_touch`; the loop recognizes and cancels, the page interprets.
-- `on_key()` 默认只收 `UI_KEY_1`；`owns_keys` 页面接收 KEY1、KEY3（按下时）和 KEY2（短按松手时）。中键（home）短按默认回主页（书库）、长按 0.5 秒整屏刷新，都由主循环处理。/ Normally KEY1 only; `owns_keys` pages get KEY1/KEY3 on press and KEY2 on a short-press release outside the menu. The middle (home) key goes to the home page (the library) on a short press and refreshes on a 500 ms hold, both handled by the loop.
+- `on_key()` 默认只收 `UI_KEY_1`；`owns_keys` 页面接收 KEY1、KEY3（按下时）和 KEY2（短按松手时）。中键（home）短按默认回主页（阅读首页）、长按 0.5 秒整屏刷新，都由主循环处理。/ Normally KEY1 only; `owns_keys` pages get KEY1/KEY3 on press and KEY2 on a short-press release outside the menu. The middle (home) key goes to the home page (the reading home) on a short press and refreshes on a 500 ms hold, both handled by the loop.
 
 标志：
 
@@ -127,7 +129,7 @@ Defined in [`main/app/app.h`](main/app/app.h). The loop presents via `app_presen
 - `enter_full`：进页走 `APP_REDRAW_FULL`，避免差分刷留边。/ Enter with a full refresh.
 - `fixed_scale`：不跟显示大小，始终按 100% 画（出厂、演示页）。/ Ignore the display size and draw at 100% (factory and demo pages).
 
-`app_ctx_t.request_app` 非空时，主循环在本轮末尾切页；`request_menu` 请求切到下一个功能（书库 → 漫画 → 设置 → 书库）。同时设置时切页优先。/ At tick end, `request_app` switches pages and `request_menu` goes to the next feature (library → comics → settings → library); a page request takes priority.
+`app_ctx_t.request_app` 非空时，主循环在本轮末尾切页；`request_menu` 请求切到下一个功能（阅读 → 书库 → 漫画 → 设置 → 阅读）。同时设置时切页优先。/ At tick end, `request_app` switches pages and `request_menu` goes to the next feature (reading → library → comics → settings → reading); a page request takes priority.
 
 ## 术语表 / Glossary
 

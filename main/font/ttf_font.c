@@ -1575,7 +1575,7 @@ static int size_to_px(int size) {
 
 static int clamp_px(int pixel_height) {
     if (pixel_height < 12) return 12;
-    if (pixel_height > 120) return 120;
+    if (pixel_height > 240) return 240;
     return pixel_height;
 }
 

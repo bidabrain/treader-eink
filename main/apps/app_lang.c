@@ -2,11 +2,11 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 中文：选界面语言（中文、English、한국어）。第一次开机先到这里，选好进书库；从设置 › 显示与阅读进来时左上角能返回。
+ * 中文：选界面语言（中文、English、한국어）。第一次开机先到这里，选好进阅读首页；从设置 › 显示与阅读进来时左上角能返回。
  * 选了马上生效（tr_lang_set）并存 NVS，整页按新语言重画。
  *
- * English: Choose the UI language (中文, English, 한국어). The first boot comes here first and goes on to the library
- * once one is chosen; opened from Settings › Display & reading it has a back arrow at the top left. A choice takes
+ * English: Choose the UI language (中文, English, 한국어). The first boot comes here first and goes on to the reading
+ * home once one is chosen; opened from Settings › Display & reading it has a back arrow at the top left. A choice takes
  * effect at once (tr_lang_set), is saved in NVS and the page redraws in the new language.
  *
  * 冻结：每种语言的名字用它自己的文字写，不翻译；标题三种语言并列，谁都能看懂。
@@ -28,7 +28,7 @@
 #define LANG_ROW_H TR_S(104)
 #define LANG_ROW_GAP TR_S(36)
 
-static bool s_first;   // 第一次开机：没有返回，选好去书库 / First boot: no back, the library after a choice
+static bool s_first;   // 第一次开机：没有返回，选好去阅读首页 / First boot: no back, the reading home after a choice
 
 static EpdRect lang_rect(int i) {
     return (EpdRect){TR_MARGIN, LANG_ROW_Y + i * (LANG_ROW_H + LANG_ROW_GAP), TR_W - 2 * TR_MARGIN, LANG_ROW_H};
@@ -62,7 +62,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
         if (!ui_rect_hit(lang_rect(i), x, y)) continue;
         app_settings_set_lang((uint8_t)i);
         if (s_first) {
-            ctx->request_app = tr_nav_tab_app(TR_TAB_LIBRARY);
+            ctx->request_app = tr_nav_tab_app(TR_TAB_HOME);
             return APP_REDRAW_NONE;
         }
         return APP_REDRAW_PAGE;

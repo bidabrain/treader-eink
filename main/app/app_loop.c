@@ -41,6 +41,13 @@
  * remain and the All page is gone; KEY3, the handle and request_menu go to the next feature (back to the library after
  * settings), and request_return with no origin goes to the library. No download jobs remain, so a lock no longer stays
  * awake for one. Reason: TreaderOS covers online content, and three features fit the bar without an All page.
+ * Treader 2.0 修订（2026-12-20，用户要求）：底栏加了第一格“阅读”首页（时钟、继续阅读、阅读统计），成了四个功能；
+ * KEY3 按 阅读 → 书库 → 漫画 → 设置 → 阅读 轮换，没有返回来源的返回和中键都回阅读首页。原因：首页要放阅读统计，书库专心
+ * 做书架。
+ * Treader 2.0 revision (2026-12-20, user request): the bar gained a first "Reading" home (clock, continue reading,
+ * reading statistics), making four features; KEY3 cycles reading → library → comics → settings → reading, and a
+ * return with no origin and the home key both go to the reading home. Reason: the home shows the statistics and the
+ * library stays a shelf.
  * Treader 修订（2026-11-28，用户要求）：触摸改从 app_touch 读。刷屏期间点的那一下由采样任务排着，下一轮按顺序回放，手势和按键
  * 按住多久按那一帧读到的时间算；切页、整页重画、锁屏之后排着的丢掉。原因：刷屏时抬手又点的第二下以前整个丢掉。
  * Treader revision (2026-11-28, user request): touch now comes from app_touch. A tap made during a present is queued by
@@ -498,8 +505,8 @@ void app_loop_run(const app_loop_config_t* config) {
                     held_since_ms = in_ms;
                 }
             } else if (key == UI_KEY_3 || handle_hit) {
-                // KEY3 和把手切到下一个功能（设置之后回书库）。/ KEY3 and the handle go to the next feature (back to the
-                // library after settings).
+                // KEY3 和把手切到下一个功能（设置之后回阅读首页）。/ KEY3 and the handle go to the next feature (back to
+                // the reading home after settings).
                 ctx.request_menu = true;
             } else if (key >= 0) {
                 app_redraw_t redraw = current->on_key ? current->on_key(&ctx, key) : APP_REDRAW_NONE;
@@ -635,10 +642,10 @@ void app_loop_run(const app_loop_config_t* config) {
             ctx.request_menu = false;
             ctx.request_return = false;
             ctx.consumed = true;
-            // 菜单请求（KEY3、把手）切到下一个功能；没有返回来源的返回回书库。/ A menu request (KEY3, the handle) goes
-            // to the next feature; a return with no origin goes to the library.
+            // 菜单请求（KEY3、把手）切到下一个功能；没有返回来源的回阅读首页。/ A menu request (KEY3, the handle) goes
+            // to the next feature; a return with no origin goes to the reading home.
             if (!next && want_menu) next = tr_nav_next_app(current);
-            else if (!next && go_back && !return_app) next = tr_nav_tab_app(TR_TAB_LIBRARY);
+            else if (!next && go_back && !return_app) next = tr_nav_tab_app(TR_TAB_HOME);
             if (go_back && return_app) {
                 if (current->on_exit) current->on_exit(&ctx);
                 current = return_app;

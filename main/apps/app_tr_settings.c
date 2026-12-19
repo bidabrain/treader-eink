@@ -12,9 +12,9 @@
  * networks, without the transfer service). There: font, wallpaper, sleep, transfer, TF card and overview jump to
  * their own pages; the proxy address and sign-in are edited here with the keyboard; "About Treader" shows here.
  *
- * 冻结：底部标签固定是书库、漫画、设置，本页不提供隐藏或排序；没有内容来源、服务器、WebDAV 同步和验证器设置，
+ * 冻结：底部标签固定是阅读、书库、漫画、设置，本页不提供隐藏或排序；没有内容来源、服务器、WebDAV 同步和验证器设置，
  * 也不开网页填写。原因：Treader 2.0 只做本地阅读，联网内容去掉了，由 TreaderOS 承担。
- * Frozen: the tab bar is fixed to the library, comics and settings, with no hiding or ordering here; there are no
+ * Frozen: the tab bar is fixed to reading, the library, comics and settings, with no hiding or ordering here; there are no
  * content sources, servers, WebDAV sync or authenticator settings, and no web form. Reason: Treader 2.0 is local
  * reading only; online content was removed and TreaderOS covers it.
  */

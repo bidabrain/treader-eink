@@ -515,32 +515,45 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
 
 EpdRect tr_tab_area(void) { return (EpdRect){0, TR_TABS_Y, TR_W, TR_H - TR_TABS_Y}; }
 
-static const char* const TAB_LABELS[TR_TAB_MAX] = {N_("书库"), N_("漫画"), N_("设置")};
-static const tr_icon_t TAB_ICONS[TR_TAB_MAX] = {TR_ICON_BOOKS, TR_ICON_COMIC, TR_ICON_SETTINGS};
+static const char* const TAB_LABELS[TR_TAB_MAX] = {N_("阅读"), N_("书库"), N_("漫画"), N_("设置")};
+static const tr_icon_t TAB_ICONS[TR_TAB_MAX] = {TR_ICON_HOME, TR_ICON_BOOKS, TR_ICON_COMIC, TR_ICON_SETTINGS};
 
 const char* tr_tab_label(tr_tab_t tab) { return tab < TR_TAB_MAX ? T(TAB_LABELS[tab]) : ""; }
 tr_icon_t tr_tab_icon(tr_tab_t tab) { return tab < TR_TAB_MAX ? TAB_ICONS[tab] : TR_ICON_MENU; }
 
 void tr_tab_bar(uint8_t* fb, tr_tab_t active) {
-    // Material 3 导航栏：浅灰底，选中的图标垫一块灰胶囊，名字加粗变黑，其余名字深灰。
-    // Material 3 navigation bar: light gray surface; the active icon sits on a gray capsule with a bold black label,
-    // the others have dark gray labels.
-    epd_fill_rect(tr_tab_area(), TR_GRAY_SURFACE, fb);
-    const int n = TR_TAB_MAX;
-    // 名字和选中胶囊随显示大小放大。/ Labels and the active capsule scale with the display size.
-    const int px = TR_S(28), pill = TR_S(100);
+    // 浅灰底，格子之间一道细竖线；图标在左、名字在右，选中的名字加粗变黑、下面一道短黑线，其余深灰。哪一格的
+    // 图标加名字放不下（放大显示、长的英文名）就整排改成图标在上、名字在下。
+    // Light gray surface with a thin divider between cells; icon on the left and label on the right, the active label
+    // bold and black over a short black underline, the others dark gray. When any cell cannot fit icon and label side
+    // by side (larger display sizes, long English names) the whole row stacks the label under the icon.
+    const EpdRect area = tr_tab_area();
+    epd_fill_rect(area, TR_GRAY_SURFACE, fb);
+    const int n = TR_TAB_MAX, cell = TR_W / n;
+    const int px = TR_S(28), icon = TR_S(40), gap = TR_S(8), mid = area.y + area.height / 2;
+    bool inline_row = true;
+    for (int i = 0; i < n && inline_row; i++) {
+        const int w = icon + gap + ttf_text_width_px(px, tr_tab_label((tr_tab_t)i));
+        inline_row = w <= cell - TR_S(20);
+    }
     for (int i = 0; i < n; i++) {
-        int cx = (2 * i + 1) * TR_W / (2 * n);
-        bool on = i == (int)active;
-        uint8_t under = TR_GRAY_SURFACE;
-        if (on) {
-            ui_fill_round_rect(fb, (EpdRect){cx - pill / 2, TAB_ICON_Y - TR_S(26), pill, TR_S(52)}, TR_S(26),
-                               TR_GRAY_SELECTED);
-            under = TR_GRAY_SELECTED;
+        const int cx = i * cell + cell / 2;
+        const bool on = i == (int)active;
+        const char* label = tr_tab_label((tr_tab_t)i);
+        const uint8_t ink = on ? UI_GRAY_BLACK : TR_GRAY_SECONDARY;
+        if (i) epd_fill_rect((EpdRect){i * cell, mid - TR_S(16), 1, TR_S(32)}, TR_GRAY_LINE, fb);
+        int line_x, line_w, line_y;
+        if (inline_row) {
+            const int w = icon + gap + ttf_text_width_px(px, label), x = cx - w / 2;
+            tr_icon_on(fb, tr_tab_icon((tr_tab_t)i), x + icon / 2, mid, ink, TR_GRAY_SURFACE);
+            tr_text_on(fb, x + icon + gap, mid - px * 3 / 4 + TR_S(4), px, label, EPD_DRAW_ALIGN_LEFT, on, ink, TR_GRAY_SURFACE);
+            line_x = x; line_w = w; line_y = mid + TR_S(28);
+        } else {
+            tr_icon_on(fb, tr_tab_icon((tr_tab_t)i), cx, TAB_ICON_Y, ink, TR_GRAY_SURFACE);
+            tr_text_on(fb, cx, TAB_LABEL_Y, px, label, EPD_DRAW_ALIGN_CENTER, on, ink, TR_GRAY_SURFACE);
+            line_w = TR_S(56); line_x = cx - line_w / 2; line_y = TAB_LABEL_Y + px + TR_S(8);
         }
-        tr_icon_on(fb, tr_tab_icon((tr_tab_t)i), cx, TAB_ICON_Y, UI_GRAY_BLACK, under);
-        tr_text_on(fb, cx, TAB_LABEL_Y, px, tr_tab_label((tr_tab_t)i), EPD_DRAW_ALIGN_CENTER, on,
-                   on ? UI_GRAY_BLACK : TR_GRAY_SECONDARY, TR_GRAY_SURFACE);
+        if (on) epd_fill_rect((EpdRect){line_x, line_y, line_w, TR_S(4)}, UI_GRAY_BLACK, fb);
     }
 }
 

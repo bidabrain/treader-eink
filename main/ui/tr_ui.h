@@ -53,7 +53,7 @@ void tr_text_depth_apply(uint8_t level);
 
 /// 底部标签栏上的功能，也是它们在底部的位置。/ Features on the bottom bar, which is also their position there.
 typedef enum {
-    TR_TAB_LIBRARY = 0, TR_TAB_COMIC, TR_TAB_SETTINGS, TR_TAB_MAX
+    TR_TAB_HOME = 0, TR_TAB_LIBRARY, TR_TAB_COMIC, TR_TAB_SETTINGS, TR_TAB_MAX
 } tr_tab_t;
 
 typedef enum {

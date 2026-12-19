@@ -10,11 +10,13 @@ flags=(-std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -g -fsanitize=address,un
 gcc "${flags[@]}" -Itools/book_epub_stubs -Itools/zip_host_stubs tools/book_source_host_test.c main/book/book_source.c main/book/book_txt.c main/book/gbk.c main/book/book_epub.c main/book/zip_reader.c main/book/html_text.c main/book/book_image.c tools/book_epub_stubs/book_jpegdec_host.c main/book/vendor/tjpgd.c -lz components/tr_i18n/tr_i18n.c components/tr_i18n/tr_i18n_table.c -o build/book-tests/source
 gcc "${flags[@]}" -Itools/book_layout_stubs -Itools/book_source_host_stubs tools/book_layout_host_test.c main/book/book_layout.c components/tr_i18n/tr_i18n.c components/tr_i18n/tr_i18n_table.c -o build/book-tests/layout
 gcc "${flags[@]}" -Itools/book_storage_stubs -Itools/book_progress_stubs tools/book_storage_host_test.c main/book/book_progress.c -o build/book-tests/progress
+gcc "${flags[@]}" -Itools/book_storage_stubs -Itools/book_progress_stubs tools/reading_stats_host_test.c main/book/reading_stats.c -o build/book-tests/stats
 gcc "${flags[@]}" -Itools/book_storage_stubs -Icomponents/read_pico/include tools/book_store_host_test.c -o build/book-tests/store
 gcc "${flags[@]}" tools/book_policy_host_test.c -o build/book-tests/policy
 build/book-tests/source build/book-fixtures/books/*.txt build/book-fixtures/books/*.epub
 build/book-tests/layout
 build/book-tests/progress
+build/book-tests/stats
 build/book-tests/store
 build/book-tests/policy
 gcc "${flags[@]}" -Itools/ui_gesture_stubs -Imain/ui tools/ui_gesture_host_test.c main/ui/ui_gesture.c -o build/book-tests/gesture

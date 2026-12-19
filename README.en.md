@@ -23,7 +23,8 @@ It is based on MindReset's official [Read Pico demo firmware](https://github.com
 - Image covers: EPUB's own cover, shown in the Library and on the Lock screen
 - Reader: table of contents, font size, per-book progress; layout options for line spacing, paragraph spacing, margins, first-line indent, per-line underlines and skipping blank lines; tap zones for turning pages can be left/right, center/bottom, or anywhere; one-tap previous / next chapter on the toolbar; partial DU fast refresh for page turns, periodic GC16 to clean the gray background, and a long press on the middle key for a full-screen refresh
 - Timed auto page turn: available on the reading and comics toolbars, 3 to 30 seconds in 3-second steps; touching the screen restarts the timer, it stops on the last page, and the device does not auto-lock meanwhile
-- The Library is the home page: the device boots straight into it; tap the "Continue reading" card at the top to pick up where you left off. The bottom bar has three fixed tabs: Library, Comics, Settings
+- Reading home: the device boots here. A large clock with this week's weekdays, a "Continue reading" card (tap to pick up where you left off), reading statistics (minutes today, the day streak, hours this month, books finished this month, and bars for the seven days of this week) and covers of recent books; tap the statistics for details: total time, a heatmap of the year and the books read longest. The bottom bar has four fixed tabs: Reading, Library, Comics, Settings
+- Reading statistics count only while the book or comic reader is open and you turn pages or tap; 3 minutes without an action does not count, and neither do the lock screen or sleep. They are kept in `.treader/stats.bin` on the SD card, and nothing is recorded without a card. While the clock is unset only the totals grow, not the days
 - Books downloaded through Tomato or WeRead in 1.x that are still in `books/` open as plain TXT / EPUB
 
 **Comics**
@@ -219,11 +220,11 @@ Three touch keys below the screen, plus the power key on the side:
 | Key | Most pages | While reading |
 | --- | --- | --- |
 | Left | Back one level | Previous page |
-| Middle (home) | Short press returns to the Library; **hold 0.5 s for a full-screen refresh** (clears ghosting) | Short press toggles the reading toolbar; hold for a full-screen refresh |
-| Right | Goes to the next feature (Library → Comics → Settings → Library) | Next page |
+| Middle (home) | Short press returns to the Reading home; **hold 0.5 s for a full-screen refresh** (clears ghosting) | Short press toggles the reading toolbar; hold for a full-screen refresh |
+| Right | Goes to the next feature (Reading → Library → Comics → Settings → Reading) | Next page |
 | Power | Short press locks the screen (choose light sleep, deep sleep or power off in Settings → Power & device → Sleep & lock; the auto-lock time and the 4-digit lock passcode are on the same page). If it won't wake, hold for 10 seconds to force power off, then hold about 1 second to power on | Same as left |
 
-In the Library, a short press on the middle key returns to the first page, and on the first page it does a full-screen refresh; on the System update and device self-test pages a short press also only refreshes, so it never interrupts an operation in progress.
+On the Reading home, a short press on the middle key does a full-screen refresh; on the System update and device self-test pages a short press also only refreshes, so it never interrupts an operation in progress.
 
 ## Network troubleshooting
 
