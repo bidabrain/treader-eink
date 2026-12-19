@@ -30,6 +30,12 @@ esp_err_t book_epub_load(book_epub_t *book, size_t index, html_text_t *out);
 esp_err_t book_epub_load_image(book_epub_t *book, size_t index, const char *reference,
                               uint8_t **pixels, uint16_t *width, uint16_t *height);
 /// spine 原始 HTML 未压缩字节总量，不等于 EPUB 文件大小。/ Total uncompressed source HTML bytes in the spine, not EPUB file size.
+/// 解出章节里的图片对象（行内图、浮动图）：每张装进 box_w×box_h、不放大；解够 max_count 张或像素总数到 budget 就停，
+/// 剩下的保持没有像素。解不出的跳过。/ Decode a chapter's image objects (inline and floated): each fits box_w x box_h
+/// without enlarging; stops after max_count images or budget pixels in all, leaving the rest without pixels. Images
+/// that fail to decode are skipped.
+esp_err_t book_epub_load_objects(book_epub_t *book, size_t index, html_text_t *text, unsigned box_w, unsigned box_h,
+                                 size_t budget, size_t max_count);
 uint32_t book_epub_total_bytes(const book_epub_t *book);
 /// 该章之前所有 spine 原始 HTML 字节累计值。/ Sum of source HTML bytes preceding this chapter in the spine.
 uint32_t book_epub_chapter_byte_offset(const book_epub_t *book, size_t index);

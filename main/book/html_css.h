@@ -38,10 +38,14 @@ enum {
     CSS_BREAK = 1 << 9,
     CSS_VALIGN = 1 << 10,
     CSS_PRE = 1 << 11,
+    CSS_FLOAT = 1 << 12,
+    CSS_WIDTH = 1 << 13,
+    CSS_HEIGHT = 1 << 14,
 };
 
 enum { CSS_DISPLAY_INLINE = 1, CSS_DISPLAY_BLOCK, CSS_DISPLAY_NONE };
 enum { CSS_VALIGN_BASE = 0, CSS_VALIGN_SUPER, CSS_VALIGN_SUB };
+enum { CSS_FLOAT_NONE = 0, CSS_FLOAT_LEFT, CSS_FLOAT_RIGHT };
 
 /// 声明集合。长度一律是字号的十分之一（em × 10）。/ A set of declarations. Lengths are tenths of an em.
 typedef struct {
@@ -53,6 +57,8 @@ typedef struct {
     uint8_t align;     ///< html_text.h 的 HTML_ALIGN_* / HTML_ALIGN_* from html_text.h
     uint8_t display;   ///< CSS_DISPLAY_* / CSS_DISPLAY_*
     uint8_t valign;    ///< CSS_VALIGN_* / CSS_VALIGN_*
+    uint8_t floating;  ///< CSS_FLOAT_* / CSS_FLOAT_*
+    int16_t width, height; ///< 宽高：正数是十分之一字号，负数是正文宽的百分比（只宽度）/ Width and height: positive in tenths of an em, negative for a percent of the body width (width only)
     bool bold, italic, page_break, pre;
 } css_decl_t;
 

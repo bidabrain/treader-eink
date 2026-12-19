@@ -7,6 +7,7 @@
  * 冻结：只在电脑上跑。/ Frozen: host-only.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "book_layout.h"
@@ -53,6 +54,49 @@ static const char KO_HTML[] =
     "<p>책장 사이에는 <em>오래전에 말라 버린</em> 은행잎<sup>1</sup>이 끼워져 있었다.</p>"
     "<ul><li>첫 번째 선물</li><li>마지막 편지</li></ul><hr/><p class='note'>— 동짓날에 쓰다</p>";
 
+// 图片环绕：靠右、靠左的浮动图和句中的小图标。/ Image wrap: right and left floats and a small icon mid-sentence.
+static const char ZH_FLOAT[] =
+    "<h2>第二章 湖边</h2><p><img style='float:right' src='w200h260'/>湖面结了一层薄冰，月光落在上面，像一块没有边的镜子。"
+    "他们沿着湖岸慢慢地走，谁也没有先开口。远处的灯一盏一盏熄了，只剩下风吹过枯苇的声音。她忽然停下来，指着冰面下的一尾鱼，"
+    "说它大概也在等春天。</p><p>他想起小时候，祖父总在这样的夜里点一盏<img src='w32h32'/>灯，坐在门口听雪。"
+    "<img style='float:left' src='w170h170'/>那盏灯后来不知去了哪里，可是灯下的影子，他一直记得：佝偻的背，"
+    "手里转着的两颗核桃，还有偶尔一声很轻的咳嗽。那时他以为冬天永远不会结束。</p>";
+static const char EN_FLOAT[] =
+    "<h2>Chapter Two: The Lake</h2><p><img style='float:right' src='w200h260'/>A thin sheet of ice covered the lake, "
+    "and the moonlight lay on it like a mirror without edges. They walked slowly along the shore, neither of them "
+    "speaking first. One by one the distant lamps went out, until only the wind in the dry reeds remained.</p>"
+    "<p>He remembered how his grandfather lit a small <img src='w32h32'/> lamp on nights like this and sat by the door "
+    "listening to the snow. <img style='float:left' src='w170h170'/>Where that lamp went he never learned, but he "
+    "always remembered the shadow beneath it: the bent back, two walnuts turning in one hand, and now and then a very "
+    "quiet cough.</p>";
+static const char KO_FLOAT[] =
+    "<h2>제2장 호숫가</h2><p><img style='float:right' src='w200h260'/>호수 위에는 얇은 얼음이 덮여 있었고, 달빛은 그 위에 "
+    "가장자리 없는 거울처럼 내려앉아 있었다. 두 사람은 호숫가를 따라 천천히 걸었고, 누구도 먼저 입을 열지 않았다. 먼 곳의 "
+    "등불이 하나둘 꺼지고 마른 갈대를 스치는 바람 소리만 남았다.</p><p>그는 어린 시절 할아버지가 이런 밤이면 작은 "
+    "<img src='w32h32'/> 등을 켜고 문가에 앉아 눈 소리를 듣던 일을 떠올렸다. <img style='float:left' src='w170h170'/>그 등이 "
+    "어디로 갔는지는 끝내 알지 못했지만, 등 아래의 그림자는 늘 기억했다. 굽은 등, 손안에서 돌던 호두 두 알, 그리고 가끔 "
+    "아주 작게 들리던 기침 소리.</p>";
+
+// 假图：src 写成 wNNNhNNN，画一个带边框和对角渐变的灰图。/ Fake images: src reads wNNNhNNN; draw a framed gray
+// gradient.
+static void fake_pixels(html_text_t* t) {
+    for (size_t b = 0; b < t->count; ++b)
+        for (uint32_t r = 0; t->blocks[b].runs && r < t->blocks[b].run_count; ++r) {
+            html_obj_t* o = t->blocks[b].runs[r].obj;
+            unsigned w, h;
+            if (!o || !o->src || sscanf(o->src, "w%uh%u", &w, &h) != 2) continue;
+            o->pixels = malloc((size_t)w * h);
+            if (!o->pixels) continue;
+            o->width = (uint16_t)w;
+            o->height = (uint16_t)h;
+            for (unsigned y = 0; y < h; ++y)
+                for (unsigned x = 0; x < w; ++x) {
+                    const bool edge = x < 3 || y < 3 || x + 3 >= w || y + 3 >= h;
+                    o->pixels[y * w + x] = edge ? 0x00 : (uint8_t)(0x60 + 0x90 * (x + y) / (w + h));
+                }
+        }
+}
+
 static void styled_shot(const char* name, const char* body) {
     hr_no_bar_check();
     hr_allow_fit();
@@ -63,7 +107,7 @@ static void styled_shot(const char* name, const char* body) {
     const EpdRect rect = {TR_MARGIN, TR_S(60), TR_W - 2 * TR_MARGIN, TR_H - TR_S(120)};
     const int px = TR_S(34);
     book_layout_set_style(160, 1, false, false, false);
-    if (html_to_blocks(html, strlen(html), &t) == ESP_OK &&
+    if (html_to_blocks(html, strlen(html), &t) == ESP_OK && (fake_pixels(&t), true) &&
         book_layout_build_blocks(t.utf8, t.len, t.blocks, t.count, rect, px))
         book_layout_draw_page(hr_fb, 0, rect, px);
     book_layout_free();
@@ -89,4 +133,7 @@ void hr_scenes(void) {
     styled_shot("styled_chinese", ZH_HTML);
     styled_shot("styled_english", EN_HTML);
     styled_shot("styled_korean", KO_HTML);
+    styled_shot("float_chinese", ZH_FLOAT);
+    styled_shot("float_english", EN_FLOAT);
+    styled_shot("float_korean", KO_FLOAT);
 }

@@ -219,6 +219,21 @@ static void declaration(const char* name, size_t nn, const char* v, size_t vn, c
         else if (VAL("baseline") || VAL("middle")) d->valign = CSS_VALIGN_BASE;
         else return;
         d->set |= CSS_VALIGN;
+    } else if (IS("float")) {
+        if (VAL("left")) d->floating = CSS_FLOAT_LEFT;
+        else if (VAL("right")) d->floating = CSS_FLOAT_RIGHT;
+        else if (VAL("none")) d->floating = CSS_FLOAT_NONE;
+        else return;
+        d->set |= CSS_FLOAT;
+    } else if (IS("width") || IS("height")) {
+        const bool w = IS("width");
+        float pct; const char* unit;
+        int16_t x;
+        int u = number(v, vn, &pct, &unit);
+        if (w && u > 0 && unit_is(unit, u, "%")) x = (int16_t)-clamp16(pct, 1, 100);
+        else if (!length(v, vn, &x) || x <= 0) return;
+        if (w) { d->width = x; d->set |= CSS_WIDTH; }
+        else { d->height = x; d->set |= CSS_HEIGHT; }
     } else if (IS("white-space")) {
         d->pre = VAL("pre") || VAL("pre-wrap") || VAL("break-spaces");
         d->set |= CSS_PRE;
@@ -261,6 +276,9 @@ void css_merge(css_decl_t* dst, const css_decl_t* src) {
     if (s & CSS_BREAK) dst->page_break = src->page_break;
     if (s & CSS_VALIGN) dst->valign = src->valign;
     if (s & CSS_PRE) dst->pre = src->pre;
+    if (s & CSS_FLOAT) dst->floating = src->floating;
+    if (s & CSS_WIDTH) dst->width = src->width;
+    if (s & CSS_HEIGHT) dst->height = src->height;
     dst->set |= s;
 }
 

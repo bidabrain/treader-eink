@@ -30,7 +30,7 @@
 typedef struct {
     uint32_t tag;
     bool block, hidden, pre;
-    uint8_t level, align, flags, list_kind;
+    uint8_t level, align, flags, list_kind, floating;
     uint16_t size, counter;
     int16_t indent, ml, mb;
     size_t blocks_at_open;
@@ -55,6 +55,13 @@ typedef struct {
     css_elem_t chain[STACK_MAX];
     size_t depth;
     css_sheet_t* sheet;
+    html_obj_t* objs;
+    size_t obj_count, obj_cap;
+    uint32_t obj_now;   // 下一个字是第几个对象（从 1 起），0 是普通字 / Object for the next character (from 1), 0 for text
+    bool pending;       // 有一张图还不知道是行内还是单独成段 / An image not yet known to be inline or alone
+    bool flushing;
+    char* pending_src;
+    int16_t pending_w, pending_h;
     html_css_loader_t loader;
     void* loader_ctx;
 } writer_t;
@@ -89,7 +96,16 @@ void html_text_free(html_text_t* text) {
 
 void html_blocks_free(blk_t* blocks, size_t count) {
     if (!blocks) return;
-    for (size_t i = 0; i < count; ++i) { free(blocks[i].image_src); free(blocks[i].image); }
+    for (size_t i = 0; i < count; ++i) {
+        free(blocks[i].image_src);
+        free(blocks[i].image);
+        // 对象跟着指向它的样式段一起释放，每个对象只有一段指向它。/ Objects go with the run pointing at them; each
+        // object has exactly one.
+        for (uint32_t r = 0; blocks[i].runs && r < blocks[i].run_count; ++r) {
+            html_obj_t* obj = blocks[i].runs[r].obj;
+            if (obj) { free(obj->src); free(obj->pixels); obj->src = NULL; obj->pixels = NULL; }
+        }
+    }
     free(blocks);
 }
 
@@ -109,7 +125,9 @@ static esp_err_t reserve_text(writer_t* w, size_t extra) {
     return ESP_OK;
 }
 
-static esp_err_t finish_block(writer_t* w) {
+static esp_err_t image_block(writer_t* w, char* src);
+
+static esp_err_t finish_block_raw(writer_t* w) {
     w->space = false;
     if (!w->active) return ESP_OK;
     if (w->text.count == HTML_TEXT_MAX_BLOCKS) return ESP_ERR_INVALID_SIZE;
@@ -128,6 +146,19 @@ static esp_err_t finish_block(writer_t* w) {
     w->text.blocks[w->text.count++] = b;
     w->active = false;
     return ESP_OK;
+}
+
+// 先把待定的图片当单独成段的图片块放出去，再结束当前块。/ Flush a pending image as a standalone image block first,
+// then end the current block.
+static esp_err_t finish_block(writer_t* w) {
+    if (w->pending && !w->flushing) {
+        w->pending = false;
+        char* src = w->pending_src;
+        w->pending_src = NULL;
+        esp_err_t err = image_block(w, src);
+        if (err != ESP_OK) return err;
+    }
+    return finish_block_raw(w);
 }
 
 // 块开始：从栈顶和待用的块前属性取块的样子。/ A block starts: take its look from the stack top and pending
@@ -161,11 +192,15 @@ static void start_block(writer_t* w) {
 static esp_err_t mark_run(writer_t* w) {
     if (w->plain) return ESP_OK;
     const elem_t* t = top(w);
-    if (t->size == w->run_size && t->flags == w->run_flags) return ESP_OK;
+    const uint8_t flags = (uint8_t)(t->flags | (w->obj_now ? HTML_RUN_OBJECT : 0));
+    // 对象指针先记成序号，attach_runs 再换成真指针。/ The object pointer holds its number until attach_runs fixes it.
+    html_obj_t* const obj = (html_obj_t*)(uintptr_t)w->obj_now;
+    if (!w->obj_now && t->size == w->run_size && flags == w->run_flags) return ESP_OK;
     const uint32_t at = (uint32_t)(w->text.len - w->start);
     if (w->run_open && w->runs[w->run_count - 1].at == at) {
         w->runs[w->run_count - 1].size = t->size;
-        w->runs[w->run_count - 1].flags = t->flags;
+        w->runs[w->run_count - 1].flags = flags;
+        w->runs[w->run_count - 1].obj = obj;
     } else {
         if (w->run_count == HTML_TEXT_MAX_RUNS) return ESP_OK;
         if (w->run_count == w->run_cap) {
@@ -175,12 +210,32 @@ static esp_err_t mark_run(writer_t* w) {
             w->runs = runs;
             w->run_cap = cap;
         }
-        w->runs[w->run_count++] = (html_run_t){.at = at, .size = t->size, .flags = t->flags};
+        w->runs[w->run_count++] = (html_run_t){.at = at, .size = t->size, .flags = flags, .obj = obj};
         w->run_open = true;
     }
     w->run_size = t->size;
-    w->run_flags = t->flags;
+    w->run_flags = flags;
     return ESP_OK;
+}
+
+static esp_err_t emit(writer_t* w, uint32_t cp);
+
+// 在正文里放一个图片对象（U+FFFC）。样式段满了就不放，引用随之释放。/ Put an image object (U+FFFC) into the text. When
+// the run table is full it is dropped with its reference.
+static esp_err_t emit_object(writer_t* w, char* src, int16_t hint_w, int16_t hint_h, uint8_t place) {
+    if (w->obj_count == HTML_TEXT_MAX_OBJECTS || w->run_count + 2 > HTML_TEXT_MAX_RUNS) { free(src); return ESP_OK; }
+    if (w->obj_count == w->obj_cap) {
+        size_t cap = w->obj_cap ? w->obj_cap * 2 : 8;
+        html_obj_t* objs = heap_caps_realloc(w->objs, cap * sizeof(*objs), PSRAM_CAPS);
+        if (!objs) { free(src); return ESP_ERR_NO_MEM; }
+        w->objs = objs;
+        w->obj_cap = cap;
+    }
+    w->objs[w->obj_count++] = (html_obj_t){.src = src, .hint_w = hint_w, .hint_h = hint_h, .place = place};
+    w->obj_now = (uint32_t)w->obj_count;
+    esp_err_t err = emit(w, 0xFFFC);
+    w->obj_now = 0;
+    return err;
 }
 
 static esp_err_t emit(writer_t* w, uint32_t cp) {
@@ -194,6 +249,15 @@ static esp_err_t emit(writer_t* w, uint32_t cp) {
     } else if (cp == 0xa0 || (cp < 128 && ascii_space((unsigned char)cp))) {
         if (w->active) w->space = true;
         return ESP_OK;
+    }
+    // 待定的图片后面跟着字：它是这一段开头的行内图。/ Text after a pending image: it is an inline image opening the
+    // paragraph.
+    if (w->pending && !w->flushing && !w->plain) {
+        w->pending = false;
+        char* src = w->pending_src;
+        w->pending_src = NULL;
+        esp_err_t err = emit_object(w, src, w->pending_w, w->pending_h, HTML_OBJ_INLINE);
+        if (err != ESP_OK) return err;
     }
     char bytes[4];
     size_t n;
@@ -450,7 +514,8 @@ static void identity(const char* name, const char* attrs, size_t len, css_elem_t
 // 打开一个元素：算样式；是块就先结束当前块并记下块前属性。返回这个元素是不是块。
 // Open an element: compute its style; for a block, end the current block and record before-block properties first.
 // Returns whether the element is a block.
-static esp_err_t open_element(writer_t* w, const char* name, const char* attrs, size_t len, bool push, bool* is_block) {
+static esp_err_t open_element(writer_t* w, const char* name, const char* attrs, size_t len, bool push, bool* is_block,
+                              css_decl_t* decl_out) {
     const elem_t* parent = top(w);
     css_elem_t id;
     identity(name, attrs, len, &id);
@@ -470,6 +535,10 @@ static esp_err_t open_element(writer_t* w, const char* name, const char* attrs, 
     elem_t e = *parent;
     e.tag = id.tag;
     e.block = d.set & CSS_DISPLAY ? d.display == CSS_DISPLAY_BLOCK : block_tag(name);
+    // 浮动的元素不占文字流，不分块；里面的图片跟着浮动。/ Floated elements leave the text flow and never split blocks;
+    // images inside float with them.
+    e.floating = d.set & CSS_FLOAT ? d.floating : CSS_FLOAT_NONE;
+    if (e.floating) e.block = false;
     e.hidden = parent->hidden || ((d.set & CSS_DISPLAY) && d.display == CSS_DISPLAY_NONE);
     if (d.set & CSS_SIZE) {
         int size = parent->size * d.size / 100;
@@ -510,6 +579,7 @@ static esp_err_t open_element(writer_t* w, const char* name, const char* attrs, 
         }
     }
     e.blocks_at_open = w->text.count;
+    if (decl_out) *decl_out = d;
     if (push && w->depth < STACK_MAX) {
         w->chain[w->depth] = id;
         w->stack[w->depth++] = e;
@@ -572,14 +642,83 @@ static esp_err_t link_sheet(writer_t* w, const char* attrs, size_t len) {
 static esp_err_t attach_runs(writer_t* w) {
     if (!w->text.count || !w->run_count) return ESP_OK;
     const size_t head = w->text.count * sizeof(blk_t);
-    blk_t* blocks = heap_caps_realloc(w->text.blocks, head + w->run_count * sizeof(html_run_t), PSRAM_CAPS);
+    const size_t run_bytes = w->run_count * sizeof(html_run_t);
+    blk_t* blocks = heap_caps_realloc(w->text.blocks, head + run_bytes + w->obj_count * sizeof(html_obj_t), PSRAM_CAPS);
     if (!blocks) return ESP_ERR_NO_MEM;
     w->text.blocks = blocks;
     w->block_cap = w->text.count;
     html_run_t* runs = (html_run_t*)((char*)blocks + head);
-    memcpy(runs, w->runs, w->run_count * sizeof(html_run_t));
+    html_obj_t* objs = (html_obj_t*)((char*)runs + run_bytes);
+    memcpy(runs, w->runs, run_bytes);
+    if (w->obj_count) memcpy(objs, w->objs, w->obj_count * sizeof(html_obj_t));
+    for (size_t r = 0; r < w->run_count; ++r)
+        if (runs[r].obj) runs[r].obj = &objs[(uintptr_t)runs[r].obj - 1];
+    w->obj_count = 0;   // 归块表了 / Now owned by the block table
     for (size_t i = 0; i < w->text.count; ++i)
         blocks[i].runs = blocks[i].run_count ? runs + blocks[i].run_first : NULL;
+    return ESP_OK;
+}
+
+// 图片独立成块；后端可替换占位，原文字节位置保持稳定。src 归块表所有。
+// Isolate the image in its own block so the backend can replace the placeholder without changing text offsets; the
+// block table takes src.
+static esp_err_t image_block(writer_t* w, char* src) {
+    w->flushing = true;
+    esp_err_t err = finish_block_raw(w);
+    w->plain = true;
+    const char* label = T("[图片]");
+    for (size_t i = 0; err == ESP_OK && label[i];) {
+        uint32_t cp;
+        size_t n = utf8(label + i, strlen(label + i), &cp);
+        err = emit(w, cp);
+        i += n;
+    }
+    if (err == ESP_OK) err = finish_block_raw(w);
+    w->plain = false;
+    w->flushing = false;
+    if (err != ESP_OK) { free(src); return err; }
+    w->text.blocks[w->text.count - 1].image_src = src;
+    return ESP_OK;
+}
+
+// HTML 的 width / height 属性（像素或百分比）换成提示。/ HTML width / height attributes (pixels or percent) as hints.
+static int16_t size_attr(const char* attrs, size_t len, const char* name, bool allow_pct) {
+    const char* v; size_t n;
+    if (!attr_find(attrs, len, name, &v, &n) || !n) return 0;
+    int value = 0;
+    size_t i = 0;
+    for (; i < n && v[i] >= '0' && v[i] <= '9' && value < 100000; ++i) value = value * 10 + (v[i] - '0');
+    if (!value) return 0;
+    if (i < n && v[i] == '%') return allow_pct ? (int16_t)-(value > 100 ? 100 : value) : 0;
+    value = value * 10 / 16;
+    return (int16_t)(value < 1 ? 1 : value > 4000 ? 4000 : value);
+}
+
+// 图片：设了 float（自己或直接的父元素）就是浮动对象；段里已经有字就是行内对象；否则先挂起，看后面跟不跟字。
+// Images: a float (its own or the direct parent's) makes a floated object; text already in the paragraph makes an
+// inline object; otherwise it waits to see whether text follows.
+static esp_err_t image_tag_open(writer_t* w, const char* name, const char* attrs, size_t len) {
+    const uint8_t parent_float = top(w)->floating;
+    css_decl_t d = {0};
+    bool is_block = false;
+    esp_err_t err = open_element(w, name, attrs, len, false, &is_block, &d);
+    if (err != ESP_OK) return err;
+    uint8_t side = d.set & CSS_FLOAT ? d.floating : parent_float;
+    int16_t hint_w = d.set & CSS_WIDTH ? d.width : size_attr(attrs, len, "width", true);
+    int16_t hint_h = d.set & CSS_HEIGHT ? d.height : size_attr(attrs, len, "height", false);
+    char* src = image_source(attrs, len);
+    if (side != CSS_FLOAT_NONE && !is_block) {
+        if (w->pending) { err = finish_block(w); if (err != ESP_OK) { free(src); return err; } }
+        return emit_object(w, src, hint_w, hint_h, side == CSS_FLOAT_LEFT ? HTML_OBJ_LEFT : HTML_OBJ_RIGHT);
+    }
+    if (w->active && !is_block) return emit_object(w, src, hint_w, hint_h, HTML_OBJ_INLINE);
+    err = finish_block(w);
+    if (err != ESP_OK) { free(src); return err; }
+    if (is_block) return image_block(w, src);
+    w->pending = true;
+    w->pending_src = src;
+    w->pending_w = hint_w;
+    w->pending_h = hint_h;
     return ESP_OK;
 }
 
@@ -671,23 +810,7 @@ static esp_err_t parse(writer_t* w, const char* html, size_t len) {
                     memcpy(skip, name, sizeof(skip));
                 } else if (!closing && image_tag(name)) {
                     if (top(w)->hidden) continue;
-                    // 图片独立成块；后端可替换占位，原文字节位置保持稳定。
-                    // Isolate images so the backend can replace placeholders without changing text offsets.
-                    err = finish_block(w);
-                    if (err != ESP_OK) goto done;
-                    w->plain = true;
-                    const char* label = T("[图片]");
-                    for (size_t i = 0; label[i];) {
-                        uint32_t cp;
-                        size_t n = utf8(label + i, strlen(label + i), &cp);
-                        err = emit(w, cp);
-                        if (err != ESP_OK) goto done;
-                        i += n;
-                    }
-                    err = finish_block(w);
-                    w->plain = false;
-                    if (err != ESP_OK) goto done;
-                    w->text.blocks[w->text.count - 1].image_src = image_source(html + at, end - at);
+                    err = image_tag_open(w, name, html + at, end - at);
                 } else if (closing) {
                     err = close_element(w, name);
                 } else if (name_equal(name, "br")) {
@@ -698,7 +821,7 @@ static esp_err_t parse(writer_t* w, const char* html, size_t len) {
                 } else if (name_len < sizeof(name)) {
                     bool is_block;
                     const bool push = !self_closing && !void_tag(name);
-                    err = open_element(w, name, html + at, end - at, push, &is_block);
+                    err = open_element(w, name, html + at, end - at, push, &is_block, NULL);
                     if (err == ESP_OK && !push && is_block) err = finish_block(w);
                 }
                 if (err != ESP_OK) goto done;
@@ -734,6 +857,10 @@ esp_err_t html_to_blocks_styled(const char* html, size_t len, html_css_loader_t 
     w->loader = loader;
     w->loader_ctx = ctx;
     esp_err_t err = parse(w, html, len);
+    // 没交给块表的对象引用在这里释放。/ References of objects not handed to the block table are freed here.
+    for (size_t i = 0; i < w->obj_count; ++i) free(w->objs[i].src);
+    free(w->objs);
+    free(w->pending_src);
     free(w->runs);
     css_sheet_free(w->sheet);
     if (err == ESP_OK) {

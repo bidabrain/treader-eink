@@ -640,5 +640,37 @@ esp_err_t book_epub_load_image(book_epub_t *book, size_t i, const char *referenc
     free(data);
     return decoded ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
 }
+esp_err_t book_epub_load_objects(book_epub_t *book, size_t i, html_text_t *text, unsigned box_w, unsigned box_h,
+                                 size_t budget, size_t max_count) {
+    if (!book || i >= book->count || !text || !box_w || !box_h) return ESP_ERR_INVALID_ARG;
+    const char *base = zip_entry_name(book->zip, book->chapters[i].zip_index);
+    if (!base) return ESP_ERR_NOT_SUPPORTED;
+    size_t used = 0, count = 0;
+    for (size_t b = 0; b < text->count; ++b) {
+        const blk_t *block = &text->blocks[b];
+        for (uint32_t r = 0; block->runs && r < block->run_count; ++r) {
+            html_obj_t *obj = block->runs[r].obj;
+            if (!obj || obj->pixels || !obj->src || !*obj->src) continue;
+            if (count == max_count || used >= budget) return ESP_OK;
+            ++count;
+            char path[EPUB_PATH_CAP];
+            if (!resolve_path(base, obj->src, path)) continue;
+            char *data; size_t size;
+            if (load_entry(book, zip_find(book->zip, path), &data, &size) != ESP_OK) continue;
+            // 一律装进正文区解，排版按提示或原大小再缩。/ Decode to fit the body; layout shrinks to the hint or natural
+            // size.
+            uint8_t *pixels = NULL; uint16_t w = 0, h = 0;
+            const bool ok = book_image_decode_fit((const uint8_t*)data, size, box_w, box_h, false, &pixels, &w, &h);
+            free(data);
+            if (!ok) continue;
+            if (used + (size_t)w * h > budget) { free(pixels); return ESP_OK; }
+            used += (size_t)w * h;
+            obj->pixels = pixels;
+            obj->width = w;
+            obj->height = h;
+        }
+    }
+    return ESP_OK;
+}
 uint32_t book_epub_total_bytes(const book_epub_t *book) { return book ? book->total : 0; }
 uint32_t book_epub_chapter_byte_offset(const book_epub_t *book, size_t i) { return book && i < book->count ? book->chapters[i].offset : 0; }

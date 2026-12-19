@@ -94,11 +94,43 @@ static void style_tests(void) {
     assert(t.blocks[0].run_count == 2 && t.blocks[0].runs[0].flags == HTML_RUN_ITALIC && t.blocks[0].runs[0].size == 150);
     assert(t.blocks[0].runs[1].flags == (HTML_RUN_ITALIC | HTML_RUN_BOLD) && t.blocks[0].runs[1].size == 150);
     html_text_free(&t);
-    // 图片块不带标题、列表和样式段。/ Image blocks carry no heading, list or runs.
-    t = styled("<ul><li><h2><b>a<img src='x.jpg'/>b</b></h2></li></ul>", "a\n[图片]\nb");
+    // 单独成段的图片块不带标题、列表和样式段。/ Standalone image blocks carry no heading, list or runs.
+    t = styled("<ul><li><h2><b>a<br/><img src='x.jpg'/></b></h2>b</li></ul>", "a\n[图片]\nb");
     assert(t.blocks[0].list == HTML_LIST_BULLET && t.blocks[0].level == 2 && t.blocks[1].level == 0);
-    assert(!t.blocks[1].run_count && !t.blocks[1].list && !t.blocks[2].list && t.blocks[2].level == 2);
+    assert(!t.blocks[1].run_count && !t.blocks[1].list && !t.blocks[2].list && t.blocks[1].image_src);
     html_text_free(&t);
+    // 行内图：U+FFFC 加一段指向对象的样式段，宽高属性按 16 px 一字换算。/ Inline images: U+FFFC plus a run pointing at
+    // the object; width and height attributes convert at 16 px an em.
+    t = styled("<p>字<img src='g.png' width='16' height='32'/>字</p>", "字\xef\xbf\xbc字");
+    assert(t.count == 1 && t.blocks[0].run_count == 2);
+    const html_run_t* o = &t.blocks[0].runs[0];
+    assert(o->at == 3 && o->flags == HTML_RUN_OBJECT && o->obj && !strcmp(o->obj->src, "g.png"));
+    assert(o->obj->hint_w == 10 && o->obj->hint_h == 20 && o->obj->place == HTML_OBJ_INLINE && !o->obj->pixels);
+    assert(t.blocks[0].runs[1].at == 6 && t.blocks[0].runs[1].flags == 0 && !t.blocks[0].runs[1].obj);
+    html_text_free(&t);
+    // 段首的图后面跟着字也是行内图；单独一段的图是图片块；display:block 的图拆成块。/ An image opening a paragraph
+    // with text after it is inline; one alone in its paragraph is an image block; display:block splits it out.
+    t = styled("<p><img src='a.png'/> text</p><p><img src='b.png'/></p><p>x<img style='display:block' src='c.jpg'/>y</p>",
+               "\xef\xbf\xbctext\n[图片]\nx\n[图片]\ny");
+    assert(t.blocks[0].runs[0].obj && !strcmp(t.blocks[0].runs[0].obj->src, "a.png"));
+    assert(!strcmp(t.blocks[1].image_src, "b.png") && !strcmp(t.blocks[3].image_src, "c.jpg"));
+    html_text_free(&t);
+    // 浮动：图自己的 float，或者浮动的父元素；浮动的元素不分块。/ Floats: the image's own float or a floated parent;
+    // floated elements never split blocks.
+    t = styled("<p><img style='float:right;width:40%' src='f.jpg'/>text</p><div style='float:left'><img src='g.jpg'/></div><p>t</p>",
+               "\xef\xbf\xbctext\n\xef\xbf\xbc\nt");
+    assert(t.blocks[0].runs[0].obj->place == HTML_OBJ_RIGHT && t.blocks[0].runs[0].obj->hint_w == -40);
+    assert(t.blocks[1].runs[0].obj->place == HTML_OBJ_LEFT && !strcmp(t.blocks[1].runs[0].obj->src, "g.jpg"));
+    html_text_free(&t);
+    // 内存不够时不漏引用。/ No reference leaks when memory runs out.
+    for (int i = 0; i < 12; ++i) {
+        html_test_fail_after = i;
+        const char* h = "<p>a<img src='x.png'/>b<img src='y.png'/></p><p><img src='z.png'/></p>";
+        esp_err_t err = html_to_blocks(h, strlen(h), &t);
+        assert(err == ESP_OK || err == ESP_ERR_NO_MEM);
+        html_text_free(&t);
+    }
+    html_test_fail_after = -1;
 }
 int main(void) {
     style_tests();
@@ -129,8 +161,9 @@ int main(void) {
     assert(t.blocks[0].image_src && !strcmp(t.blocks[0].image_src,"cover.jpg"));
     assert(t.count == 1 && !t.blocks[0].heading);
     html_text_free(&t);
-    t = parse("<h1>Before<IMG src='x>y'>After</h1><p>end</p>", "Before\n[图片]\nAfter\nend");
+    t = parse("<h1>Before<br/><IMG src='x>y'><br/>After</h1><p>end</p>", "Before\n[图片]\nAfter\nend");
     assert(t.count == 4 && t.blocks[0].heading && !t.blocks[1].heading && t.blocks[2].heading);
+    assert(!strcmp(t.blocks[1].image_src, "x>y"));
     html_text_free(&t);
     t = parse("<svg><image href='cover.jpg'/></svg><xhtml:img/><svg:image/></img>", "[图片]\n[图片]\n[图片]");
     html_text_free(&t);

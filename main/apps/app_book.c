@@ -1357,6 +1357,13 @@ static bool load_chapter(app_ctx_t* ctx, size_t chapter, size_t offset, bool las
     html_text_t loaded = {0};
     PERF_T0(t_load);
     esp_err_t err = book_chapter_load_blocks(chapter, &loaded);
+    // 正文里的小图和浮动图在排版前解好：一章最多 48 张、1.5 MB 像素，超了的画成框。
+    // Inline and floated images decode before layout: at most 48 per chapter and 1.5 MB of pixels; the rest draw as
+    // boxes.
+    if (err == ESP_OK) {
+        const EpdRect body = body_rect();
+        book_chapter_load_objects(chapter, &loaded, (unsigned)body.width, (unsigned)body.height, 1536u * 1024u, 48);
+    }
     PERF_LOG("chapter %u load+parse: %ld ms, %u B text", (unsigned)chapter, PERF_US(t_load) / 1000, (unsigned)loaded.len);
     PERF_T0(t_layout);
     if (err != ESP_OK) {

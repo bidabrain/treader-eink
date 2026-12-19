@@ -15,6 +15,12 @@
  * indent, margins, list markers, page breaks and preformatting, and styled runs inside a block carry bold, italic,
  * size and super/subscript. External style sheets are read by the caller's callback; this module still touches no
  * files. Styles never change the body text or its byte offsets.
+ * Treader 2.0 修订（P4c）：和文字在同一段里的图片、设了 float 的图片不再拆成独立图片块，而是在正文里占一个 U+FFFC，
+ * 由带 HTML_RUN_OBJECT 的样式段指向图片对象（引用、宽高提示、靠左靠右）；单独成段的图片仍是图片块。像素由调用方之后
+ * 填进对象，本模块不解码。/ Treader 2.0 revision (P4c): images sharing a paragraph with text, and floated images, are
+ * no longer split into image blocks; each takes one U+FFFC in the text, with a run flagged HTML_RUN_OBJECT pointing
+ * at an image object (reference, size hints, left or right float). Images alone in their paragraph are still image
+ * blocks. Callers fill the pixels in later; this module never decodes.
  */
 #pragma once
 #include <stdbool.h>
@@ -35,6 +41,23 @@ enum { HTML_LIST_NONE = 0, HTML_LIST_BULLET, HTML_LIST_NUMBER };
 #define HTML_RUN_ITALIC 2u  ///< 斜体 / Italic
 #define HTML_RUN_SUP 4u     ///< 上标 / Superscript
 #define HTML_RUN_SUB 8u     ///< 下标 / Subscript
+#define HTML_RUN_OBJECT 16u ///< 这个字是图片对象（U+FFFC）/ This character is an image object (U+FFFC)
+#define HTML_TEXT_MAX_OBJECTS 4096u
+
+/// 图片对象怎么放。/ How an image object is placed.
+enum { HTML_OBJ_INLINE = 0, HTML_OBJ_LEFT, HTML_OBJ_RIGHT };
+
+/// 正文里的图片对象：和块表同一块内存，引用和像素各自分配，html_blocks_free 一起释放。
+/// An image object in the text: in the block table's allocation, with its reference and pixels allocated separately
+/// and freed by html_blocks_free.
+typedef struct {
+    char* src;              ///< 图片引用 / Image reference
+    uint8_t* pixels;        ///< 八位灰度，调用方解码后填，NULL 是还没有 / 8-bit gray filled by the caller, NULL until then
+    uint16_t width, height; ///< 像素尺寸 / Pixel size
+    int16_t hint_w;         ///< 宽度提示：正数十分之一字号，负数正文宽百分比，0 没有 / Width hint: tenths of an em, negative percent of the body, 0 none
+    int16_t hint_h;         ///< 高度提示，十分之一字号 / Height hint, tenths of an em
+    uint8_t place;          ///< HTML_OBJ_* / HTML_OBJ_*
+} html_obj_t;
 
 /// 样式段：从块内 at 字节起到下一段之前的样式；块里第一段之前是正文样式（100%、无标记）。
 /// A styled run: the style from byte at inside the block up to the next run; before the first run the block uses the
@@ -43,6 +66,7 @@ typedef struct {
     uint32_t at;     ///< 块内字节位置 / Byte position inside the block
     uint16_t size;   ///< 字号，正文的百分比 / Size, percent of the body size
     uint8_t flags;   ///< HTML_RUN_* / HTML_RUN_*
+    html_obj_t* obj; ///< HTML_RUN_OBJECT 时指向图片对象 / The image object when HTML_RUN_OBJECT is set
 } html_run_t;
 
 typedef struct {

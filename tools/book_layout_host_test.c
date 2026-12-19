@@ -126,6 +126,69 @@ static void style_tests(void) {
     draw_all(r);
     assert(draw_n == 2 && draw_px[1] == 7 && draw_y[1] == draw_y[0] - 3 && draw_x[1] == 10);
 }
+// 图片对象：行内小图一个字高，靠边浮动的图让文字绕开，大图单独一行，解不出的浮动图不占地方。/ Image objects: small
+// inline images one character tall, floats that text wraps around, large images alone on a row, undecoded floats
+// taking no room.
+static void object_tests(void) {
+    book_layout_set_style(150, 1, false, false, false);
+    const EpdRect r = {0, 0, 100, 200};
+    static uint8_t px[80 * 60];
+    memset(px, 0x40, sizeof(px));
+    // 行内：4×4 的图缩到 10 px 高、10 px 宽，b 在 20。/ Inline: a 4x4 image becomes 10x10 and b sits at 20.
+    html_obj_t icon = {.pixels = px, .width = 4, .height = 4};
+    html_run_t inl[] = {{.at=1,.size=100,.flags=HTML_RUN_OBJECT,.obj=&icon}, {.at=4,.size=100}};
+    blk_t inl_b[] = {{.offset=0,.len=5,.runs=inl,.run_count=2}};
+    assert(book_layout_build_blocks("a\xef\xbf\xbc" "b", 5, inl_b, 1, r, 10));
+    draw_all(r);
+    assert(!strcmp(drawn, "ab") && draw_x[1] == 20 && image_pixels == 100);
+    // 没解出来、也没给大小的行内图画一个字大的框。/ An undecoded inline image without a size draws a one-character box.
+    icon.pixels = NULL;
+    assert(book_layout_build_blocks("a\xef\xbf\xbc" "b", 5, inl_b, 1, r, 10));
+    draw_all(r);
+    assert(draw_x[1] == 20 && image_pixels == 40);
+    // 靠左浮动 40×30：前两行从 45 起（图宽加半字间隙），下一段在图下面，从 0 起。/ A 40x30 left float: the first two
+    // rows start at 45 (image plus half a character), the next paragraph is below it and starts at 0.
+    html_obj_t fl = {.pixels = px, .width = 40, .height = 30, .place = HTML_OBJ_LEFT};
+    html_run_t fl_runs[] = {{.at=0,.size=100,.flags=HTML_RUN_OBJECT,.obj=&fl}, {.at=3,.size=100}};
+    const char wrap[] = "\xef\xbf\xbc" "aaaaaaaaaa\nbbbbbbbbbb";
+    blk_t fl_b[] = {{.offset=0,.len=13,.runs=fl_runs,.run_count=2}, {.offset=14,.len=10}};
+    assert(book_layout_build_blocks(wrap, strlen(wrap), fl_b, 2, r, 10));
+    draw_all(r);
+    assert(!strcmp(drawn, "aaaaaaaaaabbbbbbbbbb") && image_pixels == 1200);
+    assert(draw_n == 3 && draw_x[0] == 45 && draw_x[1] == 45 && draw_x[2] == 0);
+    assert(draw_y[0] == 10 && draw_y[1] == 25 && draw_y[2] == 35 + 10);
+    // 靠右：字从 0 起，宽度一样少。/ Right float: text starts at 0 with the same reduced width.
+    fl.place = HTML_OBJ_RIGHT;
+    assert(book_layout_build_blocks(wrap, strlen(wrap), fl_b, 2, r, 10));
+    draw_all(r);
+    assert(draw_n == 3 && draw_x[0] == 0 && draw_x[1] == 0 && draw_x[2] == 0 && draw_y[1] == 25);
+    // 解不出的浮动图不占地方。/ An undecoded float takes no room.
+    fl.pixels = NULL;
+    assert(book_layout_build_blocks(wrap, strlen(wrap), fl_b, 2, r, 10));
+    draw_all(r);
+    assert(!strcmp(drawn, "aaaaaaaaaabbbbbbbbbb") && draw_x[0] == 0 && image_pixels == 0);
+    fl.pixels = px;
+    fl.place = HTML_OBJ_LEFT;
+    // 这页放不下浮动图：换到下一页页首再浮动。/ A float that does not fit this page floats at the next page top.
+    const char late[] = "a\n\xef\xbf\xbc" "bb";
+    html_run_t late_runs[] = {{.at=0,.size=100,.flags=HTML_RUN_OBJECT,.obj=&fl}, {.at=3,.size=100}};
+    blk_t late_b[] = {{.offset=0,.len=1}, {.offset=2,.len=5,.runs=late_runs,.run_count=2}};
+    assert(book_layout_build_blocks(late, strlen(late), late_b, 2, (EpdRect){0,0,100,40}, 10));
+    assert(book_layout_page_count() == 2 && book_layout_page_start_offset(1) == 2);
+    draw_all((EpdRect){0,0,100,40});
+    assert(!strcmp(drawn, "abb") && draw_x[1] == 45 && draw_y[1] == 10 && image_pixels == 1200);
+    // 比两行高的行内图单独占一行，居中。/ Inline images taller than two lines take a centered row of their own.
+    html_obj_t big = {.pixels = px, .width = 80, .height = 60};
+    html_run_t big_runs[] = {{.at=1,.size=100,.flags=HTML_RUN_OBJECT,.obj=&big}, {.at=4,.size=100}};
+    assert(book_layout_build_blocks("a\xef\xbf\xbc" "b", 5, (blk_t[]){{.offset=0,.len=5,.runs=big_runs,.run_count=2}}, 1, r, 10));
+    draw_all(r);
+    assert(!strcmp(drawn, "ab") && draw_n == 2 && draw_y[1] == 15 + 60 + 10 && image_pixels == 4800);
+    // 宽度提示：50% 的正文宽，按比例算高。/ Width hint: half the body, height in proportion.
+    big.hint_w = -50;
+    assert(book_layout_build_blocks("a\xef\xbf\xbc" "b", 5, (blk_t[]){{.offset=0,.len=5,.runs=big_runs,.run_count=2}}, 1, r, 10));
+    draw_all(r);
+    assert(draw_y[1] == 15 + 37 + 10 && image_pixels == 50 * 37);
+}
 int main(void) {
     EpdRect r = {0, 0, 20, 30};
     const char text[] = "甲乙丙丁戊己庚辛壬癸";
@@ -331,6 +394,13 @@ int main(void) {
     book_layout_draw_page(&fb, 0, r, 10);
     assert(!strcmp(drawn, han) && draw_n == 6);
     assert(draw_x[0] == 0 && draw_x[1] == 12 && draw_x[2] == 23 && draw_x[3] == 34 && draw_x[4] == 45 && draw_x[5] == 0);
+    // 韩文行把多出的宽度给词间空格，音节之间不加宽：가나 다라 宽 50，多出的 5 都在空格后。/ Korean lines give the
+    // spare width to the spaces between words, not between syllables: 가나 다라 is 50 wide, all 5 spare px after the space.
+    const char ko_just[] = "가나 다라 마";
+    assert(book_layout_build(ko_just, strlen(ko_just), r, 10));
+    drawn[0] = 0; draw_n = 0;
+    book_layout_draw_page(&fb, 0, r, 10);
+    assert(draw_n == 3 && draw_x[0] == 0 && draw_x[1] == 35 && draw_x[2] == 0);
     // 英文行把多出的宽度给空格；太稀（每处超过一个字宽）就不对齐。/ English lines give the spare width to spaces;
     // too sparse (over one character per gap) stays ragged.
     r = (EpdRect){0, 0, 55, 100};
@@ -344,6 +414,7 @@ int main(void) {
     book_layout_draw_page(&fb, 0, r, 10);
     assert(draw_n == 2 && draw_x[0] == 0);
     style_tests();
+    object_tests();
     book_layout_free();
     puts("book_layout_host_test: PASS");
 }

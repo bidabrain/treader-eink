@@ -21,6 +21,8 @@ User-visible changes by date and author; Git retains implementation history. See
   Body text breaks by language: English and Korean break at spaces and no longer split a word in half; Chinese follows line-start and line-end rules, so commas, full stops and closing brackets and quotes never start a line and opening ones never end it. Lines inside a paragraph are justified: Chinese and Korean spread the spare width between characters, English only widens spaces, and lines that would be too sparse stay ragged.
 - EPUB 照书里的样式排版：读章节的样式表，标题、粗体、斜体、上下标、字号、居中和靠右、首行缩进、段前段后空白、引用和列表缩进（带 • 或序号）、分隔线、分页都照着画；样式表里藏起来的内容不显示。设置里首行缩进选“按原文”时用书里的缩进。
   EPUB follows the book's own styles: the chapter's style sheets drive headings, bold, italic, super/subscripts, sizes, centered and right-aligned text, first-line indents, space before and after paragraphs, indented quotes and lists (with • or numbers), rules and page breaks; content the style sheet hides stays hidden. With first-line indent set to follow the source, the book's own indent is used.
+- EPUB 正文里的小图跟着文字排：句子里的小图标缩到一个字高；书里设成靠左、靠右的图放在一边，文字绕着它排；段落里的大图单独占一行。韩文两端对齐改成加宽词间空格，不再把音节拉散。
+  Small images in EPUB text now flow with it: icons inside a sentence shrink to one character; images the book floats left or right sit at that side with the text wrapping around them; large images inside a paragraph take a row of their own. Korean justification now widens the spaces between words instead of spreading syllables apart.
 
 ## 2026-11-29 · Treader 1.2.21
 
