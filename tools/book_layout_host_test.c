@@ -16,7 +16,7 @@ static size_t measured_codepoints;
 static size_t measure_calls;
 static int first_draw_px, last_draw_px;
 static size_t image_pixels;
-static int draw_x[256], draw_n;
+static int draw_x[256], draw_y[256], draw_px[256], draw_n;
 void epd_draw_pixel(int x, int y, uint8_t color, uint8_t* fb) {
     (void)color; (void)fb;
     assert(x >= 0 && y >= 0);
@@ -33,15 +33,98 @@ int ttf_text_width_px(int px, const char* text) {
     return width;
 }
 int ttf_ascender_px(int px) { return px; }
+static int weight = 400, slant;
+static size_t bold_draws, italic_draws;
+void ttf_set_weight(int w) { weight = w; }
+int ttf_get_weight(void) { return weight; }
+int ttf_base_weight(void) { return 400; }
+bool ttf_font_has_weight(void) { return true; }
+void ttf_set_slant(int pct) { slant = pct; }
 void ttf_draw_text_px(uint8_t* fb, int x, int y, int px, const char* text,
                       enum EpdFontFlags align, uint8_t fg, uint8_t bg) {
     (void)fb; (void)x; (void)y; (void)px; (void)align;
     assert(fg <= 15 && bg <= 15);
-    if (draw_n < 256) draw_x[draw_n++] = x;
+    if (draw_n < 256) { draw_x[draw_n] = x; draw_y[draw_n] = y; draw_px[draw_n++] = px; }
+    if (weight > 400) ++bold_draws;
+    if (slant) ++italic_draws;
     if (!drawn[0]) first_draw_px = px;
     last_draw_px = px;
     assert(strlen(drawn) + strlen(text) < sizeof(drawn));
     strcat(drawn, text);
+}
+static void draw_all(EpdRect r) {
+    uint8_t fb = 0;
+    drawn[0] = 0; draw_n = 0; bold_draws = italic_draws = 0; image_pixels = 0;
+    for (size_t i = 0; i < book_layout_page_count(); ++i) book_layout_draw_page(&fb, i, r, 10);
+}
+// 样式：对齐、缩进、列表、样式段、边距、分页、分隔线、预排、上标。/ Styles: alignment, insets, lists, runs, margins,
+// page breaks, rules, preformatted text and superscript.
+static void style_tests(void) {
+    book_layout_set_style(150, 1, false, false, false);
+    EpdRect r = {0, 0, 100, 200};
+    // 居中、靠右、左缩进 2 字（20 px）靠左。/ Centered, right-aligned, and left-aligned with a 2-em (20 px) inset.
+    blk_t aligned[] = {{.offset=0,.len=2,.align=HTML_ALIGN_CENTER}, {.offset=3,.len=2,.align=HTML_ALIGN_RIGHT},
+                       {.offset=6,.len=2,.align=HTML_ALIGN_LEFT,.margin_left=20}};
+    assert(book_layout_build_blocks("ab\ncd\nef", 8, aligned, 3, r, 10));
+    draw_all(r);
+    assert(draw_n == 3 && draw_x[0] == 40 && draw_x[1] == 80 && draw_x[2] == 20);
+    // 列表符号画在缩进里。/ List markers sit in the inset.
+    blk_t listed[] = {{.offset=0,.len=1,.list=HTML_LIST_NUMBER,.list_number=3,.margin_left=30}};
+    assert(book_layout_build_blocks("x", 1, listed, 1, r, 10));
+    draw_all(r);
+    assert(!strcmp(drawn, "3.x") && draw_x[0] == 5 && draw_x[1] == 30);
+    // 样式段：粗体、斜体、放大，行高跟最大字号走（20 px → 30）。/ Runs: bold, italic, larger; the line height follows
+    // the largest size (20 px → 30).
+    static const html_run_t runs[] = {{.at=1,.size=100,.flags=HTML_RUN_BOLD}, {.at=2,.size=200,.flags=HTML_RUN_ITALIC}};
+    blk_t rich[] = {{.offset=0,.len=3,.runs=runs,.run_count=2}, {.offset=4,.len=1}};
+    assert(book_layout_build_blocks("abc\nd", 5, rich, 2, (EpdRect){0,0,100,40}, 10));
+    assert(book_layout_page_count() == 2);
+    draw_all((EpdRect){0,0,100,40});
+    assert(!strcmp(drawn, "abcd") && draw_n == 4 && bold_draws == 1 && italic_draws == 1);
+    assert(draw_x[1] == 10 && draw_x[2] == 20 && draw_px[2] == 20 && draw_y[0] == 20 && draw_y[2] == 20);
+    blk_t bad_runs[] = {{.offset=0,.len=3,.run_count=1}};
+    assert(!book_layout_build_blocks("abc", 3, bad_runs, 1, r, 10));
+    // 上边距和上一段的段距合并：b 在 15+5+25=45。页首的上边距不算。/ Top margins collapse with the previous gap: b sits
+    // at 15+5+25=45. A top margin at the page top is dropped.
+    blk_t spaced[] = {{.offset=0,.len=1}, {.offset=2,.len=1,.margin_top=30}};
+    assert(book_layout_build_blocks("a\nb", 3, spaced, 2, (EpdRect){0,0,100,70}, 10));
+    draw_all((EpdRect){0,0,100,70});
+    assert(book_layout_page_count() == 1 && draw_y[1] == 45 + 10);
+    assert(book_layout_build_blocks("a\nb", 3, spaced, 2, (EpdRect){0,0,100,50}, 10));
+    assert(book_layout_page_count() == 2);
+    draw_all((EpdRect){0,0,100,50});
+    assert(draw_y[1] == 10);
+    // 块前分页。/ A page break before a block.
+    blk_t broken[] = {{.offset=0,.len=1}, {.offset=2,.len=1,.page_break=true}};
+    assert(book_layout_build_blocks("a\nb", 3, broken, 2, r, 10) && book_layout_page_count() == 2);
+    assert(book_layout_page_start_offset(1) == 2);
+    // 分隔线占一行，居中三分之一宽。/ A rule takes one line, a centered third of the width.
+    blk_t ruled[] = {{.offset=0,.len=1}, {.offset=2,.len=1,.rule_before=true}};
+    assert(book_layout_build_blocks("a\nb", 3, ruled, 2, r, 10));
+    draw_all(r);
+    assert(image_pixels == 33 && draw_y[1] == 15 + 5 + 15 + 10);
+    // 首行缩进：按原文时用样式表的值，缩进两字时统一两字。/ First-line indent: the style sheet's value when following
+    // the source, two characters with the setting on.
+    blk_t indented[] = {{.offset=0,.len=1,.indent=15}};
+    assert(book_layout_build_blocks("x", 1, indented, 1, r, 10));
+    draw_all(r);
+    assert(draw_x[0] == 15);
+    book_layout_set_style(150, 1, true, false, false);
+    assert(book_layout_build_blocks("x", 1, indented, 1, r, 10));
+    draw_all(r);
+    assert(draw_x[0] == 20);
+    book_layout_set_style(150, 1, false, false, false);
+    // 预排格式：连续行之间不加段距，首空白保留。/ Preformatted: no gap between consecutive lines; leading blanks stay.
+    blk_t pre[] = {{.offset=0,.len=2,.pre=true}, {.offset=3,.len=1,.pre=true}, {.offset=5,.len=1}};
+    assert(book_layout_build_blocks(" x\ny\nz", 6, pre, 3, r, 10));
+    draw_all(r);
+    assert(!strcmp(drawn, " xyz") && draw_y[1] == 15 + 10 && draw_y[2] == 15 + 15 + 5 + 10);
+    // 上标小一号、抬高。/ Superscripts are smaller and raised.
+    static const html_run_t sup[] = {{.at=1,.size=100,.flags=HTML_RUN_SUP}};
+    blk_t note[] = {{.offset=0,.len=2,.runs=sup,.run_count=1}};
+    assert(book_layout_build_blocks("a1", 2, note, 1, r, 10));
+    draw_all(r);
+    assert(draw_n == 2 && draw_px[1] == 7 && draw_y[1] == draw_y[0] - 3 && draw_x[1] == 10);
 }
 int main(void) {
     EpdRect r = {0, 0, 20, 30};
@@ -105,7 +188,9 @@ int main(void) {
     assert(drawn[0] == 0);
     measured_codepoints = measure_calls = 0;
     book_layout_draw_page(&fb, 0, r, 10);
-    assert(measured_codepoints <= sizeof(long_line) * 2);
+    // 画页时分行再量一遍、按样式分段再量一遍：每字常数次，不随行长平方增长。/ Drawing measures once to find the
+    // rows and once per styled segment: a constant per glyph, never quadratic in the line length.
+    assert(measured_codepoints <= sizeof(long_line) * 3);
     assert(strlen(drawn) == sizeof(long_line));
     assert(memcmp(drawn, long_line, sizeof(long_line)) == 0);
     assert(book_layout_page_start_offset(99) == sizeof(long_line));
@@ -116,22 +201,24 @@ int main(void) {
     assert(book_layout_page_count() == 0);
     const char styled[] = "Title\nbody";
     blk_t blocks[] = {{.offset=0, .len=5, .heading=true}, {.offset=6, .len=4}};
-    r = (EpdRect){0, 0, 100, 45};
+    // 只标了标题的块按 130% 加粗画：行高 19、段后 9，再放一行正文（15）就超过 40。/ A block only marked heading
+    // draws bold at 130%: line 19, gap 9, and one more body line (15) exceeds 40.
+    r = (EpdRect){0, 0, 100, 40};
     assert(book_layout_build_blocks(styled, strlen(styled), blocks, 2, r, 10));
     assert(book_layout_page_count() == 2);
     assert(book_layout_page_start_offset(1) == 6);
     drawn[0] = 0;
     book_layout_draw_page(&fb, 0, r, 10);
     book_layout_draw_page(&fb, 1, r, 10);
-    assert(!strcmp(drawn, "Titlebody") && first_draw_px == 18 && last_draw_px == 10);
+    assert(!strcmp(drawn, "Titlebody") && first_draw_px == 13 && last_draw_px == 10);
     r.width = 20;
     assert(book_layout_build_blocks(styled, strlen(styled), blocks, 2, r, 10));
-    assert(book_layout_page_count() == 6);
-    assert(book_layout_page_start_offset(5) == 6);
+    assert(book_layout_page_count() == 3);
+    assert(book_layout_page_start_offset(2) == 6);
     drawn[0] = 0;
     for (size_t i = 0; i < book_layout_page_count(); ++i) book_layout_draw_page(&fb, i, r, 10);
     assert(!strcmp(drawn, "Titlebody"));
-    assert(!book_layout_build_blocks(styled, strlen(styled), blocks, 2, (EpdRect){0,0,100,20}, 10));
+    assert(!book_layout_build_blocks(styled, strlen(styled), blocks, 2, (EpdRect){0,0,100,18}, 10));
     blocks[1].offset = 5;
     assert(!book_layout_build_blocks(styled, strlen(styled), blocks, 2, r, 10));
     assert(book_layout_page_count() == 0);
@@ -250,12 +337,13 @@ int main(void) {
     assert(book_layout_build("ab cd efgh", 10, r, 10));
     drawn[0] = 0; draw_n = 0;
     book_layout_draw_page(&fb, 0, r, 10);
-    assert(!strcmp(drawn, "abcdefgh") && draw_n == 5 && draw_x[2] == 35 && draw_x[3] == 45);
+    assert(!strcmp(drawn, "ab cdefgh") && draw_n == 3 && draw_x[0] == 0 && draw_x[1] == 35 && draw_x[2] == 0);
     r = (EpdRect){0, 0, 95, 100};
     assert(book_layout_build("ab cd efghijk", 13, r, 10));
     drawn[0] = 0; draw_n = 0;
     book_layout_draw_page(&fb, 0, r, 10);
     assert(draw_n == 2 && draw_x[0] == 0);
+    style_tests();
     book_layout_free();
     puts("book_layout_host_test: PASS");
 }

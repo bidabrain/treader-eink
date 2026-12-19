@@ -45,7 +45,7 @@ def main():
                         str(ROOT / 'components/tr_i18n/tr_i18n.c'), str(ROOT / 'components/tr_i18n/tr_i18n_table.c'),
                         str(ROOT / 'tools/book_epub_host_test.c'),
                         str(ROOT / 'main/book/book_epub.c'), str(ROOT / 'main/book/zip_reader.c'),
-                        str(ROOT / 'main/book/html_text.c'), str(ROOT / 'main/book/book_image.c'), str(ROOT / 'tools/book_epub_stubs/book_jpegdec_host.c'), str(ROOT / 'main/book/vendor/tjpgd.c'), str(ROOT / 'tools/book_heap_track.c'), '-lz', '-o', str(exe)], check=True)
+                        str(ROOT / 'main/book/html_text.c'), str(ROOT / 'main/book/html_css.c'), str(ROOT / 'main/book/book_image.c'), str(ROOT / 'tools/book_epub_stubs/book_jpegdec_host.c'), str(ROOT / 'main/book/vendor/tjpgd.c'), str(ROOT / 'tools/book_heap_track.c'), '-lz', '-o', str(exe)], check=True)
         cases = []
 
         def case(name, edit=None):

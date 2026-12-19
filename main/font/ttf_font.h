@@ -93,6 +93,13 @@ int ttf_get_weight(void);
 /// restored by pages after bold text (Settings › Text darkness).
 void ttf_set_base_weight(int wght);
 int ttf_base_weight(void);
+/// 字体有没有字重轴（能画真粗体）；没有时调用方自己描粗。/ Whether the font has a weight axis (real bold); without
+/// one callers embolden themselves.
+bool ttf_font_has_weight(void);
+/// 斜体倾斜：每高一像素右移 pct/100 像素，0 是正体；只影响 ttf_draw_text_px，不影响测宽。
+/// Italic slant: shift right pct/100 px per pixel above the baseline, 0 for upright; affects ttf_draw_text_px only, not
+/// measurement.
+void ttf_set_slant(int pct);
 
 void ttf_font_cache_clear(void);
 void ttf_bench_begin(void);

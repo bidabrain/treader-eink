@@ -7,21 +7,59 @@
  *
  * 冻结：不执行脚本、不加载资源；输出有界，失败释放全部临时分配。
  * Frozen: Never execute scripts or load resources; bound output and release temporary allocations on failure.
+ * Treader 2.0 修订（P4b）：加一个元素栈，开元素时按浏览器默认样式、样式表、style 属性算出它的样式，块从栈顶取对齐、
+ * 缩进、边距、列表符号，文字按栈顶的粗细、斜体、字号、上下标记成样式段；display:none 的内容不输出。外部样式表只经调用方
+ * 的回调读取。/ Treader 2.0 revision (P4b): an element stack computes each element's style from browser defaults,
+ * the style sheets and its style attribute when it opens; blocks take alignment, indent, margins and list markers
+ * from the top of the stack and text is recorded as styled runs (weight, italic, size, super/subscript); content under
+ * display:none is dropped. External style sheets are read only through the caller's callback.
  */
 #include "html_text.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include "esp_heap_caps.h"
+#include "html_css.h"
 #include "tr_i18n.h"
 
 #define PSRAM_CAPS (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
+#define STACK_MAX 32
+#define SHEET_MAX_BYTES (512u * 1024u)
+
+// 一个打开着的元素，样式已经算好（继承的和自己的）。/ An open element with its style computed (inherited and own).
+typedef struct {
+    uint32_t tag;
+    bool block, hidden, pre;
+    uint8_t level, align, flags, list_kind;
+    uint16_t size, counter;
+    int16_t indent, ml, mb;
+    size_t blocks_at_open;
+} elem_t;
 
 typedef struct {
     html_text_t text;
     size_t text_cap, block_cap, start;
-    bool active, heading, block_heading, space;
+    bool active, space;
+    blk_t cur;          // 正在写的块的属性 / Properties of the block being written
+    bool plain;         // 写图片占位时不带样式 / Writing an image placeholder: no styling
+    html_run_t* runs;
+    size_t run_count, run_cap;
+    bool run_open;      // 本块已有样式段 / This block already has a run
+    uint16_t run_size;
+    uint8_t run_flags;
+    uint16_t pending_top;
+    bool pending_break, pending_rule;
+    uint8_t pending_list;
+    uint16_t pending_number;
+    elem_t stack[STACK_MAX];
+    css_elem_t chain[STACK_MAX];
+    size_t depth;
+    css_sheet_t* sheet;
+    html_css_loader_t loader;
+    void* loader_ctx;
 } writer_t;
+
+static const elem_t ROOT = {.size = 100};
 
 static unsigned char lower(unsigned char c) {
     return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
@@ -39,6 +77,8 @@ static bool name_char(unsigned char c) {
 static bool name_equal(const char* name, const char* expected) {
     return strcmp(name, expected) == 0;
 }
+
+static const elem_t* top(const writer_t* w) { return w->depth ? &w->stack[w->depth - 1] : &ROOT; }
 
 void html_text_free(html_text_t* text) {
     if (!text) return;
@@ -81,15 +121,77 @@ static esp_err_t finish_block(writer_t* w) {
         w->text.blocks = blocks;
         w->block_cap = cap;
     }
-    w->text.blocks[w->text.count++] = (blk_t){
-        .offset = w->start, .len = w->text.len - w->start, .heading = w->block_heading,
-    };
+    blk_t b = w->cur;
+    b.offset = w->start;
+    b.len = w->text.len - w->start;
+    b.run_count = (uint32_t)(w->run_count - b.run_first);
+    w->text.blocks[w->text.count++] = b;
     w->active = false;
     return ESP_OK;
 }
 
+// 块开始：从栈顶和待用的块前属性取块的样子。/ A block starts: take its look from the stack top and pending
+// before-block properties.
+static void start_block(writer_t* w) {
+    const elem_t* t = top(w);
+    w->cur = (blk_t){0};
+    if (!w->plain) {
+        w->cur.level = t->level;
+        w->cur.heading = t->level >= 1 && t->level <= 3;
+        w->cur.align = t->align;
+        w->cur.indent = t->indent;
+        w->cur.pre = t->pre;
+        w->cur.list = w->pending_list;
+        w->cur.list_number = w->pending_number;
+        w->pending_list = 0;
+    }
+    w->cur.margin_left = t->ml;
+    w->cur.margin_top = w->pending_top;
+    w->cur.page_break = w->pending_break;
+    w->cur.rule_before = w->pending_rule;
+    w->cur.run_first = (uint32_t)w->run_count;
+    w->pending_top = 0;
+    w->pending_break = w->pending_rule = false;
+    w->run_open = false;
+    w->run_size = 100;
+    w->run_flags = 0;
+}
+
+// 样式和上一段不同就记一段新的。/ Record a new run when the style differs from the previous one.
+static esp_err_t mark_run(writer_t* w) {
+    if (w->plain) return ESP_OK;
+    const elem_t* t = top(w);
+    if (t->size == w->run_size && t->flags == w->run_flags) return ESP_OK;
+    const uint32_t at = (uint32_t)(w->text.len - w->start);
+    if (w->run_open && w->runs[w->run_count - 1].at == at) {
+        w->runs[w->run_count - 1].size = t->size;
+        w->runs[w->run_count - 1].flags = t->flags;
+    } else {
+        if (w->run_count == HTML_TEXT_MAX_RUNS) return ESP_OK;
+        if (w->run_count == w->run_cap) {
+            size_t cap = w->run_cap ? w->run_cap * 2 : 64;
+            html_run_t* runs = heap_caps_realloc(w->runs, cap * sizeof(*runs), PSRAM_CAPS);
+            if (!runs) return ESP_ERR_NO_MEM;
+            w->runs = runs;
+            w->run_cap = cap;
+        }
+        w->runs[w->run_count++] = (html_run_t){.at = at, .size = t->size, .flags = t->flags};
+        w->run_open = true;
+    }
+    w->run_size = t->size;
+    w->run_flags = t->flags;
+    return ESP_OK;
+}
+
 static esp_err_t emit(writer_t* w, uint32_t cp) {
-    if (cp == 0xa0 || (cp < 128 && ascii_space((unsigned char)cp))) {
+    const elem_t* t = top(w);
+    if (t->hidden && !w->plain) return ESP_OK;
+    if (t->pre && !w->plain) {
+        // 预排格式：换行就是分块，空白原样保留。/ Preformatted: a newline ends the block and blanks stay.
+        if (cp == '\n') return finish_block(w);
+        if (cp == '\r') return ESP_OK;
+        if (cp == '\t' || cp == '\f' || cp == 0xa0) cp = ' ';
+    } else if (cp == 0xa0 || (cp < 128 && ascii_space((unsigned char)cp))) {
         if (w->active) w->space = true;
         return ESP_OK;
     }
@@ -112,9 +214,11 @@ static esp_err_t emit(writer_t* w, uint32_t cp) {
         if (separator) w->text.utf8[w->text.len++] = '\n';
         w->start = w->text.len;
         w->active = true;
-        w->block_heading = w->heading;
+        start_block(w);
     } else if (w->space) w->text.utf8[w->text.len++] = ' ';
     w->space = false;
+    err = mark_run(w);
+    if (err != ESP_OK) return err;
     memcpy(w->text.utf8 + w->text.len, bytes, n);
     w->text.len += n;
     return ESP_OK;
@@ -171,17 +275,81 @@ static size_t utf8(const char* s, size_t len, uint32_t* cp) {
     return n;
 }
 
-static bool block_tag(const char* name) {
-    static const char* const tags[] = {"p", "div", "li", "tr", "br", "hr", "blockquote"};
-    if (name[0] == 'h' && name[1] >= '1' && name[1] <= '6' && !name[2]) return true;
-    for (size_t i = 0; i < sizeof(tags) / sizeof(tags[0]); i++) if (name_equal(name, tags[i])) return true;
+static bool in_list(const char* name, const char* const* list, size_t n) {
+    for (size_t i = 0; i < n; i++) if (name_equal(name, list[i])) return true;
     return false;
+}
+
+static bool heading_tag(const char* name) { return name[0] == 'h' && name[1] >= '1' && name[1] <= '6' && !name[2]; }
+
+// 默认是块的元素。/ Elements that are blocks by default.
+static bool block_tag(const char* name) {
+    static const char* const tags[] = {
+        "p", "div", "li", "tr", "br", "hr", "blockquote", "ul", "ol", "dl", "dt", "dd", "pre", "section", "article",
+        "aside", "header", "footer", "nav", "figure", "figcaption", "table", "center", "address", "main", "body",
+    };
+    return heading_tag(name) || in_list(name, tags, sizeof(tags) / sizeof(tags[0]));
+}
+
+// 不会有结束标签的元素，不进栈。/ Elements without end tags; never pushed.
+static bool void_tag(const char* name) {
+    static const char* const tags[] = {"br", "hr", "img", "meta", "link", "input", "col", "area", "base", "wbr",
+                                       "source", "embed", "param", "image"};
+    return in_list(name, tags, sizeof(tags) / sizeof(tags[0]));
 }
 
 static bool image_tag(const char* name) {
     const char* local = strrchr(name, ':');
     if (local) name = local + 1;
     return name_equal(name, "img") || name_equal(name, "image");
+}
+
+// 找一个属性的原始值（不解码实体）。/ Find an attribute's raw value (entities not decoded).
+static bool attr_find(const char* attrs, size_t len, const char* want, const char** value, size_t* value_len) {
+    const size_t want_len = strlen(want);
+    size_t at = 0;
+    while (at < len) {
+        while (at < len && (ascii_space((unsigned char)attrs[at]) || attrs[at] == '/')) ++at;
+        size_t start = at;
+        while (at < len && name_char((unsigned char)attrs[at])) ++at;
+        if (at == start) return false;
+        size_t name_len = at - start;
+        bool match = name_len == want_len;
+        for (size_t i = 0; match && i < name_len; ++i) match = lower((unsigned char)attrs[start + i]) == want[i];
+        while (at < len && ascii_space((unsigned char)attrs[at])) ++at;
+        if (at == len || attrs[at] != '=') { if (match) { *value = attrs + at; *value_len = 0; return true; } continue; }
+        ++at;
+        while (at < len && ascii_space((unsigned char)attrs[at])) ++at;
+        size_t vstart, vend;
+        if (at < len && (attrs[at] == '\'' || attrs[at] == '"')) {
+            char quote = attrs[at++];
+            vstart = at;
+            while (at < len && attrs[at] != quote) ++at;
+            if (at == len) return false;
+            vend = at++;
+        } else {
+            vstart = at;
+            while (at < len && !ascii_space((unsigned char)attrs[at]) && attrs[at] != '>') ++at;
+            vend = at;
+        }
+        if (match) { *value = attrs + vstart; *value_len = vend - vstart; return true; }
+    }
+    return false;
+}
+
+static bool attr_word(const char* value, size_t len, const char* word) {
+    const size_t n = strlen(word);
+    for (size_t i = 0; i < len;) {
+        while (i < len && ascii_space((unsigned char)value[i])) ++i;
+        size_t s = i;
+        while (i < len && !ascii_space((unsigned char)value[i])) ++i;
+        if (i - s == n) {
+            bool same = true;
+            for (size_t k = 0; same && k < n; ++k) same = lower((unsigned char)value[s + k]) == word[k];
+            if (same) return true;
+        }
+    }
+    return false;
 }
 
 // 只保留有界引用；资源解析由 EPUB 后端处理，不在 HTML 转换器内打开文件。
@@ -226,12 +394,219 @@ static char* image_source(const char* attrs, size_t len) {
     return NULL;
 }
 
-esp_err_t html_to_blocks(const char* html, size_t len, html_text_t* out) {
-    if (!out) return ESP_ERR_INVALID_ARG;
-    *out = (html_text_t){0};
-    if (!html && len) return ESP_ERR_INVALID_ARG;
-    if (len > HTML_TEXT_MAX_BYTES) return ESP_ERR_INVALID_SIZE;
-    writer_t w = {0};
+/* ---- 样式 / Styles ---- */
+
+// 浏览器默认样式，在样式表之前。/ Browser defaults, below the style sheets.
+static void ua_style(const char* name, css_decl_t* d) {
+    static const uint16_t heading_size[6] = {140, 125, 115, 105, 100, 100};
+    if (heading_tag(name)) {
+        d->size = heading_size[name[1] - '1'];
+        d->bold = true;
+        d->set |= CSS_SIZE | CSS_WEIGHT;
+    } else if (name_equal(name, "b") || name_equal(name, "strong") || name_equal(name, "th") || name_equal(name, "dt")) {
+        d->bold = true; d->set |= CSS_WEIGHT;
+    } else if (name_equal(name, "i") || name_equal(name, "em") || name_equal(name, "cite") || name_equal(name, "var") ||
+               name_equal(name, "dfn") || name_equal(name, "address")) {
+        d->italic = true; d->set |= CSS_STYLE;
+    } else if (name_equal(name, "sup")) {
+        d->valign = CSS_VALIGN_SUPER; d->set |= CSS_VALIGN;
+    } else if (name_equal(name, "sub")) {
+        d->valign = CSS_VALIGN_SUB; d->set |= CSS_VALIGN;
+    } else if (name_equal(name, "small")) {
+        d->size = 85; d->set |= CSS_SIZE;
+    } else if (name_equal(name, "big")) {
+        d->size = 115; d->set |= CSS_SIZE;
+    } else if (name_equal(name, "blockquote")) {
+        d->ml = 20; d->mt = d->mb = 5; d->set |= CSS_ML | CSS_MT | CSS_MB;
+    } else if (name_equal(name, "ul") || name_equal(name, "ol") || name_equal(name, "dd")) {
+        d->ml = 20; d->set |= CSS_ML;
+    } else if (name_equal(name, "pre")) {
+        d->pre = true; d->set |= CSS_PRE;
+    } else if (name_equal(name, "center")) {
+        d->align = HTML_ALIGN_CENTER; d->set |= CSS_ALIGN;
+    }
+}
+
+static int16_t scale16(int v, int pct, int lo, int hi) {
+    v = v * pct / 100;
+    return (int16_t)(v < lo ? lo : v > hi ? hi : v);
+}
+
+// 解析元素的 id / class 进匹配用的身份。/ Read an element's id and classes into its matching identity.
+static void identity(const char* name, const char* attrs, size_t len, css_elem_t* e) {
+    *e = (css_elem_t){.tag = css_hash(name, strlen(name), true)};
+    const char* v; size_t n;
+    if (attr_find(attrs, len, "id", &v, &n) && n) e->id = css_hash(v, n, false);
+    if (attr_find(attrs, len, "class", &v, &n)) {
+        for (size_t i = 0; i < n && e->ncls < 4;) {
+            while (i < n && ascii_space((unsigned char)v[i])) ++i;
+            size_t s = i;
+            while (i < n && !ascii_space((unsigned char)v[i])) ++i;
+            if (i > s) e->cls[e->ncls++] = css_hash(v + s, i - s, false);
+        }
+    }
+}
+
+// 打开一个元素：算样式；是块就先结束当前块并记下块前属性。返回这个元素是不是块。
+// Open an element: compute its style; for a block, end the current block and record before-block properties first.
+// Returns whether the element is a block.
+static esp_err_t open_element(writer_t* w, const char* name, const char* attrs, size_t len, bool push, bool* is_block) {
+    const elem_t* parent = top(w);
+    css_elem_t id;
+    identity(name, attrs, len, &id);
+    css_decl_t d = {0};
+    ua_style(name, &d);
+    if (w->sheet && w->depth < STACK_MAX) {
+        w->chain[w->depth] = id;
+        css_match(w->sheet, w->chain, w->depth + 1, &d);
+    }
+    const char* v; size_t n;
+    if (attr_find(attrs, len, "style", &v, &n)) css_parse_inline(v, n, &d);
+    if (!(d.set & CSS_ALIGN) && attr_find(attrs, len, "align", &v, &n)) {
+        css_decl_t a = {0};
+        char decl[32] = "text-align:";
+        if (n < sizeof(decl) - 12) { memcpy(decl + 11, v, n); css_parse_inline(decl, 11 + n, &a); css_merge(&d, &a); }
+    }
+    elem_t e = *parent;
+    e.tag = id.tag;
+    e.block = d.set & CSS_DISPLAY ? d.display == CSS_DISPLAY_BLOCK : block_tag(name);
+    e.hidden = parent->hidden || ((d.set & CSS_DISPLAY) && d.display == CSS_DISPLAY_NONE);
+    if (d.set & CSS_SIZE) {
+        int size = parent->size * d.size / 100;
+        e.size = (uint16_t)(size < 50 ? 50 : size > 250 ? 250 : size);
+    }
+    if (d.set & CSS_WEIGHT) e.flags = (uint8_t)(d.bold ? e.flags | HTML_RUN_BOLD : e.flags & ~HTML_RUN_BOLD);
+    if (d.set & CSS_STYLE) e.flags = (uint8_t)(d.italic ? e.flags | HTML_RUN_ITALIC : e.flags & ~HTML_RUN_ITALIC);
+    if (d.set & CSS_VALIGN) {
+        e.flags &= (uint8_t)~(HTML_RUN_SUP | HTML_RUN_SUB);
+        if (d.valign == CSS_VALIGN_SUPER) e.flags |= HTML_RUN_SUP;
+        else if (d.valign == CSS_VALIGN_SUB) e.flags |= HTML_RUN_SUB;
+    }
+    if (d.set & CSS_ALIGN) e.align = d.align;
+    if (d.set & CSS_INDENT) e.indent = scale16(d.indent, e.size, -200, 200);
+    if (d.set & CSS_ML) e.ml = scale16(parent->ml + d.ml * e.size / 100, 100, 0, 400);
+    if (d.set & CSS_PRE) e.pre = d.pre;
+    if (heading_tag(name)) e.level = (uint8_t)(name[1] - '0');
+    e.mb = d.set & CSS_MB ? scale16(d.mb, e.size, 0, 400) : 0;
+    e.list_kind = name_equal(name, "ol") ? HTML_LIST_NUMBER : name_equal(name, "ul") ? HTML_LIST_BULLET : 0;
+    e.counter = 0;
+    *is_block = e.block;
+    if (e.block) {
+        esp_err_t err = finish_block(w);
+        if (err != ESP_OK) return err;
+        if (!e.hidden) {
+            if (d.set & CSS_MT) {
+                int16_t mt = scale16(d.mt, e.size, 0, 400);
+                if ((uint16_t)mt > w->pending_top) w->pending_top = (uint16_t)mt;
+            }
+            if ((d.set & CSS_BREAK) && d.page_break) w->pending_break = true;
+            if (name_equal(name, "li")) {
+                // 列表项的符号挂在它里面的第一个块上。/ A list item's marker goes on its first block.
+                elem_t* list = NULL;
+                for (size_t i = w->depth; i-- > 0 && !list;) if (w->stack[i].list_kind) list = &w->stack[i];
+                w->pending_list = list && list->list_kind == HTML_LIST_NUMBER ? HTML_LIST_NUMBER : HTML_LIST_BULLET;
+                w->pending_number = list ? ++list->counter : 0;
+            }
+        }
+    }
+    e.blocks_at_open = w->text.count;
+    if (push && w->depth < STACK_MAX) {
+        w->chain[w->depth] = id;
+        w->stack[w->depth++] = e;
+    }
+    return ESP_OK;
+}
+
+static esp_err_t pop_element(writer_t* w) {
+    const elem_t e = w->stack[--w->depth];
+    if (!e.block) return ESP_OK;
+    esp_err_t err = finish_block(w);
+    if (err == ESP_OK && w->text.count > e.blocks_at_open) {
+        blk_t* last = &w->text.blocks[w->text.count - 1];
+        if ((uint16_t)e.mb > last->margin_bottom) last->margin_bottom = (uint16_t)e.mb;
+    }
+    return err;
+}
+
+// 关闭元素：找到同名的打开元素，连同它里面没关的一起关掉；找不到就只按块处理。
+// Close an element: find the open element of that name and close it with anything left open inside; when none is
+// found treat it only as a block boundary.
+static esp_err_t close_element(writer_t* w, const char* name) {
+    const uint32_t tag = css_hash(name, strlen(name), true);
+    size_t at = w->depth;
+    while (at && w->stack[at - 1].tag != tag) --at;
+    if (!at) return block_tag(name) ? finish_block(w) : ESP_OK;
+    while (w->depth >= at) {
+        esp_err_t err = pop_element(w);
+        if (err != ESP_OK) return err;
+    }
+    if (name_equal(name, "td") || name_equal(name, "th")) { if (w->active) w->space = true; }
+    return ESP_OK;
+}
+
+static esp_err_t add_sheet(writer_t* w, const char* css, size_t len) {
+    if (len > SHEET_MAX_BYTES) return ESP_OK;
+    return css_sheet_add(&w->sheet, css, len);
+}
+
+// <link rel=stylesheet href=...>：经回调读出来再解析。/ <link rel=stylesheet href=...>: read through the callback, then
+// parse.
+static esp_err_t link_sheet(writer_t* w, const char* attrs, size_t len) {
+    const char* v; size_t n;
+    if (!w->loader || !attr_find(attrs, len, "rel", &v, &n) || !attr_word(v, n, "stylesheet") ||
+        attr_word(v, n, "alternate") || !attr_find(attrs, len, "href", &v, &n) || !n) return ESP_OK;
+    char href[256];
+    if (n >= sizeof(href)) return ESP_OK;
+    memcpy(href, v, n);
+    href[n] = 0;
+    size_t css_len = 0;
+    char* css = w->loader(w->loader_ctx, href, &css_len);
+    if (!css) return ESP_OK;
+    esp_err_t err = add_sheet(w, css, css_len);
+    free(css);
+    return err;
+}
+
+// 解析完把样式段搬到块表后面，同一块内存，块上的指针指进去。/ After parsing, move the runs behind the block table in
+// the same allocation and point each block into them.
+static esp_err_t attach_runs(writer_t* w) {
+    if (!w->text.count || !w->run_count) return ESP_OK;
+    const size_t head = w->text.count * sizeof(blk_t);
+    blk_t* blocks = heap_caps_realloc(w->text.blocks, head + w->run_count * sizeof(html_run_t), PSRAM_CAPS);
+    if (!blocks) return ESP_ERR_NO_MEM;
+    w->text.blocks = blocks;
+    w->block_cap = w->text.count;
+    html_run_t* runs = (html_run_t*)((char*)blocks + head);
+    memcpy(runs, w->runs, w->run_count * sizeof(html_run_t));
+    for (size_t i = 0; i < w->text.count; ++i)
+        blocks[i].runs = blocks[i].run_count ? runs + blocks[i].run_first : NULL;
+    return ESP_OK;
+}
+
+static size_t tag_end(const char* html, size_t len, size_t at) {
+    char quote = 0;
+    for (; at < len; at++) {
+        char c = html[at];
+        if (quote) { if (c == quote) quote = 0; }
+        else if (c == '\'' || c == '"') quote = c;
+        else if (c == '>') break;
+    }
+    return at;
+}
+
+// 找 </name（不分大小写）。/ Find </name ignoring case.
+static size_t find_close(const char* html, size_t len, size_t at, const char* name) {
+    const size_t n = strlen(name);
+    for (; at + 2 + n <= len; ++at) {
+        if (html[at] != '<' || html[at + 1] != '/') continue;
+        bool same = true;
+        for (size_t k = 0; same && k < n; ++k) same = lower((unsigned char)html[at + 2 + k]) == (unsigned char)name[k];
+        if (same) return at;
+    }
+    return len;
+}
+
+static esp_err_t parse(writer_t* w, const char* html, size_t len) {
     esp_err_t err = ESP_OK;
     char skip[16] = "";
     bool resume_head = false;
@@ -254,21 +629,32 @@ esp_err_t html_to_blocks(const char* html, size_t len, html_text_t* out) {
             if (name_len < sizeof(name)) {
                 for (size_t i = 0; i < name_len; i++) name[i] = (char)lower((unsigned char)html[start + i]);
             }
-            bool head_child = name_equal(skip, "head") && !closing &&
-                              (name_equal(name, "script") || name_equal(name, "style"));
+            const bool open_area = !skip[0] || name_equal(skip, "head");
+            // 样式表：<style> 的内容和 <link> 指向的文件都交给 CSS 解析。/ Style sheets: <style> contents and
+            // <link> targets go to the CSS parser.
+            if (open_area && !closing && (name_equal(name, "style") || name_equal(name, "link"))) {
+                size_t end = tag_end(html, len, at);
+                if (end == len) { err = ESP_ERR_INVALID_RESPONSE; goto done; }
+                bool self_closing = end > at && html[end - 1] == '/';
+                pos = end + 1;
+                if (name_equal(name, "link")) {
+                    err = link_sheet(w, html + at, end - at);
+                } else if (!self_closing) {
+                    size_t close = find_close(html, len, pos, "style");
+                    err = add_sheet(w, html + pos, close - pos);
+                    pos = close < len ? tag_end(html, len, close) + 1 : len;
+                    if (pos > len) pos = len;
+                }
+                if (err != ESP_OK) goto done;
+                continue;
+            }
+            bool head_child = name_equal(skip, "head") && !closing && name_equal(name, "script");
             if (skip[0] && !head_child && (!closing || !name_equal(name, skip))) { pos++; continue; }
             bool declaration = start < len && (html[start] == '!' || html[start] == '?');
             unsigned char initial = start < len ? lower((unsigned char)html[start]) : 0;
             if ((name_len && initial >= 'a' && initial <= 'z') || declaration) {
-                char quote = 0;
-                size_t end = at;
-                for (; end < len; end++) {
-                    char c = html[end];
-                    if (quote) { if (c == quote) quote = 0; }
-                    else if (c == '\'' || c == '"') quote = c;
-                    else if (c == '>') break;
-                }
-                if (end == len) { err = ESP_ERR_INVALID_RESPONSE; goto fail; }
+                size_t end = tag_end(html, len, at);
+                if (end == len) { err = ESP_ERR_INVALID_RESPONSE; goto done; }
                 bool self_closing = end > at && html[end - 1] == '/';
                 pos = end + 1;
                 if (skip[0]) {
@@ -280,32 +666,42 @@ esp_err_t html_to_blocks(const char* html, size_t len, html_text_t* out) {
                     } else skip[0] = 0;
                     continue;
                 }
-                if (!closing && !self_closing && (name_equal(name, "head") || name_equal(name, "style") || name_equal(name, "script"))) {
+                if (declaration) continue;
+                if (!closing && !self_closing && (name_equal(name, "head") || name_equal(name, "script"))) {
                     memcpy(skip, name, sizeof(skip));
                 } else if (!closing && image_tag(name)) {
+                    if (top(w)->hidden) continue;
                     // 图片独立成块；后端可替换占位，原文字节位置保持稳定。
                     // Isolate images so the backend can replace placeholders without changing text offsets.
-                    err = finish_block(&w);
-                    if (err != ESP_OK) goto fail;
-                    bool heading = w.heading;
-                    w.heading = false;
+                    err = finish_block(w);
+                    if (err != ESP_OK) goto done;
+                    w->plain = true;
                     const char* label = T("[图片]");
                     for (size_t i = 0; label[i];) {
                         uint32_t cp;
                         size_t n = utf8(label + i, strlen(label + i), &cp);
-                        err = emit(&w, cp);
-                        if (err != ESP_OK) goto fail;
+                        err = emit(w, cp);
+                        if (err != ESP_OK) goto done;
                         i += n;
                     }
-                    err = finish_block(&w);
-                    if (err != ESP_OK) goto fail;
-                    w.text.blocks[w.text.count - 1].image_src = image_source(html + at, end - at);
-                    w.heading = heading;
-                } else if (block_tag(name)) {
-                    err = finish_block(&w);
-                    if (err != ESP_OK) goto fail;
-                    if (name[0] == 'h' && name[1] >= '1' && name[1] <= '3' && !name[2]) w.heading = !closing && !self_closing;
+                    err = finish_block(w);
+                    w->plain = false;
+                    if (err != ESP_OK) goto done;
+                    w->text.blocks[w->text.count - 1].image_src = image_source(html + at, end - at);
+                } else if (closing) {
+                    err = close_element(w, name);
+                } else if (name_equal(name, "br")) {
+                    if (!top(w)->hidden) err = finish_block(w);
+                } else if (name_equal(name, "hr")) {
+                    err = finish_block(w);
+                    if (!top(w)->hidden) w->pending_rule = true;
+                } else if (name_len < sizeof(name)) {
+                    bool is_block;
+                    const bool push = !self_closing && !void_tag(name);
+                    err = open_element(w, name, html + at, end - at, push, &is_block);
+                    if (err == ESP_OK && !push && is_block) err = finish_block(w);
                 }
+                if (err != ESP_OK) goto done;
                 continue;
             }
         }
@@ -313,18 +709,41 @@ esp_err_t html_to_blocks(const char* html, size_t len, html_text_t* out) {
         uint32_t cp;
         size_t n = html[pos] == '&' ? entity(html + pos, len - pos, &cp) : 0;
         if (!n) n = utf8(html + pos, len - pos, &cp);
-        if (!n) { err = ESP_ERR_INVALID_RESPONSE; goto fail; }
-        err = emit(&w, cp);
-        if (err != ESP_OK) goto fail;
+        if (!n) { err = ESP_ERR_INVALID_RESPONSE; goto done; }
+        err = emit(w, cp);
+        if (err != ESP_OK) goto done;
         pos += n;
     }
-    err = finish_block(&w);
-    if (err == ESP_OK) err = reserve_text(&w, 0);
-    if (err != ESP_OK) goto fail;
-    w.text.utf8[w.text.len] = 0;
-    *out = w.text;
-    return ESP_OK;
-fail:
-    html_text_free(&w.text);
+    err = finish_block(w);
+    if (err == ESP_OK) err = reserve_text(w, 0);
+    if (err == ESP_OK) err = attach_runs(w);
+done:
     return err;
+}
+
+esp_err_t html_to_blocks_styled(const char* html, size_t len, html_css_loader_t loader, void* ctx, html_text_t* out) {
+    if (!out) return ESP_ERR_INVALID_ARG;
+    *out = (html_text_t){0};
+    if (!html && len) return ESP_ERR_INVALID_ARG;
+    if (len > HTML_TEXT_MAX_BYTES) return ESP_ERR_INVALID_SIZE;
+    // 写入状态（含元素栈）放 PSRAM，不占调用方的任务栈。/ The writer state (with the element stack) lives in PSRAM,
+    // not on the caller's task stack.
+    writer_t* w = heap_caps_realloc(NULL, sizeof(*w), PSRAM_CAPS);
+    if (!w) return ESP_ERR_NO_MEM;
+    memset(w, 0, sizeof(*w));
+    w->loader = loader;
+    w->loader_ctx = ctx;
+    esp_err_t err = parse(w, html, len);
+    free(w->runs);
+    css_sheet_free(w->sheet);
+    if (err == ESP_OK) {
+        w->text.utf8[w->text.len] = 0;
+        *out = w->text;
+    } else html_text_free(&w->text);
+    free(w);
+    return err;
+}
+
+esp_err_t html_to_blocks(const char* html, size_t len, html_text_t* out) {
+    return html_to_blocks_styled(html, len, NULL, NULL, out);
 }

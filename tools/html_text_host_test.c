@@ -23,7 +23,85 @@ static html_text_t parse(const char* html, const char* expected) {
     }
     return out;
 }
+static char* fake_css(void* ctx, const char* href, size_t* len) {
+    (void)ctx;
+    if (strcmp(href, "../css/a.css")) return NULL;
+    const char css[] = ".k{font-style:italic} p.big{font-size:1.5em}";
+    char* out = malloc(sizeof(css));
+    memcpy(out, css, sizeof(css));
+    *len = sizeof(css) - 1;
+    return out;
+}
+static html_text_t styled(const char* html, const char* expected) {
+    html_text_t out = {0};
+    assert(html_to_blocks_styled(html, strlen(html), fake_css, NULL, &out) == ESP_OK);
+    assert(strcmp(out.utf8, expected) == 0);
+    return out;
+}
+static void style_tests(void) {
+    // 样式表、类选择器、display:none；文字和字节位置不受样式影响。/ Style sheets, class selectors and display:none;
+    // styles never change the text or offsets.
+    html_text_t t = styled("<style>p.c{text-align:center;font-weight:bold} .x{display:none}</style>"
+                           "<p class='c'>A</p><p>B<span class=\"x\">hid<img src='h.jpg'/></span>C</p>", "A\nBC");
+    assert(t.count == 2 && t.blocks[0].align == HTML_ALIGN_CENTER && t.blocks[0].run_count == 1);
+    assert(t.blocks[0].runs[0].at == 0 && t.blocks[0].runs[0].flags == HTML_RUN_BOLD && t.blocks[0].runs[0].size == 100);
+    assert(t.blocks[1].align == HTML_ALIGN_AUTO && t.blocks[1].run_count == 0 && !t.blocks[1].runs);
+    html_text_free(&t);
+    // 标题：级别、字号、粗体。/ Headings: level, size and bold.
+    t = styled("<h1>T</h1><h5>F</h5>", "T\nF");
+    assert(t.blocks[0].level == 1 && t.blocks[0].heading && t.blocks[0].runs[0].size == 140);
+    assert(t.blocks[0].runs[0].flags == HTML_RUN_BOLD && t.blocks[1].level == 5 && !t.blocks[1].heading);
+    html_text_free(&t);
+    // 行内样式段。/ Inline runs.
+    t = styled("<p>a<b>b</b><i>c</i><sup>1</sup><small>s</small>e</p>", "abc1se");
+    assert(t.count == 1 && t.blocks[0].run_count == 5);
+    const html_run_t* r = t.blocks[0].runs;
+    assert(r[0].at == 1 && r[0].flags == HTML_RUN_BOLD && r[1].at == 2 && r[1].flags == HTML_RUN_ITALIC);
+    assert(r[2].at == 3 && r[2].flags == HTML_RUN_SUP && r[3].at == 4 && r[3].size == 85 && r[3].flags == 0);
+    assert(r[4].at == 5 && r[4].size == 100 && r[4].flags == 0);
+    html_text_free(&t);
+    // 列表、引用。/ Lists and quotes.
+    t = styled("<ol><li>x</li><li><p>y</p></li></ol><ul><li>z</li></ul><blockquote><p>q</p></blockquote>", "x\ny\nz\nq");
+    assert(t.blocks[0].list == HTML_LIST_NUMBER && t.blocks[0].list_number == 1 && t.blocks[0].margin_left == 20);
+    assert(t.blocks[1].list == HTML_LIST_NUMBER && t.blocks[1].list_number == 2);
+    assert(t.blocks[2].list == HTML_LIST_BULLET && t.blocks[3].list == HTML_LIST_NONE);
+    assert(t.blocks[3].margin_left == 20 && t.blocks[3].margin_top == 5 && t.blocks[3].margin_bottom == 5);
+    html_text_free(&t);
+    // style 属性、分页、分隔线、align 属性。/ Style attributes, page breaks, rules and the align attribute.
+    t = styled("<p style='text-indent:2em;margin-top:16px;margin-bottom:0.5em'>i</p><div style='page-break-before:always'>pb</div>"
+               "<hr/><p align='right'>b</p>", "i\npb\nb");
+    assert(t.blocks[0].indent == 20 && t.blocks[0].margin_top == 10 && t.blocks[0].margin_bottom == 5);
+    assert(t.blocks[1].page_break && !t.blocks[1].rule_before && t.blocks[2].rule_before && !t.blocks[2].page_break);
+    assert(t.blocks[2].align == HTML_ALIGN_RIGHT);
+    html_text_free(&t);
+    // 预排格式按行分块、保留空白。/ Preformatted text splits blocks per line and keeps blanks.
+    t = styled("<pre>  x\n y</pre><p>a   b</p>", "  x\n y\na b");
+    assert(t.count == 3 && t.blocks[0].pre && t.blocks[1].pre && !t.blocks[2].pre);
+    html_text_free(&t);
+    // 组合选择器和优先级：ID > 类 > 标签，同级后来的赢。/ Combinators and specificity: ID > class > tag, later wins
+    // among equals.
+    t = styled("<style>div.n p{font-size:80%} body > p {text-align:right} p{text-align:left} p{text-align:justify}"
+               "#i{text-align:left} p{text-align:center} .c{text-align:right} p:first-child{color:red} a+b{x:y}</style>"
+               "<body><div class='n'><p>s</p></div><p>r</p><p id='i' class='c'>x</p><p class='c'>y</p></body>", "s\nr\nx\ny");
+    assert(t.blocks[0].runs && t.blocks[0].runs[0].size == 80 && t.blocks[0].align == HTML_ALIGN_CENTER);
+    assert(t.blocks[1].align == HTML_ALIGN_RIGHT && t.blocks[2].align == HTML_ALIGN_LEFT && t.blocks[3].align == HTML_ALIGN_RIGHT);
+    html_text_free(&t);
+    // 外部样式表经回调读取；@media 整块跳过；注释不算。/ External sheets come through the callback; @media blocks
+    // are skipped whole; comments are ignored.
+    t = styled("<head><link rel='stylesheet' type='text/css' href='../css/a.css'/><link rel='alternate stylesheet' href='b.css'/>"
+               "<style>/* p{display:none} */ @media print { p { display: none } } @import 'x.css'; em{font-weight:700}</style></head>"
+               "<p class='k big'>x<em>y</em></p>", "xy");
+    assert(t.blocks[0].run_count == 2 && t.blocks[0].runs[0].flags == HTML_RUN_ITALIC && t.blocks[0].runs[0].size == 150);
+    assert(t.blocks[0].runs[1].flags == (HTML_RUN_ITALIC | HTML_RUN_BOLD) && t.blocks[0].runs[1].size == 150);
+    html_text_free(&t);
+    // 图片块不带标题、列表和样式段。/ Image blocks carry no heading, list or runs.
+    t = styled("<ul><li><h2><b>a<img src='x.jpg'/>b</b></h2></li></ul>", "a\n[图片]\nb");
+    assert(t.blocks[0].list == HTML_LIST_BULLET && t.blocks[0].level == 2 && t.blocks[1].level == 0);
+    assert(!t.blocks[1].run_count && !t.blocks[1].list && !t.blocks[2].list && t.blocks[2].level == 2);
+    html_text_free(&t);
+}
 int main(void) {
+    style_tests();
     html_text_t t = parse("<HEAD><title>隐</title><style>x</style></HEAD><div><div></div><H1>标题 <i>甲</i></H1><p>A  B\n C</p><div></div><p>乙<br/>丙</p></div>", "标题 甲\nA B C\n乙\n丙");
     assert(t.count == 4 && t.blocks[0].heading && !t.blocks[1].heading);
     html_text_free(&t);

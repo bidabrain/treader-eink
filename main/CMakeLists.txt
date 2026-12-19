@@ -79,6 +79,7 @@ idf_component_register(
         "book/vendor/jpegdec/jpegdec.c"
         "book/zip_reader.c"
         "book/html_text.c"
+        "book/html_css.c"
         "book/book_layout.c"
         "book/gbk.c"
         "apps/app_font_pick.c"

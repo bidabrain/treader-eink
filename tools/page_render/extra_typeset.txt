@@ -1,1 +1,3 @@
 @SRC@/main/book/book_layout.c
+@SRC@/main/book/html_text.c
+@SRC@/main/book/html_css.c

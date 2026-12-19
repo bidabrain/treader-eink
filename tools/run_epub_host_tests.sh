@@ -18,14 +18,14 @@ python tools/test_book_epub.py
 
 flags=(-std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-omit-frame-pointer -Icomponents/tr_i18n/include)
 includes=(-Itools/book_epub_stubs -Itools/zip_host_stubs -Imain/book)
-cc "${flags[@]}" -Itools/html_text_stubs -Imain/book tools/html_text_host_test.c main/book/html_text.c components/tr_i18n/tr_i18n.c components/tr_i18n/tr_i18n_table.c -o build/book-tests/epub-html
+cc "${flags[@]}" -Itools/html_text_stubs -Imain/book tools/html_text_host_test.c main/book/html_text.c main/book/html_css.c components/tr_i18n/tr_i18n.c components/tr_i18n/tr_i18n_table.c -o build/book-tests/epub-html
 build/book-tests/epub-html
 
 # 同时链接 TXT 与 EPUB，防止分派变更破坏旧书源。
 # Link TXT and EPUB together so dispatch changes retain the existing source behavior.
 cc "${flags[@]}" "${includes[@]}" tools/book_source_host_test.c \
     main/book/book_source.c main/book/book_txt.c main/book/gbk.c \
-    main/book/book_epub.c main/book/zip_reader.c main/book/html_text.c main/book/book_image.c tools/book_epub_stubs/book_jpegdec_host.c main/book/vendor/tjpgd.c \
+    main/book/book_epub.c main/book/zip_reader.c main/book/html_text.c main/book/html_css.c main/book/book_image.c tools/book_epub_stubs/book_jpegdec_host.c main/book/vendor/tjpgd.c \
     -lz components/tr_i18n/tr_i18n.c components/tr_i18n/tr_i18n_table.c -o build/book-tests/epub-source
 shopt -s nullglob
 fixtures=(build/book-fixtures/books/*.txt build/book-fixtures/books/*.epub)

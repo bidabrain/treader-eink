@@ -1981,6 +1981,16 @@ int ttf_base_weight(void) {
     return base_weight;
 }
 
+bool ttf_font_has_weight(void) {
+    return gvar_ready;
+}
+
+static int s_slant;
+
+void ttf_set_slant(int pct) {
+    s_slant = pct < 0 ? 0 : pct > 40 ? 40 : pct;
+}
+
 int ttf_ascender(int size) {
     return ttf_ascender_px(size_to_px(size));
 }
@@ -2260,11 +2270,13 @@ void ttf_draw_text_px(
         if (glyph->bitmap != NULL) {
             for (int gy = 0; gy < glyph->height; gy++) {
                 int yy = y - glyph->top + gy;
+                // 斜体按离基线的高度右移。/ Italic shifts right by height above the baseline.
+                const int shear = s_slant ? (glyph->top - gy) * s_slant / 100 : 0;
                 for (int gx = 0; gx < glyph->width; gx++) {
                     const uint8_t level = glyph_level(glyph, gx, gy);
                     if (level == 0) continue;
                     epd_draw_pixel(
-                        cursor_x + glyph->left + gx, yy, mix_ink(level, fg, bg) << 4, framebuffer
+                        cursor_x + glyph->left + gx + shear, yy, mix_ink(level, fg, bg) << 4, framebuffer
                     );
                 }
             }

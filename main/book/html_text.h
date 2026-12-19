@@ -5,8 +5,16 @@
  * 中文：把章节 HTML 转为 PSRAM UTF-8 文本与非空块表。
  * English: Convert chapter HTML into PSRAM UTF-8 text and nonempty blocks.
  *
- * 冻结：不加载资源、不执行脚本、不解释 CSS；输入只借用。
- * Frozen: Never load resources, execute scripts or interpret CSS; input is borrowed.
+ * 冻结：不执行脚本，本模块不打开文件；输入只借用。
+ * Frozen: Never execute scripts; this module opens no files; input is borrowed.
+ * Treader 2.0 修订（P4b）：原来不解释 CSS，只出纯文字和标题、图片块。2.0 只做本地阅读，排版成了核心，所以改为解释一个
+ * CSS 子集（html_css.h）：块上带对齐、缩进、边距、列表符号、分页、预排格式，块内带样式段（粗体、斜体、字号、上下标）。
+ * 外部样式表由调用方的回调读出来交给本模块，本模块仍不碰文件。正文文字和字节位置不因样式改变。
+ * Treader 2.0 revision (P4b): this used to ignore CSS and emit plain text with heading and image blocks. 2.0 is about
+ * local reading, so typesetting is the core and a CSS subset (html_css.h) is now interpreted: blocks carry alignment,
+ * indent, margins, list markers, page breaks and preformatting, and styled runs inside a block carry bold, italic,
+ * size and super/subscript. External style sheets are read by the caller's callback; this module still touches no
+ * files. Styles never change the body text or its byte offsets.
  */
 #pragma once
 #include <stdbool.h>
@@ -16,6 +24,26 @@
 
 #define HTML_TEXT_MAX_BYTES (2u * 1024u * 1024u)
 #define HTML_TEXT_MAX_BLOCKS 16384u
+#define HTML_TEXT_MAX_RUNS 65536u
+
+/// 块的对齐。AUTO 由排版按设置决定（两端对齐）。/ Block alignment; AUTO lets layout decide (justified).
+enum { HTML_ALIGN_AUTO = 0, HTML_ALIGN_LEFT, HTML_ALIGN_CENTER, HTML_ALIGN_RIGHT, HTML_ALIGN_JUSTIFY };
+/// 列表符号。/ List markers.
+enum { HTML_LIST_NONE = 0, HTML_LIST_BULLET, HTML_LIST_NUMBER };
+
+#define HTML_RUN_BOLD 1u    ///< 粗体 / Bold
+#define HTML_RUN_ITALIC 2u  ///< 斜体 / Italic
+#define HTML_RUN_SUP 4u     ///< 上标 / Superscript
+#define HTML_RUN_SUB 8u     ///< 下标 / Subscript
+
+/// 样式段：从块内 at 字节起到下一段之前的样式；块里第一段之前是正文样式（100%、无标记）。
+/// A styled run: the style from byte at inside the block up to the next run; before the first run the block uses the
+/// body style (100%, no flags).
+typedef struct {
+    uint32_t at;     ///< 块内字节位置 / Byte position inside the block
+    uint16_t size;   ///< 字号，正文的百分比 / Size, percent of the body size
+    uint8_t flags;   ///< HTML_RUN_* / HTML_RUN_*
+} html_run_t;
 
 typedef struct {
     size_t offset; ///< UTF-8 字节起点 / UTF-8 byte start
@@ -27,6 +55,19 @@ typedef struct {
     uint16_t image_first_chapter; ///< 已读章节中同路径图片最早的零基序号 / Earliest zero-based visited chapter containing this image path
     bool image_title; ///< 章首标题前的图片或同资源引用，独立提示 / Image before an opening heading, or the same resource elsewhere, shown separately
     bool image_repeated; ///< 先前已读章节出现过同路径图片 / The same image path appeared in an earlier visited chapter
+    uint8_t level; ///< 1–6 是 h1–h6，0 是正文 / 1-6 for h1-h6, 0 for body text
+    uint8_t align; ///< HTML_ALIGN_* / HTML_ALIGN_*
+    int16_t indent; ///< 首行缩进，正文字号的十分之一，可为负（悬挂）/ First-line indent in tenths of the body size, negative for hanging
+    int16_t margin_left; ///< 左缩进，十分之一字号 / Left inset, tenths of the body size
+    uint16_t margin_top, margin_bottom; ///< 上下边距，十分之一字号 / Top and bottom margins, tenths of the body size
+    uint8_t list; ///< HTML_LIST_* / HTML_LIST_*
+    uint16_t list_number; ///< 有序列表的序号 / Ordered list number
+    bool pre; ///< 保留空白的预排格式，不对齐不缩进 / Preformatted: blanks kept, never justified or indented
+    bool page_break; ///< 块前分页 / Page break before the block
+    bool rule_before; ///< 块前一条分隔线（hr）/ A rule (hr) before the block
+    const html_run_t* runs; ///< 样式段，和块表同一块内存 / Styled runs, in the block table's allocation
+    uint32_t run_count; ///< 样式段数 / Run count
+    uint32_t run_first; ///< 解析用：在全章样式段表里的起点 / Parser use: first run in the chapter's run table
 } blk_t;
 
 typedef struct {
@@ -36,6 +77,14 @@ typedef struct {
     size_t count; ///< 块数 / Block count
 } html_text_t;
 
+/// 读外部样式表的回调：href 是 HTML 里写的原样路径；返回可 free 的文字和长度，读不到返回 NULL。
+/// Reads an external style sheet: href is the path as written in the HTML; returns text to free and its length, or
+/// NULL when it cannot be read.
+typedef char* (*html_css_loader_t)(void* ctx, const char* href, size_t* len);
+
+/// 同 html_to_blocks，另外解释 <style> 和经 loader 读到的 <link rel=stylesheet>；loader 可为 NULL。
+/// Like html_to_blocks, also interpreting <style> and <link rel=stylesheet> read through loader; loader may be NULL.
+esp_err_t html_to_blocks_styled(const char* html, size_t len, html_css_loader_t loader, void* ctx, html_text_t* out);
 /// 输出须为空；成功交出所有权，失败清空输出；空输入成功且零块。/ Output must be empty; success transfers ownership, failure clears output; empty input succeeds with zero blocks.
 esp_err_t html_to_blocks(const char* html, size_t len, html_text_t* out);
 /// 释放文本与块表并清零；可重复调用。/ Free text and blocks and reset; safe to repeat.

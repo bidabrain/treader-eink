@@ -567,12 +567,23 @@ esp_err_t book_epub_chapter_title(const book_epub_t *book, size_t i, char *buf, 
     if (n >= cap) return ESP_ERR_INVALID_SIZE;
     memcpy(buf, book->chapters[i].title, n + 1); return ESP_OK;
 }
+// 章节引用的样式表：相对章节路径解析，只读包里的文件，单个不超过 512 KB。/ Style sheets a chapter links: resolved
+// against the chapter path, read only from the package, at most 512 KB each.
+typedef struct { book_epub_t *book; const char *base; } css_ctx_t;
+static char *chapter_css(void *ctx, const char *href, size_t *len) {
+    css_ctx_t *c = ctx;
+    char path[EPUB_PATH_CAP], *text;
+    if (!c->base || !resolve_path(c->base, href, path)) return NULL;
+    if (load_entry_limit(c->book, zip_find(c->book->zip, path), &text, len, 512u * 1024u) != ESP_OK) return NULL;
+    return text;
+}
 esp_err_t book_epub_load(book_epub_t *book, size_t i, html_text_t *out) {
     if (!out) return ESP_ERR_INVALID_ARG;
     memset(out, 0, sizeof(*out)); if (!book || i >= book->count) return ESP_ERR_INVALID_ARG;
     char *text; size_t len; esp_err_t err = load_entry(book, book->chapters[i].zip_index, &text, &len);
     if (err != ESP_OK) return err;
-    err = html_to_blocks(text, len, out); free(text);
+    css_ctx_t css = {book, zip_entry_name(book->zip, book->chapters[i].zip_index)};
+    err = html_to_blocks_styled(text, len, chapter_css, &css, out); free(text);
     if (err != ESP_OK) return err;
     // 仅把章首连续图片后紧接标题的结构当作标题图，普通正文前图不推断。
     // Identify title images only when opening image blocks lead directly into a heading, not ordinary body text.

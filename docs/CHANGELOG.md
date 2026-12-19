@@ -19,6 +19,8 @@ User-visible changes by date and author; Git retains implementation history. See
   Input methods follow the UI language: pinyin and English for Chinese, Korean two-set (두벌식) and English for Korean, English only for English. A new Korean keyboard: shift gives the double consonants and ㅒ ㅖ, compound vowels and finals combine, and backspace removes one letter at a time. T9 is gone. Library search starts in Korean under the Korean UI.
 - 正文断行按语言分开处理：英文、韩文在空格处断，不再把一个词从中间切开；中文遵守避头尾，逗号句号、右括号右引号不放行首，左括号左引号不留行尾。段落中间的行两端对齐：中文和韩文把多出的宽度分到字间，英文只加在空格上，太稀的行不对齐。
   Body text breaks by language: English and Korean break at spaces and no longer split a word in half; Chinese follows line-start and line-end rules, so commas, full stops and closing brackets and quotes never start a line and opening ones never end it. Lines inside a paragraph are justified: Chinese and Korean spread the spare width between characters, English only widens spaces, and lines that would be too sparse stay ragged.
+- EPUB 照书里的样式排版：读章节的样式表，标题、粗体、斜体、上下标、字号、居中和靠右、首行缩进、段前段后空白、引用和列表缩进（带 • 或序号）、分隔线、分页都照着画；样式表里藏起来的内容不显示。设置里首行缩进选“按原文”时用书里的缩进。
+  EPUB follows the book's own styles: the chapter's style sheets drive headings, bold, italic, super/subscripts, sizes, centered and right-aligned text, first-line indents, space before and after paragraphs, indented quotes and lists (with • or numbers), rules and page breaks; content the style sheet hides stays hidden. With first-line indent set to follow the source, the book's own indent is used.
 
 ## 2026-11-29 · Treader 1.2.21
 
