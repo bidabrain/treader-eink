@@ -206,6 +206,31 @@ static void object_tests(void) {
 
 // 分页缓存：钥匙跟着排版参数、正文、样式和盐变；抄出的页起点能原样收回，坏的不收。/ Page cache: the key follows the
 // layout settings, text, styles and salt; copied page starts are accepted back and broken ones are not.
+// 英文断词：行尾的词按断点拆开、补连字符；接着的半个词不再拆；标题不拆。/ English hyphenation: the word at a line
+// end splits at a break point with a hyphen; its second half is not split again; headings are not hyphenated.
+static void hyphen_tests(void) {
+    book_layout_set_style(150, 1, false, false, false);
+    const EpdRect r = {0, 0, 100, 1000};
+    const char text[] = "the hyphenation of words";
+    drawn[0] = 0;
+    assert(book_layout_build(text, strlen(text), r, 10));
+    draw_all(r);
+    assert(strstr(drawn, "the hy-") && strstr(drawn, "phenation") && !strstr(drawn, "phen-ation"));
+    assert(book_layout_page_for_offset(strlen("the hy")) == 0);
+    // 词里有非 ASCII 字母、或是标题时，照旧按词断。/ Words with non-ASCII letters, and headings, break between words.
+    const char accented[] = "the hyph\xc3\xa9nation of words";
+    drawn[0] = 0;
+    assert(book_layout_build(accented, strlen(accented), r, 10));
+    draw_all(r);
+    assert(!strchr(drawn, '-'));
+    blk_t heading = {.offset = 0, .len = (uint32_t)strlen(text), .level = 1};
+    drawn[0] = 0;
+    assert(book_layout_build_blocks(text, strlen(text), &heading, 1, r, 10));
+    draw_all(r);
+    assert(!strchr(drawn, '-'));
+    book_layout_free();
+}
+
 static void cache_tests(void) {
     book_layout_set_style(150, 1, false, false, false);
     const EpdRect r = {0, 0, 20, 30};
@@ -459,6 +484,7 @@ int main(void) {
     style_tests();
     object_tests();
     cache_tests();
+    hyphen_tests();
     book_layout_free();
     puts("book_layout_host_test: PASS");
 }

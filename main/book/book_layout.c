@@ -49,6 +49,15 @@
  * Treader 2.0 修订（P4d）：book_layout_object_at 走一遍绘制但不画，找点中的链接或图片对象；链接的字四周放宽半个字。
  * Treader 2.0 revision (P4d): book_layout_object_at walks the drawing without painting to find the tapped link or
  * image object; link glyphs get half a character of slack around them.
+ * Treader 2.0 修订（P4e）：book_layout_key / copy_pages / adopt 让调用方把排完的页起点存起来，下次同样的排版直接用。
+ * Treader 2.0 revision (P4e): book_layout_key / copy_pages / adopt let the caller store finished page starts and
+ * reuse them for the same layout.
+ * Treader 2.0 修订（英文断词）：行尾放不下的英文单词（纯 ASCII 字母，前后不挨着别的字母）先按 hyphen_en 的断点在词里
+ * 断开，行尾画一个连字符，断不开再退回按词断；预排格式、标题和居中、靠右的块不断词。下一行从词的后半截开始，不再断它。
+ * Treader 2.0 revision (English hyphenation): an English word (only ASCII letters, not touching other letters) that
+ * does not fit at a line end is first split at a hyphen_en break with a hyphen drawn at the line end, falling back to
+ * the word break; preformatted, heading and centered or right-aligned blocks are not hyphenated. The next line starts
+ * with the rest of the word, which is not split again.
  */
 #include "book_layout.h"
 #include <limits.h>
@@ -56,6 +65,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "esp_heap_caps.h"
+#include "hyphen_en.h"
 #include "ttf_font.h"
 #include "tr_i18n.h"
 
@@ -432,6 +442,7 @@ typedef struct {
     int room;               // 这一行能用的宽 / Width available to the line
     int width;              // 字宽（去掉行尾空格）/ Text width without trailing spaces
     int extra;              // 两端对齐要补的宽度 / Width justification adds
+    bool hyphen;            // 行尾在词里断开，补画连字符 / The line ends inside a word; draw a hyphen
     const html_obj_t* fobj; // 这一行开始的浮动图 / Float starting on this row
     uint8_t fplace;
     int fw, fh;
@@ -457,6 +468,25 @@ static int float_gap(void) { return s_px / 2; }
 static void clear_float(const flow_t* f, row_t* r, int64_t* top, bool* active) {
     if (*active && f->fbottom > *top) { r->before += (int)(f->fbottom - *top); *top = f->fbottom; }
     *active = false;
+}
+
+static bool ascii_letter(uint32_t c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+
+// 行尾的英文单词从 wstart 起，前 wn 个字母量过（wcum[i] 是第 i 个字母前的行宽）。返回在词里断开的字母数，0 是不断。
+// 整个词得是纯 ASCII 字母，后面不挨着别的字母。
+// The English word at the line end starts at wstart, with wn letters measured (wcum[i] is the line width before
+// letter i). Returns how many letters stay on the line, 0 for no split. The whole word must be ASCII letters with no
+// letter right after it.
+static size_t hyphen_cut(size_t wstart, size_t limit, const int64_t* wcum, size_t wn, int64_t room, int hyphen_w) {
+    size_t wend = wstart;
+    while (wend < limit && wend - wstart <= HYPHEN_EN_WORD_MAX && ascii_letter((uint8_t)s_text[wend])) wend++;
+    const size_t len = wend - wstart;
+    if (len > HYPHEN_EN_WORD_MAX || (wend < limit && (uint8_t)s_text[wend] >= 0x80)) return 0;
+    bool breaks[HYPHEN_EN_WORD_MAX];
+    if (!hyphen_en(s_text + wstart, len, breaks)) return 0;
+    for (size_t i = wn < len ? wn : len; i-- > 1;)
+        if (breaks[i] && wcum[i] + hyphen_w <= room) return i;
+    return 0;
 }
 
 static bool take_row(size_t off, const flow_t* f, row_t* r) {
@@ -514,6 +544,11 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
     uint32_t prev = 0;
     bool overflow = false, bad = false, ink = false;
     int line_px = style_px(style_at(&it, end));
+    // 当前英文单词：起点和每个字母前的行宽；接着上一行断开的半个词不再断。/ The current English word: its start and the
+    // line width before each letter; the second half of a word split on the previous line is not split again.
+    const bool hyphenate = !pre && !heading && !centered;
+    size_t wstart = SIZE_MAX, wn = 0;
+    int64_t wcum[HYPHEN_EN_WORD_MAX + 1];
     while (end < limit && s_text[end] != '\r' && s_text[end] != '\n') {
         size_t n = codepoint_size(s_text + end, s_len - end);
         if (!n) { bad = true; break; }
@@ -574,10 +609,34 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
             glyph = glyph_width(st, g);
         }
         if (end > r->text_from && can_break(prev, cp)) { brk = end; brk_w = trimmed; }
+        const bool letter = ascii_letter(cp);
+        if (!letter) wstart = SIZE_MAX;
+        else if (!ascii_letter(prev)) {
+            // 行首紧接上一行断开的词、或前面挨着拉丁扩展字母（如 é）的，不算能断的英文词。/ A word continuing from
+            // the previous line, or right after a Latin extended letter (such as é), is not a word to hyphenate.
+            const bool continued = end == r->text_from && end > 0 && ascii_letter((uint8_t)s_text[end - 1]);
+            const bool accented = prev >= 0xC0 && prev < 0x250;
+            wstart = continued || accented ? SIZE_MAX : end;
+            wn = 0;
+        }
+        if (letter && wstart != SIZE_MAX) {
+            if (wn <= HYPHEN_EN_WORD_MAX) wcum[wn] = width;
+            wn++;
+        }
         int64_t candidate = width + glyph;
         if (candidate < 0) { bad = true; break; }
         if (candidate > room && !is_space_cp(cp)) {
             if (end == r->text_from) { bad = true; break; }
+            if (hyphenate && letter && wstart != SIZE_MAX && wn <= HYPHEN_EN_WORD_MAX) {
+                const size_t cut = hyphen_cut(wstart, limit, wcum, wn, room, glyph_width(st, "-"));
+                if (cut) {
+                    overflow = true;
+                    end = wstart + cut;
+                    trimmed = wcum[cut] + glyph_width(st, "-");
+                    r->hyphen = true;
+                    break;
+                }
+            }
             overflow = true;
             // 能在词间断就退回去；一个词就放不下才按字切。/ Back off to a word break; split inside a word only when
             // one word cannot fit.
@@ -778,7 +837,7 @@ fail:
 /* ---- 分页缓存 / Page cache ---- */
 
 // 排版算法变了就改这个数，旧缓存全部作废。/ Bump when the layout algorithm changes; every old cache goes stale.
-#define LAYOUT_VERSION 1u
+#define LAYOUT_VERSION 2u
 
 static uint64_t fnv(uint64_t h, const void* data, size_t n) {
     const uint8_t* p = data;
@@ -976,6 +1035,10 @@ static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
         seg.width += gw;
         prev = cp;
         i += n;
+    }
+    if (r->hyphen && seg.len + 2 < sizeof(seg.buf)) {
+        seg.buf[seg.len++] = '-';
+        seg.width += glyph_width(seg.st, "-");
     }
     seg_flush(&seg);
     ttf_set_slant(0);

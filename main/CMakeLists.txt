@@ -82,6 +82,7 @@ idf_component_register(
         "book/html_text.c"
         "book/html_css.c"
         "book/book_layout.c"
+        "book/hyphen_en.c"
         "book/gbk.c"
         "book/text_enc.c"
         "apps/app_font_pick.c"
