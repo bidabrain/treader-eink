@@ -44,7 +44,7 @@ def main():
                         '-I' + str(ROOT / 'main/book'), '-I' + str(ROOT / 'components/tr_i18n/include'),
                         str(ROOT / 'components/tr_i18n/tr_i18n.c'), str(ROOT / 'components/tr_i18n/tr_i18n_table.c'),
                         str(ROOT / 'tools/book_epub_host_test.c'),
-                        str(ROOT / 'main/book/book_epub.c'), str(ROOT / 'main/book/zip_reader.c'),
+                        str(ROOT / 'main/book/book_epub.c'), str(ROOT / 'main/book/text_enc.c'), str(ROOT / 'main/book/gbk.c'), str(ROOT / 'main/book/zip_reader.c'),
                         str(ROOT / 'main/book/html_text.c'), str(ROOT / 'main/book/html_css.c'), str(ROOT / 'main/book/book_image.c'), str(ROOT / 'tools/book_epub_stubs/book_jpegdec_host.c'), str(ROOT / 'main/book/vendor/tjpgd.c'), str(ROOT / 'tools/book_heap_track.c'), '-lz', '-o', str(exe)], check=True)
         cases = []
 
@@ -65,6 +65,15 @@ def main():
                                                '<a href="part%202%26x.xhtml#n2">2</a></p><p id="n1">Note one</p></body></html>')
             files['OPS/text/part 2&x.xhtml'] = '<html><body><h1>Chapter 2</h1><aside id="n2"><p>Note two</p></aside></body></html>'
         case('good_links', linked)
+        def charsets(files):
+            # 第一章 GBK（XML 声明），第二章 EUC-KR（meta charset），第三章 UTF-16 带 BOM，第四章没声明的 GBK。
+            # Chapter 1 GBK (XML declaration), 2 EUC-KR (meta charset), 3 UTF-16 with a BOM, 4 undeclared GBK.
+            files['OPS/text/part 1&x.xhtml'] = '<?xml version="1.0" encoding="gb2312"?><html><body><h1>第一章</h1><p>中文正文</p></body></html>'.encode('gbk')
+            files['OPS/text/part 2&x.xhtml'] = ('<html><head><meta http-equiv="Content-Type" content="text/html; charset=euc-kr"/></head>'
+                                               '<body><h1>제2장</h1><p>한국어 본문</p></body></html>').encode('cp949')
+            files['OPS/text/part 3&x.xhtml'] = '<html><body><h1>Chapter 3</h1><p>UTF-16 正文 한글</p></body></html>'.encode('utf-16')
+            files['OPS/text/part 4&x.xhtml'] = '<html><body><h1>第四章</h1><p>这是一本小说的正文。</p></body></html>'.encode('gbk')
+        case('good_charsets', charsets)
         case('bad_escape', replace_opf('../text/part%201%26x.xhtml#start', '../../../escape.xhtml'))
         case('bad_url', replace_opf('../text/part%201%26x.xhtml#start', 'https://example.org/a.xhtml'))
         case('bad_percent', replace_opf('../text/part%201%26x.xhtml#start', '../text/%XX.xhtml'))

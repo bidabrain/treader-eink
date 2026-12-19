@@ -24,6 +24,14 @@ int main(void) {
     match("ABC甲乙.txt", "bcjiayi"); match("ABC甲乙.txt", "ajy");
     match("第2部.txt", "d2b"); match("第2部.txt", "di2bu");
     miss("甲🙂乙.txt", "jiayi"); match("甲🙂乙.txt", "🙂");
+    // 韩文：初声、夹完整音节、末字打到一半、空格和符号跳过、别的字打断。/ Korean: initials, mixed with full
+    // syllables, a half-typed last syllable, spaces and symbols skipped, other characters break the match.
+    match("해리 포터와 마법사의 돌.epub", "ㅎㄹㅍㅌ"); match("해리 포터와 마법사의 돌.epub", "ㅎㄹ ㅍㅌ");
+    match("해리 포터와 마법사의 돌.epub", "해리ㅍ"); match("해리 포터와 마법사의 돌.epub", "ㅁㅂㅅ");
+    match("해리 포터와 마법사의 돌.epub", "해리 포"); match("한국어 소설.txt", "하"); match("한국어 소설.txt", "한구");
+    match("까치-2권.txt", "ㄲㅊ"); match("까치-2권.txt", "ㅊ2ㄱ");
+    miss("해리 포터.epub", "ㅎㄹㅍㅍ"); miss("한국어.txt", "ㄱㅎ"); miss("한국어.txt", "한고");
+    miss("해리A포터.epub", "ㄹㅍ"); miss("한국어 소설.txt", "구어"); miss("가.txt", "ㄱa");
     miss("甲\xc0\xaf.txt", "a"); miss("甲.txt", "\xed\xa0\x80");
     miss("甲\xf0\x9f.txt", "a"); miss(NULL, ""); miss("a.txt", NULL);
     char query[66]; memset(query, 'a', 64); query[64] = 0;

@@ -7,7 +7,7 @@ set -euo pipefail
 mkdir -p build/book-tests
 python tools/gen_book_fixtures.py
 flags=(-std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-omit-frame-pointer -Imain/book -Icomponents/tr_i18n/include)
-gcc "${flags[@]}" -Itools/book_epub_stubs -Itools/zip_host_stubs tools/book_source_host_test.c main/book/book_source.c main/book/book_txt.c main/book/gbk.c main/book/book_epub.c main/book/zip_reader.c main/book/html_text.c main/book/html_css.c main/book/book_image.c tools/book_epub_stubs/book_jpegdec_host.c main/book/vendor/tjpgd.c -lz components/tr_i18n/tr_i18n.c components/tr_i18n/tr_i18n_table.c -o build/book-tests/source
+gcc "${flags[@]}" -Itools/book_epub_stubs -Itools/zip_host_stubs tools/book_source_host_test.c main/book/book_source.c main/book/book_txt.c main/book/gbk.c main/book/text_enc.c main/book/book_epub.c main/book/zip_reader.c main/book/html_text.c main/book/html_css.c main/book/book_image.c tools/book_epub_stubs/book_jpegdec_host.c main/book/vendor/tjpgd.c -lz components/tr_i18n/tr_i18n.c components/tr_i18n/tr_i18n_table.c -o build/book-tests/source
 gcc "${flags[@]}" -Itools/book_layout_stubs -Itools/book_source_host_stubs tools/book_layout_host_test.c main/book/book_layout.c components/tr_i18n/tr_i18n.c components/tr_i18n/tr_i18n_table.c -o build/book-tests/layout
 gcc "${flags[@]}" -Itools/book_storage_stubs -Itools/book_progress_stubs tools/book_storage_host_test.c main/book/book_progress.c -o build/book-tests/progress
 gcc "${flags[@]}" -Itools/book_storage_stubs -Itools/book_progress_stubs tools/reading_stats_host_test.c main/book/reading_stats.c -o build/book-tests/stats

@@ -10,6 +10,9 @@
 #pragma once
 #include <stdbool.h>
 
+/// 韩文书名可以用初声字母（ㄱㅎ、ㅎㄹㅍㅌ）或夹着完整音节（해리ㅍ）搜，最后一个字打到一半也算。
+/// Korean titles can be searched by initial consonant letters (ㄱㅎ, ㅎㄹㅍㅌ) or mixed with full syllables (해리ㅍ),
+/// and a half-typed last syllable counts.
 /// 中文原文、英文不区分大小写子串、全拼或中英首字母匹配；忽略 TXT/EPUB 扩展名。
 /// Match Chinese text, ASCII-insensitive substrings, full pinyin or Chinese/English initials; ignore TXT/EPUB extensions.
 /// 拼音查询可空格分隔，v表示ü；空查询匹配全部。无效UTF-8、NULL或超长输入返回false。

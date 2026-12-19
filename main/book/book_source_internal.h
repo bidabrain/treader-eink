@@ -20,7 +20,7 @@ typedef struct {
     book_entry_t *entries; ///< PSRAM 目录 / PSRAM index
     size_t count; ///< 目录条数 / Entry count
     uint32_t total; ///< 文件长度 / File length
-    bool gbk; ///< GBK 编码 / GBK encoding
+    uint8_t enc; ///< 编码 text_enc_t / Encoding, a text_enc_t
     uint32_t bom; ///< BOM 字节数 / BOM size
 } book_txt_t;
 /// 建立 TXT 目录。/ Build the TXT index.

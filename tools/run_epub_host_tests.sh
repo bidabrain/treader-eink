@@ -24,7 +24,7 @@ build/book-tests/epub-html
 # 同时链接 TXT 与 EPUB，防止分派变更破坏旧书源。
 # Link TXT and EPUB together so dispatch changes retain the existing source behavior.
 cc "${flags[@]}" "${includes[@]}" tools/book_source_host_test.c \
-    main/book/book_source.c main/book/book_txt.c main/book/gbk.c \
+    main/book/book_source.c main/book/book_txt.c main/book/gbk.c main/book/text_enc.c \
     main/book/book_epub.c main/book/zip_reader.c main/book/html_text.c main/book/html_css.c main/book/book_image.c tools/book_epub_stubs/book_jpegdec_host.c main/book/vendor/tjpgd.c \
     -lz components/tr_i18n/tr_i18n.c components/tr_i18n/tr_i18n_table.c -o build/book-tests/epub-source
 shopt -s nullglob

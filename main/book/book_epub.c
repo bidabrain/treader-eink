@@ -11,14 +11,21 @@
  * Frozen: Read-only; no external entity resolution; at most 32768 items, allocated to actual counts; progress uses cumulative source HTML bytes.
  * User-requested on-demand illustrations: chapters retain references; decode one local JPEG/PNG only on request; repeat locations cover chapters visited during this opening, without scanning the book.
  * Images before opening headings and references to the same resources use a title-image label; other images retain their earliest visited location.
+ * Treader 2.0 修订（P4f）：文本条目（容器、OPF、目录、CSS、章节）声明或看起来是 GBK、CP949、UTF-16 时先转成 UTF-8 再解析；
+ * 章内位置按转换后的文字算，转换是确定的，所以进度不变。
+ * Treader 2.0 revision (P4f): text entries (container, OPF, TOC, CSS, chapters) declared as or looking like GBK, CP949
+ * or UTF-16 are converted to UTF-8 before parsing; positions within a chapter count the converted text, and the
+ * conversion is deterministic, so progress is stable.
  */
 #include "book_epub.h"
 #include "zip_reader.h"
 #include "book_image.h"
+#include "text_enc.h"
 #include "esp_heap_caps.h"
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <stdio.h>
 #include <ctype.h>
 #include "tr_i18n.h"
@@ -308,6 +315,45 @@ static esp_err_t load_entry_limit(book_epub_t *book, int index, char **out, size
 static esp_err_t load_entry(book_epub_t *book, int index, char **out, size_t *len) {
     return load_entry_limit(book, index, out, len, EPUB_ENTRY_MAX);
 }
+// 文本条目的编码：开头 1 KB 里的 encoding= 或 charset= 声明说了 GBK、CP949、UTF-16 就照着转；没声明或说 UTF-8 时再看
+// BOM 和字节本身（不是有效 UTF-8 时按 GBK / CP949 猜）。
+// / A text entry's encoding: convert when an encoding= or charset= declaration in the first 1 KB names GBK, CP949 or
+// UTF-16; without one, or when it says UTF-8, go by the BOM and the bytes (guessing GBK or CP949 for invalid UTF-8).
+static bool declared_enc(const char *text, size_t len, text_enc_t *enc) {
+    const size_t n = len < 1024 ? len : 1024;
+    static const char *const keys[] = {"encoding=", "charset="};
+    for (size_t k = 0; k < 2; ++k) {
+        const size_t kn = strlen(keys[k]);
+        for (size_t i = 0; i + kn < n; ++i) {
+            if (strncasecmp(text + i, keys[k], kn)) continue;
+            size_t a = i + kn;
+            if (a < n && (text[a] == '"' || text[a] == '\'')) ++a;
+            size_t b = a;
+            while (b < n && (isalnum((unsigned char)text[b]) || text[b] == '-' || text[b] == '_')) ++b;
+            if (b > a && text_enc_from_name(text + a, b - a, enc)) return true;
+        }
+    }
+    return false;
+}
+static esp_err_t load_text_limit(book_epub_t *book, int index, char **out, size_t *len, size_t limit) {
+    esp_err_t err = load_entry_limit(book, index, out, len, limit);
+    if (err != ESP_OK) return err;
+    text_enc_t enc;
+    size_t bom = 0;
+    if (!declared_enc(*out, *len, &enc) || enc == TEXT_ENC_UTF8) enc = text_enc_detect((const unsigned char *)*out, *len, &bom);
+    else if (*len >= 2 && (((unsigned char)(*out)[0] == 0xff && (unsigned char)(*out)[1] == 0xfe) ||
+                           ((unsigned char)(*out)[0] == 0xfe && (unsigned char)(*out)[1] == 0xff)))
+        enc = text_enc_detect((const unsigned char *)*out, *len, &bom);
+    if (enc == TEXT_ENC_UTF8) return ESP_OK;
+    size_t n;
+    char *utf8 = text_enc_to_utf8(enc, *out + bom, *len - bom, &n);
+    if (!utf8) { free(*out); *out = NULL; *len = 0; return ESP_ERR_NO_MEM; }
+    free(*out); *out = utf8; *len = n;
+    return ESP_OK;
+}
+static esp_err_t load_text(book_epub_t *book, int index, char **out, size_t *len) {
+    return load_text_limit(book, index, out, len, EPUB_ENTRY_MAX);
+}
 static bool word(const char *list, const char *needle) {
     size_t n = strlen(needle);
     while (*list) {
@@ -318,7 +364,7 @@ static bool word(const char *list, const char *needle) {
     return false;
 }
 static esp_err_t container_path(book_epub_t *book, char out[EPUB_PATH_CAP]) {
-    char *text; size_t len; esp_err_t err = load_entry(book, zip_find(book->zip, "META-INF/container.xml"), &text, &len);
+    char *text; size_t len; esp_err_t err = load_text(book, zip_find(book->zip, "META-INF/container.xml"), &text, &len);
     if (err != ESP_OK) return err;
     xml_t xml; xml_reader(&xml, text, len); token_t t; bool found = false, root = false;
     while (xml_next(&xml, &t)) if (t.kind == XML_OPEN) {
@@ -371,7 +417,7 @@ static esp_err_t package_counts(const char *text, size_t len, size_t *items, siz
 }
 
 static esp_err_t package_parse(book_epub_t *book, const char *opf, char ncx[EPUB_PATH_CAP], char nav[EPUB_PATH_CAP]) {
-    char *text; size_t len; esp_err_t err = load_entry_limit(book, zip_find(book->zip, opf), &text, &len, ZIP_OUTPUT_MAX);
+    char *text; size_t len; esp_err_t err = load_text_limit(book, zip_find(book->zip, opf), &text, &len, ZIP_OUTPUT_MAX);
     if (err != ESP_OK) return err;
     size_t item_count, chapter_count;
     err = package_counts(text, len, &item_count, &chapter_count);
@@ -470,7 +516,7 @@ typedef struct {
     char title[EPUB_TITLE_CAP]; ///< 当前节点标题 / Current node title
 } nav_node_t;
 static esp_err_t navigation_parse(book_epub_t *book, const char *path, bool ncx) {
-    char *text; size_t len; esp_err_t err = load_entry_limit(book, zip_find(book->zip, path), &text, &len, ZIP_OUTPUT_MAX);
+    char *text; size_t len; esp_err_t err = load_text_limit(book, zip_find(book->zip, path), &text, &len, ZIP_OUTPUT_MAX);
     if (err != ESP_OK) return err;
     nav_node_t *nodes = psram(sizeof(*nodes) * EPUB_XML_DEPTH);
     if (!nodes) { free(text); return ESP_ERR_NO_MEM; }
@@ -574,13 +620,13 @@ static char *chapter_css(void *ctx, const char *href, size_t *len) {
     css_ctx_t *c = ctx;
     char path[EPUB_PATH_CAP], *text;
     if (!c->base || !resolve_path(c->base, href, path)) return NULL;
-    if (load_entry_limit(c->book, zip_find(c->book->zip, path), &text, len, 512u * 1024u) != ESP_OK) return NULL;
+    if (load_text_limit(c->book, zip_find(c->book->zip, path), &text, len, 512u * 1024u) != ESP_OK) return NULL;
     return text;
 }
 esp_err_t book_epub_load(book_epub_t *book, size_t i, html_text_t *out) {
     if (!out) return ESP_ERR_INVALID_ARG;
     memset(out, 0, sizeof(*out)); if (!book || i >= book->count) return ESP_ERR_INVALID_ARG;
-    char *text; size_t len; esp_err_t err = load_entry(book, book->chapters[i].zip_index, &text, &len);
+    char *text; size_t len; esp_err_t err = load_text(book, book->chapters[i].zip_index, &text, &len);
     if (err != ESP_OK) return err;
     css_ctx_t css = {book, zip_entry_name(book->zip, book->chapters[i].zip_index)};
     err = html_to_blocks_styled(text, len, chapter_css, &css, out); free(text);
@@ -664,7 +710,7 @@ esp_err_t book_epub_link(book_epub_t *book, size_t i, const char *href, char *te
         if (book->chapters[c].zip_index == index) { *chapter = c; break; }
     if (!hash || !hash[1]) return ESP_ERR_NOT_FOUND;
     char *data; size_t size;
-    esp_err_t err = load_entry(book, index, &data, &size);
+    esp_err_t err = load_text(book, index, &data, &size);
     if (err != ESP_OK) return err;
     err = html_fragment_text(data, size, hash + 1, text, cap);
     free(data);

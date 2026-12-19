@@ -19,7 +19,7 @@ It is based on MindReset's official [Read Pico demo firmware](https://github.com
 ## Features
 
 **Reading**
-- Library: TXT and EPUB files in `books/` on the SD card, shown as a list or a cover grid (toggle at the top right), sorted by title or recently read, searchable by pinyin initials, with batch management
+- Library: TXT and EPUB files in `books/` on the SD card, shown as a list or a cover grid (toggle at the top right), sorted by title or recently read, searchable by pinyin initials or Korean initial consonants, with batch management; TXT may be UTF-8, GBK, CP949 (Korean) or UTF-16
 - Image covers: EPUB's own cover, shown in the Library and on the Lock screen
 - Reader: table of contents, font size, per-book progress; layout options for line spacing, paragraph spacing, margins, first-line indent, per-line underlines and skipping blank lines; body text breaks by language (Chinese line-start and line-end rules, English and Korean at spaces) and is justified; EPUB follows the book's own styles: headings, bold, italic, super/subscripts, centered and right-aligned text, indented quotes and lists, rules and page breaks, small images inline with the text and floated images with text wrapping around them, footnote popups and a zoomable image view; tap zones for turning pages can be left/right, center/bottom, or anywhere; one-tap previous / next chapter on the toolbar; partial DU fast refresh for page turns, periodic GC16 to clean the gray background, and a long press on the middle key for a full-screen refresh
 - Timed auto page turn: available on the reading and comics toolbars, 3 to 30 seconds in 3-second steps; touching the screen restarts the timer, it stops on the last page, and the device does not auto-lock meanwhile

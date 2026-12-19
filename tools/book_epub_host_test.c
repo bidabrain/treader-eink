@@ -66,6 +66,15 @@ int main(int argc, char **argv) {
             } else assert(inspect);
             html_text_free(&text);
         }
+        if (strstr(argv[a], "good_charsets")) {
+            // 非 UTF-8 的章节转成 UTF-8 再排。/ Non-UTF-8 chapters are converted to UTF-8 before layout.
+            static const char *const want[] = {"中文正文", "한국어 본문", "UTF-16 正文 한글", "这是一本小说的正文。"};
+            for (size_t i = 0; i < 4; ++i) {
+                html_text_t text = {0};
+                assert(book_epub_load(book, i, &text) == ESP_OK && text.utf8 && strstr(text.utf8, want[i]));
+                html_text_free(&text);
+            }
+        }
         if (strstr(argv[a], "good_links")) {
             // 链接：同章片段、别章片段、没片段的章节、外部链接、找不到的片段。/ Links: a fragment in the same chapter
             // and in another, a chapter without a fragment, an external link, and a missing fragment.

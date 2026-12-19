@@ -5,9 +5,12 @@
  * English: Streaming TXT encoding detection, indexing and chapter conversion.
  * 冻结：原始偏移用于进度；目录上限 2048；不加载整本书。
  * Frozen: Progress uses source offsets; at most 2048 entries; never load the whole book.
+ * Treader 2.0 修订（P4f）：编码由 text_enc 识别和解码，除了 UTF-8 和 GBK 还认 CP949（韩文）和 UTF-16（有没有 BOM 都行）。
+ * Treader 2.0 revision (P4f): text_enc detects and decodes the encoding; besides UTF-8 and GBK it knows CP949
+ * (Korean) and UTF-16 (with or without a BOM).
  */
 #include "book_source_internal.h"
-#include "gbk.h"
+#include "text_enc.h"
 #include "esp_heap_caps.h"
 #include <stdlib.h>
 #include <string.h>
@@ -23,7 +26,7 @@ typedef struct {
     unsigned char bytes[READ_BLOCK + 4]; ///< 跨块字符余量 / Room for a cross-block character
     size_t pos, used; ///< 缓冲游标 / Buffer cursors
     uint32_t offset; ///< 原文件游标 / Source cursor
-    bool gbk; ///< 编码 / Encoding
+    uint8_t enc; ///< 编码 text_enc_t / Encoding, a text_enc_t
 } reader_t;
 
 // 验证一个 UTF-8 标量；无效时仅消费首字节。/ Validate one UTF-8 scalar; consume only its first byte on error.
@@ -53,17 +56,11 @@ static bool next(reader_t *r, uint32_t *cp) {
     }
     size_t n = r->used - r->pos;
     if (!n) return false;
-    const unsigned char *s = r->bytes + r->pos; size_t k = 1;
-    if (!r->gbk) k = utf8_one(s, n, cp);
-    else if (s[0] < 0x80) *cp = s[0];
-    else {
-        *cp = 0xfffd;
-        if (s[0] >= 0x81 && s[0] <= 0xfe && n > 1 && s[1] >= 0x40 && s[1] <= 0xfe && s[1] != 0x7f) { *cp = gbk_codepoint(s[0], s[1]); k = 2; }
-    }
+    const size_t k = text_enc_next((text_enc_t)r->enc, r->bytes + r->pos, n, cp);
     r->pos += k; r->offset += k; return true;
 }
 static esp_err_t reset(reader_t *r, book_txt_t *b, uint32_t offset) {
-    memset(r, 0, sizeof(*r)); r->file = b->file; r->gbk = b->gbk; r->offset = offset;
+    memset(r, 0, sizeof(*r)); r->file = b->file; r->enc = b->enc; r->offset = offset;
     clearerr(b->file);
     return fseek(b->file, (long)offset, SEEK_SET) ? ESP_FAIL : ESP_OK;
 }
@@ -142,10 +139,10 @@ esp_err_t book_txt_open(book_txt_t *b, const char *path) {
     if (!err) {
         size_t n = fread(r->bytes, 1, READ_BLOCK + 3, b->file);
         if (ferror(b->file)) err = ESP_FAIL;
-        else if (n >= 3 && !memcmp(r->bytes, "\xef\xbb\xbf", 3)) b->bom = 3;
-        else for (size_t i = 0; i < n && i < READ_BLOCK;) {
-            uint32_t cp; size_t k = utf8_one(r->bytes + i, n - i, &cp);
-            if (k == 1 && r->bytes[i] >= 0x80) { b->gbk = true; break; } i += k;
+        else {
+            size_t bom = 0;
+            b->enc = (uint8_t)text_enc_detect(r->bytes, n, &bom);
+            b->bom = (uint32_t)bom;
         }
     }
     if (!err) err = index_book(r, b);

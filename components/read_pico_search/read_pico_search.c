@@ -5,6 +5,11 @@
  * Allocation-free offline filename matching; immutable dictionary and reentrant calls.
  * 冻结：逐字多音候选，不猜词义；状态集合线性推进，不枚举读音组合。
  * Frozen: per-character polyphonic alternatives without semantic guesses; advance state sets without enumerating pronunciation combinations.
+ * Treader 2.0 修订（P4f）：加韩文通道：查询里的辅音字母（ㄱ、ㅎ……）对书名音节的初声，完整音节对自己，最后一个没有收音的
+ * 音节也对带收音的（打字打到一半）；空格和 ASCII 符号跳过。
+ * Treader 2.0 revision (P4f): a Korean channel: consonant letters in the query (ㄱ, ㅎ, ...) match a title
+ * syllable's initial consonant, full syllables match themselves, and a last syllable without a final consonant also
+ * matches one with a final (typing in progress); spaces and ASCII symbols are skipped.
  */
 #include "read_pico_search.h"
 #include <stddef.h>
@@ -74,6 +79,60 @@ static bool advance(uint64_t* state, unsigned char c, const uint64_t masks[128],
     *state = (matched << 1) | 1;
     return (matched & finish) != 0;
 }
+/* ---- 韩文初声 / Korean initial consonants ---- */
+// 19 个初声对应的兼容字母（键盘打出来的 ㄱ、ㄲ、ㄴ……）。/ The compatibility letters (as typed: ㄱ, ㄲ, ㄴ, ...) of the
+// 19 initial consonants.
+static const uint16_t choseong_letters[19] = {0x3131, 0x3132, 0x3134, 0x3137, 0x3138, 0x3139, 0x3141, 0x3142, 0x3143, 0x3145,
+                                             0x3146, 0x3147, 0x3148, 0x3149, 0x314a, 0x314b, 0x314c, 0x314d, 0x314e};
+static bool hangul(uint32_t cp) { return cp >= 0xac00 && cp <= 0xd7a3; }
+static bool consonant_letter(uint32_t cp) {
+    for (size_t i = 0; i < 19; ++i) if (choseong_letters[i] == cp) return true;
+    return false;
+}
+// 查询的一项能不能对上书名的一个字。/ Whether one query element matches one title character.
+static bool korean_element(uint32_t q, uint32_t cp, bool last) {
+    if (q == cp) return true;
+    if (!hangul(cp)) return false;
+    if (consonant_letter(q)) return choseong_letters[(cp - 0xac00) / 588] == q;
+    // 没有收音的末项对上同初声同中声的任何音节。/ A last element without a final matches any syllable sharing its
+    // initial and medial.
+    return last && hangul(q) && (q - 0xac00) % 28 == 0 && (cp - 0xac00) / 28 == (q - 0xac00) / 28;
+}
+static bool korean_match(const char* filename, size_t length, const char* query, size_t query_length) {
+    uint32_t q[64];
+    size_t n = 0, i = 0;
+    bool jamo = false;
+    while (i < query_length) {
+        uint32_t cp;
+        if (!utf8(query, query_length, &i, &cp)) return false;
+        if (space(cp)) continue;
+        if (cp < 128) cp = lower((unsigned char)cp);
+        if (consonant_letter(cp)) jamo = true;
+        else if (!hangul(cp) && !letter(cp) && !digit(cp)) return false;
+        q[n++] = cp;
+    }
+    // 全是完整音节时原文通道已经比过，这里只多管最后一个字打到一半。/ With only full syllables the literal channel
+    // has already compared them; this channel adds only a half-typed last syllable.
+    if (!n || (!jamo && (!hangul(q[n - 1]) || (q[n - 1] - 0xac00) % 28))) return false;
+    const uint64_t finish = UINT64_C(1) << (n - 1);
+    uint64_t state = 1;
+    i = 0;
+    while (i < length) {
+        uint32_t cp;
+        if (!utf8(filename, length, &i, &cp)) return false;
+        if (cp < 128) {
+            cp = lower((unsigned char)cp);
+            if (!letter(cp) && !digit(cp)) continue;
+        }
+        uint64_t mask = 0;
+        for (size_t j = 0; j < n; ++j) if (korean_element(q[j], cp, j == n - 1)) mask |= UINT64_C(1) << j;
+        const uint64_t matched = state & mask;
+        if (matched & finish) return true;
+        state = (matched << 1) | 1;
+    }
+    return false;
+}
+
 bool read_pico_search_match(const char* filename, const char* query) {
     size_t length, query_length;
     if (!bounded_length(filename, 255, &length) || !bounded_length(query, 64, &query_length) ||
@@ -85,6 +144,7 @@ bool read_pico_search_match(const char* filename, const char* query) {
         for (size_t i = 0; i <= length - query_length; ++i)
             if (equal_ascii(filename + i, query, query_length)) return true;
     }
+    if (korean_match(filename, length, query, query_length)) return true;
     uint64_t masks[128] = {0};
     size_t i = 0, n = 0;
     while (i < query_length) {
