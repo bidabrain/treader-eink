@@ -13,6 +13,8 @@
 
 #include "driver/i2c_master.h"
 #include "esp_log.h"
+#include "esp_timer.h"
+#include "read_pico_battery.h"
 #include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -22,6 +24,9 @@
 static i2c_master_bus_handle_t s_bus;
 static i2c_master_dev_handle_t s_dev;
 static pmu_snapshot_t s_snap;
+// 电量换算的状态和最近的结果（-1 是还没有）。/ Battery-level state and the latest result (-1 for none yet).
+static read_pico_battery_t s_batt;
+static int s_batt_pct = -1;
 static uint16_t s_seq = 1;
 static bool s_ready;
 static uint8_t s_last_payload[PMU_FRAME_PAYLOAD_SIZE];
@@ -602,6 +607,11 @@ static esp_err_t refresh_core(bool full) {
         }
     }
     s_snap.status_ok = st_ok;
+    if (st_ok && (s_snap.flags & PMU_STATUS_BATTERY_VALID) && s_snap.battery_mv) {
+        s_batt_pct = read_pico_battery_update(&s_batt, s_snap.battery_mv, s_snap.charge_state == PMU_CHARGE_CHARGING,
+                                              s_snap.charge_state == PMU_CHARGE_FULL_INFERRED,
+                                              esp_timer_get_time() / 1000);
+    }
 
     if (pmu_read_reg(PMU_REG_QUICK_BATTERY, quick, sizeof(quick)) == ESP_OK) {
         parse_quick(quick);
@@ -731,6 +741,13 @@ bool read_pico_pmu_ready(void) {
 
 const pmu_snapshot_t* read_pico_pmu_get(void) {
     return &s_snap;
+}
+
+int read_pico_pmu_battery_percent(void) {
+    if (!s_ready) return -1;
+    if (s_batt_pct >= 0) return s_batt_pct;
+    const int pct = (s_snap.soc_permille + 5) / 10;
+    return pct > 100 ? 100 : pct;
 }
 
 const char* pmu_power_name(uint8_t state) {

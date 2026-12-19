@@ -143,6 +143,12 @@ esp_err_t read_pico_pmu_init(i2c_master_bus_handle_t bus_handle, const read_pico
 esp_err_t read_pico_pmu_deinit(void);
 bool read_pico_pmu_ready(void);
 const pmu_snapshot_t* read_pico_pmu_get(void);
+/// 要显示的电量 0..100：按电池静置电压查表（read_pico_battery.h），不用芯片的 soc_permille；每次刷新读数时更新。还没有
+/// 有效电压时退回芯片的百分比，PMU 没准备好返回 -1。
+/// The battery level to show, 0..100: from the battery's rest voltage via a table (read_pico_battery.h), not the chip's
+/// soc_permille; updated on every refresh. Before a valid voltage it falls back to the chip's percentage; -1 when the
+/// PMU is not ready.
+int read_pico_pmu_battery_percent(void);
 
 /// 读 IDENTITY / STATUS / DIAG / 事件 / 配置 / 时间 / 闹钟。
 /// / Read IDENTITY / STATUS / DIAG / event / config / time / alarm.

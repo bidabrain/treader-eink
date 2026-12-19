@@ -25,6 +25,8 @@ User-visible changes by date and author; Git retains implementation history. See
   Small images in EPUB text now flow with it: icons inside a sentence shrink to one character; images the book floats left or right sit at that side with the text wrapping around them; large images inside a paragraph take a row of their own. Korean justification now widens the spaces between words instead of spreading syllables apart.
 - EPUB 脚注点一下就弹出来看，不用翻到书后；框里“转到原处”可以跳过去。指向别的章节的链接点了直接跳过去。看图页可以点图放大两倍、滑动看别处，正文里的小图和环绕的图也能点开看大图。
   Tap an EPUB footnote to read it in a popup without leaving the page; "Go there" jumps to it. Links to other chapters jump straight there. The image view zooms 2x on a tap and pans with swipes, and images inside the text open in it too.
+- 电量改按电池静置电压查表显示（同型号电芯实测，和 TreaderOS 一致），不再用电源芯片的通用表：原来中低段偏高，3.7 V 只剩一成时还显示四成多；刷屏、联网时的电压跌落不会让数字乱跳，不充电时只降不升，充满才显示 100%。
+  The battery level now comes from a rest-voltage table measured on the same cell (shared with TreaderOS) instead of the power chip's generic table, which read high in the middle and low range (over 40% at 3.7 V with about a tenth left); voltage dips during refreshes and networking no longer make it jump, it only falls while discharging, and 100% means full.
 - 网上书源（OPDS）：书库右上角或设置 › 内容来源添加 Calibre、Kavita、Komga 等书源，浏览目录、搜索，把 EPUB 或 TXT 下载进书库；账号密码加密存在 TF 卡上。
   Online sources (OPDS): add Calibre, Kavita, Komga and other catalogs from the library's top right or Settings › Content sources, browse and search them, and download EPUB or TXT into the library; accounts are stored encrypted on the SD card.
 - 界面上的长句换行不再把英文单词从中间拆开，逗号句号不放在行首。

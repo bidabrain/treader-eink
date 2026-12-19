@@ -77,10 +77,8 @@ void tr_lock_wallpaper_set(const char* path) {
 }
 
 static void prepare_battery(void) {
-    if (read_pico_pmu_ready()) {
-        const pmu_snapshot_t* pmu = read_pico_pmu_get();
-        if (pmu) s_card.battery = (pmu->soc_permille + 5) / 10 > 100 ? 100 : (pmu->soc_permille + 5) / 10;
-    }
+    const int pct = read_pico_pmu_battery_percent();
+    if (pct >= 0) s_card.battery = pct;
 }
 
 // 壁纸缓存丢了（比如换了卡）就在这里重建，此时屏幕还没上电。/ Rebuild a missing cache here, before the panel powers on.

@@ -182,6 +182,7 @@ enum EpdRotation epd_get_rotation(void) { return EPD_ROT_PORTRAIT; }
 static pmu_snapshot_t s_pmu = {.soc_permille = 820};
 bool read_pico_pmu_ready(void) { return true; }
 const pmu_snapshot_t* read_pico_pmu_get(void) { return &s_pmu; }
+int read_pico_pmu_battery_percent(void) { return (s_pmu.soc_permille + 5) / 10; }
 // 状态栏的 Wi-Fi 名默认为空，原有截图不变；页面可以改 hr_wifi_name。/ The status-bar Wi-Fi name is empty by default so
 // existing shots stay the same; a page may set hr_wifi_name.
 char hr_wifi_name[33];

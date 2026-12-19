@@ -243,17 +243,17 @@ void tr_status_bar(uint8_t* fb) {
         tr_text(fb, TR_MARGIN, TR_STATUS_Y, TR_S(28), clock, EPD_DRAW_ALIGN_LEFT, false);
     }
     int right = TR_W - TR_MARGIN;
-    const pmu_snapshot_t* pmu = read_pico_pmu_ready() ? read_pico_pmu_get() : NULL;
-    if (pmu) {
-        int pct = (pmu->soc_permille + 5) / 10;
-        if (pct > 100) pct = 100;
+    // 电量按电池静置电压查表（和 TreaderOS 同一张），不用芯片的百分比。/ The level comes from the rest-voltage table
+    // (the same as TreaderOS), not the chip's percentage.
+    const int pct = read_pico_pmu_battery_percent();
+    if (pct >= 0) {
         // 电池外框、正极帽和电量填充。/ Battery outline, terminal and fill.
         const int bw = TR_S(40), bh = TR_S(22), bx = TR_W - TR_MARGIN - TR_S(44), by = TR_STATUS_Y + TR_S(6);
         epd_draw_rect((EpdRect){bx, by, bw, bh}, UI_GRAY_BLACK, fb);
         epd_draw_rect((EpdRect){bx + 1, by + 1, bw - 2, bh - 2}, UI_GRAY_BLACK, fb);
         epd_fill_rect((EpdRect){bx + bw, by + TR_S(7), TR_S(4), bh - 2 * TR_S(7)}, UI_GRAY_BLACK, fb);
         epd_fill_rect((EpdRect){bx + 4, by + 4, (bw - 8) * pct / 100, bh - 8}, UI_GRAY_BLACK, fb);
-        char label[8];
+        char label[16];
         snprintf(label, sizeof(label), "%d%%", pct);
         tr_text(fb, bx - TR_S(10), TR_STATUS_Y, TR_S(28), label, EPD_DRAW_ALIGN_RIGHT, false);
         right = bx - TR_S(10) - ttf_text_width_px(TR_S(28), label);

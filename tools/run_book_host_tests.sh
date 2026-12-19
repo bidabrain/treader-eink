@@ -15,6 +15,7 @@ gcc "${flags[@]}" -Itools/book_storage_stubs -Icomponents/read_pico/include tool
 gcc "${flags[@]}" tools/book_policy_host_test.c -o build/book-tests/policy
 gcc "${flags[@]}" -Imain/book tools/page_cache_host_test.c main/book/page_cache.c -o build/book-tests/page_cache
 gcc "${flags[@]}" -Itools/opds_stubs tools/opds_host_test.c main/book/opds.c -o build/book-tests/opds
+gcc "${flags[@]}" -Icomponents/read_pico_pmu/include tools/read_pico_battery_host_test.c components/read_pico_pmu/read_pico_battery.c -o build/book-tests/battery
 gcc "${flags[@]}" tools/hyphen_en_host_test.c main/book/hyphen_en.c -o build/book-tests/hyphen
 build/book-tests/source build/book-fixtures/books/*.txt build/book-fixtures/books/*.epub
 build/book-tests/layout
@@ -24,6 +25,7 @@ build/book-tests/store
 build/book-tests/policy
 build/book-tests/page_cache
 build/book-tests/opds
+build/book-tests/battery
 build/book-tests/hyphen
 gcc "${flags[@]}" -Itools/ui_gesture_stubs -Imain/ui tools/ui_gesture_host_test.c main/ui/ui_gesture.c -o build/book-tests/gesture
 gcc "${flags[@]}" -ffunction-sections -fdata-sections -Wl,--gc-sections -Itools/ui_gesture_stubs -Imain/ui tools/ui_kit_host_test.c main/ui/ui_kit.c -o build/book-tests/ui_kit

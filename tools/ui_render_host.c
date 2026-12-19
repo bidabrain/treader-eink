@@ -132,6 +132,7 @@ const char* app_settings_font_path(void) { return ""; }
 static pmu_snapshot_t s_pmu = {.soc_permille = 820};
 bool read_pico_pmu_ready(void) { return true; }
 const pmu_snapshot_t* read_pico_pmu_get(void) { return &s_pmu; }
+int read_pico_pmu_battery_percent(void) { return (s_pmu.soc_permille + 5) / 10; }
 bool book_cover_draw(uint8_t* fb, EpdRect r, const char* path) { (void)fb; (void)r; (void)path; return false; }
 
 /* ---- PNG ---- */

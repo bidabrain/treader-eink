@@ -9,3 +9,4 @@
 typedef struct { uint16_t soc_permille; } pmu_snapshot_t;
 bool read_pico_pmu_ready(void);
 const pmu_snapshot_t* read_pico_pmu_get(void);
+int read_pico_pmu_battery_percent(void);

@@ -221,7 +221,7 @@ static bool battery_ok(int* pct) {
     if (!read_pico_pmu_ready()) return true;
     const pmu_snapshot_t* pmu = read_pico_pmu_get();
     if (!pmu) return true;
-    *pct = (pmu->soc_permille + 5) / 10;
+    *pct = read_pico_pmu_battery_percent();
     const bool charging = pmu->charge_state == PMU_CHARGE_CHARGING || pmu->charge_state == PMU_CHARGE_FULL_INFERRED;
     return *pct >= MIN_BATTERY || charging;
 }
