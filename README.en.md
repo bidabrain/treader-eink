@@ -49,7 +49,7 @@ It is based on MindReset's official [Read Pico demo firmware](https://github.com
 - Wi-Fi keeps several networks and joins a saved one with a tap, like a phone; when the current network fails it tries the other saved ones
 - LAN proxy (Settings → Proxy): when on, online updates and other connections go through a SOCKS5 or HTTP proxy on your LAN; LAN addresses connect directly and time sync bypasses the proxy, details in [docs/TREADER.md](docs/TREADER.md#局域网代理--lan-proxy)
 - Display size: Normal / Large / Extra large (100% / 115% / 130%), enlarging text, icons and buttons like Android does; the reading body font size is set separately; text depth is adjustable
-- Pinyin input method: full pinyin, T9, English and symbols, with an offline dictionary on the SD card
+- Input methods follow the UI language: full pinyin (with an offline dictionary on the SD card) and English for the Chinese UI, Korean two-set (두벌식) and English for the Korean UI, English only for the English UI; all switch to numbers and symbols
 - SD card management: status, remount, and a two-step-confirmed format (which recreates the folders afterwards)
 - Removing the card does not crash the device, and a reinserted card is mounted automatically; **books, images and caches live only on the SD card**, the system flash holds only the firmware and settings
 - Online update: in "About Treader → System update", check GitHub for the latest version; it is downloaded to the SD card first (resumable) and written only after it passes verification

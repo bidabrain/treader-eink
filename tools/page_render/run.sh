@@ -49,7 +49,10 @@ for p in "${pages[@]}"; do
         OBJS="$OBJS $o"
     done
     extra=""
-    [ -f "tools/page_render/extra_$p.txt" ] && extra=$(sed "s#@SRC@#$SRC#g" "tools/page_render/extra_$p.txt")
+    # 基线源码里还没有的文件（compare.sh 画旧代码时）跳过。/ Files the baseline sources lack yet (compare.sh drawing
+    # older code) are skipped.
+    [ -f "tools/page_render/extra_$p.txt" ] && extra=$(sed "s#@SRC@#$SRC#g" "tools/page_render/extra_$p.txt" |
+        while read -r f; do [ -f "$f" ] && echo "$f"; done)
     gcc $CFLAGS $INC "tools/page_render/harness_$p.c" $extra $OBJS -lz -lm \
         -Wl,--unresolved-symbols=ignore-all -Wl,--wrap=tr_tab_bar -Wl,--wrap=tr_fit -Wl,--wrap=ttf_draw_text_px \
         -Wl,--wrap=ttf_draw_text_px_bw -Wl,--wrap=tr_icon -Wl,--wrap=tr_icon_on -Wl,--wrap=time -Wl,--wrap=tr_pager -o "$OBJ/render"

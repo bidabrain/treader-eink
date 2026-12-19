@@ -558,7 +558,9 @@ static void search_begin(void) {
     memcpy(s_search_draft, s_query, sizeof(s_query));
     // 文件名搜索多用首字母，默认英文；切到拼音时才加载词库。
     // File-name search mostly uses initials: start in English and load the lexicon only when pinyin is chosen.
-    tr_kbd_open(&s_search_kbd, s_query, false, T("搜索"));
+    // 韩文界面直接用韩文搜书名；中文界面先用英文（拼音首字母搜）。/ The Korean UI searches titles in Korean
+    // directly; the Chinese UI starts in English (pinyin initials).
+    tr_kbd_open(&s_search_kbd, s_query, tr_lang() == TR_LANG_KO, T("搜索"));
     s_view = SEARCH;
 }
 static void refresh_search_matches(void) {

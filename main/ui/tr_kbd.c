@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * 屏幕键盘实现。按键几何在绘制和命中之间共用，避免两边对不上。
- * 语言键在 全拼 → 九键 → 英文 之间循环；“123”切到数字符号再切回。
+ * 语言键在界面语言的输入法和英文之间切换（英文界面没有语言键）；“123”切到数字符号再切回。
  *
  * Keyboard implementation. Key geometry is shared by drawing and hit testing so they never disagree.
- * The language key cycles full pinyin, T9 and English; "123" toggles symbols and back.
+ * The language key switches between the UI language's input method and English (the English UI has no language
+ * key); "123" toggles symbols and back.
  */
 
 #include "tr_kbd.h"
@@ -36,13 +37,12 @@
 enum {
     // 功能键编号从 256 起，不能和字符键（ASCII）撞上：原来从 100 起，正好是字母 d～j。
     // Function key ids start at 256 so they never collide with character keys; 100 used to equal letters d..j.
-    K_FN_LEFT = 256, K_BACK, K_MODE, K_LANG, K_SPACE, K_GO, K_CLEAR,
+    K_FN_LEFT = 256, K_BACK, K_MODE, K_LANG, K_SPACE, K_GO,
 };
 
 static const char* const ROWS_LETTERS[3] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
 // 数字符号布局；每个按键一个 ASCII 字符。/ Symbol layout; one ASCII character per key.
 static const char* const ROWS_SYMBOLS[3] = {"1234567890", "-/:;()@&\"", ".,?!'_="};
-static const char* const T9_LETTERS[10] = {"", "", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"};
 
 typedef struct {
     EpdRect r;
@@ -60,23 +60,15 @@ static int key_w(void) {
     return TR_S(56) < fit ? TR_S(56) : fit;
 }
 
-static bool composing_mode(const tr_kbd_t* kbd) { return kbd->mode == TR_KBD_PINYIN || kbd->mode == TR_KBD_T9; }
+static bool composing_mode(const tr_kbd_t* kbd) { return kbd->mode == TR_KBD_PINYIN; }
+// 有没有语言键：界面语言的输入法不是英文才有。/ Whether there is a language key: only when the UI language's method
+// is not English.
+static bool has_lang_key(const tr_kbd_t* kbd) { return kbd->native != TR_KBD_ENGLISH; }
 
 // 生成当前布局的全部按键。/ Build every key for the current layout.
 static int layout(const tr_kbd_t* kbd, kb_key_t* keys) {
     int n = 0;
-    if (kbd->mode == TR_KBD_T9) {
-        // 3×3 宫格：左上是分词，其余是 2-9；右侧一列删除、清空。/ 3x3 grid: separator top-left, digits 2-9; delete and clear on the right.
-        // 九键横向不放大（已占满屏宽），只变高。/ T9 widths stay as they are (already full width); only heights grow.
-        const int w = 170, gap = 12, x0 = KB_EDGE;
-        for (int i = 0; i < 9; i++) {
-            EpdRect r = {x0 + (i % 3) * (w + gap), row_y(i / 3), w, KEY_H};
-            keys[n++] = (kb_key_t){r, i == 0 ? K_FN_LEFT : '1' + i};
-        }
-        const int rx = x0 + 3 * (w + gap);
-        keys[n++] = (kb_key_t){{rx, row_y(0), TR_W - KB_EDGE - rx, KEY_H}, K_BACK};
-        keys[n++] = (kb_key_t){{rx, row_y(1), TR_W - KB_EDGE - rx, KEY_H}, K_CLEAR};
-    } else {
+    {
         const char* const* rows = kbd->mode == TR_KBD_SYMBOL ? ROWS_SYMBOLS : ROWS_LETTERS;
         const int kw = key_w();
         int x3 = 0;   // 第三行第一个字母键的 x / x of the third row's first letter key
@@ -86,7 +78,10 @@ static int layout(const tr_kbd_t* kbd, kb_key_t* keys) {
             int x0 = (TR_W - total) / 2;
             if (r == 2) x3 = x0;
             for (int i = 0; i < count; i++) {
-                keys[n++] = (kb_key_t){{x0 + i * (kw + KEY_GAP), row_y(r), kw, KEY_H}, rows[r][i]};
+                int id = rows[r][i];
+                // 韩文 Shift：字母键换成大写，组字按大写出双辅音。/ Korean shift: letter keys become upper case.
+                if (kbd->mode == TR_KBD_HANGUL && kbd->shift && id >= 'a' && id <= 'z') id -= 'a' - 'A';
+                keys[n++] = (kb_key_t){{x0 + i * (kw + KEY_GAP), row_y(r), kw, KEY_H}, id};
             }
         }
         // 两侧功能键占满字母行留下的空（100% 时 92 宽）。/ The side keys fill what the letter row leaves (92 at 100%).
@@ -94,35 +89,45 @@ static int layout(const tr_kbd_t* kbd, kb_key_t* keys) {
         keys[n++] = (kb_key_t){{KB_EDGE, row_y(2), fw, KEY_H}, K_FN_LEFT};
         keys[n++] = (kb_key_t){{TR_W - KB_EDGE - fw, row_y(2), fw, KEY_H}, K_BACK};
     }
-    // 底行四个键按 120 : 120 : 200 : 160 分屏宽，间隙放大（100% 时正好是原来的宽度）。
-    // The bottom row splits the width 120 : 120 : 200 : 160 with scaled gaps (exactly the old widths at 100%).
+    // 底行四个键按 120 : 120 : 200 : 160 分屏宽，间隙放大（100% 时正好是原来的宽度）；没有语言键时空格占它的位置。
+    // The bottom row splits the width 120 : 120 : 200 : 160 with scaled gaps (exactly the old widths at 100%); without
+    // a language key the space bar takes its place.
     const int gap = TR_S(12), avail = TR_W - 2 * KB_EDGE - 3 * gap;
     const int mode_w = avail * 120 / 600, go_w = avail * 160 / 600, space_w = avail - 2 * mode_w - go_w;
     const int x_lang = KB_EDGE + mode_w + gap, x_space = x_lang + mode_w + gap, x_go = x_space + space_w + gap;
     keys[n++] = (kb_key_t){{KB_EDGE, row_y(3), mode_w, KEY_H}, K_MODE};
-    keys[n++] = (kb_key_t){{x_lang, row_y(3), mode_w, KEY_H}, K_LANG};
-    keys[n++] = (kb_key_t){{x_space, row_y(3), space_w, KEY_H}, K_SPACE};
+    if (has_lang_key(kbd)) {
+        keys[n++] = (kb_key_t){{x_lang, row_y(3), mode_w, KEY_H}, K_LANG};
+        keys[n++] = (kb_key_t){{x_space, row_y(3), space_w, KEY_H}, K_SPACE};
+    } else {
+        keys[n++] = (kb_key_t){{x_lang, row_y(3), x_go - gap - x_lang, KEY_H}, K_SPACE};
+    }
     keys[n++] = (kb_key_t){{x_go, row_y(3), TR_W - KB_EDGE - x_go, KEY_H}, K_GO};
     return n;
 }
 
+// 输入法的名字（键上用）：韩文用它自己的文字写。/ An input method's name for keys; Korean in its own script.
+static const char* mode_name(tr_kbd_mode_t m) {
+    return m == TR_KBD_PINYIN ? T("全拼") : m == TR_KBD_HANGUL ? "한글" : T("英文");
+}
+
 static const char* key_label(const tr_kbd_t* kbd, int id, char buf[4]) {
     switch (id) {
-    case K_FN_LEFT: return composing_mode(kbd) ? T("分词") : ".";
+    case K_FN_LEFT: return composing_mode(kbd) ? T("分词") : kbd->mode == TR_KBD_HANGUL ? "" : ".";
     case K_BACK: return T("删除");
-    case K_CLEAR: return T("清空");
     case K_MODE:
         if (kbd->mode != TR_KBD_SYMBOL) return "123";
-        return kbd->letters == TR_KBD_ENGLISH ? "abc" : T("拼音");
-    case K_LANG: {
+        return kbd->letters == TR_KBD_ENGLISH ? "abc" : kbd->letters == TR_KBD_HANGUL ? "한글" : T("拼音");
+    case K_LANG:
         // 数字符号下显示切回后的语言。/ In symbol mode, show the language it returns to.
-        tr_kbd_mode_t m = kbd->mode == TR_KBD_SYMBOL ? kbd->letters : kbd->mode;
-        return m == TR_KBD_PINYIN ? T("全拼") : m == TR_KBD_T9 ? T("九键") : T("英文");
-    }
+        return mode_name(kbd->mode == TR_KBD_SYMBOL ? kbd->letters : kbd->mode);
     case K_SPACE: return T("空格");
     case K_GO: return kbd->go_label ? kbd->go_label : T("确定");
     default:
-        if (kbd->mode == TR_KBD_T9 && id >= '2' && id <= '9') return T9_LETTERS[id - '0'];
+        if (kbd->mode == TR_KBD_HANGUL) {
+            const char* jamo = hangul_ime_key_label((char)id);
+            if (jamo) return jamo;
+        }
         buf[0] = (char)id;
         buf[1] = 0;
         return buf;
@@ -138,8 +143,7 @@ static void refresh_cands(tr_kbd_t* kbd) {
         // 内存紧张时词库可能被 mem_reclaim 放掉了，用时再读回来。/ mem_reclaim may have dropped the lexicon when
         // memory ran short; read it back when needed.
         if (!pinyin_ime_ready()) pinyin_ime_load(NULL);
-        kbd->cand_count = pinyin_ime_query(kbd->comp, kbd->mode == TR_KBD_T9 ? PINYIN_IME_T9 : PINYIN_IME_QWERTY,
-                                           kbd->cands, TR_KBD_CANDS);
+        kbd->cand_count = pinyin_ime_query(kbd->comp, PINYIN_IME_QWERTY, kbd->cands, TR_KBD_CANDS);
     }
 }
 
@@ -177,9 +181,41 @@ static void pick(tr_kbd_t* kbd, int index) {
     refresh_cands(kbd);
 }
 
-// 有编码串时按空格或确认：选第一个候选；全拼没有候选就把字母原样上屏，九键直接丢弃数字。
-// Space or Go with a composition: take the first candidate; with none, full pinyin commits the letters and T9 drops its digits.
+/* ---- 韩文 / Korean ---- */
+
+// 正在组的韩文已经在 text 末尾，结束组字只要清掉状态。/ The composing Korean is already at the end of text, so
+// ending the composition only clears the state.
+static void hangul_end(tr_kbd_t* kbd) {
+    hangul_ime_reset(&kbd->hangul);
+    kbd->pre_len = 0;
+}
+
+// 把 text 末尾的预编辑换成 commit 加新的预编辑；放不下返回 false，什么也不改。
+// Replace the preedit at the end of text with commit plus the new preedit; false (and no change) when it won't fit.
+static bool hangul_sync(tr_kbd_t* kbd, const char* commit) {
+    char pre[16];
+    hangul_ime_preedit(&kbd->hangul, pre, sizeof(pre));
+    const size_t keep = strlen(kbd->text) - kbd->pre_len, add = strlen(commit), pl = strlen(pre);
+    if (keep + add + pl >= sizeof(kbd->text)) return false;
+    memcpy(kbd->text + keep, commit, add);
+    memcpy(kbd->text + keep + add, pre, pl + 1);
+    kbd->pre_len = pl;
+    return true;
+}
+
+static void hangul_key(tr_kbd_t* kbd, char key) {
+    const hangul_ime_t before = kbd->hangul;
+    char commit[16];
+    if (!hangul_ime_key(&kbd->hangul, key, commit, sizeof(commit))) return;
+    if (!hangul_sync(kbd, commit)) kbd->hangul = before;   // 输入框满了 / Field is full
+    kbd->shift = false;
+}
+
+// 有编码串时按空格或确认：选第一个候选；没有候选就把字母原样上屏。韩文结束组字。
+// Space or Go with a composition: take the first candidate, or commit the letters when there is none. Korean ends
+// its composition.
 static void commit_comp(tr_kbd_t* kbd) {
+    hangul_end(kbd);
     // 一个候选可能只吃掉一部分编码，连续选到用完。/ One candidate may consume only part; keep picking until done.
     for (int guard = 0; kbd->comp[0] && kbd->cand_count && guard < PINYIN_IME_MAX_INPUT; guard++) {
         size_t before = strlen(kbd->comp);
@@ -200,13 +236,18 @@ static void backspace_text(tr_kbd_t* kbd) {
     kbd->text[n] = 0;
 }
 
-void tr_kbd_open(tr_kbd_t* kbd, const char* initial, bool chinese, const char* go_label) {
+void tr_kbd_open(tr_kbd_t* kbd, const char* initial, bool native, const char* go_label) {
     memset(kbd, 0, sizeof(*kbd));
     snprintf(kbd->text, sizeof(kbd->text), "%s", initial ? initial : "");
     kbd->go_label = go_label;
-    kbd->want_ime = chinese;
-    kbd->ime_ok = chinese && pinyin_ime_load(NULL);
-    kbd->mode = kbd->ime_ok ? TR_KBD_PINYIN : TR_KBD_ENGLISH;
+    const tr_lang_t lang = tr_lang();
+    kbd->native = lang == TR_LANG_ZH ? TR_KBD_PINYIN : lang == TR_LANG_KO ? TR_KBD_HANGUL : TR_KBD_ENGLISH;
+    kbd->mode = native ? kbd->native : TR_KBD_ENGLISH;
+    if (kbd->mode == TR_KBD_PINYIN) {
+        kbd->want_ime = true;
+        kbd->ime_ok = pinyin_ime_load(NULL);
+        if (!kbd->ime_ok) kbd->mode = TR_KBD_ENGLISH;
+    }
     kbd->letters = kbd->mode;
 }
 
@@ -240,8 +281,7 @@ void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd) {
         if (more) tr_text(fb, TR_W - TR_MARGIN, CAND_Y + TR_S(14), CAND_PX, "›", EPD_DRAW_ALIGN_RIGHT, false);
         if (!kbd->comp[0]) {
             tr_text(fb, TR_MARGIN, CAND_Y + TR_S(18), TR_S(28),
-                    kbd->mode == TR_KBD_T9 ? T("按字母所在的键，点候选上屏") : T("输入拼音，点候选上屏"), EPD_DRAW_ALIGN_LEFT,
-                    false);
+                    T("输入拼音，点候选上屏"), EPD_DRAW_ALIGN_LEFT, false);
         }
     } else if (kbd->want_ime && !kbd->ime_ok && kbd->mode == TR_KBD_ENGLISH) {
         // 放大后一行放不下就分两行，仍在候选条里。/ When too wide once scaled it takes two lines, still in the bar.
@@ -257,7 +297,19 @@ void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd) {
         const kb_key_t* k = &keys[i];
         const char* label = key_label(kbd, k->id, buf);
         const int cx = k->r.x + k->r.width / 2;
-        if (k->id == K_GO) {
+        if (k->id == K_FN_LEFT && kbd->mode == TR_KBD_HANGUL) {
+            // 韩文 Shift：向上的箭头，按下后整块变黑。/ Korean shift: an up arrow, the whole key black while on.
+            if (kbd->shift) ui_fill_round_rect(fb, k->r, TR_S(12), UI_GRAY_BLACK);
+            else {
+                ui_draw_round_rect(fb, k->r, TR_S(12), UI_GRAY_BLACK);
+                ui_draw_round_rect(fb, ui_inset_rect(k->r, 1), TR_S(12) - 1, UI_GRAY_BLACK);
+            }
+            const uint8_t ink = kbd->shift ? UI_GRAY_WHITE : UI_GRAY_BLACK;
+            const int cy = k->r.y + k->r.height / 2, half = TR_S(14);
+            for (int d = 0; d < half; d++)
+                epd_fill_rect((EpdRect){cx - d, cy - half + d, 2 * d + 1, 1}, ink, fb);
+            epd_fill_rect((EpdRect){cx - TR_S(6), cy, TR_S(12) + 1, TR_S(14)}, ink, fb);
+        } else if (k->id == K_GO) {
             ui_fill_round_rect(fb, k->r, TR_S(12), UI_GRAY_BLACK);
             const int px = label_px(label, TR_S(30), k->r.width);
             tr_text_inv(fb, cx, k->r.y + (k->r.height - px) / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_CENTER, true);
@@ -268,26 +320,29 @@ void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd) {
             tr_text(fb, cx, k->r.y + (k->r.height - px) / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_CENTER, false);
         } else {
             ui_fill_round_rect(fb, k->r, TR_S(12), KEY_GRAY);
-            bool t9 = kbd->mode == TR_KBD_T9 && k->id != K_SPACE;
-            const int px = label_px(label, k->id == K_SPACE || t9 ? TR_S(30) : TR_S(36), k->r.width);
-            tr_text(fb, cx, k->r.y + (k->r.height - px) / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_CENTER, t9);
+            const int px = label_px(label, k->id == K_SPACE ? TR_S(30) : TR_S(36), k->r.width);
+            tr_text(fb, cx, k->r.y + (k->r.height - px) / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_CENTER, false);
         }
     }
 }
 
 /* ---- 触摸 / Touch ---- */
 
+// 在界面语言的输入法和英文之间切换。/ Switch between the UI language's input method and English.
 static void next_language(tr_kbd_t* kbd) {
     commit_comp(kbd);
     kbd->comp[0] = 0;
-    // 用到拼音才加载词库（书库搜索默认英文）。/ Load the lexicon only when pinyin is needed (library search starts in English).
-    if (!kbd->ime_ok && kbd->mode == TR_KBD_ENGLISH) {
+    kbd->shift = false;
+    if (kbd->mode != TR_KBD_ENGLISH) {
+        kbd->mode = TR_KBD_ENGLISH;
+    } else if (kbd->native == TR_KBD_PINYIN) {
+        // 用到拼音才加载词库（书库搜索默认英文）。/ Load the lexicon only when pinyin is needed (search starts in English).
         kbd->want_ime = true;
-        kbd->ime_ok = pinyin_ime_load(NULL);
+        if (!kbd->ime_ok) kbd->ime_ok = pinyin_ime_load(NULL);
+        if (kbd->ime_ok) kbd->mode = TR_KBD_PINYIN;
+    } else {
+        kbd->mode = kbd->native;
     }
-    if (kbd->mode == TR_KBD_PINYIN) kbd->mode = TR_KBD_T9;
-    else if (kbd->mode == TR_KBD_T9) kbd->mode = TR_KBD_ENGLISH;
-    else kbd->mode = kbd->ime_ok ? TR_KBD_PINYIN : TR_KBD_ENGLISH;
     kbd->letters = kbd->mode;
     refresh_cands(kbd);
 }
@@ -322,9 +377,15 @@ tr_kbd_result_t tr_kbd_touch(tr_kbd_t* kbd, uint16_t x, uint16_t y) {
     }
     if (best < 0 || best_d > TR_S(12) * TR_S(12)) return TR_KBD_NONE;
     int id = keys[best].id;
+    // 韩文：字母、Shift、退格以外的键先结束组字，后面追加的字不会被当成预编辑。/ Korean: any key other than a
+    // letter, shift or backspace ends the composition first, so text appended after it is never taken as preedit.
+    if (kbd->mode == TR_KBD_HANGUL && id != K_BACK && id != K_FN_LEFT && !(id < K_FN_LEFT && hangul_ime_is_key((char)id)))
+        hangul_end(kbd);
     switch (id) {
     case K_FN_LEFT:
-        if (composing_mode(kbd)) {
+        if (kbd->mode == TR_KBD_HANGUL) {
+            kbd->shift = !kbd->shift;
+        } else if (composing_mode(kbd)) {
             size_t len = strlen(kbd->comp);
             if (len && kbd->comp[len - 1] != '\'' && len + 1 < sizeof(kbd->comp)) { kbd->comp[len] = '\''; kbd->comp[len + 1] = 0; }
             refresh_cands(kbd);
@@ -333,16 +394,14 @@ tr_kbd_result_t tr_kbd_touch(tr_kbd_t* kbd, uint16_t x, uint16_t y) {
         }
         break;
     case K_BACK:
-        if (composing_mode(kbd) && kbd->comp[0]) {
+        if (kbd->mode == TR_KBD_HANGUL && hangul_ime_backspace(&kbd->hangul)) {
+            hangul_sync(kbd, "");
+        } else if (composing_mode(kbd) && kbd->comp[0]) {
             kbd->comp[strlen(kbd->comp) - 1] = 0;
             refresh_cands(kbd);
         } else {
             backspace_text(kbd);
         }
-        break;
-    case K_CLEAR:
-        kbd->comp[0] = 0;
-        refresh_cands(kbd);
         break;
     case K_MODE:
         commit_comp(kbd);
@@ -362,7 +421,9 @@ tr_kbd_result_t tr_kbd_touch(tr_kbd_t* kbd, uint16_t x, uint16_t y) {
         commit_comp(kbd);
         return TR_KBD_SUBMIT;
     default:
-        if (composing_mode(kbd)) {
+        if (kbd->mode == TR_KBD_HANGUL && hangul_ime_is_key((char)id)) {
+            hangul_key(kbd, (char)id);
+        } else if (composing_mode(kbd)) {
             // 只数字母，分词符不占名额。/ Count letters only; separators don't use up the limit.
             size_t len = strlen(kbd->comp), letters = 0;
             for (size_t i = 0; i < len; i++) letters += kbd->comp[i] != '\'';

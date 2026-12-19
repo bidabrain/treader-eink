@@ -1,8 +1,8 @@
 /*
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
- * 中文：屏幕键盘单独的渲染测试：全拼、九键、英文、数字符号、候选条和缺词库提示，上面画一条输入框。
- * English: Render bench for the on-screen keyboard alone: full pinyin, T9, English, symbols, the candidate bar and
+ * 中文：屏幕键盘单独的渲染测试：全拼、韩文、英文、数字符号、候选条和缺词库提示，上面画一条输入框。
+ * English: Render bench for the on-screen keyboard alone: full pinyin, Korean, English, symbols, the candidate bar and
  * the missing-lexicon hint, under a plain input line.
  * 冻结：只在电脑上跑。/ Frozen: host-only.
  */
@@ -24,6 +24,8 @@ static void hr_field(const char* text) {
 static void hr_open(tr_kbd_mode_t mode, bool ime_ok, const char* go) {
     memset(&s_k, 0, sizeof(s_k));
     s_k.mode = s_k.letters = mode;
+    // 和 tr_kbd_open 一样按界面语言定语言键。/ The language key follows the UI language, as in tr_kbd_open.
+    s_k.native = tr_lang() == TR_LANG_ZH ? TR_KBD_PINYIN : tr_lang() == TR_LANG_KO ? TR_KBD_HANGUL : TR_KBD_ENGLISH;
     s_k.ime_ok = ime_ok;
     s_k.want_ime = true;
     s_k.go_label = go;
@@ -61,18 +63,29 @@ void hr_scenes(void) {
     hr_no_bar_check();
     hr_shot("pinyin_cands_more");
 
-    hr_open(TR_KBD_T9, true, HR_T("搜索"));
+    hr_open(TR_KBD_HANGUL, true, HR_T("搜索"));
+    s_k.native = TR_KBD_HANGUL;
     hr_field("");
     tr_kbd_draw(hr_fb, &s_k);
     hr_no_bar_check();
-    hr_shot("t9_empty");
+    hr_shot("hangul_empty");
 
-    hr_open(TR_KBD_T9, true, HR_T("搜索"));
-    hr_cands("64426", 5);
+    // 打“안녕하세”，最后一个音节还在组。/ Type "안녕하세" with the last syllable still composing.
+    hr_open(TR_KBD_HANGUL, true, HR_T("搜索"));
+    s_k.native = TR_KBD_HANGUL;
+    for (const char* k = "dkssudgktp"; *k; k++) hangul_key(&s_k, *k);
+    hr_field(s_k.text);
+    tr_kbd_draw(hr_fb, &s_k);
+    hr_no_bar_check();
+    hr_shot("hangul_typing");
+
+    hr_open(TR_KBD_HANGUL, true, HR_T("搜索"));
+    s_k.native = TR_KBD_HANGUL;
+    s_k.shift = true;
     hr_field("");
     tr_kbd_draw(hr_fb, &s_k);
     hr_no_bar_check();
-    hr_shot("t9_cands");
+    hr_shot("hangul_shift");
 
     hr_open(TR_KBD_ENGLISH, true, HR_T("下一步"));
     hr_field("http://192.168.1.10");

@@ -1,0 +1,1 @@
+@SRC@/components/hangul_ime/hangul_ime.c

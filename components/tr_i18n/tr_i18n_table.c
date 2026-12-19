@@ -333,7 +333,6 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"主动和解。", {"Make peace first.", "먼저 화해해요."}},
     {"主动承担一点。", {"Take the lead a little.", "먼저 조금 더 맡아요."}},
     {"主机", {"Host", "호스트"}},
-    {"九键", {"T9", "T9"}},
     {"书、图片和缓存只存在 TF 卡上，不占系统存储。", {"Books, images and cache stay on the SD card.", "책, 이미지, 캐시는 SD 카드에만 저장돼요."}},
     {"书卡样式", {"Book card style", "책 카드 스타일"}},
     {"书卡样式（不用壁纸）", {"Book card style (no wallpaper)", "책 카드 스타일(배경 없음)"}},
@@ -848,7 +847,6 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"按书名", {"By title", "제목순"}},
     {"按原文", {"Original", "원문대로"}},
     {"按名字", {"By name", "이름순"}},
-    {"按字母所在的键，点候选上屏", {"Press the keys with the letters, tap a candidate", "글자가 있는 키를 누르고 후보를 눌러 입력해요"}},
     {"按最近", {"Recent", "최근순"}},
     {"按最近阅读", {"Recently read", "최근 읽은 순"}},
     {"按电源键开机", {"Press power to turn on", "전원 버튼을 눌러 켜기"}},
@@ -1429,4 +1427,4 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"；所选可重试", {"; selected ones can be retried", "; 선택한 항목은 재시도 가능"}},
 };
 
-const int TR_I18N_COUNT = 1417;
+const int TR_I18N_COUNT = 1415;

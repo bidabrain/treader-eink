@@ -2,12 +2,18 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 屏幕键盘：26 键拼音、九键拼音、英文、数字符号四种布局，带候选条。占屏幕下半部分（TR_KBD_TOP 以下）。
- * 输入框由页面自己画；键盘只管按键、编码串和候选。
+ * 屏幕键盘：26 键全拼、韩文两步式、英文、数字符号四种布局，带候选条。占屏幕下半部分（TR_KBD_TOP 以下）。
+ * 输入框由页面自己画；键盘只管按键、编码串和候选。韩文正在组的音节直接放在 text 末尾，页面照常画 text 就能看到。
+ * 有哪些输入法跟界面语言走：英文界面只有英文，中文界面是全拼和英文，韩文界面是韩文和英文，语言键在两者间切换。
  *
- * On-screen keyboard: full pinyin, T9 pinyin, English and symbol layouts with a candidate bar, occupying the
- * lower screen from TR_KBD_TOP. The page draws its own field; the keyboard owns keys,
- * composition and candidates.
+ * On-screen keyboard: full pinyin, Korean two-set, English and symbol layouts with a candidate bar, occupying the
+ * lower screen from TR_KBD_TOP. The page draws its own field; the keyboard owns keys, composition and candidates. The
+ * Korean syllable being composed sits at the end of text, so a page drawing text shows it as usual. The input
+ * methods follow the UI language: English only for the English UI, pinyin and English for Chinese, Korean and English
+ * for Korean, with the language key switching between the two.
+ *
+ * 冻结：没有九键，也没有单独的“输入语言”设置（用户要求，2026-12-20）。
+ * Frozen: no T9 and no separate input-language setting (user request, 2026-12-20).
  */
 #pragma once
 
@@ -15,6 +21,7 @@
 #include <stdint.h>
 
 #include "epdiy.h"
+#include "hangul_ime.h"
 #include "pinyin_ime.h"
 #include "ui_scale.h"
 
@@ -30,7 +37,7 @@ static inline int tr_kbd_top(void) { return 1216 - 60 - UI_S(576); }
 #define TR_KBD_TEXT_MAX 128
 #define TR_KBD_CANDS 24
 
-typedef enum { TR_KBD_PINYIN = 0, TR_KBD_T9, TR_KBD_ENGLISH, TR_KBD_SYMBOL } tr_kbd_mode_t;
+typedef enum { TR_KBD_PINYIN = 0, TR_KBD_ENGLISH, TR_KBD_HANGUL, TR_KBD_SYMBOL } tr_kbd_mode_t;
 
 typedef enum {
     TR_KBD_NONE = 0,  ///< 没点中 / Nothing hit
@@ -44,16 +51,21 @@ typedef struct {
     tr_kbd_mode_t mode;
     tr_kbd_mode_t letters;                 ///< 从数字符号切回时用的布局 / Layout to return to from symbols
     bool ime_ok;                           ///< 拼音词库可用 / Pinyin lexicon loaded
-    bool want_ime;                         ///< 调用方要中文输入 / Caller asked for Chinese input
+    bool want_ime;                         ///< 用过全拼（没词库时提示）/ Pinyin was wanted (hint when no lexicon)
+    tr_kbd_mode_t native;                  ///< 界面语言的输入法；英文界面是英文 / The UI language's method; English for English
+    hangul_ime_t hangul;                   ///< 韩文组字状态 / Korean composition state
+    size_t pre_len;                        ///< text 末尾正在组的韩文字节数 / Bytes of composing Korean at the end of text
+    bool shift;                            ///< 韩文 Shift（双辅音、ㅒㅖ），按一个字母后松开 / Korean shift, one letter
     pinyin_ime_cand_t cands[TR_KBD_CANDS];
     int cand_count;
     int cand_first;                        ///< 候选条第一个显示的下标 / First visible candidate
     const char* go_label;                  ///< 确认键文字 / Go key label
 } tr_kbd_t;
 
-/// 打开键盘；chinese 为真时先尝试载入拼音词库，失败退到英文。
-/// Open the keyboard; with chinese, try to load the pinyin lexicon and fall back to English.
-void tr_kbd_open(tr_kbd_t* kbd, const char* initial, bool chinese, const char* go_label);
+/// 打开键盘；native 为真时先用界面语言的输入法（中文要载入拼音词库，失败退到英文），否则先用英文。
+/// Open the keyboard; with native, start in the UI language's input method (Chinese loads the pinyin lexicon and
+/// falls back to English), otherwise in English.
+void tr_kbd_open(tr_kbd_t* kbd, const char* initial, bool native, const char* go_label);
 void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd);
 tr_kbd_result_t tr_kbd_touch(tr_kbd_t* kbd, uint16_t x, uint16_t y);
 /// 键盘区域（局部刷新用）。/ Keyboard area for partial refresh.

@@ -7,6 +7,7 @@ set(main_requires
     treader_net
     tr_i18n
     pinyin_ime
+    hangul_ime
     espressif__qrcode
     continuous_du
     e0470_epaper_waveform
