@@ -13,18 +13,13 @@ from PIL import Image, ImageDraw, ImageFont
 SRC = "build/page-render"
 SCALE = 0.42
 DEFAULT = {
-    "1_nav_settings": ["all/default", "settings/home", "settings/display", "settings/tabs_worst", "settings/about",
-                       "settings/edit_host_url"],
+    "1_settings": ["settings/home", "settings/display", "settings/proxy_http_auth", "settings/about",
+                   "settings/proxy_edit_addr", "settings/tz"],
     "2_library_reader": ["book/shelf_card", "book/shelf_search", "book/reader_toolbar", "book/reader_typeset",
                          "book/toc", "lock/card"],
     "3_comic_transfer": ["comic/shelf", "comic/series", "comic/toolbar_series", "transfer/home_ap_worst",
                          "transfer/networks_saved", "usb/intro"],
-    "4_tomato_store": ["tomato/list_pending", "tomato/search", "tomato/detail", "store/home_male", "store/rank",
-                       "kbd/pinyin_cands"],
-    "5_hupu": ["hupu/feed", "hupu/scores", "hupu/rate", "hupu/zones", "hupu/post_body", "hupu/image"],
-    "6_social": ["weibo/list_p1", "weibo/post_p1", "weibo/comments", "x/following_off", "xhs/list_p1",
-                 "xhs/note_p1"],
-    "7_system": ["pin/set", "update/files", "wall/list", "wall/wallsave_bar", "card/info", "font/first_page"],
+    "4_system": ["pin/set", "update/files", "wall/list", "card/info", "font/first_page", "kbd/pinyin_cands"],
 }
 
 

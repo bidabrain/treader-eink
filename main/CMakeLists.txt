@@ -3,11 +3,8 @@ set(main_requires
     read_pico_transfer
     read_pico_usb
     read_pico_search
-    read_pico_totp
     read_pico_wifi_vault
-    read_pico_cache_pack
-    read_pico_weread
-    tomato
+    treader_net
     pinyin_ime
     espressif__qrcode
     continuous_du
@@ -49,25 +46,13 @@ idf_component_register(
         "ui/tr_kbd.c"
         "app/tr_nav.c"
         "app/tr_time.c"
-        "app/tr_auth.c"
         "app/tr_wifi.c"
         "app/auto_turn.c"
-        "apps/app_tr_tomato.c"
         "apps/app_tr_settings.c"
         "apps/app_tr_wall.c"
         "apps/app_tr_card.c"
-        "apps/app_tr_store.c"
-        "apps/app_tr_weread.c"
         "apps/app_tr_update.c"
-        "apps/app_tr_hupu.c"
-        "apps/app_tr_xhs.c"
-        "apps/app_tr_weibo.c"
-        "apps/app_tr_x.c"
-        "apps/app_tr_all.c"
-        "apps/app_tr_auth.c"
-        "apps/app_tr_wt.c"
         "apps/tr_pin.c"
-        "apps/tr_wallsave.c"
         "apps/tr_lock.c"
         "apps/tr_tarot.c"
         "apps/app_home.c"
@@ -83,7 +68,6 @@ idf_component_register(
         "book/book_epub.c"
         "book/book_image.c"
         "book/book_cover.c"
-        "book/hupu_img.c"
         "book/book_jpegdec.c"
         "book/vendor/tjpgd.c"
         "book/vendor/jpegdec/jpegdec.c"
@@ -104,8 +88,6 @@ idf_component_register(
         "assets/loading_4bpp.bin"
         "assets/builtin.ttf"
     EMBED_TXTFILES
-        "apps/server_form.html"
-        "apps/auth_form.html"
         "apps/wall_upload.html"
 )
 

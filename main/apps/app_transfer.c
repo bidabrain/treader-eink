@@ -51,7 +51,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "read_pico_transfer.h"
-#include "tomato.h"
+#include "treader_net.h"
 #include "tr_wifi.h"
 #include "ttf_font.h"
 #include "ui_gesture.h"
@@ -344,7 +344,7 @@ static void draw_networks(uint8_t* fb) {
 // 上次连上是什么时候；时间没对过就不写。/ When it last joined; nothing before the clock is set.
 static void last_ok_label(uint32_t last_ok, char* out, size_t cap) {
     out[0] = 0;
-    if (!last_ok || !tomato_time_valid()) return;
+    if (!last_ok || !tr_net_time_valid()) return;
     const time_t then = (time_t)last_ok, now = time(NULL);
     struct tm a, b;
     localtime_r(&then, &a);
@@ -514,8 +514,8 @@ static void connect_saved(const read_pico_transfer_network_t* net) {
 
 // 设置里试连的结果。/ The outcome of a Settings connection attempt.
 static void finish_try(void) {
-    tomato_net_fail_t why = TOMATO_NET_FAIL_OTHER;
-    const esp_err_t err = tomato_net_try(s_try_ssid, s_try_pass, 20000, &why);
+    tr_net_fail_t why = TR_NET_FAIL_OTHER;
+    const esp_err_t err = tr_net_try(s_try_ssid, s_try_pass, 20000, &why);
     if (err == ESP_OK) {
         const esp_err_t saved = s_try_save ? tr_wifi_commit(s_try_ssid, s_try_pass)
                                            : tr_wifi_use_once(s_try_ssid, s_try_pass);
@@ -526,7 +526,7 @@ static void finish_try(void) {
         refresh_known();
     } else if (err == ESP_ERR_INVALID_STATE) {
         snprintf(s_network_message, sizeof(s_network_message), "后台正在联网，稍后再试");
-    } else if (why == TOMATO_NET_FAIL_AUTH && s_try_from_saved) {
+    } else if (why == TR_NET_FAIL_AUTH && s_try_from_saved) {
         // 保存的密码对不上：多半路由器改了密码，进密码页重输。/ The saved password failed, most likely changed on the
         // router: ask for it again.
         const int i = scan_index(s_try_ssid);
@@ -541,7 +541,7 @@ static void finish_try(void) {
         s_save_checked = true;
         s_view = TRANSFER_PASSWORD;
         snprintf(s_network_message, sizeof(s_network_message), "密码可能已更改，请重新输入");
-    } else if (why == TOMATO_NET_FAIL_AUTH) {
+    } else if (why == TR_NET_FAIL_AUTH) {
         snprintf(s_network_message, sizeof(s_network_message), "密码不对，请重新输入");
     } else {
         snprintf(s_network_message, sizeof(s_network_message), "连接失败，请靠近路由器后重试");
@@ -555,7 +555,7 @@ static app_redraw_t network_ui_tick(app_ctx_t* ctx) {
     if (s_test_pending && !ctx->consumed) {
         s_test_pending = false;
         // 网络名上一行已经写着，这里只写结果。/ The network name is on the line above; show only the outcome.
-        tomato_net_test(20000, s_network_message, sizeof(s_network_message));
+        tr_net_test(20000, s_network_message, sizeof(s_network_message));
         s_pressed = -1;
         return APP_REDRAW_PAGE;
     }
@@ -569,7 +569,7 @@ static app_redraw_t network_ui_tick(app_ctx_t* ctx) {
     s_scan_pending = false;
     s_network_count = s_network_page = 0;
     // 后台任务做完还留着的 Wi-Fi 先断开，才能扫描。/ Drop Wi-Fi lingering after a background job before scanning.
-    tomato_net_idle_off();
+    tr_net_idle_off();
     esp_err_t err = read_pico_transfer_scan_wifi(s_networks, &s_network_count);
     if (err != ESP_OK) {
         s_network_count = 0;
@@ -997,7 +997,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
                 .file_limit = book_store_file_limit(&s_root), .free_bytes_cb = free_bytes, .free_bytes_ctx = &s_root, .file_changed_cb = book_progress_forget};
             // 后台任务做完还留着的 Wi-Fi 先断开，传书才开得起来。/ Drop Wi-Fi lingering after a background job so the
             // transfer service can start.
-            tomato_net_idle_off();
+            tr_net_idle_off();
             err = read_pico_transfer_start(&cfg);
             s_session_started = err == ESP_OK;
             read_pico_transfer_get_status(&s_status);

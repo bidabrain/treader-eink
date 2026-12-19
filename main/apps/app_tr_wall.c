@@ -31,7 +31,7 @@
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "read_pico_transfer.h"
-#include "tomato.h"
+#include "treader_net.h"
 #include "tr_lock.h"
 #include "tr_time.h"
 #include "tr_ui.h"
@@ -204,8 +204,8 @@ static void up_qr(void) {
 
 // 有保存的 Wi-Fi 就连它，否则开设备热点。/ Join the saved Wi-Fi if any, else open the device hotspot.
 static app_redraw_t up_start(void) {
-    if (tomato_sync_preempt() != TOMATO_PREEMPT_FREE) {
-        snprintf(s_msg, sizeof(s_msg), "后台正在下载或同步，完成后再试");
+    if (tr_net_busy()) {
+        snprintf(s_msg, sizeof(s_msg), "后台正在联网，完成后再试");
         return APP_REDRAW_PAGE;
     }
     if (book_store_upload_root(&s_up_root) != ESP_OK || s_up_root.is_flash) {
@@ -228,7 +228,7 @@ static app_redraw_t up_start(void) {
     mkdir(WALL_DIR, 0775);
     // 后台任务做完还留着的 Wi-Fi 先断开，热点才开得起来。/ Drop Wi-Fi lingering after a background job so the hotspot
     // can start.
-    tomato_net_idle_off();
+    tr_net_idle_off();
     const esp_err_t err = read_pico_transfer_start(&cfg);
     if (err != ESP_OK) {
         snprintf(s_msg, sizeof(s_msg), "打不开网页服务（%s）", esp_err_to_name(err));

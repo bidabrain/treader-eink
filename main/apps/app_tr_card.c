@@ -8,25 +8,24 @@
  * TF card: status and capacity, remount and format. Formatting needs two confirmations and then creates the
  * folders Treader uses. Opened from Settings; not in the menu.
  *
- * 冻结：格式化只在用户两次确认后执行；后台同步在跑时拒绝；格式化前先切回内置字体，不留卡上的句柄。
- * Frozen: format only after two user confirmations; refuse while a sync runs; switch to the built-in font
- * first so no card handle stays open.
+ * 冻结：格式化只在用户两次确认后执行；后台联网任务在跑时拒绝；格式化前先切回内置字体，不留卡上的句柄。
+ * Frozen: format only after two user confirmations; refuse while a background network job runs; switch to the
+ * built-in font first so no card handle stays open.
  */
 
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 
-#include "cache_pack.h"
 #include "app.h"
 #include "book_cover.h"
 #include "esp_log.h"
 #include "pinyin_ime.h"
 #include "read_pico_sd.h"
-#include "tomato.h"
 #include "tr_lock.h"
 #include "tr_time.h"
 #include "tr_ui.h"
+#include "treader_net.h"
 #include "ttf_font.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
@@ -51,7 +50,7 @@ static esp_err_t s_info_err;
 
 // Treader 在卡上用到的文件夹。/ Folders Treader uses on the card.
 static const char* const DIRS[] = {
-    "/sdcard/books", "/sdcard/comics", "/sdcard/fonts", "/sdcard/ime", "/sdcard/wallpapers", "/sdcard/tomato",
+    "/sdcard/books", "/sdcard/comics", "/sdcard/fonts", "/sdcard/ime", "/sdcard/wallpapers",
     "/sdcard/update",
 };
 
@@ -115,18 +114,18 @@ static void draw_info(uint8_t* fb) {
     const int head = TR_S(460) - (tight ? TR_S(40) : 0), step = tight ? TR_S(34) : TR_S(40);
     tr_text_dim(fb, TR_MARGIN, head, TR_S(26), "Treader 用到的文件夹", EPD_DRAW_ALIGN_LEFT);
     static const char* const LINES[] = {
-        "books　书籍（TXT、EPUB，番茄下载也放这里）",
+        "books　书籍（TXT、EPUB）",
         "comics　漫画（CBZ，一部多话放一个子文件夹）",
         "fonts　中文字体（TTF）",
         "ime　拼音词库",
         "wallpapers　锁屏壁纸（JPG、PNG）",
-        "tomato　番茄书架、封面和设置",
     };
+    const int lines = (int)(sizeof(LINES) / sizeof(LINES[0]));
     // 文件夹说明放进浅灰卡片（这一页整页刷新）。/ The folder notes sit on a light gray card (whole-page refresh).
-    const int card_y = head + TR_S(34), card_h = 6 * step + TR_S(20);
+    const int card_y = head + TR_S(34), card_h = lines * step + TR_S(20);
     ui_fill_round_rect(fb, (EpdRect){TR_MARGIN - TR_S(16), card_y, TR_W - 2 * TR_MARGIN + 2 * TR_S(16), card_h},
                        TR_S(24), TR_GRAY_SURFACE);
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < lines; i++)
         tr_text_on(fb, TR_MARGIN, card_y + TR_S(12) + i * step, TR_S(28), LINES[i], EPD_DRAW_ALIGN_LEFT, false,
                    UI_GRAY_BLACK, TR_GRAY_SURFACE);
     const int note = card_y + card_h + TR_S(6);
@@ -138,7 +137,7 @@ static void draw_info(uint8_t* fb) {
 static void draw_ask(uint8_t* fb) {
     tr_text(fb, TR_MARGIN, TR_S(200), TR_S(44), "格式化 TF 卡？", EPD_DRAW_ALIGN_LEFT, true);
     tr_wrap(fb, TR_MARGIN, TR_S(290), TR_W - 2 * TR_MARGIN, TR_S(32), TR_S(48),
-            "TF 卡上的所有文件都会被删除，无法恢复：书籍和阅读用的文件、字体、拼音词库、壁纸、番茄书架和服务器设置。", 5);
+            "TF 卡上的所有文件都会被删除，无法恢复：书籍和阅读用的文件、字体、拼音词库、壁纸。", 5);
     tr_wrap(fb, TR_MARGIN, TR_S(560), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42),
             "格式化后会建好 Treader 需要的文件夹。字体和拼音词库要从电脑重新复制到 fonts 和 ime。", 3);
     draw_buttons(fb, "取消", true, TR_S(32), s_armed ? "再点一次确认" : "清空并格式化", false, TR_S(30));
@@ -172,14 +171,13 @@ static bool make_dirs(void) {
     FILE* f = fopen("/sdcard/README.txt", "w");
     if (f) {
         fputs("Treader TF card\n\n"
-              "books/       TXT and EPUB books; Tomato downloads go here too\n"
+              "books/       TXT and EPUB books\n"
               "comics/      CBZ comics; one subfolder per series\n"
               "fonts/       Chinese TTF font (copy sdcard/fonts from the repo)\n"
               "ime/         pinyin lexicon (copy sdcard/ime from the repo)\n"
               "wallpapers/  lock-screen wallpapers, JPG or PNG\n"
-              "tomato/      Tomato shelf, covers and settings (managed by the device)\n"
               "update/      firmware for TF-card updates (Read_Pico.bin or treader-full.bin)\n"
-              "hupu/, rednote/, weibo/, .treader/  caches made by the device; safe to delete\n", f);
+              ".treader/    reading progress and other data kept by the device\n", f);
         fclose(f);
     }
     return ok;
@@ -190,9 +188,7 @@ static void do_format(void) {
     if (ttf_font_ready() && !ttf_font_is_builtin()) ttf_font_open_builtin();
     book_cover_release();
     pinyin_ime_unload();
-    cpack_pause();   // 缓存包和它的后台先停下 / Stop the cache pack and its background first
     esp_err_t err = read_pico_sd_format();
-    cpack_resume();
     if (err == ESP_OK) {
         bool dirs = make_dirs();
         tr_lock_wallpaper_set(NULL);   // 原壁纸已被删除 / The old wallpaper is gone
@@ -225,8 +221,8 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
         return APP_REDRAW_PAGE;
     }
     if (!s_info.present) return APP_REDRAW_NONE;
-    if (tomato_sync_busy()) {
-        snprintf(s_msg, sizeof(s_msg), "番茄或 WebDAV 同步还在进行，等它结束再操作。");
+    if (tr_net_busy()) {
+        snprintf(s_msg, sizeof(s_msg), "后台联网还在进行，等它结束再操作。");
         return APP_REDRAW_PAGE;
     }
     if (left) {
@@ -234,9 +230,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
         if (ttf_font_ready() && !ttf_font_is_builtin()) ttf_font_open_builtin();
         book_cover_release();
         pinyin_ime_unload();
-        cpack_pause();
         s_remounting = read_pico_sd_remount() == ESP_ERR_NOT_FINISHED;
-        cpack_resume();
         snprintf(s_msg, sizeof(s_msg), s_remounting ? "正在挂载…" : "挂载失败");
         refresh();
         return APP_REDRAW_PAGE;

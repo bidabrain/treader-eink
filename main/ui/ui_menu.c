@@ -2,10 +2,10 @@
  * SPDX-FileCopyrightText: 2026 mindreset
  * SPDX-License-Identifier: Apache-2.0
  *
- * 菜单把手和屏幕下方按键区的绘制与命中。全屏列表菜单已换成“全部”页（apps/app_tr_all.c）。
+ * 菜单把手和屏幕下方按键区的绘制与命中。把手和 KEY3 切到下一个功能（见 app_loop.c）。
  *
- * Draw and hit-test for the menu handle and the key strip below the display. The full-screen list menu became the
- * All page (apps/app_tr_all.c).
+ * Draw and hit-test for the menu handle and the key strip below the display. The handle and KEY3 go to the next
+ * feature (see app_loop.c).
  */
 
 #include "ui_menu.h"

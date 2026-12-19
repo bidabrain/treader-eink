@@ -34,6 +34,13 @@
  * became the All page (an ordinary page). "Menu" above now means the All page: KEY3, the handle and request_menu open
  * it at the same moments as before, and request_return with no origin opens it too. Reason: both listed the same
  * features; one copy is easier to keep and to fit to the display size.
+ * Treader 2.0 修订（2026-12-19，用户要求专注本地阅读）：功能只剩书库、漫画、设置，“全部”页去掉；KEY3、把手和
+ * request_menu 改成切到下一个功能（设置之后回书库），没有返回来源的 request_return 回书库。下载类后台任务没有了，锁屏
+ * 不再为下载留着不睡。原因：联网内容交给 TreaderOS，三个功能放得下底栏，不需要“全部”页。
+ * Treader 2.0 revision (2026-12-19, user request to focus on local reading): only the library, comics and settings
+ * remain and the All page is gone; KEY3, the handle and request_menu go to the next feature (back to the library after
+ * settings), and request_return with no origin goes to the library. No download jobs remain, so a lock no longer stays
+ * awake for one. Reason: TreaderOS covers online content, and three features fit the bar without an All page.
  * Treader 修订（2026-11-28，用户要求）：触摸改从 app_touch 读。刷屏期间点的那一下由采样任务排着，下一轮按顺序回放，手势和按键
  * 按住多久按那一帧读到的时间算；切页、整页重画、锁屏之后排着的丢掉。原因：刷屏时抬手又点的第二下以前整个丢掉。
  * Treader revision (2026-11-28, user request): touch now comes from app_touch. A tap made during a present is queued by
@@ -70,7 +77,7 @@
 #include "ui_gesture.h"
 #include "pinyin_ime.h"
 #include "book_cover.h"
-#include "tomato.h"
+#include "treader_net.h"
 #include "tr_pin.h"
 #include "tr_time.h"
 #include "tr_update.h"
@@ -271,7 +278,7 @@ static bool poll_media(app_ctx_t* ctx, const app_desc_t* current,
         ESP_LOGI(TAG, "card remounted");
         return true;
     }
-    if (!ready && info.present && (inserted || err == ESP_ERR_INVALID_STATE) && !tomato_sync_busy()) {
+    if (!ready && info.present && (inserted || err == ESP_ERR_INVALID_STATE) && !tr_net_busy()) {
         // 失效的卡要先确认没有使用者再重挂：页面已在丢卡时收尾，字体已切回内置。
         // Remount only with no users left: the page wound down at loss and the font is already built in.
         if (ttf_font_ready() && !ttf_font_is_builtin()) ttf_font_open_builtin();
@@ -285,7 +292,7 @@ static bool poll_media(app_ctx_t* ctx, const app_desc_t* current,
     if (!lost) return false;
     *invalidated = true;
     // 后台同步还在写卡就让它停下。/ Stop a background sync that is still writing to the card.
-    tomato_sync_cancel();
+    tr_net_cancel();
     if (current->on_media_lost) current->on_media_lost(ctx);
     if (ttf_font_ready() && !ttf_font_is_builtin()) ttf_font_open_builtin();
     return true;
@@ -309,33 +316,23 @@ static void lock_and_resume(
     // Before the host loses power let the page wind down (network, sensors, progress); re-enter only if power-down failed.
     const bool powers_down = app_lock_powers_down();
     const bool winds_down = powers_down || current->blocks_idle_sleep;
-    // Treader（1.2.4，用户要求）：书城或书库里的番茄书下载、漫画更新下载在跑时，不管设置里选的是浅睡、软睡还是关机，
-    // 锁屏画面照常显示，但不睡、不关机、不停后台，留着继续下；下完（或碰到太久没进展、超时、电量低的上限）才按设置去睡。
-    // 按电源键就醒来，页面还在，下载还在跑，要取消在页面上取消。
-    // Treader (1.2.4, user request): while a bookstore or library Tomato download or a comic update download runs, the
-    // lock face shows as usual whatever sleep mode is set (light, soft or off), but the device does not sleep, power
-    // off or stop the background job and keeps downloading; only when it finishes (or hits the no-progress, time or
-    // battery limit) does it sleep per the setting. The power key wakes it with the page still up and the download
-    // still running; cancel from the page.
-    const bool held = tomato_sync_downloading() && app_lock_hold(ctx->hl, &s_lock_ignore_until_ms);
-    if (!held) {
-        // Treader：每次锁屏都先停掉后台同步（浅睡也是）：断电会写到一半，浅睡时 Wi-Fi 还开着会睡死，按电源键醒不过来。
-        // 传书页的服务也开着 Wi-Fi，浅睡前同样让它收掉，醒来再进页。
-        // Treader: stop background sync before every lock, light sleep included: power-down would cut a write, and light
-        // sleep with Wi-Fi still up can hang so the power key no longer wakes it. The transfer page's service also holds
-        // Wi-Fi, so it winds down before light sleep too and re-enters on wake.
-        if (tomato_sync_busy()) ESP_LOGI(TAG, "lock: stopping background sync");
-        if (!tomato_sync_stop(8000)) ESP_LOGW(TAG, "sync still running at lock");
-        if (winds_down && current->on_exit != NULL) current->on_exit(ctx);
-        enter_lock_and_sleep(ctx->hl, &s_lock_ignore_until_ms, ctx->acc);
-    }
+    // Treader：每次锁屏都先停掉后台联网（浅睡也是）：断电会写到一半，浅睡时 Wi-Fi 还开着会睡死，按电源键醒不过来。
+    // 传书页的服务也开着 Wi-Fi，浅睡前同样让它收掉，醒来再进页。2.0 起没有下载要留着跑，锁屏一律先停。
+    // Treader: stop the background network job before every lock, light sleep included: power-down would cut a write,
+    // and light sleep with Wi-Fi still up can hang so the power key no longer wakes it. The transfer page's service also
+    // holds Wi-Fi, so it winds down before light sleep too and re-enters on wake. From 2.0 no download needs to keep
+    // running, so every lock stops it first.
+    if (tr_net_busy()) ESP_LOGI(TAG, "lock: stopping background sync");
+    if (!tr_net_stop(8000)) ESP_LOGW(TAG, "sync still running at lock");
+    if (winds_down && current->on_exit != NULL) current->on_exit(ctx);
+    enter_lock_and_sleep(ctx->hl, &s_lock_ignore_until_ms, ctx->acc);
     // 开了锁屏密码：过关之前不回任何页面。/ With a lock PIN set, no page returns before the gate is passed.
     tr_pin_gate(ctx->hl, ctx->tp, ctx->acc, &s_lock_ignore_until_ms);
     // 锁屏期间可能换过卡（浅睡时检测脚的变化不会被看到）：先问一次卡，换过就按拔卡处理再重新挂载。
     // The card may have been swapped while locked (light sleep never sees the detect pin change): ask the card first;
     // a swap is handled like a removal and remounted.
     read_pico_sd_check();
-    if (!held && winds_down && current->on_enter != NULL) current->on_enter(ctx);
+    if (winds_down && current->on_enter != NULL) current->on_enter(ctx);
     ctx->now_ms = esp_timer_get_time() / 1000;
     poll_media(ctx, current, media_mounted, media_invalidated);
     *last_media_poll_ms = ctx->now_ms;
@@ -420,7 +417,7 @@ void app_loop_run(const app_loop_config_t* config) {
             alive_ms = alive_now;
             ESP_LOGI(TAG, "alive %s int=%u psram=%u sync=%d", current->title,
                      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (int)tomato_sync_busy());
+                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (int)tr_net_busy());
         }
         // 设置页改了显示大小也在下一轮生效。/ A display-size change in settings applies from the next tick too.
         apply_scale(current);
@@ -501,8 +498,8 @@ void app_loop_run(const app_loop_config_t* config) {
                     held_since_ms = in_ms;
                 }
             } else if (key == UI_KEY_3 || handle_hit) {
-                // KEY3 和把手打开“全部”页（它自己接管三键，在那里再按 KEY3 由它决定翻页或返回）。
-                // KEY3 and the handle open the All page (it owns the keys; KEY3 there pages or returns).
+                // KEY3 和把手切到下一个功能（设置之后回书库）。/ KEY3 and the handle go to the next feature (back to the
+                // library after settings).
                 ctx.request_menu = true;
             } else if (key >= 0) {
                 app_redraw_t redraw = current->on_key ? current->on_key(&ctx, key) : APP_REDRAW_NONE;
@@ -555,7 +552,7 @@ void app_loop_run(const app_loop_config_t* config) {
                     key2_pending = false;
                     last_input_ms = ctx.now_ms;
                 }
-            } else if (tomato_sync_busy() || auto_turn_active() || s_hold_awake) {
+            } else if (tr_net_busy() || auto_turn_active() || s_hold_awake) {
                 // Treader：后台同步在跑、正在定时自动翻页、或页面要求保持唤醒时不自动锁屏。/ Treader: no idle lock while
                 // background sync runs, pages turn automatically, or a page holds the device awake.
                 last_input_ms = ctx.now_ms;
@@ -631,20 +628,17 @@ void app_loop_run(const app_loop_config_t* config) {
             held_key = -1;
             const app_desc_t* next = ctx.request_app;
             const bool go_back = ctx.request_return;
-            // 下面会清掉请求标志，先记下是不是要开“全部”页。/ The flags are cleared below; remember the menu request first.
+            // 下面会清掉请求标志，先记下有没有菜单请求。/ The flags are cleared below; remember the menu request first.
             const bool want_menu = ctx.request_menu;
             cancel_gesture(&ctx, current, &gesture);
             ctx.request_app = NULL;
             ctx.request_menu = false;
             ctx.request_return = false;
             ctx.consumed = true;
-            // 打开“全部”页（菜单）：记下从哪来，按普通切页处理。/ Opening the All page (the menu): note the origin,
-            // then switch like any page.
-            const bool to_all = !next && (want_menu || (go_back && !return_app));
-            if (to_all) {
-                tr_all_open_from(current);
-                next = tr_nav_tab_app(TR_TAB_ALL);
-            }
+            // 菜单请求（KEY3、把手）切到下一个功能；没有返回来源的返回回书库。/ A menu request (KEY3, the handle) goes
+            // to the next feature; a return with no origin goes to the library.
+            if (!next && want_menu) next = tr_nav_next_app(current);
+            else if (!next && go_back && !return_app) next = tr_nav_tab_app(TR_TAB_LIBRARY);
             if (go_back && return_app) {
                 if (current->on_exit) current->on_exit(&ctx);
                 current = return_app;

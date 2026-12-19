@@ -19,12 +19,10 @@
  * middle-key hold already refreshes); its panel sets line and paragraph spacing, margins, first-line indent and rules
  * under lines, re-paginating at the current position at once and saving to settings.
  * Treader 修订（2026-11-17）：首页并入书库，书库是开机页。原来的续读弹窗换成书架顶部常驻的“继续阅读”卡片，点了才打开，
- * 大书照样不会在进书架时阻塞；番茄有更新时状态行右侧提示，点了去番茄页。中键（home）在书架上回第一页，已在第一页则整屏刷新。
+ * 大书照样不会在进书架时阻塞。中键（home）在书架上回第一页，已在第一页则整屏刷新。
  * 用户修订：图片点击后才加载，预览返回不改变正文分页；只缓存当前章节最近查看的一幅图，已读重复位置不冒充全书首次位置。
- * Treader 修订（1.2.0，用户要求番茄照漫画的样子并进书库）：番茄不再是单独的标签。设置了番茄服务器时，书库右上角多出“书城”，
- * 状态行右侧原来跳番茄页的更新提示改成就地的“检查更新 / 下载 N 本更新”，进度和“取消”也在这里；长按番茄书的详情里多出
- * “检查这本更新”。来源胶囊叫“全部 / 本地 / 番茄”。检查和下载仍只在点了以后运行。
- * 用户修订（状态行的字容易按错）：番茄更新改成筛选条最右边的胶囊，和漫画的“检查更新”一样；在跑时点一下变“再点取消”，再点才取消。
+ * Treader 2.0 修订：番茄、微信读书和书城从书库里去掉（2.0 只做本地阅读，联网内容交给 TreaderOS），书库右上角不再有“书城”，
+ * 筛选条没有更新胶囊，来源胶囊只剩“全部 / 本地”，详情里没有“检查这本更新”。
  * Frozen: Phase4b uses the shared gesture entry and owns previous/tools/next keys; the toolbar keeps full refresh and the middle-key hold or handle opens the demo menu. Screen turns commit on release without pressed decoration.
  * Shake is experimental, off by default, forward only; exit disables AOI2 and sleeps it. Render only paints.
  * Join preparation before returning callbacks so menus/lock cannot race the page-local TTF lock.
@@ -36,21 +34,16 @@
  * Lost media saves progress and closes reader resources before global font fallback; never auto-resume an invalid mount.
  * Treader revision (2026-11-17): Home merged into the library, which is now the boot page. The resume dialog is replaced
  * by a persistent "continue reading" card at the top of the shelf that opens only on a tap, so a large book still never
- * blocks shelf entry; pending Tomato updates show on the right of the status line and lead to the Tomato page. On the
- * shelf the home key returns to page one, or does a full refresh when already there.
- * Treader revision (1.2.0, the user asked for Tomato to join the library the way comics work): Tomato is no longer a
- * tab of its own. With a Tomato server set, "书城" appears at the library's top right; the status-line hint that used
- * to lead to the Tomato page becomes in-place "检查更新 / 下载 N 本更新" with progress and "取消" right there; a Tomato
- * book's long-press detail gains "检查这本更新". The source pill reads All / Local / Tomato. Checks and downloads still
- * run only on a tap.
- * User revision (the status-line text was easy to mis-tap): the Tomato update became a pill at the right end of the chip
- * row, like the comics' "检查更新"; while running one tap shows "再点取消" and a second cancels.
+ * blocks shelf entry. On the shelf the home key returns to page one, or does a full refresh when already there.
+ * Treader 2.0 revision: Tomato, WeRead and the store leave the library (2.0 reads local books only; online content
+ * moved to TreaderOS). The shelf loses "书城" at the top right and the update pill on the chip row, the source pill
+ * keeps only All / Local, and the detail dialog loses "检查这本更新".
  * User revision: load images only after a tap and return without repagination; cache one viewed image in the current chapter and distinguish visited-chapter origins from the first occurrence in the whole book.
  * Treader 修订：书架和阅读工具条改成 RickyOS 风格（docs/design/ui.html），书架带底部标签栏；工具条的晃动开关换成“菜单”入口，
- * 去掉阅读页常驻菜单把手。番茄下载的书显示书名、作者和新章节数。功能和交互逻辑不变。
+ * 去掉阅读页常驻菜单把手。功能和交互逻辑不变。
  * Treader revision: shelf and reading toolbar restyled after RickyOS (docs/design/ui.html) with a tab bar on the shelf;
- * the toolbar shake toggle becomes a Menu entry and the reader drops its persistent menu handle. Tomato books show
- * title, author and new chapters. Behavior and interaction logic are unchanged.
+ * the toolbar shake toggle becomes a Menu entry and the reader drops its persistent menu handle. Behavior and
+ * interaction logic are unchanged.
  * Treader 修订（2026-11-20，用户要求按 Material 3 灰阶重做界面）：书架、继续阅读卡片、详情和确认弹窗、工具条与目录换成 Material 3
  * 灰阶样式；按钮位置、点击区域和刷新方式都不变。会被 DU 局部刷新的地方（按下态、搜索框、筛选胶囊、排版选项）只用黑白，
  * 灰色只做整页刷新的底色，按下的描边画在灰块外面。
@@ -100,8 +93,6 @@
 #include "read_pico_sd.h"
 #include "read_pico_search.h"
 #include "settings.h"
-#include "read_pico_weread.h"
-#include "tomato.h"
 #include "tr_kbd.h"
 #include "tr_nav.h"
 #include "auto_turn.h"
@@ -131,8 +122,6 @@
 #define CARD_H TR_S(136)
 #define CARD_ROWS_TOP TR_S(436)   // 有卡片时书目从这里开始 / Rows start here when the card shows
 #define CONTROL_CARD 130
-#define CONTROL_TOMATO_HINT 117
-#define CONTROL_STORE 119
 #define CONTROL_TOC_JUMP 131
 #define TOOL_PANEL_Y (UI_BAR_TOP - TR_S(416))   // 下面多了一行自动翻页 / One more row below for auto turn
 #define AUTO_ROW_Y (TOOL_PANEL_Y + TR_S(326))
@@ -150,20 +139,10 @@ typedef struct {
     uint8_t pct;
     uint32_t recent;
     bool selected, removed, search_match;
-    bool tomato;               ///< 番茄下载的书 / Downloaded from Tomato
-    bool weread;               ///< 微信读书下载的书 / Downloaded from WeRead
-    uint16_t new_chapters;     ///< 番茄检查到、还没下载的新章节数 / New chapters found by a Tomato check, not downloaded yet
-    uint16_t fresh_chapters;   ///< 已下载、打开后还没看的新章节数 / New chapters downloaded but not opened since
-    char title[96];            ///< 番茄书名，空则用文件名 / Tomato title; empty means use the file name
-    char author[48];
-    char book_id[TOMATO_ID_LEN];   ///< 番茄书号（“检查这本更新”用）/ Tomato book id (for "检查这本更新")
 } shelf_entry_t;
 
 static const char* TAG = "book";
 extern const app_desc_t app_transfer;
-extern const app_desc_t app_tr_store;
-// 书城打开番茄还是微信读书（定义在 app_tr_weread.c）。/ Whether "书城" opens Tomato or WeRead (in app_tr_weread.c).
-const app_desc_t* tr_store_entry(bool tomato_on);
 static book_view_t s_view;
 static shelf_entry_t* s_shelf;
 static size_t s_shelf_capacity;
@@ -216,55 +195,16 @@ static int64_t s_auto_tick;
 static char s_resume_path[BOOK_STORE_PATH_MAX], s_resume_name[256];
 // 最近读的那本，扫描书架时从进度记录取。/ Most recently read book, taken from progress records at each scan.
 static char s_continue[BOOK_STORE_PATH_MAX];
-// 别的页面要求直接打开的书（首页“接着读”、番茄书架）。/ Book another page asked to open directly (Home, Tomato).
+// 别的页面要求直接打开的书。/ Book another page asked to open directly.
 static char s_open_request[BOOK_STORE_PATH_MAX];
-// 番茄并进书库：本页发起的检查或下载更新、它的序号和结束后的结果。/ Tomato in the library: the check or update this
-// page started, its sequence and the outcome once it ends.
-typedef enum { TOM_NONE = 0, TOM_CHECK, TOM_UPDATE, TOM_ONE } tom_op_t;
-static tom_op_t s_tom_op;
-static uint32_t s_tom_seq, s_tom_rev;
-static bool s_tom_cfg;
-// “书城”在不在：番茄服务器设了，或者开了微信读书。/ Whether "书城" shows: a Tomato server is set or WeRead is on.
-static bool store_on(void) { return s_tom_cfg || app_settings_weread(); }
-// 来源筛选几档：开了微信读书（或书库里有它的书）多一档。/ Source filter steps: one more with WeRead on (or its books
-// in the library).
-static bool s_has_weread;
-static int filter_steps(void) { return app_settings_weread() || s_has_weread ? 4 : 3; }
-static char s_tom_note[96];
-// 更新中点了一下“更新中”胶囊，等第二下才取消；点别处复原。/ The running pill was tapped once; a second tap cancels and
-// any other tap resets it.
-static bool s_tom_confirm_cancel, s_tom_cancelling;
-static int64_t s_tom_poll_ms, s_tom_draw_ms;
-// 微信读书在后台下载：状态行和进度条照番茄的样子显示，下完重扫书库。/ A WeRead download in the background: the status
-// line and bar show it like Tomato's, and the library rescans when it ends.
-static bool s_wr_dl;
-static uint32_t s_wr_rev;
-static bool weread_downloading(void) { return weread_busy() && tomato_sync_downloading(); }
-static void weread_busy_line(const weread_snapshot_t* sn, char* out, size_t cap) {
-    // 下载途中登录过期：二维码在书城的微信读书页上，提醒回去扫。/ The sign-in expired mid-download: the QR is on the
-    // store's WeRead page, so say to go back and scan.
-    if (sn->stage == WEREAD_STAGE_QR) {
-        snprintf(out, cap, "%s", "微信读书 · 登录过期，到书城扫码");
-        return;
-    }
-    const char* what = sn->stage == WEREAD_STAGE_IMAGES ? "正在下载插图"
-                     : sn->stage == WEREAD_STAGE_PACKAGING ? "正在打包" : "正在下载章节";
-    if (sn->total) snprintf(out, cap, "微信读书 · %s %u / %u", what, (unsigned)sn->done, (unsigned)sn->total);
-    else snprintf(out, cap, "微信读书 · %s…", what);
-}
-static int weread_busy_pct(const weread_snapshot_t* sn) {
-    if (!sn->total) return 10;
-    const int pct = (int)((uint64_t)sn->done * 100 / sn->total);
-    return pct > 99 ? 99 : pct;
-}
-static uint32_t s_tom_bytes;
-#define TOM_BYTES_REDRAW_MS 2000   // 下载中按字节刷进度的间隔 / Interval for byte-driven progress redraws while downloading
+// 来源筛选两档：全部、本地。/ Source filter steps: all and local.
+#define FILTER_STEPS 2
 
 void app_book_request_open(const char* path) {
     snprintf(s_open_request, sizeof(s_open_request), "%s", path ? path : "");
 }
-// 正在阅读的书的路径，给同步任务查询；用自旋锁保护跨任务读写。
-// Path of the book being read, queried by the sync task; a spinlock guards cross-task access.
+// 正在阅读的书的路径，可跨任务查询；用自旋锁保护跨任务读写。
+// Path of the book being read, queryable from any task; a spinlock guards cross-task access.
 static portMUX_TYPE s_open_lock = portMUX_INITIALIZER_UNLOCKED;
 static char s_open_shared[BOOK_STORE_PATH_MAX];
 static void publish_open_path(const char* path) {
@@ -451,41 +391,6 @@ static int shelf_rows(void) {
     return n < 1 ? 1 : n > 4 ? 4 : n;
 }
 static EpdRect card_rect(void) { return (EpdRect){UI_MARGIN, CARD_TOP, ui_content_width(), CARD_H}; }
-// 筛选条最右边的番茄更新胶囊，和漫画的“检查更新”一样。/ The Tomato update pill at the right end of the chip row,
-// like the comics' "检查更新".
-#define TOMATO_PILL_X 426
-static EpdRect tomato_hint_rect(void) {
-    return (EpdRect){TOMATO_PILL_X, TR_S(212), UI_LOCK_WIDTH - UI_MARGIN - TOMATO_PILL_X, TR_S(54)};
-}
-// 番茄任务在跑时，状态行、下面的进度条和更新胶囊一起局刷。/ While a Tomato job runs, the status line, the bar under it
-// and the update pill refresh together.
-static EpdRect tomato_busy_rect(void) { return (EpdRect){0, TR_S(146), UI_LOCK_WIDTH, TR_S(126)}; }
-static EpdRect view_icon_rect(void);
-// “书城”在列表 / 网格切换图标左边（设置了番茄服务器才有）。/ "书城" left of the list / grid switch (only with a
-// Tomato server set).
-static EpdRect store_rect(void) {
-    const EpdRect v = view_icon_rect();
-    const int w = ttf_text_width_px(TR_S(30), "书城") + TR_S(24);
-    return (EpdRect){v.x - w, v.y, w, v.height};
-}
-// 番茄书架上有新章节的本数。/ Tomato books with new chapters.
-static int tomato_pending(void) {
-    int n = 0;
-    for (int i = 0; i < s_count; ++i) n += s_shelf[i].new_chapters > 0;
-    return n;
-}
-// 书库里有没有番茄下载的书。/ Whether the library holds any Tomato book.
-static bool tomato_any(void) {
-    for (int i = 0; i < s_count; ++i) if (s_shelf[i].tomato && !s_shelf[i].removed) return true;
-    return false;
-}
-// 本页发起的番茄任务还在跑。/ The Tomato job this page started is still running.
-static bool tom_running(void) { return s_tom_op != TOM_NONE && tomato_sync_busy() && tomato_sync_seq() == s_tom_seq; }
-static app_redraw_t tomato_action(const char* book_id);
-// 番茄更新胶囊：设了服务器、书库里有番茄书（或本页任务在跑），不在管理和搜索时出现。/ The Tomato update pill: with a
-// server set and Tomato books in the library (or this page's job running), outside manage mode and search.
-static bool tomato_hint_shown(void);
-static bool tomato_pill_room(void);
 static EpdRect row_rect(int row, bool toc) {
     if (toc) return (EpdRect){UI_MARGIN, TR_S(210) + row * TR_S(88), ui_content_width(), TR_S(84)};
     const int top = card_shown() ? CARD_ROWS_TOP : SHELF_ROW_TOP;
@@ -519,13 +424,9 @@ static EpdRect tool_rect(int i) {
                          AUTO_TURN_ROW_H + TR_S(16)};
     return (EpdRect){0, 0, 320, TR_S(110)};
 }
-// 书架筛选条：0 来源、1 排序、2 管理/完成、3 清除搜索。有番茄更新胶囊时前三个收窄给它腾地方。
-// Shelf chips: 0 source, 1 sort, 2 manage/done, 3 clear search. With the Tomato update pill the first three narrow to
-// make room for it.
+// 书架筛选条：0 来源、1 排序、2 管理/完成、3 清除搜索。/ Shelf chips: 0 source, 1 sort, 2 manage/done, 3 clear search.
 static EpdRect chip_rect(int i) {
     static const int xs[4] = {40, 202, 364, 496}, ws[4] = {150, 150, 120, 148};
-    static const int xs_tom[3] = {40, 172, 304}, ws_tom[3] = {120, 120, 110};
-    if (i < 3 && tomato_pill_room()) return (EpdRect){xs_tom[i], TR_S(212), ws_tom[i], TR_S(54)};
     return (EpdRect){xs[i], TR_S(212), ws[i], TR_S(54)};
 }
 // 胶囊里的字放不下就缩小。/ Shrink a pill's label until it fits.
@@ -616,24 +517,15 @@ static pending_progress_t* pending_find(const char* path) {
     return NULL;
 }
 static int layout_name(uint8_t* fb, const char* name, int y, bool draw);
-// 番茄书的详情多一行“检查这本更新”（确认和重试时不显示）。/ A Tomato book's detail gets one more row, "检查这本更新"
-// (not while confirming or retrying).
-static bool manage_check_shown(void) {
-    return s_tom_cfg && s_managed.tomato && s_managed.book_id[0] && !s_clear_confirm && !s_file_removed;
-}
 // 弹窗在标题下面到标签栏上面之间居中。/ The dialog centers between the header and the tab bar.
 static EpdRect manage_panel(void) {
-    int height = layout_name(NULL, s_managed.name, 0, false) + TR_S(420) + (manage_check_shown() ? TR_S(96) : 0);
+    int height = layout_name(NULL, s_managed.name, 0, false) + TR_S(420);
     const int avail = TR_TABS_Y - TR_S(218);
     return (EpdRect){UI_MARGIN - 16, TR_S(190) + (avail - height) / 2, ui_content_width() + 32, height};
 }
 static EpdRect manage_rect(int index, int count) {
     EpdRect panel = manage_panel();
     return ui_row_rect(index, count, panel.y + panel.height - TR_S(94), TR_S(76));
-}
-static EpdRect manage_check_rect(void) {
-    const EpdRect panel = manage_panel();
-    return ui_row_rect(0, 1, panel.y + panel.height - TR_S(190), TR_S(76));
 }
 // 管理模式不显示标签栏，批量按钮放在底部。/ Manage mode hides the tab bar; batch buttons sit at the bottom.
 static EpdRect batch_rect(int id) {
@@ -822,9 +714,7 @@ static void draw_manage(uint8_t* fb) {
     snprintf(info, sizeof(info), s_managed.has_progress ? "阅读进度 %u%%" : "尚无阅读进度", s_managed.pct);
     tr_text_dim(fb, UI_MARGIN, y + TR_S(44), UI_PX_CAPTION, info, EPD_DRAW_ALIGN_LEFT);
     tr_text_dim(fb, UI_MARGIN, y + TR_S(88), UI_PX_CAPTION, s_managed.is_flash ? "/flash/books" : "/sdcard/books", EPD_DRAW_ALIGN_LEFT);
-    const int msg_dy = manage_check_shown() ? TR_S(294) : TR_S(198);
-    if (s_manage_message[0]) ui_text(fb, UI_MARGIN, panel.y + panel.height - msg_dy, UI_PX_CAPTION, s_manage_message, EPD_DRAW_ALIGN_LEFT, false);
-    if (manage_check_shown()) tr_pill(fb, manage_check_rect(), tom_running() ? "后台正在检查更新" : "检查这本更新", false, TR_S(30));
+    if (s_manage_message[0]) ui_text(fb, UI_MARGIN, panel.y + panel.height - TR_S(198), UI_PX_CAPTION, s_manage_message, EPD_DRAW_ALIGN_LEFT, false);
     if (s_clear_confirm) {
         ui_text(fb, UI_MARGIN, panel.y + panel.height - TR_S(142), UI_PX_CAPTION, s_delete_confirm ? "删除后文件无法恢复" : "仅清阅读进度，保留图书文件", EPD_DRAW_ALIGN_LEFT, false);
         tr_pill(fb, manage_rect(0, 2), "取消", false, TR_S(30));
@@ -865,11 +755,6 @@ static void draw_batch_confirmation(uint8_t* fb) {
     tr_text_dim(fb, UI_MARGIN, TR_S(508), UI_PX_CAPTION, s_batch_delete ? "删除文件不可撤销，失败项可重试" : "仅清阅读进度，所有文件保留", EPD_DRAW_ALIGN_LEFT);
     tr_pill(fb, ui_row_rect(0, 2, DIALOG_BTN_Y, UI_BTN_H), "取消", false, TR_S(32));
     tr_pill(fb, ui_row_rect(1, 2, DIALOG_BTN_Y, UI_BTN_H), "确认", true, TR_S(32));
-}
-// 番茄书在 books 目录下，更新只在末尾追加章节。/ Tomato books live in the books dir; updates only append.
-static const char* tomato_file_of(const char* path) {
-    const size_t n = strlen(TOMATO_BOOKS_DIR);
-    return !strncmp(path, TOMATO_BOOKS_DIR, n) && path[n] == '/' ? path + n + 1 : NULL;
 }
 static void save_progress(void) {
     if (!s_text || !s_path[0] || !book_layout_page_count()) return;
@@ -1132,58 +1017,13 @@ static void draw_image(uint8_t* fb) {
 }
 /* ---- Treader 书架 / Treader shelf ---- */
 static void shelf_display_title(const shelf_entry_t* e, char* out, size_t cap) {
-    if (e->title[0]) { copy_text(out, cap, e->title); return; }
     copy_text(out, cap, e->name);
     char* dot = strrchr(out, '.');
     if (dot && dot != out) *dot = 0;
 }
-// 状态行右边的番茄操作：设置了番茄服务器、书库里有番茄书（或本页的任务在跑）才有。/ The Tomato action on the right of
-// the status line: only with a Tomato server set and Tomato books in the library (or this page's job running).
-// 筛选条给更新胶囊留位置：管理时胶囊不画，但前三个胶囊不挪。/ The chip row keeps room for the update pill: manage mode
-// does not draw the pill, yet the first three chips stay put.
-static bool tomato_pill_room(void) { return !s_query[0] && s_tom_cfg && (tomato_any() || tom_running()); }
-static bool tomato_hint_shown(void) { return s_view == SHELF && tomato_pill_room(); }
-// 在跑：进度，点一下变“再点取消”；有待下载的：下载；否则检查。/ Running: progress, turning into "再点取消" after one
-// tap; updates pending: download them; otherwise check.
-static void tomato_hint_label(char* out, size_t cap) {
-    if (tom_running()) {
-        tomato_status_t st;
-        tomato_sync_get_status(&st);
-        const char* what = s_tom_op == TOM_UPDATE ? "更新中" : "检查中";
-        if (s_tom_cancelling) copy_text(out, cap, "正在取消…");
-        else if (s_tom_confirm_cancel) copy_text(out, cap, "再点取消");
-        else if (st.total > 0) snprintf(out, cap, "%s %d/%d", what, st.current, st.total);
-        else snprintf(out, cap, "%s…", what);
-    } else if (tomato_pending() > 0) {
-        snprintf(out, cap, "下载 %d 本更新", tomato_pending());
-    } else {
-        copy_text(out, cap, "检查更新");
-    }
-}
-// 番茄任务进度：前面几本算做完，当前这本按已收字节占预计大小算（不知道大小就不算），最多到 99%。
-// Tomato job progress: earlier books count as done, the current one by bytes over its expected size (nothing when
-// unknown), capped at 99%.
-static int tomato_busy_pct(const tomato_status_t* st) {
-    if (st->total <= 0 || st->current <= 0) return 0;
-    int part = 0;
-    if (st->phase == TOMATO_DOWNLOADING && st->expect)
-        part = st->bytes >= st->expect ? 99 : (int)((uint64_t)st->bytes * 100 / st->expect);
-    const int pct = ((st->current - 1) * 100 + part) / st->total;
-    return pct > 99 ? 99 : pct;
-}
-// 番茄任务在跑时状态行左边写正在做哪一步，下载时带书名和 MB。/ While a Tomato job runs the left of the status line
-// says which step is under way, with the title and MB while downloading.
-static void tomato_busy_line(const tomato_status_t* st, char* out, size_t cap) {
-    if (st->phase == TOMATO_CONNECTING) copy_text(out, cap, "正在连接 Wi-Fi…");
-    else if (st->phase == TOMATO_QUEUED) copy_text(out, cap, "服务器正在生成 TXT…");
-    else if (st->phase == TOMATO_DOWNLOADING && st->expect)
-        snprintf(out, cap, "%s · %.1f / %.1f MB", st->message, st->bytes / 1048576.0, st->expect / 1048576.0);
-    else if (st->phase == TOMATO_DOWNLOADING) snprintf(out, cap, "%s · %.1f MB", st->message, st->bytes / 1048576.0);
-    else copy_text(out, cap, "正在检查更新…");
-}
-// 网格的一格：封面（新章节小胶囊压在右上角），下面书名，再下面进度条加百分比或“未读 / 读完”；管理时选中的描粗框。
-// / One grid cell: the cover (a new-chapter badge on its top right), the title below, then a progress bar and percent
-// or 未读 / 读完; in manage mode a selected book gets a thick outline.
+// 网格的一格：封面（管理时的“已选”和“已删”小胶囊压在右上角），下面书名，再下面进度条加百分比或“未读 / 读完”；管理时选中的
+// 描粗框。/ One grid cell: the cover (the manage-mode "已选" and "已删" badges on its top right), the title below, then a
+// progress bar and percent or 未读 / 读完; in manage mode a selected book gets a thick outline.
 static void draw_grid_cell(uint8_t* fb, const shelf_entry_t* e, EpdRect r, int row) {
     const grid_t g = grid_layout();
     if (s_pressed_control == row || (s_view == BULK && e->selected))
@@ -1193,15 +1033,10 @@ static void draw_grid_cell(uint8_t* fb, const shelf_entry_t* e, EpdRect r, int r
     const bool done = e->has_progress && e->pct >= 100;
     const char* ext = strrchr(e->name, '.');
     const EpdRect cover = {r.x + (r.width - g.cover_w) / 2, r.y, g.cover_w, g.cover_h};
-    tr_book_cover(fb, cover, e->path, title, e->tomato ? e->author : "",
-                  e->tomato ? "番茄" : e->weread ? "微信读书" : ext && !strcasecmp(ext, ".epub") ? "EPUB" : "TXT", done);
+    tr_book_cover(fb, cover, e->path, title, "", ext && !strcasecmp(ext, ".epub") ? "EPUB" : "TXT", done);
     if (s_view == BULK) copy_text(mark, sizeof(mark), e->selected ? "已选" : "");
-    else if (e->new_chapters) snprintf(mark, sizeof(mark), "+%u", e->new_chapters);
-    else if (e->fresh_chapters) snprintf(mark, sizeof(mark), "+%u", e->fresh_chapters);
     if (e->removed) copy_text(mark, sizeof(mark), "已删");
-    if (mark[0])
-        tr_badge(fb, cover.x + cover.width - TR_S(6), cover.y + TR_S(6), mark,
-                 s_view == BULK || e->removed || e->new_chapters > 0, TR_S(22));
+    if (mark[0]) tr_badge(fb, cover.x + cover.width - TR_S(6), cover.y + TR_S(6), mark, true, TR_S(22));
     const int ty = r.y + g.cover_h + TR_S(8);
     tr_fit(title, TR_S(24), r.width);
     tr_text(fb, r.x, ty, TR_S(24), title, EPD_DRAW_ALIGN_LEFT, true);
@@ -1229,40 +1064,14 @@ static void draw_shelf(app_ctx_t* ctx, uint8_t* fb) {
     if (s_save_failed && s_view == SHELF) copy_text(line, sizeof(line), "进度未保存：点此重试");
     else if (note[0]) copy_text(line, sizeof(line), note);
     else if (s_view == BULK) snprintf(line, sizeof(line), "已选 %u 本 · 筛选或重扫会清除勾选", (unsigned)selected_count());
-    else if (s_tom_note[0]) snprintf(line, sizeof(line), "%d 本 · %s", s_visible_count, s_tom_note);
     else snprintf(line, sizeof(line), "%d 本 · %s", s_visible_count, s_recent_sort ? "按最近阅读" : "按书名");
-    if (store_on() && s_view == SHELF) {
-        const EpdRect st = store_rect();
-        tr_text(fb, st.x + st.width - TR_S(12), st.y + TR_S(18), TR_S(30), "书城", EPD_DRAW_ALIGN_RIGHT, true);
-    }
-    int line_w = ui_content_width();
-    if (tomato_hint_shown()) {
-        char hint[48];
-        tomato_hint_label(hint, sizeof(hint));
-        const EpdRect pill = tomato_hint_rect();
-        tr_pill(fb, pill, hint, !tom_running() || s_tom_confirm_cancel, chip_px(pill, hint, TR_S(28)));
-        // 在跑且状态行没有别的提示：左边换成进行到哪一步，状态行下面加一条进度条。/ Running with nothing else on the
-        // status line: the left says where it is and a progress bar goes under the status line.
-        if (tom_running() && !s_save_failed && !note[0]) {
-            tomato_status_t st;
-            tomato_sync_get_status(&st);
-            if (!s_tom_note[0]) tomato_busy_line(&st, line, sizeof(line));
-            tr_progress(fb, UI_MARGIN, TR_S(196), ui_content_width(), tomato_busy_pct(&st));
-        }
-    }
-    if (!tom_running() && weread_downloading() && s_view == SHELF && !s_save_failed && !note[0]) {
-        weread_snapshot_t sn;
-        weread_snapshot(&sn);
-        weread_busy_line(&sn, line, sizeof(line));
-        tr_progress(fb, UI_MARGIN, TR_S(196), ui_content_width(), weread_busy_pct(&sn));
-    }
-    tr_fit(line, TR_S(28), line_w);
+    tr_fit(line, TR_S(28), ui_content_width());
     // 出错和待重试的提示用黑字，平常的数量行用深灰。/ Errors and retries stay black; the plain count line is dark gray.
     if (s_save_failed || note[0]) tr_text(fb, UI_MARGIN, TR_S(156), TR_S(28), line, EPD_DRAW_ALIGN_LEFT, false);
     else tr_text_dim(fb, UI_MARGIN, TR_S(156), TR_S(28), line, EPD_DRAW_ALIGN_LEFT);
 
     // 书都在 TF 卡上，筛选改成按来源。/ All books are on the card, so filter by source instead.
-    const char* const chips[3] = {s_filter == 0 ? "全部" : s_filter == 1 ? "本地" : s_filter == 2 ? "番茄" : "微信读书",
+    const char* const chips[3] = {s_filter == 0 ? "全部" : "本地",
                                   s_recent_sort ? "按最近" : "按书名", s_view == BULK ? "完成" : "管理"};
     tr_pill(fb, chip_rect(0), chips[0], s_filter != 0, chip_px(chip_rect(0), chips[0], TR_S(28)));
     tr_pill(fb, chip_rect(1), chips[1], false, chip_px(chip_rect(1), chips[1], TR_S(28)));
@@ -1315,24 +1124,13 @@ static void draw_shelf(app_ctx_t* ctx, uint8_t* fb) {
                            e->path, title, done);
         if (s_view == BULK) copy_text(mark, sizeof(mark), e->selected ? "已选" : "未选");
         if (e->removed) copy_text(mark, sizeof(mark), "已删·待清理");
-        else if (s_view != BULK && e->new_chapters) snprintf(mark, sizeof(mark), "+%u 章 待下载", e->new_chapters);
-        else if (s_view != BULK && e->fresh_chapters) snprintf(mark, sizeof(mark), "+%u 章", e->fresh_chapters);
-        // 新章节是小胶囊：待下载黑底，已下载没看灰底；其他标记是文字。胶囊离右边 10 像素，避开按下的描边。
-        // New chapters are badges: black when pending, gray when downloaded but unopened; other marks are text. Badges
-        // sit 10 px from the right so the pressed outline does not cross them.
-        const bool badge = s_view != BULK && !e->removed && (e->new_chapters || e->fresh_chapters);
-        int mark_w = !mark[0] ? 0
-                     : badge  ? ttf_text_width_px(TR_S(24), mark) + TR_S(24) + TR_S(26)
-                              : ttf_text_width_px(TR_S(28), mark) + TR_S(16);
+        int mark_w = !mark[0] ? 0 : ttf_text_width_px(TR_S(28), mark) + TR_S(16);
         const int tx = r.x + TR_S(96), tw = r.x + r.width - tx;
         tr_fit(title, TR_S(34), tw - mark_w);
         tr_text(fb, tx, r.y + TR_S(4), TR_S(34), title, EPD_DRAW_ALIGN_LEFT, true);
-        if (badge) tr_badge(fb, r.x + r.width - TR_S(10), r.y + TR_S(10), mark, e->new_chapters > 0, TR_S(24));
-        else if (mark[0]) tr_text_dim(fb, r.x + r.width, r.y + TR_S(8), TR_S(28), mark, EPD_DRAW_ALIGN_RIGHT);
+        if (mark[0]) tr_text_dim(fb, r.x + r.width, r.y + TR_S(8), TR_S(28), mark, EPD_DRAW_ALIGN_RIGHT);
         const char* ext = strrchr(e->name, '.');
-        if (e->tomato) snprintf(meta, sizeof(meta), "番茄%s%s", e->author[0] ? " · " : "", e->author);
-        else if (e->weread) snprintf(meta, sizeof(meta), "微信读书");
-        else snprintf(meta, sizeof(meta), "%s%s", ext && !strcasecmp(ext, ".epub") ? "EPUB" : "TXT", e->is_flash ? " · 内置" : "");
+        snprintf(meta, sizeof(meta), "%s%s", ext && !strcasecmp(ext, ".epub") ? "EPUB" : "TXT", e->is_flash ? " · 内置" : "");
         tr_fit(meta, TR_S(26), tw);
         tr_text_dim(fb, tx, r.y + TR_S(52), TR_S(26), meta, EPD_DRAW_ALIGN_LEFT);
         if (e->has_progress && !done) {
@@ -1520,8 +1318,6 @@ static const char* book_error_message(esp_err_t err) {
 
 /* ---- 文件与进度 / Files and progress ---- */
 static void free_book(void) {
-    // 退出时再记一次“已看”：正在看的时候后台可能刚下完新章节。/ Mark seen again on close: new chapters may have landed while reading.
-    if (s_text && tomato_file_of(s_path)) tomato_shelf_mark_seen(tomato_file_of(s_path));
     pending_progress_t* pending = pending_find(s_path);
     if (pending && !pending->dirty) pending_discard(s_path);
     invalidate_prep();
@@ -1655,8 +1451,6 @@ static bool open_book(app_ctx_t* ctx, const char* path) {
     s_size_settle_ms = 0;
     pending_mark_latest(s_path);
     save_progress();
-    // 打开成功才算看过：书库和番茄书架上的“+N 章”消失。/ Only a successful open counts as seen and clears the badge.
-    if (tomato_file_of(s_path)) tomato_shelf_mark_seen(tomato_file_of(s_path));
     ESP_LOGI(TAG, "opened kind=%d chapters=%u pages=%u px=%d source=%lld chapter=%lld ms", book_kind(), (unsigned)book_chapter_count(), (unsigned)book_layout_page_count(), s_px,
              (long long)source_ms, (long long)((esp_timer_get_time() - open_started) / 1000 - source_ms));
     return true;
@@ -1671,9 +1465,8 @@ static app_redraw_t resume_choice(app_ctx_t* ctx, bool confirmed) {
 }
 /* ---- 书架数据 / Shelf data ---- */
 static bool shelf_matches(const shelf_entry_t* item) {
-    // 来源：0 全部、1 本地、2 番茄、3 微信读书。/ Source: 0 all, 1 local, 2 Tomato, 3 WeRead.
-    return item->search_match && (s_filter == 0 || (s_filter == 1 && !item->tomato && !item->weread) ||
-                                  (s_filter == 2 && item->tomato) || (s_filter == 3 && item->weread));
+    // 来源：0 全部、1 本地；书库里的书都是本地的，两档一样。/ Source: 0 all, 1 local; every book is local, so both match.
+    return item->search_match;
 }
 static int compare_books(const void* a, const void* b) {
     const shelf_entry_t* x = a;
@@ -1726,61 +1519,6 @@ static void delete_retry_discard(const char* path) {
         p = &(*p)->next;
     }
 }
-// 标出番茄下载的书：书名、作者、新章节数来自 tomato/shelf.json。
-// Mark Tomato books: title, author and new chapters come from tomato/shelf.json.
-static void annotate_tomato(void) {
-    tomato_book_t* t = heap_caps_calloc(TOMATO_SHELF_MAX, sizeof(*t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    int n = 0;
-    if (t) tomato_shelf_load(t, TOMATO_SHELF_MAX, &n);
-    const size_t dir_len = strlen(TOMATO_BOOKS_DIR);
-    for (int i = 0; i < s_count; ++i) {
-        shelf_entry_t* e = &s_shelf[i];
-        e->tomato = false;
-        e->new_chapters = e->fresh_chapters = 0;
-        e->title[0] = e->author[0] = e->book_id[0] = 0;
-        if (e->is_flash || strncmp(e->path, TOMATO_BOOKS_DIR, dir_len) || e->path[dir_len] != '/') continue;
-        const char* base = e->path + dir_len + 1;
-        for (int j = 0; j < n; ++j) {
-            if (strcmp(t[j].file, base)) continue;
-            e->tomato = true;
-            copy_text(e->title, sizeof(e->title), t[j].title);
-            copy_text(e->author, sizeof(e->author), t[j].author);
-            copy_text(e->book_id, sizeof(e->book_id), t[j].book_id);
-            e->new_chapters = (uint16_t)tomato_book_pending(&t[j]);
-            e->fresh_chapters = (uint16_t)tomato_book_fresh(&t[j]);
-            break;
-        }
-    }
-    heap_caps_free(t);
-}
-// 番茄更新替换书文件时中途拔卡，可能只剩“书名.txt.old”：原文件不在就改回来，书不会从书库消失。
-// A card pulled while a Tomato update replaced a book may leave only "name.txt.old": rename it back when the book
-// itself is missing, so it never vanishes from the shelf.
-static void recover_old_books(const char* root) {
-    char names[4][96];
-    int n = 0;
-    DIR* dir = opendir(root);
-    if (!dir) return;
-    struct dirent* ent;
-    while (n < 4 && (ent = readdir(dir))) {
-        const size_t len = strlen(ent->d_name);
-        if (len > 8 && len < sizeof(names[0]) && !strcasecmp(ent->d_name + len - 4, ".old")) {
-            memcpy(names[n], ent->d_name, len - 3);
-            names[n][len - 4] = 0;
-            const char* ext = strrchr(names[n], '.');
-            if (ext && (!strcasecmp(ext, ".txt") || !strcasecmp(ext, ".epub"))) n++;
-        }
-    }
-    closedir(dir);
-    for (int k = 0; k < n; k++) {
-        char base[200], old[208];
-        if (snprintf(base, sizeof(base), "%.100s/%s", root, names[k]) >= (int)sizeof(base)) continue;
-        snprintf(old, sizeof(old), "%s.old", base);
-        struct stat st;
-        if (stat(base, &st) != 0 && rename(old, base) == 0) ESP_LOGW(TAG, "restored %s", base);
-    }
-}
-
 // 按进度记录重算“继续阅读”卡片指向的书；清进度后也要重算，卡片不能停在已清的书上。
 // Recompute the continue-card book from saved progress; clearing progress must also redo it so the card never points at a cleared book.
 static void refresh_continue(void) {
@@ -1790,7 +1528,6 @@ static void refresh_continue(void) {
 }
 static void scan_shelf(app_ctx_t* ctx) {
     refresh_continue();
-    s_has_weread = false;
     s_count = 0;
     s_visible_count = 0;
     s_message[0] = 0;
@@ -1806,7 +1543,6 @@ static void scan_shelf(app_ctx_t* ctx) {
         char capacity[64];
         snprintf(capacity, sizeof(capacity), "%s%s %.1f MB", i ? " · " : "", roots[i].is_flash ? "内置余" : "TF余", book_store_free_bytes(&roots[i]) / 1048576.0);
         strncat(s_storage, capacity, sizeof(s_storage) - strlen(s_storage) - 1);
-        recover_old_books(roots[i].path);
         DIR* dir = opendir(roots[i].path);
         if (!dir) { unreadable = true; continue; }
         struct dirent* ent;
@@ -1827,8 +1563,6 @@ static void scan_shelf(app_ctx_t* ctx) {
             if (!shelf_reserve()) { truncated = true; break; }
             copy_text(item->name, sizeof(item->name), ent->d_name);
             item->search_match = read_pico_search_match(item->name, s_query);
-            item->weread = !roots[i].is_flash && weread_is_book(item->path);
-            s_has_weread = s_has_weread || item->weread;
             item->size = st.st_size;
             item->is_flash = roots[i].is_flash;
             book_progress_t p;
@@ -1852,7 +1586,6 @@ static void scan_shelf(app_ctx_t* ctx) {
         s_shelf[i].selected = false;
         s_shelf[i].search_match = read_pico_search_match(p->entry.name, s_query);
     }
-    annotate_tomato();
     sort_shelf(ctx);
     if (!n) copy_text(s_storage, sizeof(s_storage), root_err == ESP_ERR_NOT_FOUND ? "没有 TF 卡" : "存储不可用，请检查 TF 卡");
     if (truncated) snprintf(s_shelf_warning, sizeof(s_shelf_warning), "内存不足，仅列 %d 本；释放后重扫", s_count);
@@ -1890,8 +1623,6 @@ static void manage_apply(app_ctx_t* ctx) {
         if (removed) {
             retry->entry.removed = true;
             s_file_removed = true;
-            if (tomato_file_of(s_managed.path)) tomato_shelf_remove_file(tomato_file_of(s_managed.path));
-            weread_forget_book(s_managed.path);
             // 封面缓存跟着书一起删，TF 卡不越用越大。/ Delete the cover cache with the book so the card does not keep growing.
             book_cover_forget(s_managed.path);
             pending_discard(s_managed.path);
@@ -2077,14 +1808,6 @@ static void goto_font(app_ctx_t* ctx) {
     ctx->request_app = &app_font_pick;
 }
 static app_redraw_t manage_action(app_ctx_t* ctx, uint16_t x, uint16_t y) {
-    if (manage_check_shown() && ui_rect_hit(manage_check_rect(), x, y)) {
-        // 查完的结果显示在书库状态行。/ The outcome shows on the library's status line.
-        if (tom_running()) return APP_REDRAW_NONE;
-        char id[TOMATO_ID_LEN];
-        copy_text(id, sizeof(id), s_managed.book_id);
-        s_view = SHELF;
-        return tomato_action(id);
-    }
     int count = s_clear_confirm || s_file_removed ? 2 : 3;
     for (int i = 0; i < count; ++i) if (ui_rect_hit(manage_rect(i, count), x, y)) {
         if (s_clear_confirm) { if (!i) s_clear_confirm = false; else manage_apply(ctx); }
@@ -2113,8 +1836,6 @@ static void batch_apply(app_ctx_t* ctx) {
                 if (removed) {
                     retry->entry.removed = true;
                     item.removed = true; pending_discard(item.path);
-                    if (tomato_file_of(item.path)) tomato_shelf_remove_file(tomato_file_of(item.path));
-                    weread_forget_book(item.path);
                     book_cover_forget(item.path);
                     book_store_notify_changed(); s_store_revision = book_store_revision();
                 } else delete_retry_discard(item.path);
@@ -2150,37 +1871,6 @@ static app_redraw_t batch_action(app_ctx_t* ctx, uint16_t x, uint16_t y) {
         return APP_REDRAW_PAGE;
     }
     return APP_REDRAW_NONE;
-}
-// 番茄检查、下载更新、只查一本（book_id 非空）；在跑就取消。后台在跑浏览任务先让它停，停不了就说原因。
-// Tomato check, update download, or a single-book check (book_id set); cancels when running. A browsing job in the
-// background is asked to stop first; otherwise say why it cannot start.
-static app_redraw_t tomato_action(const char* book_id) {
-    if (tom_running()) {
-        tomato_sync_cancel();
-        s_tom_cancelling = true;
-        copy_text(s_tom_note, sizeof(s_tom_note), "正在取消…");
-        return APP_REDRAW_PAGE;
-    }
-    s_tom_confirm_cancel = s_tom_cancelling = false;
-    const tomato_preempt_t room = tomato_sync_busy() ? tomato_sync_preempt() : TOMATO_PREEMPT_FREE;
-    if (room != TOMATO_PREEMPT_FREE) {
-        copy_text(s_tom_note, sizeof(s_tom_note), room == TOMATO_PREEMPT_STOPPING ? "正在停下后台加载，请再点一次"
-                                                                                  : "后台正在下载或同步，完成后再试");
-        return APP_REDRAW_PAGE;
-    }
-    const tom_op_t op = book_id ? TOM_ONE : tomato_pending() > 0 ? TOM_UPDATE : TOM_CHECK;
-    const esp_err_t err = op == TOM_ONE ? tomato_sync_start_check_one(book_id)
-                        : op == TOM_UPDATE ? tomato_sync_start_update() : tomato_sync_start_check();
-    if (err != ESP_OK) {
-        ESP_LOGW(TAG, "tomato op %d: %s", op, esp_err_to_name(err));
-        copy_text(s_tom_note, sizeof(s_tom_note), "后台正在忙，稍后再试");
-        return APP_REDRAW_PAGE;
-    }
-    s_tom_op = op;
-    s_tom_seq = tomato_sync_seq();
-    s_tom_rev = 0;
-    s_tom_note[0] = 0;
-    return APP_REDRAW_PAGE;
 }
 static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
     if (s_resume_path[0]) {
@@ -2278,19 +1968,8 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
         return APP_REDRAW_PAGE;
     }
     if (s_view == SHELF || s_view == BULK) {
-        // 更新中：点一下胶囊变“再点取消”，再点才取消；点别处复原。/ While running: one tap on the pill asks for
-        // confirmation and a second cancels; tapping elsewhere resets it.
-        const bool confirm = s_tom_confirm_cancel;
-        s_tom_confirm_cancel = false;
-        if (tomato_hint_shown() && ui_rect_hit(tomato_hint_rect(), x, y)) {
-            if (!tom_running()) return tomato_action(NULL);
-            if (s_tom_cancelling) return APP_REDRAW_NONE;
-            if (!confirm) { s_tom_confirm_cancel = true; return APP_REDRAW_PAGE; }
-            return tomato_action(NULL);
-        }
-        if (confirm) return APP_REDRAW_PAGE;
         if (ui_rect_hit(chip_rect(0), x, y)) {
-            s_filter = (s_filter + 1) % filter_steps(); clear_selection(); s_batch_message[0] = 0;
+            s_filter = (s_filter + 1) % FILTER_STEPS; clear_selection(); s_batch_message[0] = 0;
             sort_shelf(ctx);
             return APP_REDRAW_PAGE;
         }
@@ -2330,10 +2009,6 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
         if (s_view == SHELF && s_save_failed && ui_rect_hit(save_retry_rect(), x, y)) {
             retry_progress();
             return APP_REDRAW_PAGE;
-        }
-        if (store_on() && s_view == SHELF && ui_rect_hit(store_rect(), x, y)) {
-            ctx->request_app = tr_store_entry(s_tom_cfg);
-            return APP_REDRAW_NONE;
         }
         if (card_shown() && ui_rect_hit(card_rect(), x, y)) {
             open_book(ctx, s_shelf[continue_index()].path);
@@ -2377,11 +2052,6 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
     }
     return APP_REDRAW_NONE;
 }
-// 番茄更新只在末尾追加章节：把阅读进度记录迁到新文件大小。/ A Tomato update only appends chapters: move the progress
-// record to the new file size.
-static void tomato_file_hook(const char* path, uint32_t old_size, uint32_t new_size) {
-    if (old_size && old_size != new_size) book_progress_resize(path, old_size, new_size);
-}
 static void on_enter(app_ctx_t* ctx) {
     s_resume_path[0] = 0;
     ensure_prep();
@@ -2415,20 +2085,6 @@ static void on_enter(app_ctx_t* ctx) {
     read_pico_sd_start_probe();
     s_shake_enabled = app_settings_book_shake();
     if (s_shake_enabled) sensor_set(ctx, true);
-    // 番茄并进书库：服务器设了才显示“书城”和检查更新；更新换书文件时把进度迁到新大小，正在读的书不换。
-    // Tomato in the library: "书城" and the update check show only with a server set; an update moves progress to
-    // the new file size and skips the book being read.
-    tomato_config_t cfg;
-    s_tom_cfg = tomato_config_load(&cfg) == ESP_OK;
-    // 关了微信读书又没有它的书：筛选退回“全部”。/ WeRead off with none of its books: the filter falls back to all.
-    if (s_filter >= filter_steps()) s_filter = 0;
-    memset(&cfg, 0, sizeof(cfg));
-    tomato_sync_set_file_hook(tomato_file_hook);
-    tomato_sync_set_open_check(app_book_path_is_open);
-    if (!tom_running() && !(s_tom_op != TOM_NONE && !tomato_sync_busy() && tomato_sync_seq() == s_tom_seq)) {
-        s_tom_op = TOM_NONE;
-        s_tom_note[0] = 0;
-    }
 }
 static void book_on_exit(app_ctx_t* ctx) {
     auto_turn_set_active(false);
@@ -2505,8 +2161,6 @@ static int control_at(app_ctx_t* ctx, uint16_t x, uint16_t y, EpdRect* rect) {
     }
     if (s_view == BULK) for (int i = 0; i < 5; ++i) { *rect = batch_rect(i); if (ui_rect_hit(*rect, x, y)) return 610 + i; }
     if (s_view == MANAGE) {
-        *rect = manage_check_rect();
-        if (manage_check_shown() && ui_rect_hit(*rect, x, y)) return 410;
         int count = s_clear_confirm || s_file_removed ? 2 : 3;
         for (int i = 0; i < count; ++i) {
             *rect = manage_rect(i, count);
@@ -2567,10 +2221,6 @@ static int control_at(app_ctx_t* ctx, uint16_t x, uint16_t y, EpdRect* rect) {
         if (ui_rect_hit(*rect, x, y)) return 115;
         *rect = save_retry_rect();
         if (s_view == SHELF && s_save_failed && ui_rect_hit(*rect, x, y)) return 116;
-        *rect = tomato_hint_rect();
-        if (tomato_hint_shown() && ui_rect_hit(*rect, x, y)) return CONTROL_TOMATO_HINT;
-        *rect = store_rect();
-        if (store_on() && s_view == SHELF && ui_rect_hit(*rect, x, y)) return CONTROL_STORE;
         *rect = card_rect();
         if (card_shown() && ui_rect_hit(*rect, x, y)) {
             // 点击判断用卡片本身；刷新区域放大 8 像素，包住画在外圈的按下描边。
@@ -2753,64 +2403,6 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
             }
         }
         return APP_REDRAW_PAGE;
-    }
-    // 本页发起的番茄任务：结束了取结果、重扫书架；还在跑就只局刷状态行右边。/ This page's Tomato job: when it ends
-    // take the outcome and rescan; while it runs, DU only the right of the status line.
-    if (s_tom_op != TOM_NONE && !s_scan_pending && ctx->now_ms - s_tom_poll_ms >= 400 &&
-        (s_view == SHELF || s_view == BULK)) {
-        s_tom_poll_ms = ctx->now_ms;
-        tomato_status_t st;
-        tomato_sync_get_status(&st);
-        if (!tom_running()) {
-            if (tomato_sync_seq() == s_tom_seq && (st.phase == TOMATO_DONE || st.phase == TOMATO_FAILED))
-                copy_text(s_tom_note, sizeof(s_tom_note), st.message);
-            else s_tom_note[0] = 0;
-            s_tom_op = TOM_NONE;
-            s_tom_confirm_cancel = s_tom_cancelling = false;
-            const int leaf = ctx->leaf;
-            scan_shelf(ctx);
-            ctx->leaf = leaf < leaves() ? leaf : leaves() - 1;
-            return APP_REDRAW_PAGE;
-        }
-        // 下载中字节在涨但 revision 不变，隔一会儿也刷一次。/ While downloading the bytes grow without a revision bump,
-        // so refresh every little while too.
-        const bool grew = st.phase == TOMATO_DOWNLOADING && st.bytes != s_tom_bytes &&
-                          ctx->now_ms - s_tom_draw_ms >= TOM_BYTES_REDRAW_MS;
-        if (s_view == SHELF && (st.revision != s_tom_rev || grew) && tomato_hint_shown() &&
-            !(ctx->touch && ctx->touch->touched)) {
-            s_tom_rev = st.revision;
-            s_tom_bytes = st.bytes;
-            s_tom_draw_ms = ctx->now_ms;
-            render(ctx, ctx->fb);
-            s_area = tomato_busy_rect();
-            s_mode = MODE_DU;
-            return APP_REDRAW_AREA;
-        }
-    }
-    // 微信读书在后台下载：进度变了局刷状态行，下完重扫书库让新书出现。/ A WeRead download in the background: DU the
-    // status line when progress moves, rescan when it ends so the new book appears.
-    if ((s_wr_dl || weread_downloading()) && !s_scan_pending && ctx->now_ms - s_tom_poll_ms >= 400 &&
-        (s_view == SHELF || s_view == BULK)) {
-        s_tom_poll_ms = ctx->now_ms;
-        if (!weread_downloading()) {
-            s_wr_dl = false;
-            const int leaf = ctx->leaf;
-            scan_shelf(ctx);
-            ctx->leaf = leaf < leaves() ? leaf : leaves() - 1;
-            return APP_REDRAW_PAGE;
-        }
-        weread_snapshot_t sn;
-        weread_snapshot(&sn);
-        if (!s_wr_dl) { s_wr_dl = true; s_wr_rev = sn.revision; return APP_REDRAW_PAGE; }
-        if (s_view == SHELF && sn.revision != s_wr_rev && ctx->now_ms - s_tom_draw_ms >= TOM_BYTES_REDRAW_MS &&
-            !(ctx->touch && ctx->touch->touched)) {
-            s_wr_rev = sn.revision;
-            s_tom_draw_ms = ctx->now_ms;
-            render(ctx, ctx->fb);
-            s_area = tomato_busy_rect();
-            s_mode = MODE_DU;
-            return APP_REDRAW_AREA;
-        }
     }
     if (s_du_count && (s_du_count >= UI_SETTLE_DU_MAX ||
         ctx->now_ms - s_du_ms >= UI_SETTLE_IDLE_MS)) {

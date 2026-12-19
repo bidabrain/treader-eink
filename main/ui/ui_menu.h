@@ -2,10 +2,10 @@
  * SPDX-FileCopyrightText: 2026 mindreset
  * SPDX-License-Identifier: Apache-2.0
  *
- * 菜单把手和屏幕下方那条触摸按键区。原来的全屏列表菜单（2026-11-21 起）换成了“全部”页（apps/app_tr_all.c）。
+ * 菜单把手和屏幕下方那条触摸按键区。把手和 KEY3 切到下一个功能（见 app_loop.c）。
  *
- * The menu handle and the touch-key strip below the display. The old full-screen list menu was replaced by the All
- * page (apps/app_tr_all.c) on 2026-11-21.
+ * The menu handle and the touch-key strip below the display. The handle and KEY3 go to the next feature (see
+ * app_loop.c).
  */
 
 #pragma once

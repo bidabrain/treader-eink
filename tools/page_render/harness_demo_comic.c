@@ -5,6 +5,9 @@
  * of covers and one drawn manga page in the reader.
  * 冻结：只在电脑上跑。/ Frozen: host-only.
  */
+// 图片走 hr_draw_gray 替身（原样画灰度，不抖动）。/ Images go to the hr_draw_gray stand-in (the gray buffer as is,
+// no dithering).
+#define ui_draw_gray hr_draw_gray
 #include "app_comic.c"   // 按 -I 找：当前源码 / Found via -I: current sources
 #include "page_render.h"
 
@@ -222,7 +225,7 @@ static int cover_index(const uint8_t* px) {
 
 // 图片替身：把灰度缓冲原样画上；大封面顶部压一条深色标题带，漫画页在气泡里写字。/ Image stand-in: blit the gray buffer;
 // large covers get a dark title band, the manga page gets text in its bubbles.
-void hupu_img_draw(uint8_t* fb, int x, int y, int w, int h, const uint8_t* px, bool border) {
+void hr_draw_gray(uint8_t* fb, int x, int y, int w, int h, const uint8_t* px, bool border) {
     for (int j = 0; j < h; j++)
         for (int i = 0; i < w; i++) epd_draw_pixel(x + i, y + j, px[j * w + i], fb);
     if (border) epd_draw_rect((EpdRect){x, y, w, h}, 0x60, fb);
@@ -242,6 +245,12 @@ void hupu_img_draw(uint8_t* fb, int x, int y, int w, int h, const uint8_t* px, b
         }
     }
 }
+
+#ifdef HR_BASELINE   // 改动前的代码叫 hupu_img_draw / The pre-change code calls hupu_img_draw
+void hupu_img_draw(uint8_t* fb, int x, int y, int w, int h, const uint8_t* px, bool border) {
+    hr_draw_gray(fb, x, y, w, h, px, border);
+}
+#endif
 
 // 话名：系列页和工具条用。/ Episode names for the series page and the toolbar.
 static const char* const EPISODES[24] = {
@@ -318,35 +327,12 @@ static void setup_reader(void) {
     s_message[0] = 0;
 }
 
-#ifndef HR_BASELINE   // WEBTOON 替身（改动前的代码没有）/ WEBTOON stand-ins (absent from the pre-change code)
-bool tomato_wt_updating(void) { return false; }
-void tomato_sync_get_status(tomato_status_t* out) { memset(out, 0, sizeof(*out)); }
-#endif
-
 void hr_scenes(void) {
     app_ctx_t ctx = {.fb = hr_fb};
     setup();
     s_view = V_SHELF;
     render(&ctx, hr_fb);
     hr_shot("shelf");
-
-#ifndef HR_BASELINE
-    // WEBTOON：设置了漫画服务器，两部订阅（一部有新话）。/ WEBTOON: a comic server and two subscriptions (one with
-    // new episodes).
-    setup();
-    s_view = V_SHELF;
-    s_wt_cfg = true;
-    s_wt_series = 2;
-    s_shelf[0].webtoon = true;
-    s_shelf[0].fresh = 2;
-    s_shelf[2].webtoon = true;
-    snprintf(s_message, sizeof(s_message), "下载了 3 话");
-    render(&ctx, hr_fb);
-    hr_shot("shelf_wt");
-    s_wt_cfg = false;
-    s_wt_series = 0;
-    s_message[0] = 0;
-#endif
 
     setup();
     s_view = V_READ;

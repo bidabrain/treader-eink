@@ -2,9 +2,9 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 局域网代理主机测试：起一个真的 SOCKS5 / HTTP CONNECT 代理服务端，对 tomato_proxy.c 的握手、认证、域名转交、拒绝码、
+ * 局域网代理主机测试：起一个真的 SOCKS5 / HTTP CONNECT 代理服务端，对 treader_net 的 proxy.c 的握手、认证、域名转交、拒绝码、
  * 局域网直连和“握手后不多读数据”逐项核对。运行：tools/run_proxy_host_test.sh。
- * Host test for the LAN proxy: a real SOCKS5 / HTTP CONNECT proxy server checks tomato_proxy.c's handshake,
+ * Host test for the LAN proxy: a real SOCKS5 / HTTP CONNECT proxy server checks treader_net proxy.c's handshake,
  * authentication, name hand-off, refusal codes, LAN bypass and that nothing after the handshake is over-read.
  * Run: tools/run_proxy_host_test.sh.
  */
@@ -18,7 +18,7 @@
 #include <netdb.h>
 
 #include "lwip/sockets.h"
-#include "tomato.h"
+#include "treader_net.h"
 
 // 被测文件里的拦截函数，以及它们转调的“原函数”（这里就是系统的）。/ The wrappers under test and the "real" functions
 // they forward to (the system's here).
@@ -170,7 +170,7 @@ static void start_server(void) {
 /* ---- 测试用的小工具 / Test helpers ---- */
 
 static void use_proxy(int kind, const char* user, const char* pass, bool on) {
-    tomato_proxy_t p = {.on = on, .type = (uint8_t)kind, .port = (uint16_t)listen_port};
+    tr_net_proxy_t p = {.on = on, .type = (uint8_t)kind, .port = (uint16_t)listen_port};
     snprintf(p.host, sizeof(p.host), "127.0.0.1");
     snprintf(p.user, sizeof(p.user), "%s", user);
     snprintf(p.pass, sizeof(p.pass), "%s", pass);
@@ -178,7 +178,7 @@ static void use_proxy(int kind, const char* user, const char* pass, bool on) {
     mode.need_auth = user[0] != 0;
     mode.refuse = 0;
     memset(&rec, 0, sizeof(rec));
-    CHECK(tomato_proxy_save(&p) == ESP_OK, "save");
+    CHECK(tr_net_proxy_save(&p) == ESP_OK, "save");
 }
 
 // 按名字走一遍 getaddrinfo + connect，返回已连上的套接字或 -1（errno 是原因）。/ getaddrinfo plus connect for a name;
@@ -255,11 +255,11 @@ static void test_socks5(void) {
 
     // 代理要认证，设备没填用户名：代理只给“需要认证”，必须报错而不是假装通了。
     // The proxy wants a login and none is set: it must fail rather than pretend to be through.
-    tomato_proxy_t p = {.on = true, .type = 0, .port = (uint16_t)listen_port};
+    tr_net_proxy_t p = {.on = true, .type = 0, .port = (uint16_t)listen_port};
     snprintf(p.host, sizeof(p.host), "127.0.0.1");
     mode.refuse = 0;
     mode.need_auth = 1;
-    tomato_proxy_save(&p);
+    tr_net_proxy_save(&p);
     s = dial_name("example.com", 443);
     CHECK(s == -1, "no-credentials against an auth proxy must fail, s=%d", s);
 }
@@ -346,9 +346,9 @@ static void test_bypass(void) {
 static void test_failures(void) {
     printf("Failures\n");
     // 代理没在听：很快报拒绝。/ The proxy is not listening: refused quickly.
-    tomato_proxy_t p = {.on = true, .type = 0, .port = 1};
+    tr_net_proxy_t p = {.on = true, .type = 0, .port = 1};
     snprintf(p.host, sizeof(p.host), "127.0.0.1");
-    tomato_proxy_save(&p);
+    tr_net_proxy_save(&p);
     int s = dial_name("example.com", 443);
     CHECK(s == -1 && errno == ECONNREFUSED, "closed proxy port: s=%d errno=%d", s, errno);
     // 没分配过的假地址（槽是空的）：报不可达，不能当成真地址连出去。/ An unassigned fake address (empty slot) is
@@ -382,25 +382,25 @@ static void test_fake_table(void) {
 
 static void test_parse(void) {
     printf("Parse\n");
-    tomato_proxy_t p = {.type = TOMATO_PROXY_SOCKS5};
-    CHECK(tomato_proxy_parse("192.168.1.5:7890", &p) && !strcmp(p.host, "192.168.1.5") && p.port == 7890 && p.type == 0, "plain");
-    CHECK(tomato_proxy_parse("http://proxy.lan:3128/", &p) && !strcmp(p.host, "proxy.lan") && p.port == 3128 && p.type == 1, "http://");
-    CHECK(tomato_proxy_parse("socks5://10.0.0.2:1080", &p) && p.port == 1080 && p.type == 0, "socks5://");
-    CHECK(tomato_proxy_parse("SOCKS5H://h:1", &p) && p.type == 0 && p.port == 1, "socks5h upper case");
-    CHECK(tomato_proxy_parse("h:65535", &p) && p.port == 65535, "port max");
-    p.type = TOMATO_PROXY_HTTP;
-    CHECK(tomato_proxy_parse("10.0.0.9:8080", &p) && p.type == 1, "a bare address keeps the current type");
+    tr_net_proxy_t p = {.type = TR_NET_PROXY_SOCKS5};
+    CHECK(tr_net_proxy_parse("192.168.1.5:7890", &p) && !strcmp(p.host, "192.168.1.5") && p.port == 7890 && p.type == 0, "plain");
+    CHECK(tr_net_proxy_parse("http://proxy.lan:3128/", &p) && !strcmp(p.host, "proxy.lan") && p.port == 3128 && p.type == 1, "http://");
+    CHECK(tr_net_proxy_parse("socks5://10.0.0.2:1080", &p) && p.port == 1080 && p.type == 0, "socks5://");
+    CHECK(tr_net_proxy_parse("SOCKS5H://h:1", &p) && p.type == 0 && p.port == 1, "socks5h upper case");
+    CHECK(tr_net_proxy_parse("h:65535", &p) && p.port == 65535, "port max");
+    p.type = TR_NET_PROXY_HTTP;
+    CHECK(tr_net_proxy_parse("10.0.0.9:8080", &p) && p.type == 1, "a bare address keeps the current type");
     const char* const bad[] = {"", "host", ":80", "h:0", "h:65536", "h:abc", "a:b:c", "[::1]:80", "h:80x", "bad host:80",
                                "socks5://", "h:-1"};
     for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
-        tomato_proxy_t q = {0};
-        CHECK(!tomato_proxy_parse(bad[i], &q), "accepted '%s'", bad[i]);
+        tr_net_proxy_t q = {0};
+        CHECK(!tr_net_proxy_parse(bad[i], &q), "accepted '%s'", bad[i]);
     }
     char longhost[200];
     memset(longhost, 'a', sizeof(longhost));
     snprintf(longhost + 70, sizeof(longhost) - 70, ":80");
-    tomato_proxy_t q = {0};
-    CHECK(!tomato_proxy_parse(longhost, &q), "accepted an over-long host");
+    tr_net_proxy_t q = {0};
+    CHECK(!tr_net_proxy_parse(longhost, &q), "accepted an over-long host");
 }
 
 int main(void) {

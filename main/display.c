@@ -19,7 +19,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "read_pico_board.h"
-#include "tomato.h"
+#include "treader_net.h"
 
 static const char* TAG = "read_pico";
 static bool s_bulk_io;
@@ -73,7 +73,7 @@ static void use_scan_for(const EpdWaveform* waveform, enum EpdDrawMode mode) {
     // 后台联网时 TLS 和 Wi-Fi 缓冲都在 PSRAM，和喂行抢带宽，按大量 I/O 处理（书城边下封面边刷屏时实测欠载）。
     // While the background is online, TLS and Wi-Fi buffers in PSRAM compete with line feeding, so treat it as bulk
     // I/O (the bookstore underran while fetching covers during a refresh).
-    const bool busy = s_bulk_io || tomato_sync_busy();
+    const bool busy = s_bulk_io || tr_net_busy();
     epd_lcd_set_prefill_lines(busy ? 127 : (fast ? 64 : 32));
 }
 

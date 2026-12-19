@@ -75,22 +75,6 @@ typedef struct {
 app_book_style_t app_settings_book_style(void);
 void app_settings_set_book_style(const app_book_style_t* style);
 
-/// 隐藏的功能，按 tr_tab_t 位号的掩码；隐藏的功能底部和“全部”页都不出现，入口关闭。书库和设置的位总是 0。
-/// 旧版“隐藏虎扑”开着时，第一次读取换算成只隐藏虎扑。
-/// Hidden features as a mask by tr_tab_t bit; hidden ones appear neither in the bar nor on the All page. The library
-/// and settings bits are always 0. The old "hide Hupu" switch migrates to a mask hiding Hupu only.
-uint16_t app_settings_hidden_tabs(void);
-void app_settings_set_hidden_tabs(uint16_t mask);
-
-/// 放在底部的常用功能（书库固定第一格，不在这张表里），按顺序；返回个数。没存过时按旧版底部显示的标签迁移
-/// （除了书库和设置）。显示大小决定实际能放几个，放不下的照样留在表里，只是暂时只在“全部”里。
-/// Pinned features after the fixed library slot, in order; returns the count. When never saved, migrate from the tabs
-/// the old bar showed (minus the library and settings). The display size decides how many fit; the rest stay in the
-/// list and show only on the All page for now.
-/// out 至少放得下 TR_TAB_MAX 个。/ out holds at least TR_TAB_MAX entries.
-int app_settings_tab_pins(uint8_t* out);
-void app_settings_set_tab_pins(const uint8_t* pins, int n);
-
 /// 自动翻页档位（0 关，1～10 对应 3～30 秒），阅读和漫画各存一份。/ Auto-turn level (0 off, 1-10 = 3-30 s), kept
 /// separately for the reader and comics.
 uint8_t app_settings_auto_turn(bool comic);
@@ -119,25 +103,6 @@ const char* app_settings_lock_idle_label(uint8_t level);
 /// manually set time is used.
 bool app_settings_time_auto(void);
 void app_settings_set_time_auto(bool on);
-
-/// 虎扑显示图片（默认关）：关着时只取文字，不下载也不解码图片。/ Hupu shows images (off by default): when off, only
-/// text is fetched and no image is downloaded or decoded.
-bool app_settings_hupu_images(void);
-void app_settings_set_hupu_images(bool on);
-
-/// 书城里显示微信读书（默认关）。/ Show WeRead in the bookstore (off by default).
-bool app_settings_weread(void);
-void app_settings_set_weread(bool on);
-/// 微信读书下载成 EPUB（带插图和排版，慢）；默认 TXT（只要文字，快）。/ WeRead downloads EPUB (illustrations and
-/// layout, slower); TXT by default (text only, faster).
-bool app_settings_weread_epub(void);
-void app_settings_set_weread_epub(bool on);
-
-/// 刷新虎扑关注时每个专区取几页（1～APP_HUPU_PAGES_MAX，默认 1）。/ Pages read per zone when refreshing the Hupu
-/// following feed (1 to APP_HUPU_PAGES_MAX, 1 by default).
-#define APP_HUPU_PAGES_MAX 3
-uint8_t app_settings_hupu_pages(void);
-void app_settings_set_hupu_pages(uint8_t pages);
 
 /// 看书时点屏幕的翻页区域。/ Where taps turn pages in the book reader.
 typedef enum {

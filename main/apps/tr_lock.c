@@ -29,7 +29,6 @@
 #include "nvs.h"
 #include "read_pico_pmu.h"
 #include "settings.h"
-#include "tomato.h"
 #include "tr_tarot.h"
 #include "tr_ui.h"
 #include "ttf_font.h"
@@ -74,73 +73,6 @@ void tr_lock_wallpaper_set(const char* path) {
     esp_err_t err = path && path[0] ? nvs_set_str(h, "wallpaper", path) : nvs_erase_key(h, "wallpaper");
     if (err == ESP_OK || err == ESP_ERR_NVS_NOT_FOUND) nvs_commit(h);
     nvs_close(h);
-}
-
-/* ---- 存为壁纸 / Save as wallpaper ---- */
-
-#define WALL_DIR "/sdcard/wallpapers"
-#define WALL_SRC_MAX (2 * 1024 * 1024)
-
-// 文件名里不能有的字符换成“-”，按 UTF-8 边界截到 max 字节。/ Replace characters not allowed in file names with "-"
-// and cut to max bytes on a UTF-8 boundary.
-static void name_part(const char* in, char* out, size_t max) {
-    const char* src = in ? in : "";
-    size_t n = 0;
-    for (; src[n] && n + 1 < max; n++) {
-        const unsigned char c = (unsigned char)src[n];
-        out[n] = c < 0x20 || c == 0x7F || strchr("/\\:*?\"<>|", c) ? '-' : (char)c;
-    }
-    // 停在一个字符中间就退到它开头。/ If we stopped inside a character, back up to its start.
-    while (n && ((unsigned char)src[n] & 0xC0) == 0x80) n--;
-    out[n] = 0;
-}
-
-tr_wall_save_t tr_lock_wallpaper_save(const char* src, const char* source, const char* author, int n, char* out,
-                                      size_t cap) {
-    out[0] = 0;
-    // 帖子大图在缓存包里，不是卡上的文件，按缓存接口读（普通文件也走这里）。/ Post images live in the cache pack, not as
-    // card files, so read through the cache API (plain files go through it too).
-    size_t src_len = 0;
-    if (!src || !tomato_cache_size(src, &src_len) || src_len == 0 || src_len > WALL_SRC_MAX) return TR_WALL_FAILED;
-    const char* ext = strrchr(src, '.');
-    if (!ext || (strcasecmp(ext, ".jpg") && strcasecmp(ext, ".jpeg") && strcasecmp(ext, ".png"))) ext = ".jpg";
-    char who[64], from[24], base[112];
-    name_part(author && author[0] ? author : "未知作者", who, sizeof(who));
-    name_part(source, from, sizeof(from));
-    snprintf(base, sizeof(base), "%s_%s_%d", from, who, n);
-    mkdir(WALL_DIR, 0775);
-    // 找空位：同名同大小就是存过了；同名不同大小加序号。/ Find a free name: same name and size means already saved;
-    // same name but different size gets a number.
-    char path[180];
-    int k = 1;
-    for (; k < 100; k++) {
-        if (k == 1) snprintf(path, sizeof(path), WALL_DIR "/%s%s", base, ext);
-        else snprintf(path, sizeof(path), WALL_DIR "/%s(%d)%s", base, k, ext);
-        struct stat old;
-        if (stat(path, &old) != 0) break;
-        if ((size_t)old.st_size == src_len) {
-            snprintf(out, cap, "%s", path);
-            return TR_WALL_EXISTS;
-        }
-    }
-    if (k >= 100) return TR_WALL_FAILED;
-    uint8_t* buf = NULL;
-    size_t got = 0;
-    bool ok = tomato_cache_load(src, WALL_SRC_MAX, &buf, &got) == ESP_OK && got == src_len;
-    // 先写 .part 再改名，断电不会留下半张图。/ Write .part then rename so a power cut never leaves half an image.
-    char tmp[192];
-    snprintf(tmp, sizeof(tmp), "%s.part", path);
-    if (ok) {
-        FILE* f = fopen(tmp, "wb");
-        ok = f && fwrite(buf, 1, src_len, f) == src_len;
-        if (f) ok = fclose(f) == 0 && ok;
-        ok = ok && rename(tmp, path) == 0;
-        if (!ok) remove(tmp);
-    }
-    heap_caps_free(buf);
-    if (!ok) return TR_WALL_FAILED;
-    snprintf(out, cap, "%s", path);
-    return TR_WALL_SAVED;
 }
 
 static void prepare_battery(void) {
@@ -191,21 +123,6 @@ void tr_lock_prepare(void) {
     tr_title_from_path(path, s_card.title, sizeof(s_card.title));
     const char* dot = strrchr(path, '.');
     snprintf(s_card.format, sizeof(s_card.format), "%s", dot && !strcasecmp(dot, ".epub") ? "EPUB" : "TXT");
-    // 番茄书用书架里的书名和作者。/ Tomato books take title and author from the shelf.
-    const char* base = strrchr(path, '/');
-    base = base ? base + 1 : path;
-    tomato_book_t* t = heap_caps_calloc(TOMATO_SHELF_MAX, sizeof(*t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    int n = 0;
-    if (t && tomato_shelf_load(t, TOMATO_SHELF_MAX, &n) == ESP_OK) {
-        for (int i = 0; i < n; i++) {
-            if (strcmp(t[i].file, base)) continue;
-            snprintf(s_card.title, sizeof(s_card.title), "%s", t[i].title);
-            snprintf(s_card.author, sizeof(s_card.author), "%s", t[i].author);
-            snprintf(s_card.format, sizeof(s_card.format), "番茄");
-            break;
-        }
-    }
-    heap_caps_free(t);
     s_card.ok = true;
 }
 

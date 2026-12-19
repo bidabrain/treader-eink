@@ -15,7 +15,9 @@ static const esp_partition_t s_run = {.label = "ota_0", .size = 0x300000};
 static const esp_partition_t s_next = {.label = "ota_1", .size = 0x300000};
 const esp_partition_t* esp_ota_get_running_partition(void) { return &s_run; }
 static bool s_builtin;
+#ifdef HR_BASELINE   // 改动前的代码有内置服务器 / The pre-change code has a built-in server
 bool tomato_config_has_builtin(void) { return s_builtin; }
+#endif
 static fw_file_t s_mock[FILE_MAX];
 
 static void shot(const char* name) {
@@ -59,7 +61,7 @@ void hr_scenes(void) {
     shot("available");
     s_msg[0] = 0;
     s_on = O_DOWNLOADING;
-    s_dl_phase = TOMATO_DOWNLOADING;
+    s_dl_phase = HR_NET(DOWNLOADING);
     s_dl_done = 1500000;
     s_dl_total = 2456789;
     hr_allow_fit();
@@ -74,7 +76,7 @@ void hr_scenes(void) {
     hr_allow_fit();
     shot("failed");
     s_on = O_CHECKING;
-    s_dl_phase = TOMATO_CONNECTING;
+    s_dl_phase = HR_NET(CONNECTING);
     s_count = 8;
     for (int i = 3; i < 8; i++) file(i, "Read_Pico-old.bin", "1.30.0", NULL);
     hr_allow_fit();

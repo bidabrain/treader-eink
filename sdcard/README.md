@@ -6,25 +6,21 @@ Copy **everything inside this folder** (not the `sdcard` folder itself) to the r
 
 ```
 TF 卡根目录/
-├── books/          放 TXT、EPUB；番茄下载的书也存这里
+├── books/          放 TXT、EPUB
 ├── comics/         放 CBZ 漫画；一部漫画的多话放进同一个子文件夹
 ├── fonts/          中文字体 ChillDuanSansVF.ttf（必需，否则缺字）；NotoSansCJKsc-VF.ttf（可选，中日韩，要看日文、韩文时在设备“字体”页选用）
 ├── ime/            拼音词库 pinyin-v1.bin（输入中文必需）
 ├── wallpapers/     锁屏壁纸，JPG/PNG，单张不超过 2 MB，建议 684×1216 竖图
-├── update/         TF 卡升级用，放编译出的 Read_Pico.bin 或 treader-full.bin
-└── tomato/
-    └── config.example.json   可选：改名为 config.json 并填写服务器、WebDAV、榜单地址；也可以在设备“设置”里填
+└── update/         TF 卡升级用，放编译出的 Read_Pico.bin 或 treader-full.bin；在线升级下载的升级包也先放这里
 ```
 
-- 设备运行时会自己生成这些，不用复制，都可以整个删掉（删了会重新生成或重新下载）：
-  - `tomato/shelf.json`、`tomato/store/`、`tomato/covers/`：番茄书架、书城和封面；
-  - `.treader/`：书库封面和壁纸缓存；`comics/.treader/`：漫画进度和封面；
-  - `hupu/`：虎扑缓存；
-  - `rednote/`：小红书缓存（关注和推荐列表、笔记图片），总大小有上限；
-  - `weibo/`：微博缓存（关注和热门列表、全文、评论、图片），总大小有上限。
-- 小红书和微博的服务器地址和令牌存在设备里（设置 → 内容来源），不在 TF 卡上。
+- 设备运行时会自己生成这些，不用复制：
+  - `.treader/`：书的阅读进度 `progress.bin`、书库封面和壁纸缓存（删了会丢书的阅读进度）；
+  - `comics/.treader/`：漫画进度和封面（删了会丢漫画进度）；
+  - `treader/wifi/`：保存的 Wi-Fi 列表，用这台设备里的钥匙加密，换到别的设备上读不开。
+- 从 Treader 1.x 升级上来的卡上可能还有 `tomato/`、`hupu/`、`rednote/`、`weibo/`、`x/`、`webtoon/`、`weixin/`、`treader/totp/`、`.treader/cache/`、`.treader/trash/`，2.0 不再用它们，可以在电脑上整个删掉；`books/` 里下载过的书照常能读。
 - 各文件夹里的 `.gitkeep` 只是为了让 git 保留空文件夹，设备会忽略它，复制过去也没关系。
-- 放进本文件夹 `books/`、`comics/`、`wallpapers/`、`update/` 的文件不会被 git 提交；`update/` 里的固件可能带着你的内置服务器，不要公开。
+- 放进本文件夹 `books/`、`comics/`、`wallpapers/`、`update/` 的文件不会被 git 提交。
 - 已经刷好 Treader 的话，也可以在 设置 → 电源与设备 → TF 卡 里格式化，设备会建好同样的文件夹，然后再从这里复制 `fonts/` 和 `ime/`。
 
 ## 字体部署 / Font deployment

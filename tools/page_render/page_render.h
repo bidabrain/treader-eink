@@ -40,3 +40,11 @@ void hr_allow_fit(void);
 /// 演示用的“照片”：斜向灰度渐变，seed 换花样（演示模式下封面和图片都用它）。/ Demo "photo": a diagonal gray gradient,
 /// seed varies it (covers and images use it in demo mode).
 void hr_gradient(uint8_t* fb, EpdRect r, int seed);
+
+/// 联网阶段名：compare.sh 的基线代码是 TOMATO_*，现在是 TR_NET_*。/ Network phase names: TOMATO_* in the compare.sh
+/// baseline code, TR_NET_* now.
+#ifdef HR_BASELINE
+#define HR_NET(x) TOMATO_##x
+#else
+#define HR_NET(x) TR_NET_##x
+#endif

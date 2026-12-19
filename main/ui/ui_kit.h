@@ -261,6 +261,10 @@ int ui_sample_line_count(void);
 /// Boot / lock image: full-screen 4bpp bitmap; size must match the framebuffer.
 void ui_draw_full_image(uint8_t* framebuffer, const uint8_t* image);
 
+/// 把 w×h 的 8 位灰度像素有序抖动成 16 级灰画到 (x, y)，border 时加双线框。
+/// Draw w x h 8-bit gray pixels at (x, y), ordered-dithered to 16 grays, with a double frame if border.
+void ui_draw_gray(uint8_t* framebuffer, int x, int y, int w, int h, const uint8_t* px, bool border);
+
 void ui_draw_no_font_page(
     uint8_t* framebuffer, bool card_present, bool format_confirm
 );

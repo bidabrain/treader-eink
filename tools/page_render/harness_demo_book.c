@@ -1,10 +1,9 @@
 /*
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
- * 中文：书库页的演示图（README / 网站预览、设计文档用）：书架（带书城入口和番茄更新）、阅读页（真实排版）、阅读工具条、
- * 特大显示的书架。
- * English: Demo shots of the library page (README / site and the design doc): shelf (with the store entry and Tomato
- * updates), reader (real layout), reader toolbar, and the shelf at the largest display size.
+ * 中文：书库页的演示图（README / 网站预览、设计文档用）：书架、阅读页（真实排版）、阅读工具条、特大显示的书架。
+ * English: Demo shots of the library page (README / site and the design doc): shelf, reader (real layout), reader
+ * toolbar, and the shelf at the largest display size.
  * 冻结：只在电脑上跑。/ Frozen: host-only.
  */
 #include "app_book.c"   // 按 -I 找 / Found via -I
@@ -16,11 +15,6 @@
 esp_err_t nvs_open(const char* ns, nvs_open_mode_t m, nvs_handle_t* h) { (void)ns; (void)m; (void)h; return ESP_FAIL; }
 
 const char* hr_page = "demo_book";
-
-// 番茄后台任务的替身：没有任务在跑。/ Tomato worker stand-ins: no job running.
-bool tomato_sync_busy(void) { return false; }
-uint32_t tomato_sync_seq(void) { return 0; }
-void tomato_sync_get_status(tomato_status_t* out) { memset(out, 0, sizeof(*out)); }
 
 /* ---- 书的替身：一本一千多章的长篇 / Book stand-ins: a long novel of over a thousand chapters ---- */
 
@@ -70,31 +64,25 @@ static char s_hr_text[] =
 /* ---- 书架数据 / Shelf data ---- */
 
 static shelf_entry_t s_hr_books[7];
-static void hr_book(int i, const char* name, const char* path, const char* title, const char* author, bool tomato,
-                    uint8_t pct, bool progress, uint16_t new_ch, uint16_t fresh) {
+static void hr_book(int i, const char* name, const char* path, uint8_t pct, bool progress) {
     shelf_entry_t* e = &s_hr_books[i];
     memset(e, 0, sizeof(*e));
     snprintf(e->name, sizeof(e->name), "%s", name);
     snprintf(e->path, sizeof(e->path), "/sdcard/books/%s", path);
-    snprintf(e->title, sizeof(e->title), "%s", title);
-    snprintf(e->author, sizeof(e->author), "%s", author);
-    e->tomato = tomato;
     e->pct = pct;
     e->has_progress = progress;
-    e->new_chapters = new_ch;
-    e->fresh_chapters = fresh;
     e->size = 2400000;
     e->search_match = true;
 }
 // 路径里带 "text:" 的书没有图片封面，画文字封面。/ Paths containing "text:" have no image cover and get a text cover.
 static void hr_fill_shelf(void) {
-    hr_book(0, "宿命之环.txt", "tomato/宿命之环.txt", "宿命之环", "爱潜水的乌贼", true, 41, true, 0, 3);
-    hr_book(1, "大奉打更人.txt", "tomato/大奉打更人.txt", "大奉打更人", "卖报小郎君", true, 67, true, 5, 0);
-    hr_book(2, "三体.epub", "三体.epub", "", "", false, 88, true, 0, 0);
-    hr_book(3, "活着.txt", "text:活着.txt", "", "", false, 100, true, 0, 0);
-    hr_book(4, "围城.epub", "围城.epub", "", "", false, 23, true, 0, 0);
-    hr_book(5, "平凡的世界.txt", "text:平凡的世界.txt", "", "", false, 12, true, 0, 0);
-    hr_book(6, "百年孤独.epub", "百年孤独.epub", "", "", false, 0, false, 0, 0);
+    hr_book(0, "宿命之环.txt", "宿命之环.txt", 41, true);
+    hr_book(1, "大奉打更人.txt", "大奉打更人.txt", 67, true);
+    hr_book(2, "三体.epub", "三体.epub", 88, true);
+    hr_book(3, "活着.txt", "text:活着.txt", 100, true);
+    hr_book(4, "围城.epub", "围城.epub", 23, true);
+    hr_book(5, "平凡的世界.txt", "text:平凡的世界.txt", 12, true);
+    hr_book(6, "百年孤独.epub", "百年孤独.epub", 0, false);
     s_shelf = s_hr_books;
     s_count = s_visible_count = 7;
 }
@@ -108,9 +96,6 @@ static void hr_reset(void) {
     s_recent_sort = false;
     s_pressed_control = -1;
     s_text = NULL;
-    // 设了番茄服务器：右上角有“书城”，状态行右边是番茄更新。/ A Tomato server is set: "书城" at the top right and
-    // Tomato updates on the right of the status line.
-    s_tom_cfg = true;
     hr_fill_shelf();
     snprintf(s_continue, sizeof(s_continue), "%s", s_hr_books[0].path);
 }
@@ -141,10 +126,8 @@ static void hr_reader(app_ctx_t* ctx) {
 void hr_scenes(void) {
     app_ctx_t ctx = {.fb = hr_fb};
 
-    // 书架：继续阅读卡片、番茄更新、图片和文字封面。/ Shelf: continue card, Tomato updates, image and text covers.
+    // 书架：继续阅读卡片、图片和文字封面。/ Shelf: continue card, image and text covers.
     hr_shelf(&ctx, "shelf");
-    // 设计文档 ⑱ 书库里的番茄：书城入口和更新。/ Design doc ⑱ Tomato in the library: the store entry and updates.
-    hr_shelf(&ctx, "ui22");
     app_settings_set_shelf_grid(true);
     hr_shelf(&ctx, "shelf_grid");
     app_settings_set_shelf_grid(false);

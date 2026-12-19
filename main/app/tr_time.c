@@ -15,7 +15,7 @@
 #include "read_pico_pmu.h"
 #include "read_pico_pmu_protocol.h"
 #include "settings.h"
-#include "tomato.h"
+#include "treader_net.h"
 
 #define TAG "tr_time"
 #define VALID_AFTER 1735689600   // 2025-01-01
@@ -90,7 +90,7 @@ int tr_time_error_s(void) {
 void tr_time_apply_settings(void) {
     setenv("TZ", app_settings_tz_posix(app_settings_tz()), 1);
     tzset();
-    tomato_net_set_sntp(app_settings_time_auto());
+    tr_net_set_sntp(app_settings_time_auto());
 }
 
 bool tr_time_valid(void) {
@@ -142,8 +142,8 @@ void tr_time_restore(void) {
 }
 
 void tr_time_poll(void) {
-    if (!tomato_take_time_synced()) return;
-    drift_note(tomato_last_time_fix_ms(), 0);
+    if (!tr_net_take_time_synced()) return;
+    drift_note(tr_net_last_time_fix_ms(), 0);
     if (!read_pico_pmu_ready()) return;
     ESP_LOGI(TAG, "PMU RTC sync: %s", esp_err_to_name(push_to_pmu()));
 }

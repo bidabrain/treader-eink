@@ -26,8 +26,6 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
-#include "read_pico_weread.h"
-#include "tomato.h"
 #include "zip_reader.h"
 
 #define TAG "book_cover"
@@ -35,7 +33,7 @@
 #define COVER_DIR COVER_ROOT "/covers"
 #define SCREEN_DIR COVER_ROOT "/wall"
 #define SLOT_MAX 12
-#define QUEUE_MAX 12   // 书城一页 9 本 / A store page shows 9
+#define QUEUE_MAX 12   // 一页书架和壁纸列表都放得下 / Enough for a shelf or wallpaper page
 #define PATH_MAX_LEN 320
 #define PX_BYTES ((size_t)BOOK_COVER_W * BOOK_COVER_H)
 #define IMAGE_MAX (2u * 1024u * 1024u)
@@ -76,32 +74,17 @@ static bool has_ext(const char* path, const char* ext) {
     return dot && !strcasecmp(dot, ext);
 }
 
-// 找封面源文件：EPUB 是书本身；TXT 是番茄或微信读书下载时存的图。/ Cover source: the EPUB itself, or for a TXT the
-// image Tomato or WeRead saved at download.
+// 找封面源文件：EPUB 和图片是自己本身；TXT 没有封面。/ Cover source: an EPUB or an image is its own source; a TXT has
+// no cover.
 static bool cover_source(const char* book, char* src, size_t cap, bool* epub, struct stat* st) {
     *epub = has_ext(book, ".epub");
-    if (*epub || book_image_name(book)) {
-        // EPUB 和图片本身就是源。/ An EPUB or an image is its own source.
-        snprintf(src, cap, "%s", book);
-    } else {
-        const size_t dir_len = strlen(TOMATO_BOOKS_DIR);
-        if (!has_ext(book, ".txt") || strncmp(book, TOMATO_BOOKS_DIR "/", dir_len + 1) || strchr(book + dir_len + 1, '/'))
-            return false;
-        if (snprintf(src, cap, "%s/%s.img", TOMATO_COVER_DIR, book + dir_len + 1) >= (int)cap) return false;
-        if (stat(src, st) == 0 && st->st_size > 0) return true;
-        if (snprintf(src, cap, "%s/%s.img", WEREAD_COVER_DIR, book + dir_len + 1) >= (int)cap) return false;
-    }
+    if (!*epub && !book_image_name(book)) return false;
+    snprintf(src, cap, "%s", book);
     return stat(src, st) == 0 && st->st_size > 0;
 }
 
-// 书城封面的缩略图放在封面旁边，跟着书城缓存一起清理；其余放 .treader/covers。
-// Store-cover thumbnails sit beside the cover so they are cleaned with the store cache; others go under .treader/covers.
+// 缩略图都放 .treader/covers。/ Thumbnails all go under .treader/covers.
 static void cache_path(const char* book, char* out, size_t cap) {
-    static const char STORE_COVERS[] = TOMATO_RANK_DIR "/covers/";
-    const char* dot = strrchr(book, '.');
-    if (!strncmp(book, STORE_COVERS, sizeof(STORE_COVERS) - 1) && dot && !strchr(dot, '/') &&
-        snprintf(out, cap, "%.*s.tcv", (int)(dot - book), book) < (int)cap)
-        return;
     snprintf(out, cap, COVER_DIR "/%08lx.tcv", (unsigned long)path_key(book));
 }
 

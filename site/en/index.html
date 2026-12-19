@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Treader · Reading firmware for Read Pico</title>
-<meta name="description" content="Treader is open-source e-ink reading firmware for Read Pico: TXT/EPUB reading, CBZ comics, Tomato (Fanqie novels), WeRead, RedNote, Weibo and Hupu. Flash it right in your browser; the firmware is read locally and never uploaded.">
+<meta name="description" content="Treader is open-source local e-ink reading firmware for Read Pico: TXT/EPUB reading, CBZ comics, Wi-Fi and USB transfer, lock screen wallpapers and a daily tarot. Flash it right in your browser; the firmware is read locally and never uploaded.">
 <link rel="alternate" hreflang="zh-CN" href="../">
 <link rel="alternate" hreflang="en" href="./">
 <style>
@@ -80,7 +80,7 @@
   .shot { background: #ecebe6; border: 1px solid var(--line); border-radius: 22px; overflow-x: auto; }
   .shot img { min-width: 900px; width: 100%; }
   .shot-note { color: var(--mid); font-size: 14px; margin-top: 12px; }
-  .photos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin: 0; }
+  .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 auto; max-width: 780px; }
   .photos figure { margin: 0; }
   .photos img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); background: #ecebe6; }
   .photos figcaption { text-align: center; color: var(--mid); font-size: 14px; margin-top: 8px; }
@@ -205,7 +205,7 @@
   <div class="wrap">
     <a class="logo" href="#top"><i></i>Treader</a>
     <div class="links">
-      <a href="#features">Features</a><a href="#screens">Screens</a><a href="#eco">Servers &amp; apps</a><a href="#flash">Web flasher</a>
+      <a href="#features">Features</a><a href="#screens">Screens</a><a href="#flash">Web flasher</a>
       <a href="https://github.com/bidabrain/treader-eink/blob/main/README.en.md">Docs</a>
     </div>
     <a href="../" lang="zh-CN" hreflang="zh-CN" style="margin-left:auto;text-decoration:none;color:var(--mid);font-size:15px">中文</a>
@@ -215,14 +215,13 @@
 
 <header class="hero" id="top">
   <div class="wrap">
-    <span class="eyebrow">Read Pico · open-source reading firmware · Android apps</span>
+    <span class="eyebrow">Read Pico · open-source reading firmware</span>
     <h1>A reading system<br>redesigned for e-ink</h1>
-    <p class="sub">Local TXT / EPUB, CBZ comics, Tomato (Fanqie novels) and WeRead, plus RedNote, Weibo and Hupu, all laid out anew for a 4.7-inch 16-level grayscale screen and the ESP32-S3. Flash it right in your browser; the firmware file never leaves your computer.</p>
-    <p class="sub">It is more than firmware for the Pico: Tomato, RedNote and Weibo each have an Android app with grayscale pages, page-by-page turning and the same layout as the device, so your phone reads like an e-ink screen too. Tomato reading progress and bookshelf also sync with the Pico over WebDAV. There are offline two-step codes as well: the Authenticator on the device, plus an Android app that can send accounts to the Pico.</p>
+    <p class="sub">A local TXT / EPUB library, CBZ comics, Wi-Fi and USB transfer, lock screen wallpapers and a daily tarot, all laid out anew for a 4.7-inch 16-level grayscale screen and the ESP32-S3. Flash it right in your browser; the firmware file never leaves your computer.</p>
+    <p class="sub">Treader 2.0 is about local reading only: the 1.x features Tomato novels, WeRead, RedNote, Weibo, Hupu, WEBTOON, the Authenticator and WebDAV sync are gone, and online content is covered by the separate TreaderOS project. 1.x is archived on the <a href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x branch</a>; online updates on 1.x devices stay at 1.2.21.</p>
     <div class="cta">
       <a class="btn solid" href="#flash">Flash in browser</a>
       <a class="btn" href="#download"><svg><use href="#i-down"/></svg>Download firmware</a>
-      <a class="btn" href="#eco">Android apps</a>
       <a class="btn" href="https://github.com/bidabrain/treader-eink"><svg><use href="#i-gh"/></svg>View source</a>
     </div>
   </div>
@@ -240,95 +239,14 @@
     <div class="head">
       <small>FEATURES</small>
       <h2>One reader with everything it should have</h2>
-      <p>Every list turns by the page, no scrolling. Online content is cached to the SD card first, so whatever you've downloaded still works offline. The bottom bar holds the features you use most and the rest live under "All"; if text feels small, set the display size to Large or Extra large.</p>
+      <p>Every list turns by the page, no scrolling. The bottom bar holds Library, Comics and Settings, and the right key moves between them; if text feels small, set the display size to Large or Extra large.</p>
     </div>
     <div class="grid">
       <div class="feat"><div class="ic"><svg><use href="#i-book"/></svg></div><h3>Library &amp; reading</h3><p>TXT and EPUB shelf with covers and pinyin-initial search; adjustable line spacing, paragraph spacing and margins, per-book progress, and timed auto page turning.</p></div>
       <div class="feat"><div class="ic"><svg><use href="#i-comic"/></svg></div><h3>Comics</h3><p>CBZ organized by series, one page per screen, and the next chapter starts when you finish one; web uploads are converted to grayscale first so pages turn faster.</p></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-tomato"/></svg></div><h3>Tomato (Fanqie novels)</h3><p>Search, download and check for updates, and browse the Store by ranking and category; downloaded books read in the Library like any other book. An Android app does the same on your phone.</p><a class="tag" href="https://github.com/bidabrain/treader-eink/blob/main/README.en.md#self-hosted-tomato-download-server">Needs a self-hosted download server ›</a> <a class="tag" href="#store-tip">Store won't load ›</a></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-xhs"/></svg></div><h3>RedNote</h3><p>Followed creators and the home feed as two-column cover cards; images one per screen, then the text and comments. Large images can be saved as the lock screen wallpaper.</p><span class="tag">Via a self-hosted rednote server</span></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-weibo"/></svg></div><h3>Weibo</h3><p>People you follow and trending posts, with card layout, gray boxes for reposts and image grids; long posts get their full text and comments load on demand. No Weibo sign-in needed.</p><span class="tag">Via a self-hosted weibo server</span></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-ball"/></svg></div><h3>Hupu</h3><p>Recommended, followed boards, scores and player ratings, threads and top-voted replies; no sign-in and no server needed.</p></div>
       <div class="feat"><div class="ic"><svg><use href="#i-wifi"/></svg></div><h3>Transfer</h3><p>Upload books, fonts and comics from a web page over Wi-Fi, or connect a USB cable and copy straight to the SD card as a USB drive.</p></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-sync"/></svg></div><h3>Sync &amp; updates</h3><p>WebDAV syncs reading progress and the Tomato bookshelf. Tap "Check for updates" on the device to upgrade online (downloaded to the SD card first, resumes after interruptions, written only after it verifies), or put the firmware on the SD card to upgrade; if it fails to boot, it rolls back to the previous version automatically.</p></div>
+      <div class="feat"><div class="ic"><svg><use href="#i-shield"/></svg></div><h3>Lock screen &amp; updates</h3><p>The lock screen shows the book you are reading or a wallpaper with today's tarot card, with an optional passcode; tap "Check for updates" on the device to upgrade online (downloaded to the SD card first, resumes after interruptions, written only after verification), with automatic rollback if it fails to boot.</p></div>
     </div>
-    <div class="feat wide" id="weread">
-      <div>
-        <div class="ic"><svg><use href="#i-book"/></svg></div>
-        <h3>WeRead · your shelf on the device</h3>
-        <p>Turn it on in Settings and the Store gets a Tomato / WeRead switch. Scan the QR code on the device with WeChat to sign in, sync your WeRead shelf with covers, and download any book whole into the library to read offline. No server of your own is needed; the device talks to WeRead directly.</p>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/blob/main/README.en.md">Details</a>
-        </div>
-      </div>
-      <ul>
-        <li>TXT by default, text only: long books download in two parallel streams, a thousand-plus chapters in about ten minutes; the cover is saved and shows in the library</li>
-        <li>Books that need illustrations and layout can be downloaded as EPUB instead (set in Settings), which is slower</li>
-        <li>Read-only: reading progress and notes are never uploaded, and deleting a book on the device leaves your WeRead shelf alone</li>
-        <li>The sign-in is stored on the SD card encrypted with this device's own key, so the card cannot be read elsewhere</li>
-        <li>Only books your account can read; it uses unofficial web interfaces and may break when WeRead changes. The protocol engine comes from the open-source <a href="https://github.com/0x1abin/crossmux">CrossMux</a> project (MIT)</li>
-      </ul>
-    </div>
-    <div class="feat wide" id="webtoon">
-      <div>
-        <div class="ic"><svg><use href="#i-comic"/></svg></div>
-        <h3>Discover comics · follow WEBTOON</h3>
-        <p>Open "Discover" at the top right of My comics to browse WEBTOON rankings, genres, the weekday schedule and completed series, or search by title (Simplified Chinese input also finds the Traditional Chinese edition). After subscribing, tap "Check for updates" and new episodes download as CBZ into My comics, to read alongside your local comics. An Android app does the same on your phone.</p>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/blob/main/webtoon/README.en.md">Setup guide</a>
-          <a class="btn small solid" data-release="webtoon-android-v" href="https://github.com/bidabrain/treader-eink/releases">Android app</a>
-        </div>
-      </div>
-      <ul>
-        <li>The server turns each episode's long vertical strip into grayscale and cuts it into screens in the blank gaps between panels, never splitting a panel or speech bubble in half; pages turn as fast as local comics</li>
-        <li>Subscriptions live only on the device's SD card (a marker file in the title's folder); the server keeps none, so changing servers or reinstalling loses nothing</li>
-        <li>Filter My comics by All / Local / WEBTOON; subscribed covers are tagged "WT", and newly downloaded unread episodes show "N new"</li>
-        <li>When the server has Mihon extension sources enabled, the Discover page can switch source, browse by Popular / Latest and search within the current source; subscriptions and downloads work the same</li>
-        <li>Only fetches episodes that are free and public on the website, with no sign-in and nothing paid; deploy it yourself and use it only for yourself</li>
-      </ul>
-    </div>
-    <div class="feat wide" id="auth">
-      <div>
-        <div class="ic"><svg><use href="#i-key"/></svg></div>
-        <h3>Authenticator · two-step codes</h3>
-        <p>Shows TOTP two-step verification codes offline, the same ones Google Authenticator computes, without connecting to any server. It is under "All" since 1.0.0; an Android app does the same on your phone and can send accounts straight to Read Pico.</p>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/blob/main/docs/TREADER.md#验证器">User guide</a>
-          <a class="btn small solid" data-release="auth-android-v" href="https://github.com/bidabrain/treader-eink/releases">Android app</a>
-        </div>
-      </div>
-      <ul>
-        <li>Accounts are encrypted on the SD card with the Authenticator passphrase and can only be decrypted with that passphrase on this device; the passphrase is separate from the lock screen passcode</li>
-        <li>Import: the device starts a hotspot, and on your phone's web page you scan a Google Authenticator export QR code, paste an otpauth link or type in a secret; nothing is written until you tap "Import" on the device</li>
-        <li>It locks on every lock screen and restart, and can also lock 5 minutes after you leave the Authenticator; repeated wrong passphrases make you wait, doubling each time</li>
-        <li>Always keep the authenticator on your phone as a backup: secrets cannot be exported and there is no cloud sync, so a forgotten passphrase means wiping and starting over</li>
-      </ul>
-    </div>
-    <details class="secret" id="hidden-tab">
-      <summary>
-        <div class="ic">?</div>
-        <div><b>There's one more feature, hidden by default</b><span>Even after flashing it doesn't appear under "All"; go to "Settings › Bottom tabs" and tap "Show".</span></div>
-        <span class="more">Take a look ›</span>
-      </summary>
-      <div class="inner">
-        <div class="feat">
-          <div class="ic"><svg><use href="#i-bird"/></svg></div>
-          <h3>X</h3>
-          <p>"For you" and "Following" on e-ink: card layout, gray boxes for quotes, images one per screen, replies on demand, ads removed. An Android app does the same on your phone; turn off "Following" in the panel and that cell greys out on the device and in the app.</p>
-          <span class="tag">Via a self-hosted x server</span>
-        </div>
-        <div class="feat">
-          <div class="ic"><svg><use href="#i-bird"/></svg></div>
-          <h3>x · X server</h3>
-          <ul><li>An ordinary Chrome on the server; you sign in to your account by hand over VNC from the panel</li><li>Fetches at random intervals with an optional sleep window; manual fetches are not limited</li><li>Stops at once on a verification challenge or rate limit, with no automatic retry</li></ul>
-          <div class="row">
-            <a class="btn small" href="https://github.com/bidabrain/treader-eink/blob/main/x/README.en.md">Setup guide</a>
-            <a class="btn small solid" data-release="x-android-v" href="https://github.com/bidabrain/treader-eink/releases">Android app</a>
-          </div>
-        </div>
-        <p class="note">Automated browsing with your own account goes against X's Terms of Service, and the account may be asked to verify; read the risks in the guide before deploying. Unofficial and not affiliated with X Corp.</p>
-      </div>
-    </details>
   </section>
 
   <section id="screens">
@@ -340,14 +258,8 @@
     <div class="tabs" id="shotTabs">
       <button class="on" data-img="screens-reading">Library &amp; reading</button>
       <button data-img="screens-comics">Comics &amp; transfer</button>
-      <button data-img="screens-webtoon">Discover comics</button>
-      <button data-img="screens-tomato">Tomato</button>
-      <button data-img="screens-xhs">RedNote</button>
-      <button data-img="screens-weibo">Weibo</button>
-      <button data-img="screens-hupu">Hupu</button>
-      <button data-img="screens-settings">Settings &amp; All</button>
+      <button data-img="screens-settings">Settings</button>
       <button data-img="screens-lock">Lock passcode</button>
-      <button data-img="screens-auth">Authenticator</button>
     </div>
     <div class="shot"><img id="shotImg" src="../img/en/screens-reading.png" width="1508" height="708" alt="Treader screenshots"></div>
     <p class="shot-note">The screenshots are drawn by the firmware's real UI code, with demo content. For what each page does, see the <a href="https://github.com/bidabrain/treader-eink/blob/main/docs/design/ui.html">design mockups</a> (download and open in a browser).</p>
@@ -361,56 +273,8 @@
     </div>
     <div class="photos">
       <figure><img src="../img/device/device-library.jpg" width="723" height="1280" loading="lazy" alt="Library: continue reading and the cover shelf"><figcaption>Library</figcaption></figure>
-      <figure><img src="../img/device/device-comics.jpg" width="729" height="1280" loading="lazy" alt="My comics: series covers and WEBTOON follow-along"><figcaption>Comics</figcaption></figure>
-      <figure><img src="../img/device/device-xhs.jpg" width="724" height="1280" loading="lazy" alt="Xiaohongshu recommendations"><figcaption>Xiaohongshu</figcaption></figure>
-      <figure><img src="../img/device/device-weibo.jpg" width="707" height="1280" loading="lazy" alt="Weibo following feed with thumbnails"><figcaption>Weibo</figcaption></figure>
+      <figure><img src="../img/device/device-comics.jpg" width="729" height="1280" loading="lazy" alt="My comics: series covers"><figcaption>Comics</figcaption></figure>
       <figure><img src="../img/device/device-lock.jpg" width="717" height="1280" loading="lazy" alt="Daily tarot on the wallpaper lock screen"><figcaption>Lock screen &amp; daily tarot</figcaption></figure>
-    </div>
-  </section>
-
-  <section id="eco">
-    <div class="head">
-      <small>ECOSYSTEM</small>
-      <h2>Your own servers, your own data</h2>
-      <p>The device never talks to Tomato, RedNote or Weibo directly; it only connects to servers you deploy yourself with Docker, each with a web panel and a Cloudflare tunnel. The RedNote and Weibo servers also turn images into grayscale that the e-ink screen can show as is. Each of the three servers has an Android app whose features and layout follow the firmware: black, white and gray, turning by the page. It works on your phone without a Pico, and with a Pico you can use both.</p>
-    </div>
-    <div class="eco">
-      <div class="feat">
-        <div class="ic"><svg><use href="#i-tomato"/></svg></div>
-        <h3>tomato · Tomato download server</h3>
-        <ul><li>The official Tomato-Novel-Downloader plus a panel, deployed with one compose file</li><li>The device password is managed in the panel, and only the device API is exposed to the internet</li><li>Android app: Library, search and download, Store and page-by-page reading; progress and bookshelf sync with the Pico over WebDAV</li></ul>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/blob/main/tomato/README.en.md">Setup guide</a>
-          <a class="btn small solid" data-release="tomato-android-v" href="https://github.com/bidabrain/treader-eink/releases">Android app</a>
-        </div>
-      </div>
-      <div class="feat">
-        <div class="ic"><svg><use href="#i-xhs"/></svg></div>
-        <h3>rednote · RedNote server</h3>
-        <ul><li>Sign in to the RedNote website by scanning a QR code; it regularly fetches posts from creators you follow</li><li>The home feed is only read when you tap "Refresh" on the device</li><li>The follow list can be backed up and restored with WebDAV; the tunnel exposes only the device API</li></ul>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/blob/main/rednote/README.en.md">Setup guide</a>
-          <a class="btn small solid" data-release="rednote-android-v" href="https://github.com/bidabrain/treader-eink/releases">Android app</a>
-        </div>
-      </div>
-      <div class="feat">
-        <div class="ic"><svg><use href="#i-weibo"/></svg></div>
-        <h3>weibo · Weibo server</h3>
-        <ul><li>No sign-in; fetches people you follow and trending posts on a schedule as a visitor</li><li>Skips posts with video, fills in the full text of long posts, and loads comments on demand</li><li>The follow list shares one WebDAV backup file with weiboX</li></ul>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/blob/main/weibo/README.en.md">Setup guide</a>
-          <a class="btn small solid" data-release="weibo-android-v" href="https://github.com/bidabrain/treader-eink/releases">Android app</a>
-        </div>
-      </div>
-      <div class="feat">
-        <div class="ic"><svg><use href="#i-comic"/></svg></div>
-        <h3>webtoon · Discover comics server</h3>
-        <ul><li>Reads free public WEBTOON episodes, with no sign-in and no stored subscriptions</li><li>Converts an episode only when the device asks for it: grayscale, cut into screens in the blank gaps between panels, packed as CBZ</li><li>Optional extension sources: Suwayomi runs Mihon extensions, with repositories and extensions managed in the panel; this project ships no repository, so add only sources you have the right to access</li><li>Deploy: download <code>docker-compose.yml</code>, then <code>docker compose up -d</code>; for extension sources, put <code>COMPOSE_PROFILES=mihon</code> in a <code>.env</code> in the same folder and run <code>up -d</code> again, or use <code>mihon,flaresolverr</code> when sites need to pass a Cloudflare check. Upgrade: download the new compose file, run <code>docker compose pull</code>, then <code>up -d</code>; all data is kept</li><li>Android app: Discover page, subscriptions, update checks and one-page-per-screen reading</li></ul>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/blob/main/webtoon/README.en.md">Setup guide</a>
-          <a class="btn small solid" data-release="webtoon-android-v" href="https://github.com/bidabrain/treader-eink/releases">Android app</a>
-        </div>
-      </div>
     </div>
   </section>
 
@@ -435,16 +299,9 @@
         <p><b>Language:</b> online updates on the English firmware install only English packages, and the Chinese firmware only Chinese ones. To switch language, flash the other build; an upgrade keeps your settings and reading progress.</p>
       </div>
       <div class="dl-note">
-        <b>Tomato needs a self-hosted server</b>
-        <p>The downloadable firmware has no Tomato download server built in. Reading, comics, Hupu, Store rankings and Transfer all work out of the box; to search and download Tomato novels, use this project's <a href="https://github.com/bidabrain/treader-eink/blob/main/tomato/README.en.md">one-step Tomato server</a> (the official <a href="https://github.com/zhongbai2333/Tomato-Novel-Downloader">Tomato-Novel-Downloader</a> plus a panel; <code>docker compose up -d</code> is all it takes), then enter the address and password shown in the panel under "Settings › Content sources › Tomato" on the device. RedNote, Weibo and WEBTOON Discover comics each need a self-hosted server too (see "Servers &amp; apps" above).</p>
+        <b>2.0 is about local reading</b>
+        <p>This is Treader 2.0 (<code>treader2-latest</code>): the library, comics, transfer, lock screen and online updates all work out of the box with no server. The 1.x online features are not here; the last 1.x release, 1.2.21, is on the <a href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x branch</a>.</p>
       </div>
-    </div>
-
-    <div class="tip" id="store-tip">
-      <h3>Store rankings won't load?</h3>
-      <p>By default the Store fetches rankings from GitHub Pages (<code>bidabrain.github.io</code>), which is often unreachable from mainland China. On the device, under "Settings › Content sources › Tomato › Store rankings" (in the Tomato Android app, "Settings › Store rankings"), change the address to this gh-proxy address:</p>
-      <div class="url"><code id="storeMirror">https://gh-proxy.com/https://raw.githubusercontent.com/bidabrain/FanqieRankTracker/main</code><button class="btn small" type="button" id="copyMirror">Copy</button></div>
-      <p>gh-proxy is a free third-party proxy that relays the ranking files from the GitHub repository, only a few minutes behind. If it stops working too, switch back to the jsDelivr mirror <code>https://cdn.jsdelivr.net/gh/bidabrain/FanqieRankTracker@main</code> (up to half a day behind). You can also fork <a href="https://github.com/bidabrain/FanqieRankTracker">FanqieRankTracker</a> to host your own rankings (turn on GitHub Pages, then enter your own site address); see <a href="https://github.com/bidabrain/treader-eink/blob/main/README.en.md#store-rankings">Store rankings</a>.</p>
     </div>
 
     <div class="card unsupported" id="unsupported">
@@ -498,7 +355,7 @@
             <li>Writing takes about 1 to 2 minutes; <b>don't unplug the cable until it finishes</b>. The device restarts by itself when done.</li>
             <li>Read Pico <b>has no BOOT button</b>, so you don't need to press anything. The device must be powered on (USB doesn't work after choosing "Power off" on the lock screen).</li>
             <li>Can't connect: try a cable that carries data (USB-A to C is officially recommended); close programs using the serial port (serial monitors, other flasher pages); unplug and replug USB; put the device to sleep and wake it once, or power it off and on again.</li>
-            <li>Use the <code>treader-&lt;version&gt;-full-en.bin</code> downloaded above, or <code>build/treader-full.bin</code> (<code>build/Read_Pico.bin</code>) if you build it yourself. When building yourself you can build in a Tomato server, see <a href="https://github.com/bidabrain/treader-eink/blob/main/README.en.md#built-in-default-server-optional">the project README</a>; don't publish firmware built that way.</li>
+            <li>Use the <code>treader-&lt;version&gt;-full-en.bin</code> downloaded above, or <code>build/treader-full.bin</code> (<code>build/Read_Pico.bin</code>) if you build it yourself.</li>
             <li><b>After the first flash</b>, unzip the "SD card files" downloaded above and copy everything inside to the root of the SD card: <code>fonts/</code> (fonts) and <code>ime/</code> (pinyin dictionary) are required; without them characters are missing and you can't type Chinese.</li>
           </ul>
         </div>
@@ -510,32 +367,16 @@
 <footer>
   <div class="wrap">
     <span>Treader · open-source reading firmware · based on the MindReset Read Pico example firmware · flashing done by Espressif's <a href="https://github.com/espressif/esptool-js">esptool-js</a></span>
-    <span>Unofficial firmware, not affiliated with MindReset, Tomato (Fanqie novels), WeRead, RedNote or Weibo. Flashing carries risk; back up first.</span>
+    <span>Unofficial firmware, not affiliated with MindReset. Flashing carries risk; back up first.</span>
   </div>
 </footer>
 
 <script>
-// 截图切换；安卓 App 按钮指向各自最新的发布（取不到就留在发布列表页）。
-// Screenshot tabs; Android buttons point at each app's latest release (falling back to the releases page).
+// 截图切换。/ Screenshot tabs.
 document.querySelectorAll("#shotTabs button").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll("#shotTabs button").forEach((x) => x.classList.toggle("on", x === b));
   document.getElementById("shotImg").src = "../img/en/" + b.dataset.img + ".png";
 }));
-fetch("https://api.github.com/repos/bidabrain/treader-eink/releases?per_page=30")
-  .then((r) => (r.ok ? r.json() : []))
-  .then((list) => document.querySelectorAll("[data-release]").forEach((a) => {
-    const rel = list.find((x) => x.tag_name.startsWith(a.dataset.release) && !x.draft);
-    if (!rel) return;
-    a.href = rel.html_url;
-    a.textContent = "Android app " + rel.tag_name.slice(a.dataset.release.length);
-  }))
-  .catch(() => {});
-// 复制书城镜像地址。/ Copy the bookstore mirror URL.
-document.getElementById("copyMirror").addEventListener("click", (e) => {
-  navigator.clipboard?.writeText(document.getElementById("storeMirror").textContent)
-    .then(() => { e.target.textContent = "Copied"; setTimeout(() => (e.target.textContent = "Copy"), 1500); })
-    .catch(() => {});
-});
 // 最新构建的三个文件直接给下载链接（英文版），并写上版本和日期。/ Link the latest build's three files directly (English build), with version and date.
 fetch("https://api.github.com/repos/bidabrain/treader-eink/releases/tags/treader2-latest")
   .then((r) => (r.ok ? r.json() : null))

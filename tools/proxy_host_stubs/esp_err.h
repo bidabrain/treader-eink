@@ -1,4 +1,4 @@
-// 主机测试桩：只放 tomato_proxy.c 用到的几个错误码。/ Host-test stub: only the error codes tomato_proxy.c uses.
+// 主机测试桩：只放 proxy.c 用到的几个错误码。/ Host-test stub: only the error codes proxy.c uses.
 #pragma once
 typedef int esp_err_t;
 #define ESP_OK 0

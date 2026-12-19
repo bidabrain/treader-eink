@@ -47,6 +47,14 @@ void book_screen_draw(uint8_t* fb, const uint8_t* img) {
         }
 }
 
+// 锁屏按路径画壁纸：一律画上面的风景。/ The lock screen draws the wallpaper by path: always the landscape above.
+bool book_screen_draw_file(uint8_t* fb, const char* image, uint8_t* lum) {
+    (void)image;
+    book_screen_draw(fb, NULL);
+    memset(lum, 0xC0, BOOK_SCREEN_LUM_W * BOOK_SCREEN_LUM_H);
+    return true;
+}
+
 static void hr_card(void) {
     memset(&s_card, 0, sizeof(s_card));
     s_card.ok = true;
@@ -55,7 +63,7 @@ static void hr_card(void) {
     s_card.battery = 82;
     snprintf(s_card.title, sizeof(s_card.title), "宿命之环");
     snprintf(s_card.author, sizeof(s_card.author), "爱潜水的乌贼");
-    snprintf(s_card.format, sizeof(s_card.format), "番茄");
+    snprintf(s_card.format, sizeof(s_card.format), "TXT");
     snprintf(s_card.path, sizeof(s_card.path), "/sdcard/books/宿命之环.txt");
 }
 
@@ -71,7 +79,7 @@ void hr_scenes(void) {
     hr_no_bar_check();
     hr_shot("ui4");
     hr_card();
-    s_wall = malloc(1);   // 有缓存就走壁纸样式，画完由页面释放 / A cache selects the wallpaper style; the page frees it
+    snprintf(s_wall, sizeof(s_wall), "/sdcard/wallpapers/晨雾.jpg");   // 有壁纸路径就走壁纸样式 / A path selects the wallpaper style
     tr_lock_draw(hr_fb);
     hr_no_bar_check();
     hr_shot("ui5");

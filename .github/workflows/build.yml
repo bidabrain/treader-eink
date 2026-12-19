@@ -1,9 +1,9 @@
 # 编译 Treader 固件：用真机的产品配置（sdkconfig.defaults，和设备上一样的 flash / PSRAM 时序），可以直接刷进小纸 Pico；
-# 不带内置番茄服务器，书城默认用 FanqieRankTracker。main 上固件有改动就自动发布：
+# main 上固件有改动就自动发布：
 #   - “最新构建”（tag treader2-latest）每次替换成这次的固件；
 #   - 版本号（CMakeLists.txt 的 PROJECT_VER）第一次出现时，另外发布一个固定的 treader-v<版本号>。
 # Build the Treader firmware with the product configuration (sdkconfig.defaults, the device's flash / PSRAM timing),
-# ready to flash on a Read Pico; no built-in Tomato server, FanqieRankTracker as the default bookstore. Every firmware
+# ready to flash on a Read Pico. Every firmware
 # change on main publishes automatically: the rolling "latest build" (tag treader2-latest) is replaced each time, and a
 # permanent treader-v<version> release is added the first time a PROJECT_VER appears.
 # 同一次还编一个英文版（tools/i18n/en.py 按 i18n/en.tsv 换掉界面中文），文件名带 -en，和中文版放在同一个发布里。
@@ -14,8 +14,8 @@ name: build
 on:
   push:
     branches: [main]
-    # 只改文档、网页、服务器或安卓 App 时不用编固件。/ Skip the firmware build for docs, site, servers and apps.
-    paths-ignore: ["**.md", "docs/**", "site/**", "rednote/**", "weibo/**", "tomato/**", ".github/workflows/pages.yml", ".github/workflows/rednote-image.yml", ".github/workflows/weibo-image.yml", ".github/workflows/tomato-image.yml", ".github/workflows/rednote-android.yml", ".github/workflows/weibo-android.yml", ".github/workflows/tomato-android.yml", "x/**", ".github/workflows/x-image.yml", ".github/workflows/x-android.yml", "auth/**", ".github/workflows/auth-android.yml", "webtoon/**", ".github/workflows/webtoon-image.yml", ".github/workflows/webtoon-android.yml"]
+    # 只改文档、网页时不用编固件。/ Skip the firmware build for docs and the site.
+    paths-ignore: ["**.md", "docs/**", "site/**", ".github/workflows/pages.yml"]
   pull_request:
   workflow_dispatch:
 
@@ -28,12 +28,6 @@ jobs:
     # 钉在 v6.1 发布点。release-v6.1 分支会继续演进，LCD LL 接口已经变过一次。
     # Pin to the v6.1 release. The release-v6.1 branch keeps moving; the LCD LL API already changed once.
     container: espressif/idf:v6.1
-    env:
-      # 公开的默认书城；番茄服务器的地址和密码一律不给，固件里就没有内置服务器。
-      # The public default bookstore; no Tomato server address or password is given, so none is built in.
-      STORE_URL: https://bidabrain.github.io/FanqieRankTracker
-      DOWNLOADER_URL: ""
-      DOWNLOADER_PASSWORD: ""
     steps:
       - uses: actions/checkout@v4
 
@@ -44,8 +38,6 @@ jobs:
           # local.properties 不入库，这里也绝不能有。/ local.properties is never committed and must not exist here.
           test ! -e local.properties
           idf.py set-target esp32s3 2>&1 | tee configure.log
-          # 构建脚本会说明有没有内置番茄服务器；有就失败。/ The build script reports the built-in Tomato server; fail if any.
-          grep -q "Treader: no built-in Tomato server" configure.log
           idf.py build
 
       - name: size
@@ -76,7 +68,6 @@ jobs:
           cd ../treader-en
           test ! -e local.properties
           idf.py set-target esp32s3 2>&1 | tee configure.log
-          grep -q "Treader: no built-in Tomato server" configure.log
           idf.py build
 
       # 合并成一个完整镜像，给网页刷机“完整安装”用；Read_Pico.bin 用来升级。
@@ -166,7 +157,6 @@ jobs:
           name: Treader ${{ steps.pkg.outputs.version }} · 最新构建
           body: |
             main 上最新的 Treader 固件（${{ steps.pkg.outputs.version }}，提交 ${{ github.sha }}），固件一有改动就自动替换。用真机的产品配置编译，可以直接刷进小纸 Pico。
-            不带内置番茄服务器：要用番茄小说，在设备“设置 › 内容来源 › 番茄小说”填你自己的下载服务器。书城默认用 FanqieRankTracker 榜单。
 
             - `treader-${{ steps.pkg.outputs.version }}-full.bin`：完整镜像。第一次刷 Treader、或者分区表有变化时，用网页刷机的“完整安装”。
             - `treader-${{ steps.pkg.outputs.version }}-upgrade.bin`：只有主程序。网页刷机选“升级”，或者放进 TF 卡 `update/` 在设备上升级。
@@ -188,7 +178,7 @@ jobs:
           name: Treader ${{ steps.pkg.outputs.version }}
           body: |
             Treader ${{ steps.pkg.outputs.version }} 第一次构建。之后同一版本号上的修改只更新“最新构建”（treader2-latest）。
-            不带内置番茄服务器；书城默认用 FanqieRankTracker 榜单。第一次刷机还要把 `-sdcard.zip` 解压到 TF 卡根目录。刷机见 https://bidabrain.github.io/treader-eink/ 。带 `-en` 的是英文界面版。
+            第一次刷机还要把 `-sdcard.zip` 解压到 TF 卡根目录。刷机见 https://bidabrain.github.io/treader-eink/ 。带 `-en` 的是英文界面版。
             First build of Treader ${{ steps.pkg.outputs.version }}. Files with `-en` are the English firmware; unzip `-sdcard.zip` to the SD card root on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/
           files: out/*
           make_latest: false

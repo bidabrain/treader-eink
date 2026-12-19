@@ -29,11 +29,7 @@ bool book_screen_draw_file(uint8_t* fb, const char* image, uint8_t* lum) {
 #endif
     return true;
 }
-#ifdef HR_BASELINE   // 改动前 s_wall 是读进内存的缓冲 / Before this change s_wall was a loaded buffer
-#define HR_SET_WALL() (s_wall = malloc(4))
-#else
 #define HR_SET_WALL() snprintf(s_wall, sizeof(s_wall), "/sdcard/wallpapers/a.jpg")
-#endif
 
 static void hr_card(const char* title, const char* author, bool progress, uint8_t pct, int battery) {
     memset(&s_card, 0, sizeof(s_card));

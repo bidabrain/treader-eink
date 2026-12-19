@@ -11,11 +11,7 @@
 
 #include "heap_diag.h"
 #include "perf_diag.h"
-#include "cache_pack.h"
-#include "esp_vfs_fat.h"
-#include "read_pico_sd.h"
 #include "book_cover.h"
-#include "hupu_img.h"
 #include "mem_reclaim.h"
 #include "pinyin_ime.h"
 #include "esp_ota_ops.h"
@@ -32,7 +28,6 @@
 #include "read_pico_init.h"
 #include "read_pico_pmu.h"
 #include "settings.h"
-#include "tomato.h"
 #include "sleep.h"
 #include "tr_ui.h"
 #include "tr_wifi.h"
@@ -46,13 +41,6 @@ extern const uint8_t lock_4bpp_bin_start[] asm("_binary_lock_4bpp_bin_start");
 extern const uint8_t lock_4bpp_bin_end[] asm("_binary_lock_4bpp_bin_end");
 extern const uint8_t loading_4bpp_bin_start[] asm("_binary_loading_4bpp_bin_start");
 extern const uint8_t loading_4bpp_bin_end[] asm("_binary_loading_4bpp_bin_end");
-
-// 卡上剩余字节，读不到返回 UINT64_MAX（当作不缺空间）。/ Free bytes on the card; UINT64_MAX when unknown (treated as
-// plenty).
-static uint64_t card_free_bytes(void) {
-    uint64_t total = 0, free_bytes = 0;
-    return esp_vfs_fat_info("/sdcard", &total, &free_bytes) == ESP_OK ? free_bytes : UINT64_MAX;
-}
 
 // 已标定则开机读一次喂给 epdiy。未标定先用板级默认出开机图，随后拦住进标定页。
 // Load VCOM once when set. Otherwise keep the board default for the splash,
@@ -89,16 +77,9 @@ void app_main(void) {
     read_pico_handle_t hw;
     if (read_pico_init(&hw) != ESP_OK) return;
     app_settings_init();
-    // 多个保存的 Wi-Fi：注册番茄联网的换网回调，记下当前网络名给状态栏。/ Several saved Wi-Fi networks: register the
+    // 多个保存的 Wi-Fi：注册联网的换网回调，记下当前网络名给状态栏。/ Several saved Wi-Fi networks: register the
     // network-switch hooks and remember the current name for the status bar.
     tr_wifi_init();
-    // 隐藏的功能和底部常用的顺序交给标签栏（放不下的由标签栏按显示大小留在“全部”里）。/ Hand the hidden features
-    // and the pinned order to the bar (pins that do not fit stay on the All page, per the display size).
-    uint8_t pins[TR_TAB_MAX];
-    const int pin_n = app_settings_tab_pins(pins);
-    tr_tabs_configure(app_settings_hidden_tabs(), pins, pin_n);
-    // 虎扑下不下图跟设置走（默认不下）。/ Whether Hupu downloads images follows settings (off by default).
-    tomato_hupu_set_images(app_settings_hupu_images());
     const bool vcom_ok = resolve_vcom_at_boot();
     pmu_selftest_bind(hw.sensor);
     app_sleep_bind(hw.touch, hw.sensor);
@@ -136,16 +117,11 @@ void app_main(void) {
     esp_ota_mark_app_valid_cancel_rollback();
     heap_diag_start();
     perf_diag_boot();
-    // 内存不够时可以整个放掉的缓存：书库封面、拼音词库、帖子图片（都能从 TF 卡再读回来）。
-    // Caches that can go entirely when memory runs short: library covers, the pinyin lexicon and post images (all read
-    // back from the card).
+    // 内存不够时可以整个放掉的缓存：书库封面、拼音词库（都能从 TF 卡再读回来）。
+    // Caches that can go entirely when memory runs short: library covers and the pinyin lexicon (both read back from
+    // the card).
     mem_reclaim_register(book_cover_release);
     mem_reclaim_register(pinyin_ime_unload);
-    mem_reclaim_register(hupu_img_trim);
-    // 帖子缓存放进 TF 卡上的缓存包；内存紧时它的索引也能放掉，下次用时再从卡上读。/ Post caches live in the cache
-    // pack on the TF card; under memory pressure its index can go too and is read from the card on next use.
-    tomato_cache_pack_setup(read_pico_sd_generation, card_free_bytes);
-    mem_reclaim_register(cpack_release);
 
     app_loop_run(&(app_loop_config_t){
         .hl = &hl,

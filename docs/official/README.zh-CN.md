@@ -4,7 +4,7 @@
 >
 > This is the original MindReset demo-firmware README, kept as a hardware, pinout and component reference. For Treader itself see the [repository README](../../README.md).
 
-> **这是 Treader**：在官方固件上加入番茄小说搜索、下载和更新，并精简了演示页。说明见 [docs/TREADER.md](../../docs/TREADER.md)。下文为官方原文。
+> **这是 Treader**：在官方固件上做成本地阅读系统（书库、漫画、传书、锁屏壁纸、在线升级），并精简了演示页。说明见 [docs/TREADER.md](../../docs/TREADER.md)。下文为官方原文。
 
 **语言:** [English](./README.md) | [简体中文](./README.zh-CN.md) | [日本語](./README.ja-JP.md)
 

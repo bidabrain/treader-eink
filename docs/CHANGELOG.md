@@ -3,6 +3,15 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## Treader 2.0.0（开发中，未发布 / in development, not released）
+
+- Treader 2.0 只做本地阅读：书库（TXT / EPUB）、本地 CBZ 漫画、传书（Wi-Fi 网页上传、USB 传书）、锁屏壁纸与今日塔罗、在线升级和 TF 卡升级都保留。联网内容由另一个项目 TreaderOS 承担。1.x 归档在 `treader-1.x` 分支，最后一版 1.2.21；1.x 设备的在线升级停在 1.2.21，不会自动换成 2.0。
+  Treader 2.0 focuses on local reading: the library (TXT / EPUB), local CBZ comics, transfer (Wi-Fi web upload and USB), lock wallpapers and the daily tarot, online and TF card upgrades all stay. Online content moves to the separate TreaderOS project. 1.x is archived on the `treader-1.x` branch, last release 1.2.21; online upgrades on 1.x devices stay at 1.2.21 and never move to 2.0 on their own.
+- 去掉：番茄小说下载和书城、微信读书、小红书、微博、X、虎扑、WEBTOON 发现与订阅、验证器、WebDAV 进度同步、设置里的“内容来源”“底部标签”“同步”和手机网页填写服务器、看帖子大图时的“存为壁纸”、锁屏时为下载保持唤醒。1.x 里番茄或微信读书下载的书仍按文件名当普通 TXT / EPUB 打开；卡上这些功能留下的缓存文件夹设备不再读写，可以在电脑上删掉。
+  Removed: Tomato downloads and the store, WeRead, Xiaohongshu, Weibo, X, Hupu, WEBTOON discovery and subscriptions, the Authenticator, WebDAV progress sync, the Settings groups "Content sources", "Bottom tabs" and "Sync" and the phone web form for servers, "save as wallpaper" from post images, and staying awake on the lock screen for downloads. Books downloaded through Tomato or WeRead in 1.x still open as plain TXT / EPUB by file name; the device no longer reads or writes the cache folders those features left on the card, so they can be deleted on a computer.
+- 底部标签固定为书库、漫画、设置三格，没有“全部”页；KEY3 和没有标签栏的页面右下角把手改成切到下一个功能（书库 → 漫画 → 设置 → 书库）。设置首页分五类：Wi-Fi、代理、显示与阅读、传书、电源与设备。
+  The tab bar is fixed to Library, Comics and Settings with no All page; KEY3 and the handle on pages without a tab bar go to the next feature (Library → Comics → Settings → Library). Settings home has five groups: Wi-Fi, Proxy, Display & reading, Transfer, Power & device.
+
 ## 2026-11-29 · Treader 1.2.21
 
 - 书的阅读进度改存 TF 卡上的 `.treader/progress.bin`，不再占设备内部的设置区（NVS）：以前每读一本新书就在 NVS 里多一条、从不清理，读的书多了会把它写满，连 Wi-Fi、密码这些设置也存不进去。现在和漫画进度一样一张表，最多记 1000 本，满了挤掉最久没读的。升级后第一次打开书库时自动把旧进度搬到卡上（没插卡就下次再搬），续读位置和“最近读过”的顺序都不变。进度跟着卡走：换一张卡就是那张卡上的进度；`.treader` 文件夹删了会丢书的阅读进度。

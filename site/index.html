@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Treader · 小纸 Pico 阅读固件</title>
-<meta name="description" content="Treader 是给小纸 Pico 用的开源墨水屏阅读固件：TXT/EPUB 阅读、CBZ 漫画、番茄小说、微信读书、小红书、微博、虎扑。在浏览器里直接刷机，固件只在本机读取，不会上传。">
+<meta name="description" content="Treader 是给小纸 Pico 用的开源墨水屏本地阅读固件：TXT/EPUB 阅读、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗。在浏览器里直接刷机，固件只在本机读取，不会上传。">
 <style>
   :root {
     --bg: #f5f4ef; --paper: #fbfaf6; --card: #ffffff; --ink: #141414; --mid: #67665f; --soft: #8d8b83;
@@ -78,7 +78,7 @@
   .shot { background: #ecebe6; border: 1px solid var(--line); border-radius: 22px; overflow-x: auto; }
   .shot img { min-width: 900px; width: 100%; }
   .shot-note { color: var(--mid); font-size: 14px; margin-top: 12px; }
-  .photos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin: 0; }
+  .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 auto; max-width: 780px; }
   .photos figure { margin: 0; }
   .photos img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); background: #ecebe6; }
   .photos figcaption { text-align: center; color: var(--mid); font-size: 14px; margin-top: 8px; }
@@ -203,7 +203,7 @@
   <div class="wrap">
     <a class="logo" href="#top"><i></i>Treader</a>
     <div class="links">
-      <a href="#features">功能</a><a href="#screens">界面</a><a href="#eco">服务器与 App</a><a href="#flash">在线刷机</a>
+      <a href="#features">功能</a><a href="#screens">界面</a><a href="#flash">在线刷机</a>
       <a href="https://github.com/bidabrain/treader-eink#readme">文档</a>
     </div>
     <a href="en/" lang="en" hreflang="en" style="margin-left:auto;text-decoration:none;color:var(--mid);font-size:15px">English</a>
@@ -213,14 +213,13 @@
 
 <header class="hero" id="top">
   <div class="wrap">
-    <span class="eyebrow">小纸 Pico · Read Pico 开源阅读固件 · 安卓 App</span>
+    <span class="eyebrow">小纸 Pico · Read Pico 开源阅读固件</span>
     <h1>为墨水屏<br>重新设计的阅读系统</h1>
-    <p class="sub">本地 TXT / EPUB、CBZ 漫画、番茄小说、微信读书，再加上小红书、微博、虎扑——全部为 4.7 寸 16 级灰度屏和 ESP32-S3 重新排版。浏览器里就能刷机，固件文件不会离开你的电脑。</p>
-    <p class="sub">不只是 Pico 上的固件：番茄小说、小红书、微博各有一个安卓 App，黑白灰度、按页翻、和设备一样的排版，在手机上也是墨水屏的阅读体验；番茄的阅读进度和书架还能用 WebDAV 和 Pico 互通。还有离线的两步验证码：设备上的验证器，加上能把账号发送到 Pico 的安卓 App。</p>
+    <p class="sub">本地 TXT / EPUB 书库、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗——全部为 4.7 寸 16 级灰度屏和 ESP32-S3 重新排版。浏览器里就能刷机，固件文件不会离开你的电脑。</p>
+    <p class="sub">Treader 2.0 只做本地阅读：1.x 里的番茄小说、微信读书、小红书、微博、虎扑、WEBTOON、验证器和 WebDAV 同步都去掉了，联网内容由另一个项目 TreaderOS 承担。1.x 归档在 <a href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x 分支</a>，1.x 设备的在线升级停在 1.2.21。</p>
     <div class="cta">
       <a class="btn solid" href="#flash">在线刷机</a>
       <a class="btn" href="#download"><svg><use href="#i-down"/></svg>下载固件</a>
-      <a class="btn" href="#eco">安卓 App</a>
       <a class="btn" href="https://github.com/bidabrain/treader-eink"><svg><use href="#i-gh"/></svg>查看源码</a>
     </div>
   </div>
@@ -238,95 +237,14 @@
     <div class="head">
       <small>FEATURES</small>
       <h2>一台阅读器，该有的都在</h2>
-      <p>所有列表都按页翻，不做滚动；联网的内容都先缓存到 TF 卡，没网也能看已经下好的。底部放常用的几个功能，其余都在“全部”里；字嫌小可以把显示大小调到大或特大。</p>
+      <p>所有列表都按页翻，不做滚动；底部固定书库、漫画、设置三格，右键在三者之间切换；字嫌小可以把显示大小调到大或特大。</p>
     </div>
     <div class="grid">
       <div class="feat"><div class="ic"><svg><use href="#i-book"/></svg></div><h3>书库与阅读</h3><p>TXT、EPUB 书架和封面，拼音首字母搜索；行距、段距、页边距都能调，逐书记住进度，定时自动翻页。</p></div>
       <div class="feat"><div class="ic"><svg><use href="#i-comic"/></svg></div><h3>漫画</h3><p>CBZ 按系列整理，一屏一页，一话看完自动接下一话；网页上传时先转成灰度，翻页更快。</p></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-tomato"/></svg></div><h3>番茄小说</h3><p>搜索、下载、检查更新，书城按榜单分类浏览；下载好的书和普通书一样在书库里读。手机上有同样功能的安卓 App。</p><a class="tag" href="https://github.com/bidabrain/treader-eink#自建番茄下载服务器">需要自建下载服务器 ›</a> <a class="tag" href="#store-tip">书城连不上 ›</a></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-xhs"/></svg></div><h3>小红书</h3><p>关注博主和首页推荐，两列封面卡片；看图一屏一张，再看正文和评论，大图还能存成锁屏壁纸。</p><span class="tag">经自建 rednote 服务器</span></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-weibo"/></svg></div><h3>微博</h3><p>关注的人和热门，卡片排版、转发灰框、图片宫格；长微博补全文，评论按需取。不用登录微博。</p><span class="tag">经自建 weibo 服务器</span></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-ball"/></svg></div><h3>虎扑</h3><p>推荐、关注专区、比分和球员评分，帖子和“亮了”回复；不登录、不需要服务器。</p></div>
       <div class="feat"><div class="ic"><svg><use href="#i-wifi"/></svg></div><h3>传书</h3><p>Wi-Fi 网页上传书、字体和漫画；或者用数据线把 TF 卡当 U 盘直接拷。</p></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-sync"/></svg></div><h3>同步与升级</h3><p>WebDAV 同步阅读进度和番茄书架；设备上点“检查更新”就能在线升级（先下到 TF 卡，断了接着下，校验通过才写入），也可以把固件放进 TF 卡升级，起不来自动退回旧版。</p></div>
+      <div class="feat"><div class="ic"><svg><use href="#i-shield"/></svg></div><h3>锁屏与升级</h3><p>锁屏显示在读的书或壁纸，壁纸上悬浮今日塔罗，可设锁屏密码；设备上点“检查更新”就能在线升级（先下到 TF 卡，断了接着下，校验通过才写入），起不来自动退回旧版。</p></div>
     </div>
-    <div class="feat wide" id="weread">
-      <div>
-        <div class="ic"><svg><use href="#i-book"/></svg></div>
-        <h3>微信读书 · 书架下到设备上</h3>
-        <p>在设置里打开后，书城顶上多出“番茄 / 微信读书”切换。设备上出二维码，手机微信扫码确认就登录，同步你在微信读书里的书架（带封面），点一本整本下载进书库，离线阅读。不需要自建服务器，设备直连微信读书。</p>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/blob/main/docs/TREADER.md#微信读书">说明</a>
-        </div>
-      </div>
-      <ul>
-        <li>默认下成 TXT，只要文字：长书分两路同时下，一千多章十来分钟；封面另存，书库里照样显示</li>
-        <li>需要插图和排版的书可以在设置里改成 EPUB，慢一些</li>
-        <li>只读：不上传阅读进度和笔记；在设备上删书不影响微信读书的书架，随时可以再下</li>
-        <li>登录信息用这台设备自己的钥匙加密存在 TF 卡上，卡拿到别处解不开</li>
-        <li>只能下你的账号能读的书；用的是网页版的非官方接口，改版后可能失效。协议引擎来自开源项目 <a href="https://github.com/0x1abin/crossmux">CrossMux</a>（MIT）</li>
-      </ul>
-    </div>
-    <div class="feat wide" id="webtoon">
-      <div>
-        <div class="ic"><svg><use href="#i-comic"/></svg></div>
-        <h3>发现漫画 · WEBTOON 追更</h3>
-        <p>我的漫画右上角的“发现”里逛 WEBTOON 的排行、类型、星期更新表和已完结，搜作品名（打简体也能搜到繁体中文版）；订阅后点“检查更新”，新话下载成 CBZ 放进我的漫画，和本地漫画一起看。手机上有同样功能的安卓 App。</p>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/tree/main/webtoon#readme">部署说明</a>
-          <a class="btn small solid" data-release="webtoon-android-v" href="https://github.com/bidabrain/treader-eink/releases">安卓 App</a>
-        </div>
-      </div>
-      <ul>
-        <li>服务器把一话的竖长条转成灰度，在分镜之间的空白处按屏幕切页，不把画格和对白切成两半；翻页和本地漫画一样快</li>
-        <li>订阅只存在设备 TF 卡上（作品文件夹里一个标记文件），服务器不保存；换服务器、重装都不丢</li>
-        <li>我的漫画里按 全部 / 本地 / WEBTOON 筛选，订阅的封面标“WT”，新下好没看的写“N 话新”</li>
-        <li>服务器开了 Mihon 插件来源时，发现页可以切换来源，按人气 / 最新逛、在当前来源里搜，订阅和下载照旧</li>
-        <li>只拉网页上公开免费的话，不登录、不碰付费；请自己部署、只给自己用</li>
-      </ul>
-    </div>
-    <div class="feat wide" id="auth">
-      <div>
-        <div class="ic"><svg><use href="#i-key"/></svg></div>
-        <h3>验证器 · 两步验证码</h3>
-        <p>离线显示 TOTP 两步验证码，和 Google Authenticator 算出的一样，不连任何服务器。从 1.0.0 起在“全部”里；手机上有同样功能的安卓 App，能把账号直接发送到小纸 Pico。</p>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/blob/main/docs/TREADER.md#验证器">使用说明</a>
-          <a class="btn small solid" data-release="auth-android-v" href="https://github.com/bidabrain/treader-eink/releases">安卓 App</a>
-        </div>
-      </div>
-      <ul>
-        <li>账号用验证器口令加密在 TF 卡上，要口令加上这台设备才解得开；口令和开机密码分开</li>
-        <li>导入：设备开热点，手机网页里扫 Google Authenticator 导出的二维码、粘贴 otpauth 链接或手填密钥，在设备上点“导入”才写入</li>
-        <li>每次锁屏、重启都会上锁，也可以设成离开验证器 5 分钟就上锁；口令输错多次要等待，逐次加倍</li>
-        <li>请一直保留手机上的验证器作备份：不导出密钥、不做云同步，忘了口令只能清空重来</li>
-      </ul>
-    </div>
-    <details class="secret" id="hidden-tab">
-      <summary>
-        <div class="ic">?</div>
-        <div><b>还有一个默认隐藏的功能</b><span>刷完机“全部”里也看不到它，要到“设置 › 底部标签”里点“显示”。</span></div>
-        <span class="more">点开看看 ›</span>
-      </summary>
-      <div class="inner">
-        <div class="feat">
-          <div class="ic"><svg><use href="#i-bird"/></svg></div>
-          <h3>X</h3>
-          <p>“为你推荐”和“正在关注”搬上墨水屏：卡片排版、引用灰框、图片一屏一张，回复按需取，广告已去掉。手机上有同样功能的安卓 App；面板里关掉“正在关注”，设备和 App 上这一格自动变灰。</p>
-          <span class="tag">经自建 x 服务器</span>
-        </div>
-        <div class="feat">
-          <div class="ic"><svg><use href="#i-bird"/></svg></div>
-          <h3>x · X 服务器</h3>
-          <ul><li>服务器上一个普通 Chrome，面板里用 VNC 亲手登录你的账号</li><li>按随机间隔拉取，可设睡眠时段；手动拉取不受限制</li><li>碰到验证或限流立刻停下，不自动重试</li></ul>
-          <div class="row">
-            <a class="btn small" href="https://github.com/bidabrain/treader-eink/tree/main/x#readme">部署说明</a>
-            <a class="btn small solid" data-release="x-android-v" href="https://github.com/bidabrain/treader-eink/releases">安卓 App</a>
-          </div>
-        </div>
-        <p class="note">用你自己的账号自动浏览不符合 X 的服务条款，账号可能被要求验证；部署前请先看说明里的风险。非官方，与 X Corp. 没有隶属关系。</p>
-      </div>
-    </details>
   </section>
 
   <section id="screens">
@@ -338,14 +256,8 @@
     <div class="tabs" id="shotTabs">
       <button class="on" data-img="screens-reading">书库与阅读</button>
       <button data-img="screens-comics">漫画与传书</button>
-      <button data-img="screens-webtoon">发现漫画</button>
-      <button data-img="screens-tomato">番茄小说</button>
-      <button data-img="screens-xhs">小红书</button>
-      <button data-img="screens-weibo">微博</button>
-      <button data-img="screens-hupu">虎扑</button>
-      <button data-img="screens-settings">设置与全部</button>
+      <button data-img="screens-settings">设置</button>
       <button data-img="screens-lock">锁屏密码</button>
-      <button data-img="screens-auth">验证器</button>
     </div>
     <div class="shot"><img id="shotImg" src="img/screens-reading.png" width="1508" height="708" alt="Treader 界面截图"></div>
     <p class="shot-note">截图用固件真实的界面代码画出，内容是演示数据。每个页面的功能说明见 <a href="https://github.com/bidabrain/treader-eink/blob/main/docs/design/ui.html">设计稿</a>（下载后用浏览器打开）。</p>
@@ -359,56 +271,8 @@
     </div>
     <div class="photos">
       <figure><img src="img/device/device-library.jpg" width="723" height="1280" loading="lazy" alt="书库：继续阅读和封面书架"><figcaption>书库</figcaption></figure>
-      <figure><img src="img/device/device-comics.jpg" width="729" height="1280" loading="lazy" alt="我的漫画：系列封面和 WEBTOON 追更"><figcaption>漫画</figcaption></figure>
-      <figure><img src="img/device/device-xhs.jpg" width="724" height="1280" loading="lazy" alt="小红书推荐列表"><figcaption>小红书</figcaption></figure>
-      <figure><img src="img/device/device-weibo.jpg" width="707" height="1280" loading="lazy" alt="微博关注列表和缩略图"><figcaption>微博</figcaption></figure>
+      <figure><img src="img/device/device-comics.jpg" width="729" height="1280" loading="lazy" alt="我的漫画：系列封面"><figcaption>漫画</figcaption></figure>
       <figure><img src="img/device/device-lock.jpg" width="717" height="1280" loading="lazy" alt="壁纸锁屏上的今日塔罗"><figcaption>锁屏与今日塔罗</figcaption></figure>
-    </div>
-  </section>
-
-  <section id="eco">
-    <div class="head">
-      <small>ECOSYSTEM</small>
-      <h2>自己的服务器，自己的数据</h2>
-      <p>设备不直接访问番茄、小红书和微博，只连你自己用 Docker 部署的服务器，每个都带网页面板和 Cloudflare 隧道；小红书和微博的服务器还会把图片处理成墨水屏能直接显示的灰度图。三个服务器各配一个安卓 App，功能和界面照固件做：黑白灰度、按页翻，没有 Pico 也能在手机上用，有 Pico 就两边一起用。</p>
-    </div>
-    <div class="eco">
-      <div class="feat">
-        <div class="ic"><svg><use href="#i-tomato"/></svg></div>
-        <h3>tomato · 番茄下载服务器</h3>
-        <ul><li>官方 Tomato-Novel-Downloader + 面板，一个 compose 部署</li><li>设备密码在面板里管，外网只放行设备接口</li><li>安卓 App：书库、搜书下载、书城、按页阅读，进度和书架用 WebDAV 和 Pico 互通</li></ul>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/tree/main/tomato#readme">部署说明</a>
-          <a class="btn small solid" data-release="tomato-android-v" href="https://github.com/bidabrain/treader-eink/releases">安卓 App</a>
-        </div>
-      </div>
-      <div class="feat">
-        <div class="ic"><svg><use href="#i-xhs"/></svg></div>
-        <h3>rednote · 小红书服务器</h3>
-        <ul><li>扫码登录小红书网页版，定时拉关注博主的图文</li><li>推荐只在设备上点“刷新”时才去读</li><li>关注名单可以 WebDAV 备份恢复；隧道只开放设备接口</li></ul>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/tree/main/rednote#readme">部署说明</a>
-          <a class="btn small solid" data-release="rednote-android-v" href="https://github.com/bidabrain/treader-eink/releases">安卓 App</a>
-        </div>
-      </div>
-      <div class="feat">
-        <div class="ic"><svg><use href="#i-weibo"/></svg></div>
-        <h3>weibo · 微博服务器</h3>
-        <ul><li>不登录，访客身份定时拉关注的人和热门</li><li>带视频的不收，长微博补全文，评论按需取</li><li>关注名单和 weiboX 用同一个 WebDAV 备份文件</li></ul>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/tree/main/weibo#readme">部署说明</a>
-          <a class="btn small solid" data-release="weibo-android-v" href="https://github.com/bidabrain/treader-eink/releases">安卓 App</a>
-        </div>
-      </div>
-      <div class="feat">
-        <div class="ic"><svg><use href="#i-comic"/></svg></div>
-        <h3>webtoon · 发现漫画服务器</h3>
-        <ul><li>读 WEBTOON 公开免费的话，不登录、不保存订阅</li><li>设备要哪一话才转：灰度、按屏在分镜空白处切页、打包 CBZ</li><li>可选插件来源：Suwayomi 运行 Mihon 插件，面板里管理仓库和插件；本项目不提供仓库，只添加你有权访问的来源</li><li>部署：下载 <code>docker-compose.yml</code> 后 <code>docker compose up -d</code>；要插件来源，在同目录的 <code>.env</code> 写 <code>COMPOSE_PROFILES=mihon</code> 再 <code>up -d</code>，站点要过 Cloudflare 验证时改成 <code>mihon,flaresolverr</code>；升级：下载新的 compose 文件，<code>docker compose pull</code> 后 <code>up -d</code>，数据都保留</li><li>安卓 App：发现页、订阅、检查更新、一屏一页阅读</li></ul>
-        <div class="row">
-          <a class="btn small" href="https://github.com/bidabrain/treader-eink/tree/main/webtoon#readme">部署说明</a>
-          <a class="btn small solid" data-release="webtoon-android-v" href="https://github.com/bidabrain/treader-eink/releases">安卓 App</a>
-        </div>
-      </div>
     </div>
   </section>
 
@@ -432,16 +296,9 @@
         <p><b>第一次刷机还要准备 TF 卡：</b>下载“TF 卡文件”（<code>treader-版本-sdcard.zip</code>，含中文字体和拼音词库），解压后把里面的<b>全部内容</b>复制到 FAT32 格式 TF 卡的根目录（不是复制解压出来的文件夹本身）。少了它界面会缺字、不能输入中文。以后升级固件不用再复制。</p>
       </div>
       <div class="dl-note">
-        <b>番茄小说需要自建服务器</b>
-        <p>下载的固件不带番茄下载服务器。阅读、漫画、虎扑、书城榜单、传书都能直接用；要搜索和下载番茄小说，用本项目的 <a href="https://github.com/bidabrain/treader-eink/tree/main/tomato#readme">番茄服务器一键部署</a>（官方 <a href="https://github.com/zhongbai2333/Tomato-Novel-Downloader">Tomato-Novel-Downloader</a> + 面板，<code>docker compose up -d</code> 就行），再在设备“设置 › 内容来源 › 番茄小说”填面板上显示的地址和密码。小红书、微博和 WEBTOON 发现漫画也各需要自建服务器（见上面“服务器与 App”）。</p>
+        <b>2.0 只做本地阅读</b>
+        <p>下载的是 Treader 2.0（<code>treader2-latest</code>）：书库、漫画、传书、锁屏、在线升级都能直接用，不需要任何服务器。1.x 的联网功能不在这里，最后一版 1.2.21 在 <a href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x 分支</a>。</p>
       </div>
-    </div>
-
-    <div class="tip" id="store-tip">
-      <h3>书城榜单总是连不上？</h3>
-      <p>书城默认从 GitHub Pages（<code>bidabrain.github.io</code>）取榜单，国内很多时候连不上。可以在设备“设置 › 内容来源 › 番茄小说 › 书城榜单”（番茄安卓 App 在“设置 › 书城榜单”）把地址改成下面这个 gh-proxy 加速地址：</p>
-      <div class="url"><code id="storeMirror">https://gh-proxy.com/https://raw.githubusercontent.com/bidabrain/FanqieRankTracker/main</code><button class="btn small" type="button" id="copyMirror">复制</button></div>
-      <p>gh-proxy 是第三方公益加速，转发 GitHub 仓库里的榜单文件，更新只晚几分钟；哪天它也连不上，可以换回 jsDelivr 镜像 <code>https://cdn.jsdelivr.net/gh/bidabrain/FanqieRankTracker@main</code>（最多晚半天）。也可以 fork <a href="https://github.com/bidabrain/FanqieRankTracker">FanqieRankTracker</a> 自建榜单（打开 GitHub Pages 后填你自己的网站地址），说明见 <a href="https://github.com/bidabrain/treader-eink#书城榜单">书城榜单</a>。</p>
     </div>
 
     <div class="card unsupported" id="unsupported">
@@ -495,7 +352,7 @@
             <li>写入约 1～2 分钟，<b>完成前不要拔线</b>。完成后设备会自动重启。</li>
             <li>小纸 Pico <b>没有 BOOT 键</b>，不用按任何键。设备要先开机（锁屏选“关机”时 USB 不工作）。</li>
             <li>连接不上：换一根能传数据的线（官方建议 USB-A 转 C）；关掉占用串口的程序（串口监视器、别的刷机页）；拔插 USB；让设备睡眠再唤醒一次，或关机重开。</li>
-            <li>固件用上面下载的，或者自己编译的 <code>build/treader-full.bin</code>（<code>build/Read_Pico.bin</code>）。自己编译时可以把番茄服务器内置进去，见 <a href="https://github.com/bidabrain/treader-eink#内置默认服务器可选">项目说明</a>；这样编出的固件不要公开。</li>
+            <li>固件用上面下载的，或者自己编译的 <code>build/treader-full.bin</code>（<code>build/Read_Pico.bin</code>）。</li>
             <li><b>第一次刷机后</b>，把上面下载的“TF 卡文件”解压，里面的全部内容复制到 TF 卡根目录：<code>fonts/</code>（中文字体）和 <code>ime/</code>（拼音词库）是必需的，少了会缺字、不能输入中文。</li>
           </ul>
         </div>
@@ -507,32 +364,16 @@
 <footer>
   <div class="wrap">
     <span>Treader · 开源阅读固件 · 基于 MindReset Read Pico 示例固件 · 刷写由 Espressif 的 <a href="https://github.com/espressif/esptool-js">esptool-js</a> 完成</span>
-    <span>非官方固件，与 MindReset、番茄小说、微信读书、小红书、微博没有隶属关系。刷机有风险，请先备份。</span>
+    <span>非官方固件，与 MindReset 没有隶属关系。刷机有风险，请先备份。</span>
   </div>
 </footer>
 
 <script>
-// 截图切换；安卓 App 按钮指向各自最新的发布（取不到就留在发布列表页）。
-// Screenshot tabs; Android buttons point at each app's latest release (falling back to the releases page).
+// 截图切换。/ Screenshot tabs.
 document.querySelectorAll("#shotTabs button").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll("#shotTabs button").forEach((x) => x.classList.toggle("on", x === b));
   document.getElementById("shotImg").src = "img/" + b.dataset.img + ".png";
 }));
-fetch("https://api.github.com/repos/bidabrain/treader-eink/releases?per_page=30")
-  .then((r) => (r.ok ? r.json() : []))
-  .then((list) => document.querySelectorAll("[data-release]").forEach((a) => {
-    const rel = list.find((x) => x.tag_name.startsWith(a.dataset.release) && !x.draft);
-    if (!rel) return;
-    a.href = rel.html_url;
-    a.textContent = "安卓 App " + rel.tag_name.slice(a.dataset.release.length);
-  }))
-  .catch(() => {});
-// 复制书城镜像地址。/ Copy the bookstore mirror URL.
-document.getElementById("copyMirror").addEventListener("click", (e) => {
-  navigator.clipboard?.writeText(document.getElementById("storeMirror").textContent)
-    .then(() => { e.target.textContent = "已复制"; setTimeout(() => (e.target.textContent = "复制"), 1500); })
-    .catch(() => {});
-});
 // 最新构建的三个文件直接给下载链接，并写上版本和日期。/ Link the latest build's three files directly, with version and date.
 fetch("https://api.github.com/repos/bidabrain/treader-eink/releases/tags/treader2-latest")
   .then((r) => (r.ok ? r.json() : null))

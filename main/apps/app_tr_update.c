@@ -14,12 +14,12 @@
  * firmware boots. If the new app fails to boot, the bootloader rolls back (see app_main). Opened from
  * "About Treader"; not in the menu.
  *
- * 冻结：TF 卡里的文件只在用户确认后写；在线升级在用户点“下载并升级”后下载完自动写，带内置服务器的本地版本和
- * 同版本重装要多确认一次；只有线上版本号更大才提示升级；电量低于 30% 且没充电时拒绝；只收 ESP32-S3 的 Read_Pico
+ * 冻结：TF 卡里的文件只在用户确认后写；在线升级在用户点“下载并升级”后下载完自动写，同版本重装要多确认一次
+ * （2.0 起没有带内置服务器的本地版本，那一条确认去掉）；只有线上版本号更大才提示升级；电量低于 30% 且没充电时拒绝；只收 ESP32-S3 的 Read_Pico
  * 镜像；写入在 on_tick 里分块做，本页停留期间不锁屏、不自动睡眠；离开本页就停下下载。
  * Frozen: write a TF card file only after confirmation; the online upgrade writes once its download finishes after
- * the user taps "Download and upgrade", with an extra confirmation for a local build carrying a built-in server or
- * for a same-version reinstall; offer an upgrade only for a higher online version; refuse below 30% battery unless
+ * the user taps "Download and upgrade", with an extra confirmation for a same-version reinstall (from 2.0 there is no
+ * local build with a built-in server, so that confirmation is gone); offer an upgrade only for a higher online version; refuse below 30% battery unless
  * charging; accept only ESP32-S3 Read_Pico images; write in on_tick chunks; no lock or idle sleep while this page is
  * open; leaving the page stops a download.
  */
@@ -41,7 +41,7 @@
 #include "nvs.h"
 #include "read_pico_pmu.h"
 #include "read_pico_sd.h"
-#include "tomato.h"
+#include "treader_net.h"
 #include "tr_time.h"
 #include "tr_ui.h"
 #include "tr_update.h"
@@ -120,7 +120,7 @@ static int64_t s_done_ms;
 
 // 在线升级的状态。/ Online upgrade state.
 static online_t s_on;
-static tomato_ota_info_t s_info;
+static tr_net_ota_info_t s_info;
 static bool s_has_info;
 static bool s_reinstall;        // 线上与当前版本号相同 / Online and current versions match
 static uint32_t s_part;         // 卡上已下载的字节 / Bytes already on the card
@@ -129,10 +129,10 @@ static uint32_t s_job;          // 我们发起的后台任务序号 / Sequence 
 static bool s_job_dl;           // 那个任务是下载（否则是检查）/ That job downloads (else checks)
 static bool s_want_dl;          // 用户最后要做的是下载（失败后“重试”据此）/ The user last asked to download (drives Retry)
 static int64_t s_last_try_ms;   // 上次尝试开始的时间 / When a pending start was last tried
-static bool s_start_pending;    // 等浏览任务停下再开始 / Waiting for a browsing job to stop
+static bool s_start_pending;    // 等后台任务停下再开始 / Waiting for the background job to stop
 static bool s_pending_dl;
 static uint32_t s_dl_done, s_dl_total;
-static tomato_phase_t s_dl_phase;
+static tr_net_phase_t s_dl_phase;
 static int s_dl_drawn = -1;
 
 /* ---- 文件检查 / File checks ---- */
@@ -210,7 +210,7 @@ static void scan_dir(const char* dir) {
 static void scan(void) {
     s_count = 0;
     if (!s_files) return;
-    scan_dir(TOMATO_OTA_DIR);
+    scan_dir(TR_NET_OTA_DIR);
     scan_dir("/sdcard");
 }
 
@@ -311,12 +311,12 @@ static int ver_cmp(const char* a, const char* b) {
     return 0;
 }
 
-static void part_path(char* out, size_t cap) { snprintf(out, cap, "%s/%s.part", TOMATO_OTA_DIR, s_info.name); }
+static void part_path(char* out, size_t cap) { snprintf(out, cap, "%s/%s.part", TR_NET_OTA_DIR, s_info.name); }
 
 static void refresh_part(void) {
     s_part = 0;
     if (!s_has_info) return;
-    char path[sizeof(TOMATO_OTA_DIR) + sizeof(s_info.name) + 8];
+    char path[sizeof(TR_NET_OTA_DIR) + sizeof(s_info.name) + 8];
     part_path(path, sizeof(path));
     struct stat st;
     if (stat(path, &st) == 0 && st.st_size > 0 && (uint64_t)st.st_size <= s_info.size) s_part = (uint32_t)st.st_size;
@@ -324,19 +324,19 @@ static void refresh_part(void) {
 
 // 删掉其他版本没下完的 .part：线上已经换了版本，续不上了。/ Delete unfinished .part files of other versions.
 static void drop_stale_parts(void) {
-    DIR* d = opendir(TOMATO_OTA_DIR);
+    DIR* d = opendir(TR_NET_OTA_DIR);
     if (!d) return;
     char keep[sizeof(s_info.name) + 8];
     snprintf(keep, sizeof(keep), "%s.part", s_info.name);
     struct dirent* e;
     while ((e = readdir(d))) {
         const size_t len = strlen(e->d_name);
-        static const char part[] = TOMATO_OTA_SUFFIX ".part";
+        static const char part[] = TR_NET_OTA_SUFFIX ".part";
         const size_t plen = sizeof(part) - 1;
         if (len <= 8 + plen || strncmp(e->d_name, "treader-", 8) || strcmp(e->d_name + len - plen, part) ||
             !strcmp(e->d_name, keep)) continue;
-        char path[sizeof(TOMATO_OTA_DIR) + 280];
-        snprintf(path, sizeof(path), "%s/%s", TOMATO_OTA_DIR, e->d_name);
+        char path[sizeof(TR_NET_OTA_DIR) + 280];
+        snprintf(path, sizeof(path), "%s/%s", TR_NET_OTA_DIR, e->d_name);
         ESP_LOGI(TAG, "drop stale %s", path);
         remove(path);
     }
@@ -360,29 +360,27 @@ static void fail_online(const char* msg) {
     snprintf(s_on_msg, sizeof(s_on_msg), "%s", msg);
 }
 
-// 开始检查或下载；浏览类后台任务先让路，下载和同步不打断。返回状态是否变了。
-// Start a check or download; a browsing job yields, downloads and sync are not interrupted. Returns whether state
+// 开始检查或下载；后台别的联网任务（校时）不打断。返回状态是否变了。
+// Start a check or download; another background network job (time sync) is not interrupted. Returns whether state
 // changed.
 static bool try_start(void) {
     // 我们自己刚暂停的任务还没停下：等它，不算“后台忙”。/ Our own paused job is still stopping: wait, not "busy".
-    if (tomato_sync_busy() && tomato_sync_seq() == s_job) return false;
-    const tomato_preempt_t p = tomato_sync_preempt();
-    if (p == TOMATO_PREEMPT_STOPPING) return false;
-    if (p == TOMATO_PREEMPT_BLOCKED) {
+    if (tr_net_busy() && tr_net_seq() == s_job) return false;
+    if (tr_net_busy()) {
         s_start_pending = false;
-        fail_online("后台在下载书或同步，等它结束再试");
+        fail_online("后台正在联网，等它结束再试");
         return true;
     }
-    const esp_err_t err = s_pending_dl ? tomato_sync_start_ota_download(&s_info) : tomato_sync_start_ota_check();
+    const esp_err_t err = s_pending_dl ? tr_net_start_ota_download(&s_info) : tr_net_start_ota_check();
     if (err == ESP_ERR_INVALID_STATE) return false;   // 刚好又有任务，下个 tick 再试 / Raced; retry next tick
     s_start_pending = false;
     if (err != ESP_OK) { fail_online("无法开始，内存不足"); return true; }
-    s_job = tomato_sync_seq();
+    s_job = tr_net_seq();
     s_job_dl = s_pending_dl;
     s_on = s_pending_dl ? O_DOWNLOADING : O_CHECKING;
     s_dl_done = s_part;
     s_dl_total = s_info.size;
-    s_dl_phase = TOMATO_CONNECTING;
+    s_dl_phase = TR_NET_CONNECTING;
     s_dl_drawn = -1;
     return true;
 }
@@ -392,7 +390,7 @@ static void begin_job(bool download) {
     s_pending_dl = download;
     s_start_pending = true;
     s_on = download ? O_DOWNLOADING : O_CHECKING;
-    s_dl_phase = TOMATO_CONNECTING;
+    s_dl_phase = TR_NET_CONNECTING;
     try_start();
 }
 
@@ -409,8 +407,8 @@ static bool can_download(void) {
 static void start_download_or_confirm(void) {
     s_want_dl = true;
     if (!can_download()) return;
-    // 本地版本带内置服务器，或者同版本重装，先确认一次。/ Confirm first for a built-in server build or a reinstall.
-    if (tomato_config_has_builtin() || s_reinstall) { s_view = V_OTA_CONFIRM; return; }
+    // 同版本重装先确认一次。/ Confirm a reinstall first.
+    if (s_reinstall) { s_view = V_OTA_CONFIRM; return; }
     begin_job(true);
 }
 
@@ -419,7 +417,7 @@ static void flash_download(void) {
     fw_file_t* fw = &s_online_fw;
     memset(fw, 0, sizeof(*fw));
     snprintf(fw->name, sizeof(fw->name), "%s", s_info.name);
-    snprintf(fw->path, sizeof(fw->path), "%s/%s", TOMATO_OTA_DIR, s_info.name);
+    snprintf(fw->path, sizeof(fw->path), "%s/%s", TR_NET_OTA_DIR, s_info.name);
     inspect(fw);
     int pct;
     if (fw->problem) { fail_online(fw->problem); return; }
@@ -432,14 +430,14 @@ static void flash_download(void) {
 }
 
 // 后台任务结束后收结果。/ Collect the result once the background job ends.
-static void finish_job(const tomato_status_t* st) {
+static void finish_job(const tr_net_status_t* st) {
     if (!s_job_dl) {
-        if (st->phase == TOMATO_DONE && tomato_sync_ota_info(&s_info)) evaluate_check();
+        if (st->phase == TR_NET_DONE && tr_net_ota_info(&s_info)) evaluate_check();
         else fail_online(st->message[0] ? st->message : "检查失败");
         return;
     }
     if (card_mounted()) refresh_part();
-    if (st->phase == TOMATO_DONE) { s_part = 0; flash_download(); return; }
+    if (st->phase == TR_NET_DONE) { s_part = 0; flash_download(); return; }
     if (st->error == ESP_ERR_INVALID_STATE) {
         // 暂停：回到可续传状态，提示已下载多少。/ Paused: back to resumable, noting what is on the card.
         s_on = s_reinstall ? O_LATEST : O_AVAILABLE;
@@ -452,12 +450,12 @@ static void finish_job(const tomato_status_t* st) {
 // 离开页面或丢卡时停下我们的任务。/ Stop our job when leaving the page or losing the card.
 static void stop_online(void) {
     s_start_pending = false;
-    if ((s_on == O_CHECKING || s_on == O_DOWNLOADING) && tomato_sync_busy() && tomato_sync_seq() == s_job)
-        tomato_sync_cancel();
+    if ((s_on == O_CHECKING || s_on == O_DOWNLOADING) && tr_net_busy() && tr_net_seq() == s_job)
+        tr_net_cancel();
     if (s_on == O_CHECKING) s_on = s_has_info ? O_FAILED : O_IDLE;
     if (s_on == O_DOWNLOADING) {
         // 卡上已经有的字节，暂停后照样显示“继续下载”。/ Bytes already on the card still show as resumable.
-        if (s_dl_phase != TOMATO_CONNECTING && s_dl_done > s_part && s_dl_done < s_info.size) s_part = s_dl_done;
+        if (s_dl_phase != TR_NET_CONNECTING && s_dl_done > s_part && s_dl_done < s_info.size) s_part = s_dl_done;
         s_on = s_reinstall ? O_LATEST : O_AVAILABLE;
     }
 }
@@ -475,8 +473,8 @@ void tr_update_boot_cleanup(void) {
         // 只删在线升级自己起的名字，不碰别的文件。/ Delete only names the online upgrade made, nothing else.
         bool done = true;
         if (booted && !strchr(name, '/') && !strncmp(name, "treader-", 8)) {
-            char path[sizeof(TOMATO_OTA_DIR) + NAME_LEN + 2];
-            snprintf(path, sizeof(path), "%s/%s", TOMATO_OTA_DIR, name);
+            char path[sizeof(TR_NET_OTA_DIR) + NAME_LEN + 2];
+            snprintf(path, sizeof(path), "%s/%s", TR_NET_OTA_DIR, name);
             struct stat st;
             if (stat(path, &st) == 0) {
                 ESP_LOGI(TAG, "new firmware is up; removing %s", path);
@@ -534,7 +532,7 @@ static void draw_online(uint8_t* fb) {
     const char* note = NULL;
     switch (s_on) {
     case O_IDLE: snprintf(line, sizeof(line), "从 GitHub 下载最新版本，先存到 TF 卡，校验后再写入"); break;
-    case O_CHECKING: snprintf(line, sizeof(line), s_dl_phase == TOMATO_CONNECTING ? "连接 Wi-Fi…" : "正在检查线上版本…"); break;
+    case O_CHECKING: snprintf(line, sizeof(line), s_dl_phase == TR_NET_CONNECTING ? "连接 Wi-Fi…" : "正在检查线上版本…"); break;
     case O_LATEST:
         snprintf(line, sizeof(line), "已是最新（线上 %s）", s_info.version);
         note = s_on_msg[0] ? s_on_msg : "“重新安装”会装上 GitHub 上这个版本号的最新构建";
@@ -547,7 +545,7 @@ static void draw_online(uint8_t* fb) {
         note = s_on_msg[0] ? s_on_msg : "先下载到 TF 卡 update 文件夹，校验通过后自动写入并重启";
         break;
     case O_DOWNLOADING: {
-        if (s_dl_phase == TOMATO_CONNECTING) { snprintf(line, sizeof(line), "连接 Wi-Fi…"); break; }
+        if (s_dl_phase == TR_NET_CONNECTING) { snprintf(line, sizeof(line), "连接 Wi-Fi…"); break; }
         const int pct = s_dl_total ? (int)((uint64_t)s_dl_done * 100 / s_dl_total) : 0;
         snprintf(line, sizeof(line), "下载中 %d%% · %.1f / %.1f MB", pct, s_dl_done / 1048576.0, s_dl_total / 1048576.0);
         tr_progress(fb, TR_MARGIN, ONLINE_Y + TR_S(104), TR_W - 2 * TR_MARGIN, pct);
@@ -633,10 +631,6 @@ static void draw_ota_confirm(uint8_t* fb) {
     if (s_reinstall)
         y += TR_S(48) * tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(48),
                                 "会装上 GitHub 上这个版本号的最新构建，替换当前固件。", 3) + TR_S(24);
-    if (tomato_config_has_builtin())
-        y += TR_S(48) * tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(48),
-                          "当前是带内置番茄服务器的本地版本。升级后换成公开版，公开版没有内置服务器；"
-                                "设置里自己填的服务器不受影响。", 4) + TR_S(24);
     snprintf(line, sizeof(line), "先下载 %.1f MB 到 TF 卡 update 文件夹，校验通过后自动写入并重启。网络断了可以接着下。",
              s_info.size / 1048576.0);
     tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(48), line, 4);
@@ -714,7 +708,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
         }
         int pct;
         if (!battery_ok(&pct)) { snprintf(s_msg, sizeof(s_msg), "电量低于 30%%，请先充电"); return APP_REDRAW_PAGE; }
-        if (tomato_sync_busy()) { snprintf(s_msg, sizeof(s_msg), "后台同步还在进行，等它结束再升级"); return APP_REDRAW_PAGE; }
+        if (tr_net_busy()) { snprintf(s_msg, sizeof(s_msg), "后台还在联网，等它结束再升级"); return APP_REDRAW_PAGE; }
         s_msg[0] = 0;
         if (!start_write()) return APP_REDRAW_PAGE;
         s_view = V_WRITING;
@@ -759,10 +753,10 @@ static app_redraw_t tick_online(app_ctx_t* ctx) {
         return try_start() ? APP_REDRAW_PAGE : APP_REDRAW_NONE;
     }
     if (s_on != O_CHECKING && s_on != O_DOWNLOADING) return APP_REDRAW_NONE;
-    tomato_status_t st;
-    tomato_sync_get_status(&st);
-    const bool ours = tomato_sync_seq() == s_job;
-    if (ours && tomato_sync_busy()) {
+    tr_net_status_t st;
+    tr_net_get_status(&st);
+    const bool ours = tr_net_seq() == s_job;
+    if (ours && tr_net_busy()) {
         const bool phase_changed = st.phase != s_dl_phase;
         s_dl_phase = st.phase;
         if (s_on == O_CHECKING) return phase_changed ? APP_REDRAW_PAGE : APP_REDRAW_NONE;

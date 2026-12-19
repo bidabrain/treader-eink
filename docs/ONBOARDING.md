@@ -58,7 +58,7 @@ This document is for **first-time human developers and AI agents**. After readin
 | TF 卡 | 1-bit SDMMC | CLK/CMD/D0 = 38/42/44 | 挂载点 `/sdcard`；字体目录 `/sdcard/assets/fonts`、`/sdcard/fonts` |
 | 蜂鸣器 | 无源，GPIO2 | PWM / 1-bit | 三种驱动路径 CLASSIC / HF / DIRECT_1BIT |
 | I2C 总线 | SCL 40 / SDA 39，400 kHz | Kconfig 菜单 "Read Pico board configuration" 可改 | |
-| 按键 | 屏下三个触摸键区 KEY1/KEY2/KEY3 + 电源键（PMU） | — | KEY2 = 短按回书库、长按整屏 GC16；KEY3 = 打开“全部”页；电源键短按 = 锁屏。**没有 BOOT / RESET 物理键** |
+| 按键 | 屏下三个触摸键区 KEY1/KEY2/KEY3 + 电源键（PMU） | — | KEY2 = 短按回书库、长按整屏 GC16；KEY3 = 切到下一个功能（书库 → 漫画 → 设置 → 书库）；电源键短按 = 锁屏。**没有 BOOT / RESET 物理键** |
 | 调试口 | USB Serial/JTAG（VID 303A, PID 1001） | Windows 显示为 "USB 串行设备 (COMx)" | 端口号因机器而异，记在 `docs/HANDOFF.local.md`。烧写由 esptool `--before default_reset` 自动进下载模式，不需要按键 |
 
 ---
@@ -72,7 +72,7 @@ This document is for **first-time human developers and AI agents**. After readin
 | **本机安装 ESP-IDF v6.1** | 钉死 v6.1 | 是（直连 COM 口，`idf.py flash monitor` 一条龙） | 日常开发首选 | 未实测 |
 | **纯 `docker run` 编译**（§3.3） | `espressif/idf:v6.1` | 否；产物在宿主 `build/`，用 §3.4 从宿主烧 | 不想装 IDF、不想折腾 devcontainer | **已实测通过** |
 | **devcontainer**（[.devcontainer/](../.devcontainer/)） | `devcontainer.json` 里 `build.args.DOCKER_TAG` 钉 v6.1 | 否（Windows 下容器看不到 COM 口）；同上从宿主烧 | 想在容器里用 IDF 扩展 / 调试 | 启动踩坑已解决（§13），编译路径同 docker run |
-| **CI**（[.github/workflows/build.yml](../.github/workflows/build.yml)） | 容器 `espressif/idf:v6.1` | 否 | 编译产品配置并自动发布 Release（不带内置番茄服务器） | 由 GitHub 跑 |
+| **CI**（[.github/workflows/build.yml](../.github/workflows/build.yml)） | 容器 `espressif/idf:v6.1` | 否 | 编译产品配置并自动发布 Release（中文版和英文版） | 由 GitHub 跑 |
 
 **必须 v6.1**：`components/read_pico/read_pico_flash_hpm.c` 依赖 v6 才有的 `esp_flash_chips/spi_flash_override.h`；[dependencies.lock](../dependencies.lock) 记录 `idf 6.1.0`。
 
@@ -209,7 +209,7 @@ idf.py size
 | 我想… | 去这里 |
 | --- | --- |
 | 加一个功能页 | `main/apps/app_xxx.c` + [main/CMakeLists.txt](../main/CMakeLists.txt) `SRCS` + `tr_ui.h` 的 `tr_tab_t` + [main/app/tr_nav.c](../main/app/tr_nav.c) `tr_nav_tab_app()` |
-| 改“全部”页 / 底部标签栏 | [main/apps/app_tr_all.c](../main/apps/app_tr_all.c) / `main/ui/tr_ui.c` 的 `tr_tab_bar` |
+| 改底部标签栏 / KEY3 切换顺序 | `main/ui/tr_ui.c` 的 `tr_tab_bar` / [main/app/tr_nav.c](../main/app/tr_nav.c) 的 `tr_nav_next_app()` |
 | 改刷新档位（GL16/GC16/DU、多少次软刷后压一次 GC16） | [main/app/app_config.h](../main/app/app_config.h) |
 | 改推屏、pclk、轨道空闲断电 | [main/display.c](../main/display.c) |
 | 改锁屏 / 浅睡 / 深睡 / 拿起唤醒 | [main/sleep.c](../main/sleep.c)、[main/apps/app_sleep.c](../main/apps/app_sleep.c) |
@@ -262,7 +262,7 @@ flowchart TD
 1. 读 CST836U → 去抖 → 区分屏内触摸 / 屏下三键区（`ui_menu.h`：`UI_KEY_AREA_TOP` 1300，pitch 160，中心 x=80/240/400）。
 2. 按键路由（全局，不交给页面）：
    - **KEY2**：除 `owns_keys` 页面自行接管外，短按回书库，长按 0.5 秒整屏 GC16 重画当前页（复用页面 `render()`，所以 `render()` 必须纯）。
-   - **KEY3 / 右下"把手"**：KEY3 在 `owns_keys` 时交给页面；其余情况与把手（只在没有标签栏的页面）都打开“全部”页（`app_tr_all.c`，一个普通页面，记下来处）。
+   - **KEY3 / 右下"把手"**：KEY3 在 `owns_keys` 时交给页面；其余情况与把手（只在没有标签栏的页面）都切到下一个功能（`tr_nav_next_app()`：书库 → 漫画 → 设置 → 书库）。
    - **KEY1** → 页面 `on_key(UI_KEY_1)`（页面自己决定含义，通常是翻页）；屏内触摸 → `on_touch()`。
 3. 手势页使用 `on_gesture` 替代 `on_touch`；主循环在全局中断/重绘边界发 CANCEL。
 4. `request_app` / `request_menu` 在 `on_tick` 后统一消费（切页优先）；输入已有请求则跳过旧页 tick。`request_app` 非空 → `switch_to()`：`on_exit` → `on_enter` → `enter_full ? FULL : PAGE`。
@@ -348,11 +348,11 @@ flowchart TD
 
 1. 复制一个结构相近的页（读数类抄 `app_power.c`，交互类抄 `app_sd.c`）到 `main/apps/app_xxx.c`。
 2. 写文件头（SPDX + 中文/English 职责 + 冻结/Frozen），只实现需要的回调，末尾导出一个 `const app_desc_t app_xxx`。
-3. `main/CMakeLists.txt` `SRCS` 加文件；要出现在底部和“全部”页，在 `tr_ui.h` 的 `tr_tab_t` 加一项（标签名和图标在 `tr_ui.c`），在 `tr_nav.c` 的 `tr_nav_tab_app()` 映射到页面（隐藏掩码是 `uint8_t`，超过 8 个功能先加宽）。
+3. `main/CMakeLists.txt` `SRCS` 加文件；要作为一个功能出现在底部标签栏，在 `tr_ui.h` 的 `tr_tab_t` 加一项（标签名和图标在 `tr_ui.c`），在 `tr_nav.c` 的 `tr_nav_tab_app()` 映射到页面；KEY3 按 `tr_tab_t` 的顺序轮换。
 4. 若用了新组件，`REQUIRES` 加上。
 5. UI 字串若含新汉字，运行 `python tools/gen_builtin_font.py` 重新生成 `builtin.ttf`，否则显示为缺字。
 6. **不要改 `app_loop.c`**。
-7. 编译 → 真机走一遍：进页、中键长按强刷、从“全部”页切走再切回、电源键锁屏回来。
+7. 编译 → 真机走一遍：进页、中键长按强刷、用 KEY3 或标签栏切走再切回、电源键锁屏回来。
 
 ### 8.2 改一个页面的行为
 
@@ -597,8 +597,8 @@ Read AGENTS.md, then docs/ONBOARDING.md, then docs/HANDOFF.md. Do not duplicate 
 
 ### 图书与传书的契约扩展 / Book and transfer contract extensions
 
-`owns_keys` 接管三键；图书工具条提供强刷和“菜单”（打开“全部”页），中键长按整屏刷新。传书组件不依赖页面；由 `app_transfer` 注入存储根、限额、容量回调。文件提交、删除或进度清理重试后通过书源 revision 请求下次进图书时重扫；文件变更回调只清对应路径进度。传书与阅读互斥，停止HTTP并等待退出后才切图书页，进度API由调用端串行化。
-`owns_keys` captures the three keys; Books provides toolbar refresh and a Menu button that opens the All page; holding the middle key refreshes. Transfer receives storage policy from its page. File commits, deletions and metadata retries invalidate the shelf through a storage revision; an injected callback clears progress only for the affected path. Transfer and reading are exclusive; HTTP is stopped and joined before entering Books, serializing progress API callers.
+`owns_keys` 接管三键；图书工具条提供强刷和“菜单”（切到下一个功能），中键长按整屏刷新。传书组件不依赖页面；由 `app_transfer` 注入存储根、限额、容量回调。文件提交、删除或进度清理重试后通过书源 revision 请求下次进图书时重扫；文件变更回调只清对应路径进度。传书与阅读互斥，停止HTTP并等待退出后才切图书页，进度API由调用端串行化。
+`owns_keys` captures the three keys; Books provides toolbar refresh and a Menu button that goes to the next feature; holding the middle key refreshes. Transfer receives storage policy from its page. File commits, deletions and metadata retries invalidate the shelf through a storage revision; an injected callback clears progress only for the affected path. Transfer and reading are exclusive; HTTP is stopped and joined before entering Books, serializing progress API callers.
 
 
 传书页通过 `display_set_bulk_io` 在页内提高扫描预填余量，退出恢复默认；大文件进度用低频FOLLOW DU，结束/离页清残影。欠载恢复必须保留目标前缓冲，不能调用 `epd_hl_set_all_white` 丢掉整页。相关回归：`tools/run_display_host_test.sh`。

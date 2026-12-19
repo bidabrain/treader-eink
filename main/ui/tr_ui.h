@@ -51,29 +51,10 @@ extern uint8_t tr_gray_secondary;
 /// text included), bold weight and the secondary-text gray.
 void tr_text_depth_apply(uint8_t level);
 
-/// 功能的身份（不是位置），也是“隐藏功能”位掩码里的位号。/ Feature identity, not position, and the bit number in the
-/// hidden-feature mask.
+/// 底部标签栏上的功能，也是它们在底部的位置。/ Features on the bottom bar, which is also their position there.
 typedef enum {
-    TR_TAB_LIBRARY = 0, TR_TAB_COMIC, TR_TAB_TOMATO, TR_TAB_XHS, TR_TAB_HUPU, TR_TAB_WEIBO, TR_TAB_X, TR_TAB_SETTINGS, TR_TAB_AUTH, TR_TAB_MAX
+    TR_TAB_LIBRARY = 0, TR_TAB_COMIC, TR_TAB_SETTINGS, TR_TAB_MAX
 } tr_tab_t;
-
-/// 底部最后一格“全部”（tr_tab_hit 的返回值、tr_tab_bar 的选中值）。/ The last bar cell, "All" (a tr_tab_hit result and a
-/// tr_tab_bar selection).
-#define TR_TAB_ALL TR_TAB_MAX
-
-/// 书库和设置不能隐藏；书库还固定在底部第一格。/ The library and settings cannot be hidden; the library also stays in
-/// the first bar cell.
-#define TR_TABS_FIXED ((1u << TR_TAB_LIBRARY) | (1u << TR_TAB_SETTINGS))
-/// 已经并进别的功能、不再单独出现的功能（番茄并进了书库）。编号留着，存在 NVS 里的底部和隐藏设置不乱。
-/// Features merged into another one that no longer appear on their own (Tomato went into the library). The ids stay
-/// so the bar and hidden settings saved in NVS keep their meaning.
-#define TR_TABS_RETIRED (1u << TR_TAB_TOMATO)
-
-/// 功能在列表里的显示顺序（“全部”页、底部标签设置页）：书库第一，设置永远最后。功能号存在 NVS 里不能改，
-/// 后加的功能排在设置前面靠这张表。
-/// Display order of features in lists (the All page, the tab-bar settings page): the library first and settings always
-/// last. Feature ids are stored in NVS and cannot change, so features added later sit before settings through this table.
-extern const tr_tab_t TR_TAB_ORDER[TR_TAB_MAX];
 
 typedef enum {
     TR_ICON_HOME, TR_ICON_BOOKS, TR_ICON_TOMATO, TR_ICON_SETTINGS,
@@ -116,28 +97,12 @@ void tr_status_bar(uint8_t* fb);
 /// 页标题（大号粗体）。/ Page title (large bold).
 void tr_title(uint8_t* fb, const char* title);
 
-/// 告诉本文件哪些功能隐藏、哪些放在底部（书库之后，按顺序）。开机和改设置时由调用方告知，本文件不读设置。
-/// Tell this file which features are hidden and which are pinned after the library, in order. Callers set it at boot
-/// and on change; this file never reads settings.
-void tr_tabs_configure(uint16_t hidden, const uint8_t* pins, int n);
-/// 底部一共几格（含书库和“全部”）：正常 6、大 5、特大 4。/ Bar cells in total, the library and "All" included:
-/// 6 normal, 5 large, 4 largest.
-int tr_tab_slots(void);
-/// 底部实际显示的功能（书库加放得下的常用，不含“全部”），按位置顺序；返回个数。/ Features actually in the bar
-/// (the library plus the pins that fit, "All" excluded), in position order; returns the count.
-int tr_tab_bar_tabs(tr_tab_t out[TR_TAB_MAX]);
-/// 这个功能没被隐藏（“全部”页里有它）。/ Whether this feature is not hidden (the All page lists it).
-bool tr_tab_shown(tr_tab_t tab);
-/// 功能名和图标（设置页和“全部”页也用）；TR_TAB_ALL 是“全部”。/ Feature label and icon (settings and the All page
-/// use them too); TR_TAB_ALL is "All".
+/// 功能名和图标。/ Feature label and icon.
 const char* tr_tab_label(tr_tab_t tab);
 tr_icon_t tr_tab_icon(tr_tab_t tab);
-/// 没隐藏的功能有几个。/ Number of features that are not hidden.
-int tr_tab_count(void);
-/// 底部标签栏：书库、常用功能、最后一格“全部”。active 不在底部时选中“全部”。/ Bottom bar: the library, pinned
-/// features, and "All" last. When active is not in the bar, "All" is selected.
+/// 底部标签栏：书库、漫画、设置。/ Bottom bar: library, comics, settings.
 void tr_tab_bar(uint8_t* fb, tr_tab_t active);
-/// 命中的格子：功能号或 TR_TAB_ALL，未命中返回 -1。/ Hit cell: a feature id or TR_TAB_ALL, or -1.
+/// 命中的格子（功能号），未命中返回 -1。/ Hit cell (a feature id), or -1.
 int tr_tab_hit(uint16_t x, uint16_t y);
 /// 标签栏区域。/ Tab bar area.
 EpdRect tr_tab_area(void);

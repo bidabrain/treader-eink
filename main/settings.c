@@ -9,7 +9,6 @@
  */
 
 #include "settings.h"
-#include "tr_ui.h"
 
 #include <string.h>
 
@@ -37,20 +36,16 @@
 #define NVS_KEY_BOOK_SHAKE "bk_shake"
 #define NVS_KEY_BOOK_STYLE "bk_style"
 #define NVS_KEY_BOOK_BLANK "bk_blank" // 1 = 保留空行 / Keep blank lines
-#define NVS_KEY_HIDE_HUPU "hide_hupu"   // 旧版，只读来迁移 / Old key, read only to migrate
-#define NVS_KEY_TABS_OFF "tabs_off"   // 旧版 8 位掩码，降级回旧固件时用 / Old 8-bit mask, kept for downgrades
-#define NVS_KEY_TABS_OFF16 "tabs_off16" // 16 位掩码（功能超过 8 个）/ 16-bit mask (more than 8 features)
-#define NVS_KEY_TABS_X "tabs_x"     // X 标签已按默认关闭迁移过 / X tab already migrated to hidden
-#define NVS_KEY_TAB_PINS "tab_pins" // 底部常用功能的顺序 / Order of the pinned features
+// 隐藏功能、底部常用、虎扑和微信读书的旧键（hide_hupu、tabs_off、tabs_off16、tabs_x、tab_pins、hupu_img、hupu_pg、
+// weread_on、weread_fmt）不再读写，也不擦掉：Treader 2.0 去掉了这些功能，降级回旧固件时设置还在。
+// The old keys for hidden features, pinned tabs, Hupu and WeRead (hide_hupu, tabs_off, tabs_off16, tabs_x, tab_pins,
+// hupu_img, hupu_pg, weread_on, weread_fmt) are neither read, written nor erased: Treader 2.0 dropped those features,
+// and a downgrade to older firmware still finds them.
 #define NVS_KEY_BOOK_AUTO "bk_auto"
 #define NVS_KEY_COMIC_AUTO "cm_auto"
 #define NVS_KEY_LOCK_IDLE "lock_idle"
 #define NVS_KEY_DISPLAY "disp_size"   // 显示大小档位 / Display size level
 #define NVS_KEY_TIME_AUTO "time_auto"
-#define NVS_KEY_HUPU_IMG "hupu_img"   // 虎扑显示图片 / Hupu shows images
-#define NVS_KEY_HUPU_PAGES "hupu_pg"  // 虎扑关注每个专区取几页 / Pages per followed Hupu zone
-#define NVS_KEY_WEREAD "weread_on"   // 书城里有微信读书 / WeRead in the bookstore
-#define NVS_KEY_WEREAD_FMT "weread_fmt" // 微信读书下载格式 / WeRead download format
 #define NVS_KEY_TURN_ZONE "turn_zone" // 看书时的翻页区域 / Reader tap zones
 #define NVS_KEY_TZ "tz"
 #define NVS_KEY_PIN_FAILS "pin_fails" // 连续输错次数 / Consecutive wrong PIN tries
@@ -74,20 +69,11 @@ static bool s_book_shake;
 // Defaults: standard line spacing, small paragraph gap, medium margins, indent as written, no rules (the old layout).
 static uint8_t s_book_style = 0x15;
 static bool s_book_keep_blank;
-// X 标签默认关闭。/ The X tab starts hidden.
-static uint16_t s_tabs_off = 1u << TR_TAB_X;
-// 底部常用功能（书库之后），-1 表示还没读过或要迁移。/ Pinned features after the library; -1 means not loaded.
-static uint8_t s_pins[TR_TAB_MAX];
-static int s_pin_n = -1;
 static uint8_t s_book_auto, s_comic_auto;
 static uint8_t s_lock_idle = 1;
 static uint8_t s_display;
 static uint8_t s_pin_fails;
 static bool s_time_auto = true;
-static bool s_hupu_img;   // 默认不显示图片 / Images off by default
-static uint8_t s_hupu_pages = 1;
-static bool s_weread;            // 默认关 / Off by default
-static bool s_weread_epub;         // 默认 TXT / TXT by default
 static uint8_t s_turn_zone;   // 默认左右 / Left and right by default
 static uint8_t s_tz;
 static bool s_pin_on;
@@ -179,19 +165,6 @@ void app_settings_init(void) {
     if (nvs_get_u8(h, NVS_KEY_BOOK_STYLE, &book_style) == ESP_OK) s_book_style = book_style;
     uint8_t keep_blank = 0;
     if (nvs_get_u8(h, NVS_KEY_BOOK_BLANK, &keep_blank) == ESP_OK) s_book_keep_blank = keep_blank != 0;
-    uint8_t tabs_off = 0, hide_hupu = 0;
-    uint16_t tabs_off16 = 0;
-    // 先读 16 位掩码；没有就从旧的 8 位换算，新加的功能（验证器）默认不隐藏。/ Prefer the 16-bit mask; otherwise
-    // convert the old 8-bit one, and newer features (the authenticator) start visible.
-    if (nvs_get_u16(h, NVS_KEY_TABS_OFF16, &tabs_off16) == ESP_OK) s_tabs_off = tabs_off16;
-    else if (nvs_get_u8(h, NVS_KEY_TABS_OFF, &tabs_off) == ESP_OK) s_tabs_off = tabs_off;
-    else if (nvs_get_u8(h, NVS_KEY_HIDE_HUPU, &hide_hupu) == ESP_OK && hide_hupu) s_tabs_off = 1u << TR_TAB_HUPU;
-    // 加 X 标签之前存的掩码没有它的位：第一次读到时把 X 关上，免得升级后多出一个标签。/ Masks saved before the X tab
-    // lack its bit: hide X the first time so an upgrade does not add a tab.
-    uint8_t tabs_x = 0;
-    const bool migrate_x = nvs_get_u8(h, NVS_KEY_TABS_X, &tabs_x) != ESP_OK;
-    if (migrate_x) s_tabs_off |= 1u << TR_TAB_X;
-    s_tabs_off &= (uint16_t)~TR_TABS_FIXED;
     uint8_t book_auto = 0, comic_auto = 0;
     if (nvs_get_u8(h, NVS_KEY_BOOK_AUTO, &book_auto) == ESP_OK) s_book_auto = book_auto;
     if (nvs_get_u8(h, NVS_KEY_COMIC_AUTO, &comic_auto) == ESP_OK) s_comic_auto = comic_auto;
@@ -205,32 +178,12 @@ void app_settings_init(void) {
     if (nvs_get_u8(h, NVS_KEY_DISPLAY, &display) == ESP_OK && display < APP_DISPLAY_SIZES) s_display = display;
     uint8_t time_auto = 1, tz = 0;
     if (nvs_get_u8(h, NVS_KEY_TIME_AUTO, &time_auto) == ESP_OK) s_time_auto = time_auto != 0;
-    uint8_t hupu_img = 0;
-    if (nvs_get_u8(h, NVS_KEY_HUPU_IMG, &hupu_img) == ESP_OK) s_hupu_img = hupu_img != 0;
-    uint8_t weread = 0, weread_fmt = 0;
-    if (nvs_get_u8(h, NVS_KEY_WEREAD, &weread) == ESP_OK) s_weread = weread != 0;
-    if (nvs_get_u8(h, NVS_KEY_WEREAD_FMT, &weread_fmt) == ESP_OK) s_weread_epub = weread_fmt != 0;
-    uint8_t hupu_pages = 1;
-    if (nvs_get_u8(h, NVS_KEY_HUPU_PAGES, &hupu_pages) == ESP_OK && hupu_pages >= 1 && hupu_pages <= APP_HUPU_PAGES_MAX)
-        s_hupu_pages = hupu_pages;
     uint8_t turn_zone = 0;
     if (nvs_get_u8(h, NVS_KEY_TURN_ZONE, &turn_zone) == ESP_OK && turn_zone < APP_TURN_ZONES) s_turn_zone = turn_zone;
     if (nvs_get_u8(h, NVS_KEY_TZ, &tz) == ESP_OK && tz < app_settings_tz_count()) s_tz = tz;
     size_t pin_len = sizeof(s_pin);
     s_pin_on = nvs_get_blob(h, NVS_KEY_PIN, s_pin, &pin_len) == ESP_OK && pin_len == sizeof(s_pin);
-    // 存的是“个数 + 功能号”，个数可以是 0（全都移出底部）。/ Stored as count + feature ids; the count may be 0.
-    uint8_t pins_blob[1 + TR_TAB_MAX];
-    size_t pins_len = sizeof(pins_blob);
-    if (nvs_get_blob(h, NVS_KEY_TAB_PINS, pins_blob, &pins_len) == ESP_OK && pins_len >= 1 &&
-        pins_blob[0] <= TR_TAB_MAX && pins_len >= 1u + pins_blob[0]) {
-        s_pin_n = pins_blob[0];
-        for (int i = 0; i < s_pin_n; i++) s_pins[i] = pins_blob[1 + i];
-    }
     nvs_close(h);
-    if (migrate_x) {
-        nvs_put_u8(NVS_KEY_TABS_OFF, (uint8_t)s_tabs_off);
-        nvs_put_u8(NVS_KEY_TABS_X, 1);
-    }
     ESP_LOGI(
         TAG, "sleep mode %s, font %s",
         app_sleep_mode_name(s_sleep),
@@ -386,76 +339,6 @@ void app_settings_set_book_style(const app_book_style_t* style) {
     nvs_put_u8(NVS_KEY_BOOK_STYLE, v);
 }
 
-uint16_t app_settings_hidden_tabs(void) {
-    return s_tabs_off;
-}
-
-// 设置要是放在底部，永远排在最后一个。/ When settings is pinned it always comes last.
-static void settings_last(uint8_t* pins, int n) {
-    for (int i = 0; i + 1 < n; i++) {
-        if (pins[i] != TR_TAB_SETTINGS) continue;
-        for (int j = i; j + 1 < n; j++) pins[j] = pins[j + 1];
-        pins[n - 1] = TR_TAB_SETTINGS;
-        return;
-    }
-}
-
-int app_settings_tab_pins(uint8_t* out) {
-    // 没存过（包括新机 NVS 里还没有本命名空间、读设置提前返回时）：旧版底部显示的标签（书库、设置除外）按原顺序
-    // 放到底部，隐藏的不放。
-    // Never saved (including a fresh device whose NVS namespace does not exist yet, where loading returns early):
-    // pin the tabs the old bar showed (minus the library and settings) in order; hidden ones stay out.
-    if (s_pin_n < 0) {
-        s_pin_n = 0;
-        for (int t = 0; t < TR_TAB_MAX; t++) {
-            // 验证器不默认放到底部，只在“全部”里。/ The authenticator is not pinned by default; it lives on All.
-            if (t == TR_TAB_LIBRARY || t == TR_TAB_SETTINGS || t == TR_TAB_AUTH || (s_tabs_off & (1u << t)) ||
-                (TR_TABS_RETIRED & (1u << t)))
-                continue;
-            s_pins[s_pin_n++] = (uint8_t)t;
-        }
-    }
-    settings_last(s_pins, s_pin_n);
-    // 并进别的功能的不再放在底部（老设置里的番茄）。/ Merged features leave the bar (Tomato in older settings).
-    int n = 0;
-    for (int i = 0; i < s_pin_n; i++)
-        if (!(TR_TABS_RETIRED & (1u << s_pins[i]))) out[n++] = s_pins[i];
-    return n;
-}
-
-void app_settings_set_tab_pins(const uint8_t* pins, int n) {
-    if (n < 0) n = 0;
-    if (n > TR_TAB_MAX) n = TR_TAB_MAX;
-    for (int i = 0; i < n; i++) s_pins[i] = pins[i];
-    s_pin_n = n;
-    settings_last(s_pins, s_pin_n);
-    uint8_t blob[1 + TR_TAB_MAX];
-    blob[0] = (uint8_t)n;
-    for (int i = 0; i < n; i++) blob[1 + i] = s_pins[i];
-    nvs_handle_t h;
-    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
-    nvs_set_blob(h, NVS_KEY_TAB_PINS, blob, 1 + (size_t)n);
-    nvs_commit(h);
-    nvs_close(h);
-}
-
-void app_settings_set_hidden_tabs(uint16_t mask) {
-    mask &= (uint16_t)~TR_TABS_FIXED;
-    if (s_tabs_off == mask) return;
-    s_tabs_off = mask;
-    nvs_handle_t h;
-    if (nvs_open(NVS_NS, NVS_READWRITE, &h) == ESP_OK) {
-        nvs_set_u16(h, NVS_KEY_TABS_OFF16, mask);
-        nvs_commit(h);
-        nvs_close(h);
-    }
-    // 低 8 位照旧存一份，降级回旧固件时还认得。/ Keep the low 8 bits in the old key for downgrades.
-    nvs_put_u8(NVS_KEY_TABS_OFF, (uint8_t)mask);
-    // 存过就说明掩码已经包含 X 的位，以后开机不再迁移（否则新设备打开 X 后重启又被关掉）。/ A saved mask already
-    // covers the X bit; never migrate it again (otherwise a new device that turned X on would lose it on reboot).
-    nvs_put_u8(NVS_KEY_TABS_X, 1);
-}
-
 uint8_t app_settings_auto_turn(bool comic) {
     const uint8_t v = comic ? s_comic_auto : s_book_auto;
     return v > 10 ? 10 : v;   // 坏值按最长一档 / Clamp a corrupt value to the longest level
@@ -582,38 +465,6 @@ void app_settings_set_pin_fails(uint8_t fails) {
 }
 
 /* ---- 时间与时区 / Time and zone ---- */
-
-bool app_settings_hupu_images(void) { return s_hupu_img; }
-
-void app_settings_set_hupu_images(bool on) {
-    if (on == s_hupu_img) return;
-    s_hupu_img = on;
-    nvs_put_u8(NVS_KEY_HUPU_IMG, on ? 1 : 0);
-}
-
-bool app_settings_weread(void) { return s_weread; }
-
-void app_settings_set_weread(bool on) {
-    if (on == s_weread) return;
-    s_weread = on;
-    nvs_put_u8(NVS_KEY_WEREAD, on ? 1 : 0);
-}
-
-bool app_settings_weread_epub(void) { return s_weread_epub; }
-
-void app_settings_set_weread_epub(bool on) {
-    if (on == s_weread_epub) return;
-    s_weread_epub = on;
-    nvs_put_u8(NVS_KEY_WEREAD_FMT, on ? 1 : 0);
-}
-
-uint8_t app_settings_hupu_pages(void) { return s_hupu_pages; }
-
-void app_settings_set_hupu_pages(uint8_t pages) {
-    if (pages < 1 || pages > APP_HUPU_PAGES_MAX || pages == s_hupu_pages) return;
-    s_hupu_pages = pages;
-    nvs_put_u8(NVS_KEY_HUPU_PAGES, pages);
-}
 
 uint8_t app_settings_turn_zone(void) { return s_turn_zone; }
 

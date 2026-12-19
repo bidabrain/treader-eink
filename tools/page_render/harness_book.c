@@ -15,13 +15,6 @@ esp_err_t nvs_open(const char* ns, nvs_open_mode_t m, nvs_handle_t* h) { (void)n
 
 const char* hr_page = "book";
 
-// 番茄后台任务的替身：书库的“检查更新”要读它的状态。/ Tomato worker stand-ins: the library's update check reads them.
-static bool s_hr_tom_busy;
-static tomato_status_t s_hr_tom_status;
-bool tomato_sync_busy(void) { return s_hr_tom_busy; }
-uint32_t tomato_sync_seq(void) { return 0; }
-void tomato_sync_get_status(tomato_status_t* out) { *out = s_hr_tom_status; }
-
 /* ---- 书和排版的替身 / Book and layout stand-ins ---- */
 
 static size_t s_hr_chapters = 1;
@@ -51,35 +44,28 @@ void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd) {
 /* ---- 书架数据 / Shelf data ---- */
 
 static shelf_entry_t s_hr_books[9];
-static void hr_book(int i, const char* name, const char* title, const char* author, bool tomato, uint8_t pct,
-                    bool progress, uint16_t new_ch, uint16_t fresh, bool removed, bool selected) {
+static void hr_book(int i, const char* name, uint8_t pct, bool progress, bool removed, bool selected) {
     shelf_entry_t* e = &s_hr_books[i];
     memset(e, 0, sizeof(*e));
     snprintf(e->name, sizeof(e->name), "%s", name);
     snprintf(e->path, sizeof(e->path), "/sdcard/books/%s", name);
-    snprintf(e->title, sizeof(e->title), "%s", title);
-    snprintf(e->author, sizeof(e->author), "%s", author);
-    e->tomato = tomato;
     e->pct = pct;
     e->has_progress = progress;
-    e->new_chapters = new_ch;
-    e->fresh_chapters = fresh;
     e->removed = removed;
     e->selected = selected;
     e->size = 1234567;
     e->search_match = true;
 }
 static void hr_fill_shelf(int n) {
-    hr_book(0, "三体.txt", "", "", false, 42, true, 0, 0, false, true);
-    hr_book(1, "x.txt", "诡秘之主：一个特别特别长的书名用来测试截断和徽章的位置", "爱潜水的乌贼", true, 17, true, 12, 0,
-            false, false);
-    hr_book(2, "y.txt", "大奉打更人", "卖报小郎君", true, 100, true, 0, 3, false, true);
-    hr_book(3, "百年孤独.epub", "", "", false, 0, false, 0, 0, false, false);
-    hr_book(4, "已删除的书.txt", "", "", false, 30, true, 0, 0, true, false);
-    hr_book(5, "活着.txt", "", "", false, 55, true, 0, 0, false, false);
-    hr_book(6, "围城.epub", "", "", false, 0, false, 0, 0, false, false);
-    hr_book(7, "红楼梦.txt", "", "", false, 88, true, 0, 0, false, false);
-    hr_book(8, "平凡的世界.txt", "", "", false, 9, true, 0, 0, false, false);
+    hr_book(0, "三体.txt", 42, true, false, true);
+    hr_book(1, "诡秘之主：一个特别特别长的书名用来测试截断和徽章的位置.txt", 17, true, false, false);
+    hr_book(2, "大奉打更人.txt", 100, true, false, true);
+    hr_book(3, "百年孤独.epub", 0, false, false, false);
+    hr_book(4, "已删除的书.txt", 30, true, true, false);
+    hr_book(5, "活着.txt", 55, true, false, false);
+    hr_book(6, "围城.epub", 0, false, false, false);
+    hr_book(7, "红楼梦.txt", 88, true, false, false);
+    hr_book(8, "平凡的世界.txt", 9, true, false, false);
     s_shelf = s_hr_books;
     s_count = s_visible_count = n;
 }
@@ -93,20 +79,13 @@ static void hr_reset(void) {
     s_recent_sort = false;
     s_pressed_control = -1;
     s_text = NULL;
-#ifndef HR_BASELINE
-    s_tom_cfg = false;
-    s_tom_op = TOM_NONE;
-    s_tom_note[0] = 0;
-    s_hr_tom_busy = false;
-    memset(&s_hr_tom_status, 0, sizeof(s_hr_tom_status));
-#endif
     hr_fill_shelf(9);
 }
 
 void hr_scenes(void) {
     app_ctx_t ctx = {.fb = hr_fb};
 
-    // 书架：继续阅读卡片、番茄更新提示、各种标记。/ Shelf: continue card, Tomato hint, every kind of mark.
+    // 书架：继续阅读卡片、各种标记。/ Shelf: continue card, every kind of mark.
     hr_reset();
     snprintf(s_continue, sizeof(s_continue), "%s", s_hr_books[1].path);
     ctx.leaf = 0;
@@ -117,70 +96,6 @@ void hr_scenes(void) {
     render(&ctx, hr_fb);
     hr_allow_fit();
     hr_shot("shelf_card_page2");
-
-#ifndef HR_BASELINE
-    // 番茄并进书库：右上角“书城”，筛选条右边的更新胶囊（“下载 N 本更新”、检查中）、检查完的结果。/ Tomato in the library:
-    // "书城" at the top right, the update pill at the right of the chip row ("下载 N 本更新", checking), and a finished
-    // check's result.
-    hr_reset();
-    s_tom_cfg = true;
-    snprintf(s_continue, sizeof(s_continue), "%s", s_hr_books[1].path);
-    ctx.leaf = 0;
-    render(&ctx, hr_fb);
-    hr_allow_fit();
-    hr_shot("shelf_tomato_pending");
-    hr_reset();
-    s_tom_cfg = true;
-    s_tom_op = TOM_CHECK;
-    s_hr_tom_busy = true;
-    s_hr_tom_status.current = 3;
-    s_hr_tom_status.total = 12;
-    render(&ctx, hr_fb);
-    hr_allow_fit();
-    hr_shot("shelf_tomato_checking");
-    // 下载更新中：状态行写书名和 MB，下面一条进度条，和“继续阅读”卡片同屏。/ Downloading updates: the status line
-    // shows the title and MB with a bar under it, alongside the continue card.
-    hr_reset();
-    s_tom_cfg = true;
-    snprintf(s_continue, sizeof(s_continue), "%s", s_hr_books[1].path);
-    s_tom_op = TOM_UPDATE;
-    s_hr_tom_busy = true;
-    s_hr_tom_status.phase = TOMATO_DOWNLOADING;
-    snprintf(s_hr_tom_status.message, sizeof(s_hr_tom_status.message), "宿命之环");
-    s_hr_tom_status.current = 2;
-    s_hr_tom_status.total = 3;
-    s_hr_tom_status.bytes = 3355443;
-    s_hr_tom_status.expect = 9437184;
-    render(&ctx, hr_fb);
-    hr_allow_fit();
-    hr_shot("shelf_tomato_downloading");
-    // 更新中点了一下胶囊：变成实心的“再点取消”。/ The running pill tapped once: a filled "再点取消".
-    s_tom_confirm_cancel = true;
-    render(&ctx, hr_fb);
-    hr_allow_fit();
-    hr_shot("shelf_tomato_confirm_cancel");
-    s_tom_confirm_cancel = false;
-    hr_reset();
-    s_tom_cfg = true;
-    s_shelf[1].new_chapters = 0;
-    snprintf(s_tom_note, sizeof(s_tom_note), "都是最新的");
-    render(&ctx, hr_fb);
-    hr_allow_fit();
-    hr_shot("shelf_tomato_done");
-    // 番茄书的详情：多一行“检查这本更新”。/ A Tomato book's detail: one more row, "检查这本更新".
-    hr_reset();
-    s_tom_cfg = true;
-    s_view = MANAGE;
-    s_managed = s_hr_books[1];
-    snprintf(s_managed.book_id, sizeof(s_managed.book_id), "7012345");
-    render(&ctx, hr_fb);
-    hr_allow_fit();
-    hr_shot("manage_tomato");
-    snprintf(s_manage_message, sizeof(s_manage_message), "进度清理失败，请重新尝试");
-    render(&ctx, hr_fb);
-    hr_allow_fit();
-    hr_shot("manage_tomato_message");
-#endif
 
     // 书架：搜索中（没有卡片），按最近。/ Shelf while searching (no card), sorted by recent.
     hr_reset();
@@ -264,7 +179,7 @@ void hr_scenes(void) {
     s_view = MANAGE;
     s_managed = s_hr_books[1];
     snprintf(s_managed.name, sizeof(s_managed.name),
-             "诡秘之主：一个特别特别长的文件名用来测试换行，看看三行四行的时候弹窗怎么排（番茄下载版本）.txt");
+             "诡秘之主：一个特别特别长的文件名用来测试换行，看看三行四行的时候弹窗怎么排（网上下载版本）.txt");
     render(&ctx, hr_fb);
     hr_allow_fit();
     hr_shot("manage");

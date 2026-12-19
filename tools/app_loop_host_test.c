@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
- * 中文：运行真实主循环，用确定性触摸和任务延时退出验证调度。菜单现在是“全部”页（一个普通页面），这里用替身页代替。
- * English: Run the real loop with deterministic touch and task-delay exit. The menu is now the All page (an ordinary
- * page), stood in for here by a stub page.
+ * 中文：运行真实主循环，用确定性触摸和任务延时退出验证调度。菜单请求切到下一个功能页，这里用替身页代替。
+ * English: Run the real loop with deterministic touch and task-delay exit. A menu request goes to the next feature page,
+ * stood in for here by a stub page.
  */
 #include "app_loop.h"
 #include "app_touch.h"
@@ -17,7 +17,7 @@ typedef struct { int x, y, count, error; } sample_t;
 static sample_t samples[32];
 static int sample_count, step, ticks, enters, exits, touch_calls, keys[3], events[8];
 static int fulls, mode, tick_consumed[32];
-static int long_keys, locks, on_locks, holds, stops;
+static int long_keys, locks, on_locks, stops, lib_calls;
 static app_redraw_t long_key(app_ctx_t* c, int k) { assert(k==UI_KEY_1); ++long_keys; c->request_menu=true; return APP_REDRAW_NONE; }
 static app_redraw_t response;
 static bool request_on_touch, request_on_tick, menu_on_tick, menu_on_touch, cancel_clobber;
@@ -27,7 +27,7 @@ static app_desc_t first, second, all_page;
 static int all_enters, all_exits;
 static const app_desc_t* all_from;
 static bool all_returns;
-static bool full_tick, lock_due, font_due, powers_down, downloading, hold_woke;
+static bool full_tick, lock_due, font_due, powers_down;
 static int64_t time_offset, time_step;
 static bool media_test, sd_font, saved_sd_font;
 static bool mounted_steps[32];
@@ -85,13 +85,9 @@ esp_err_t read_pico_sd_check(void) {return ESP_OK;}
 esp_err_t read_pico_sd_remount(void) {return ESP_OK;}
 void book_cover_release(void) {}
 void pinyin_ime_unload(void) {}
-bool tomato_sync_busy(void) {return false;}
-void tomato_sync_cancel(void) {}
-bool tomato_sync_stop(int t) {(void)t;stops++;return true;}
-bool tomato_sync_downloading(void) {return downloading;}
-// 留着下载的锁屏替身：woke 时按电源键返回真；否则下载做完返回假。/ The lock-while-downloading stand-in: true when woken by
-// the power key, false once the download finishes.
-bool app_lock_hold(EpdiyHighlevelState*h,int64_t*t) {(void)h;(void)t;holds++;lock_due=false;time_offset+=1000000;if(!hold_woke)downloading=false;return hold_woke;}
+bool tr_net_busy(void) {return false;}
+void tr_net_cancel(void) {}
+bool tr_net_stop(int t) {(void)t;stops++;return true;}
 void tr_pin_gate(EpdiyHighlevelState* h, cst836u_handle_t tp, sc7a20h_handle_t a, int64_t* i) {(void)h;(void)tp;(void)a;(void)i;}
 void tr_update_boot_cleanup(void) {}
 void tr_time_restore(void) {}
@@ -101,10 +97,10 @@ EpdRect ui_content_refresh_area(void) {return (EpdRect){0,0,684,1000};}
 const app_desc_t* app_home_page(void) {return &first;}
 int ui_key_hit_test(uint16_t x,uint16_t y) {return y>=1300 && x<480?x/160:-1;}
 bool ui_menu_handle_hit_test(uint16_t x,uint16_t y) {return x>600 && y>1100 && y<1300;}
-// “全部”页替身：记下从哪来；all_returns 时下一轮请求返回来处。/ All page stand-in: records its origin; with
-// all_returns it asks to go back on its next tick.
-void tr_all_open_from(const app_desc_t* from) { if (from != &all_page) all_from = from; }
-const app_desc_t* tr_nav_tab_app(int tab) { (void)tab; return &all_page; }
+// 下一个功能页替身：记下从哪来；all_returns 时下一轮请求返回来处。书库替身记调用次数。/ Next-feature stand-in:
+// records its origin; with all_returns it asks to go back on its next tick. The library stand-in counts calls.
+const app_desc_t* tr_nav_next_app(const app_desc_t* from) { all_from = from; return &all_page; }
+const app_desc_t* tr_nav_tab_app(int tab) { (void)tab; lib_calls++; return &all_page; }
 static void all_enter(app_ctx_t*c) {(void)c;all_enters++;}
 static void all_leave(app_ctx_t*c) {(void)c;all_exits++;}
 static app_redraw_t all_tick(app_ctx_t*c) { if (all_returns) c->request_return=true; return APP_REDRAW_NONE; }
@@ -157,7 +153,7 @@ static void reset(void) {
     app_touch_test_reset();busy_n=busy_i=busy_pause=busy_done=0;busy_cost_us=300000;in_sampler=false;
     media_test=sd_font=saved_sd_font=false;media_lost=builtin_opens=font_opens=probes=0;loss_step=-1;
     memset(mounted_steps,0,sizeof(mounted_steps));
-    long_keys=locks=on_locks=holds=stops=0;downloading=hold_woke=false;
+    long_keys=locks=on_locks=stops=lib_calls=0;
     home_on_tick=start_second=false;home_enters=home_renders=0;rendered_leaf=-1;
     full_tick=lock_due=font_due=powers_down=false;time_offset=0;time_step=10000;
     memset(samples,0,sizeof(samples));memset(keys,0,sizeof(keys));memset(events,0,sizeof(events));memset(tick_consumed,0,sizeof(tick_consumed));
@@ -182,29 +178,30 @@ int main(void) {
     assert(!touch_calls&&events[UI_GESTURE_PRESS]==1&&events[UI_GESTURE_TAP]==1&&tick_consumed[0]);++n;
     reset();first.on_gesture=gesture;add(100,400,1,0);add(0,0,0,9);add(100,400,1,0);add(0,0,0,0);run();
     assert(events[UI_GESTURE_PRESS]==1&&events[UI_GESTURE_CANCEL]==1&&!events[UI_GESTURE_TAP]);++n;
-    // 切页请求优先于打开“全部”页。/ A page request wins over opening the All page.
+    // 切页请求优先于菜单请求。/ A page request wins over a menu request.
     reset();request_on_touch=true;menu_on_touch=true;add(100,400,1,0);run();
     assert(enters==2&&exits==1&&ticks==0&&!all_enters);++n;
     reset();request_on_tick=true;menu_on_tick=true;add(0,0,0,0);run();assert(enters==2&&exits==1&&ticks==1&&!all_enters);++n;
     reset();first.on_gesture=gesture;request_on_touch=true;cancel_clobber=true;add(100,400,1,0);run();
     assert(enters==2&&events[UI_GESTURE_CANCEL]==1&&!all_enters);++n;
-    // request_menu 打开“全部”页并记下来处（以前这里会被提前清掉，KEY3 和“菜单”都没反应）。
-    // request_menu opens the All page and records the origin (it used to be cleared first, so KEY3 and Menu did
-    // nothing).
+    // request_menu 切到下一个功能，从当前页算起（以前这里会被提前清掉，KEY3 和“菜单”都没反应）。
+    // request_menu goes to the next feature, counted from the current page (it used to be cleared first, so KEY3 and
+    // Menu did nothing).
     reset();menu_on_tick=true;add(0,0,0,0);add(0,0,0,0);run();
     assert(all_enters==1&&exits==1&&all_from==&first&&ticks==1);++n;
     // 接管三键的页自己收 KEY1/2/3。/ A key-owning page receives KEY1/2/3 itself.
     reset();first.owns_keys=true;for(int k=0;k<3;k++){add(k*160+80,1500,1,0);add(0,0,0,0);}run();
     assert(keys[0]==1&&keys[1]==1&&keys[2]==1&&!all_enters&&fulls==1);++n;
-    // 普通页：中键短按在主页上整屏刷新，KEY3 打开“全部”页。/ Ordinary page: a short middle press on home refreshes the
-    // full screen, KEY3 opens the All page.
+    // 普通页：中键短按在主页上整屏刷新，KEY3 切到下一个功能。/ Ordinary page: a short middle press on home refreshes the
+    // full screen, KEY3 goes to the next feature.
     reset();add(240,1500,1,0);add(0,0,0,0);add(400,1500,1,0);add(0,0,0,0);run();
     assert(!keys[1]&&!keys[2]&&all_enters==1&&all_from==&first&&fulls==2);++n;
-    // 老页面右下角把手打开“全部”页；带标签栏的页把这块让给标签栏。/ The legacy corner handle opens the All page; a
-    // tab-bar page yields that area to its bar.
+    // 老页面右下角把手切到下一个功能；带标签栏的页把这块让给标签栏。/ The legacy corner handle goes to the next
+    // feature; a tab-bar page yields that area to its bar.
     reset();add(650,1150,1,0);add(0,0,0,0);run();assert(all_enters==1&&all_from==&first);++n;
     reset();first.tab_nav=true;add(650,1150,1,0);add(0,0,0,0);run();assert(!all_enters&&touch_calls==1);++n;
-    // 在“全部”页请求返回：回到打开前的页面。/ Asking to return from the All page goes back to where it was opened.
+    // 在切过去的功能页请求返回：回到切换前的页面。/ Asking to return from the feature switched to goes back to
+    // where it came from.
     reset();menu_on_tick=true;all_returns=true;first.on_tick=NULL;add(400,1500,1,0);add(0,0,0,0);add(0,0,0,0);run();
     assert(all_enters==1&&all_exits==1&&enters==2&&exits==1);++n;
     reset();first.on_gesture=gesture;full_tick=true;add(100,400,1,0);add(0,0,0,0);run();
@@ -238,11 +235,10 @@ int main(void) {
     add(240,1500,1,0);add(240,1500,1,0);add(240,1500,1,0);add(240,1500,1,0);add(0,0,0,0);run();
     assert(!keys[1]&&!long_keys&&fulls==2);++n;
     reset();first.owns_keys=true;time_step=200000;add(240,1500,1,0);add(0,0,0,0);run();assert(keys[1]==1&&fulls==1);++n;
-    // 没有来处时请求返回：打开“全部”页（记下当前页），不跳主页。/ Return with no origin opens the All page (recording
-    // the current page) instead of jumping home.
+    // 没有来处时请求返回：回书库（不是开机首页）。/ Return with no origin goes to the library (not the boot page).
     reset();start_second=true;second.on_tick=tick;second.on_exit=leave;first.on_enter=home_enter;home_on_tick=true;
     add(0,0,0,0);add(0,0,0,0);run();
-    assert(all_enters==1&&all_from==&second&&!home_enters&&exits==1);++n;
+    assert(all_enters==1&&lib_calls==1&&!all_from&&!home_enters&&exits==1);++n;
     // 有来处时返回原页并恢复它的通用页码。/ With an origin, return restores the page and its shared leaf.
     reset();request_on_tick=true;first.render=home_render;first.on_tick=origin_tick;second.on_tick=return_tick;second.on_exit=leave;
     add(0,0,0,0);add(0,0,0,0);run();
@@ -278,16 +274,6 @@ int main(void) {
     reset();first.on_lock=lock_hook;powers_down=true;time_step=1000000;lock_due=true;
     add(0,0,0,0);add(0,0,0,0);add(0,0,0,0);add(0,0,0,0);run();
     assert(locks==1&&on_locks==1&&exits==1&&enters==2);++n;
-    // 下载在跑、关机模式：先留着下，下完才停后台、收尾、去睡。/ A download is running in power-off mode: hold first, and
-    // only after it ends stop the worker, wind down and sleep.
-    reset();first.on_lock=lock_hook;powers_down=true;downloading=true;time_step=1000000;lock_due=true;
-    add(0,0,0,0);add(0,0,0,0);add(0,0,0,0);add(0,0,0,0);run();
-    assert(holds==1&&locks==1&&on_locks==1&&exits==1&&enters==2&&stops==1);++n;
-    // 下载在跑时按了电源键：当作醒来，后台不停、页面不退出、也不去睡。/ The power key during the hold counts as a wake:
-    // the worker keeps going, the page does not exit and the device does not sleep.
-    reset();first.on_lock=lock_hook;powers_down=true;downloading=true;hold_woke=true;time_step=1000000;lock_due=true;
-    add(0,0,0,0);add(0,0,0,0);add(0,0,0,0);add(0,0,0,0);run();
-    assert(holds==1&&locks==0&&on_locks==1&&exits==0&&enters==1&&stops==0&&downloading);++n;
     // 刷屏期间抬手又点了一下：第二下排着，刷完按顺序交给页面。/ Lifting and tapping again during a present: the second
     // tap is queued and reaches the page in order once the present is done.
     reset();add(100,400,1,0);for(int i=0;i<5;i++)add(0,0,0,0);

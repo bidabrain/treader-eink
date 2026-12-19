@@ -26,7 +26,7 @@
 #include "read_pico_sd.h"
 #include "read_pico_transfer.h"
 #include "read_pico_wifi_vault.h"
-#include "tomato.h"
+#include "treader_net.h"
 
 #define TAG "tr_wifi"
 #define NS "rp_wifi"
@@ -45,7 +45,7 @@ static void lock(void) { xSemaphoreTake(s_mu, portMAX_DELAY); }
 static void unlock(void) { xSemaphoreGive(s_mu); }
 
 static uint32_t now_or_zero(void) {
-    return tomato_time_valid() ? (uint32_t)time(NULL) : 0;
+    return tr_net_time_valid() ? (uint32_t)time(NULL) : 0;
 }
 
 bool tr_wifi_card_ok(void) {
@@ -164,7 +164,7 @@ const char* tr_wifi_current_name(void) {
 
 /* ---- 番茄联网回调 / Tomato networking hooks ---- */
 
-static int hook_candidates(const char* failed, tomato_wifi_cred_t* out, int max) {
+static int hook_candidates(const char* failed, tr_net_wifi_cred_t* out, int max) {
     wifi_vault_t* v = vault_new();
     read_pico_transfer_network_t* nets = calloc(READ_PICO_TRANSFER_SCAN_MAX, sizeof(*nets));
     int n = 0;
@@ -209,11 +209,11 @@ static void hook_joined(const char* ssid, const char* pass, bool fallback) {
     tr_wifi_refresh_name();
 }
 
-static const tomato_wifi_hooks_t HOOKS = {.candidates = hook_candidates, .joined = hook_joined};
+static const tr_net_wifi_hooks_t HOOKS = {.candidates = hook_candidates, .joined = hook_joined};
 
 void tr_wifi_init(void) {
     if (!s_mu) s_mu = xSemaphoreCreateMutexStatic(&s_mu_buf);
-    tomato_net_set_wifi_hooks(&HOOKS);
+    tr_net_set_wifi_hooks(&HOOKS);
     tr_wifi_refresh_name();
 }
 

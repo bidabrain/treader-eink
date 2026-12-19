@@ -1,13 +1,11 @@
 /*
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
- * 中文：锁屏壁纸页和看图“存为壁纸”工具条的渲染测试。/ English: Render bench for the wallpaper page and the image-view
- * "save as wallpaper" toolbar.
+ * 中文：锁屏壁纸页的渲染测试。/ English: Render bench for the wallpaper page.
  * 冻结：只在电脑上跑。/ Frozen: host-only.
  */
 #include "app_tr_wall.c"   // 按 -I 找：当前源码或 SRC_ROOT / Found via -I: current sources or SRC_ROOT
 #include "page_render.h"
-#include "tr_wallsave.h"
 
 const char* hr_page = "wall";
 
@@ -85,18 +83,4 @@ void hr_scenes(void) {
     shot("preview_confirm");
     s_preview = NULL;
     s_view = V_LIST;
-    // 看图页的“存为壁纸”工具条和存好后的提示框。/ The image view's save toolbar and the saved notice.
-    tr_wallsave_t w = {0};
-    tr_wallsave_open(&w);
-    hr_no_bar_check();
-    book_screen_draw(hr_fb, NULL);
-    tr_wallsave_draw(hr_fb, &w);
-    hr_shot("wallsave_bar");
-    w.shown = false;
-    snprintf(w.title, sizeof(w.title), "已经存过，已设为锁屏");
-    snprintf(w.line, sizeof(w.line), "weibo-someone-with-a-long-name-3.jpg\n到 设置 › 显示与阅读 › 锁屏壁纸 里选用");
-    hr_no_bar_check();
-    book_screen_draw(hr_fb, NULL);
-    tr_wallsave_draw(hr_fb, &w);
-    hr_shot("wallsave_notice");
 }

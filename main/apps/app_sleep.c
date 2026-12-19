@@ -22,7 +22,7 @@
 #include "read_pico_pmu.h"
 #include "settings.h"
 #include "sleep.h"
-#include "tomato.h"
+#include "treader_net.h"
 #include "tr_pin.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
@@ -323,7 +323,7 @@ static void sleep_try(app_ctx_t* ctx) {
         // 和真正锁屏一样，断主机电之前先停下后台下载和同步，免得写到一半的 TF 卡文件坏掉。
         // As the real lock does, stop background downloads and syncs before cutting host power so a half-written TF
         // card file is not damaged.
-        if (!tomato_sync_stop(8000)) ESP_LOGW(TAG, "sync still running at power-down");
+        if (!tr_net_stop(8000)) ESP_LOGW(TAG, "sync still running at power-down");
         ESP_LOGW(TAG, "host sleep failed: %s, light sleep", esp_err_to_name(app_enter_host_sleep(mode)));
     }
     epd_poweroff();

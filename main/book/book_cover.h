@@ -2,12 +2,12 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 中文：书籍封面。EPUB 取书里的封面图，番茄书取下载时存的封面；解码一次缩成 300×400 灰度图，
+ * 中文：书籍封面。EPUB 取书里的封面图（TXT 没有封面，画文字封面）；解码一次缩成 300×400 灰度图，
  * 缓存在 TF 卡 /sdcard/.treader/covers，之后只读缓存。内存里最多留 12 张。
  *
  * 壁纸：wallpapers 文件夹里的图片也能当“封面”取缩略图；全屏壁纸另存 684×1216 的 16 级灰度缓存。
  *
- * English: Book covers. EPUBs use their embedded cover image; Tomato books use the image saved at download.
+ * English: Book covers. EPUBs use their embedded cover image (TXT has none and gets a text cover).
  * Each is decoded once into a 300x400 grayscale thumbnail cached under /sdcard/.treader/covers; later reads
  * hit the cache only. Up to 12 thumbnails stay in memory. Images in the wallpapers folder can serve as their own
  * thumbnail source; full-screen wallpapers get a separate 684x1216 16-level cache.

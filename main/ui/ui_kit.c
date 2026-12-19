@@ -1145,6 +1145,27 @@ int ui_no_font_hit_test(uint16_t x, uint16_t y) {
 
 // 开机图 / 锁屏图：整屏 4bpp 位图，尺寸必须和 framebuffer 一致。
 // Boot / lock image: full-screen 4bpp bitmap; size must match the framebuffer.
+static const uint8_t GRAY_BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+
+void ui_draw_gray(uint8_t* framebuffer, int x, int y, int w, int h, const uint8_t* px, bool border) {
+    if (!px) return;
+    for (int yy = 0; yy < h; yy++) {
+        const uint8_t* row = px + (size_t)yy * w;
+        for (int xx = 0; xx < w; xx++) {
+            uint32_t q = (row[xx] * 15u + (GRAY_BAYER[yy & 3][xx & 3] * 255u + 128u) / 16u) / 255u;
+            if (q > 15) q = 15;
+            epd_draw_pixel(x + xx, y + yy, (uint8_t)(q * 17), framebuffer);
+        }
+    }
+    if (border) {
+        // 两像素黑框。/ A two-pixel black frame.
+        epd_fill_rect((EpdRect){x, y, w, 2}, 0, framebuffer);
+        epd_fill_rect((EpdRect){x, y + h - 2, w, 2}, 0, framebuffer);
+        epd_fill_rect((EpdRect){x, y, 2, h}, 0, framebuffer);
+        epd_fill_rect((EpdRect){x + w - 2, y, 2, h}, 0, framebuffer);
+    }
+}
+
 void ui_draw_full_image(uint8_t* framebuffer, const uint8_t* image) {
     ui_clear_page(framebuffer);
     if (image == NULL) return;

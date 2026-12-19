@@ -10,15 +10,14 @@
  * three keys and the PMU, so the power key does not lock, idle sleep is off, and there is no tab bar or menu).
  * "End transfer", or 3 s after the cable is pulled, restarts the device to recover.
  *
- * 冻结：结束一律重启，不做原地恢复；电脑没弹出时结束要先确认；后台在下载或同步时不允许开始。
+ * 冻结：结束一律重启，不做原地恢复；电脑没弹出时结束要先确认；后台在联网时不允许开始。
  * Frozen: ending always restarts, never an in-place recovery; ending before the computer ejects asks first; no start
- * while a download or sync runs.
+ * while the background network job runs.
  */
 
 #include <stdio.h>
 #include <string.h>
 
-#include "cache_pack.h"
 #include "app.h"
 #include "book_cover.h"
 #include "esp_log.h"
@@ -29,12 +28,11 @@
 #include "read_pico_pmu_protocol.h"
 #include "read_pico_sd.h"
 #include "read_pico_usb.h"
-#include "tomato.h"
+#include "treader_net.h"
 #include "tr_ui.h"
 #include "ttf_font.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
-#include "tr_auth.h"
 
 #define TAG "app_usb"
 #define CW (TR_W - 2 * TR_MARGIN)
@@ -201,7 +199,7 @@ static void draw_intro(uint8_t* fb) {
     // The notes sit on a light gray filled card (the intro refreshes as a whole page); scaled up a note may take two
     // lines and the card grows with it.
     static const char* const NOTES[4] = {"开始后：", "· 设备其他功能全部暂停，只显示传输页", "· 换成内置字体，结束后自动换回",
-                                         "· Wi-Fi 和后台加载都会停掉"};
+                                         "· Wi-Fi 和后台联网都会停掉"};
     const int pad = TR_S(26), inner = CW - 2 * pad, lh = TR_S(42);
     int note_lines = 0;
     for (int i = 0; i < 4; i++) note_lines += wrap_on(NULL, 0, 0, inner, TR_S(28), lh, NOTES[i], i == 0, 0);
@@ -311,11 +309,9 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
 static app_redraw_t start(void) {
     s_msg[0] = 0;
     if (!card_ready(NULL)) return APP_REDRAW_PAGE;
-    // 浏览类后台任务让路；在下载或同步就不开始。/ Browsing jobs yield; refuse while downloading or syncing.
-    const tomato_preempt_t room = tomato_sync_preempt();
-    if (room != TOMATO_PREEMPT_FREE) {
-        snprintf(s_msg, sizeof(s_msg), room == TOMATO_PREEMPT_STOPPING ? "正在停下后台加载，请再点一次“开始”。"
-                                                                       : "后台正在下载或同步，完成后再用 USB 传书。");
+    // 后台在联网（检查或下载升级）就不开始。/ Refuse while the background network job runs (upgrade check or download).
+    if (tr_net_busy()) {
+        snprintf(s_msg, sizeof(s_msg), "后台正在联网，完成后再用 USB 传书。");
         return APP_REDRAW_PAGE;
     }
     // 先放下所有卡上的东西：字体、封面、词库。/ Let go of everything on the card: font, covers, lexicon.
@@ -323,14 +319,8 @@ static app_redraw_t start(void) {
     book_cover_release();
     pinyin_ime_unload();
     void* card = NULL;
-    // 卡要交给电脑：验证器先上锁。/ The card goes to the computer: lock the authenticator first.
-    tr_auth_lock();
-    // 缓存包：等手上的读写和后台那一步做完，之后不碰卡；交卡没成就恢复。/ The cache pack: finish operations in hand
-    // and the background step, then stay off the card; resume when the handover did not happen.
-    cpack_pause();
     esp_err_t err = read_pico_sd_take_for_usb(&card);
     if (err == ESP_ERR_NOT_FINISHED || err == ESP_ERR_NOT_FOUND) {
-        cpack_resume();
         snprintf(s_msg, sizeof(s_msg), err == ESP_ERR_NOT_FOUND ? "没有 TF 卡。" : "TF 卡正忙，稍后再试。");
         return APP_REDRAW_PAGE;
     }

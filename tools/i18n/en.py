@@ -41,8 +41,8 @@ HTML_DIR = ROOT / "i18n" / "html"
 FONT = ROOT / "main" / "assets" / "builtin.ttf"
 # 要翻译的源码目录；生成的表、第三方代码、搜索字表不碰。/ Source trees to translate; generated tables, vendored
 # code and the search tables are left alone.
-SCAN = ["main", "components/tomato", "components/read_pico_transfer", "components/read_pico_usb",
-        "components/read_pico_totp", "components/read_pico", "components/read_pico_weread"]
+SCAN = ["main", "components/treader_net", "components/read_pico_transfer", "components/read_pico_usb",
+        "components/read_pico"]
 SKIP = ("fallback.h", "stb_truetype.h", "gbk_table.h", "/vendor/", "/build/")
 HTML = (".html",)
 CJK = re.compile("[　-ヿ㐀-鿿＀-￯]")
@@ -53,8 +53,8 @@ DATA_CALLS = {"strcmp", "strncmp", "strcasecmp", "strncasecmp", "strstr", "memcm
 HTML_COMMENT = re.compile(r"<!--.*?-->|/\*.*?\*/|(?<![:\"'\\])//[^\n]*", re.S)
 # 英文版专有的设置：在线升级只认英文包。/ English-only settings: online updates accept only English packages.
 VARIANT = [
-    ("components/tomato/include/tomato.h", '#define TOMATO_OTA_SUFFIX "-upgrade.bin"',
-     '#define TOMATO_OTA_SUFFIX "-upgrade-en.bin"'),
+    ("components/treader_net/include/treader_net.h", '#define TR_NET_OTA_SUFFIX "-upgrade.bin"',
+     '#define TR_NET_OTA_SUFFIX "-upgrade-en.bin"'),
 ]
 # 复制仓库时不要的：任何一层的构建产物，和根目录下与固件无关的服务器、App、文档、网站。/ Left out of the copy:
 # build output at any level, plus the root-level servers, apps, docs and site that the firmware does not use.
