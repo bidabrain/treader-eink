@@ -180,6 +180,16 @@ const char* tr_tail_fit(const char* text, int px, int w) {
     return text + start;
 }
 
+static bool word_byte(char c) { return c > ' ' && c < 0x7f; }
+
+// 不能放在行首的全角标点（都是 3 字节 UTF-8）。/ Full-width marks that must not start a line (all 3-byte UTF-8).
+static bool closing_punct(const char* p) {
+    static const char* const MARKS[] = {"，", "。", "、", "；", "：", "！", "？", "）", "」", "』", "”", "’", "》", "…"};
+    for (size_t i = 0; i < sizeof(MARKS) / sizeof(MARKS[0]); ++i)
+        if (!strncmp(p, MARKS[i], 3)) return true;
+    return false;
+}
+
 int tr_wrap(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char* text, int max_lines) {
     char line[256];
     int lines = 0;
@@ -189,10 +199,22 @@ int tr_wrap(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char
         if (!take && *p != '\n') take = u8_len(p);
         if (take >= sizeof(line) - 4) take = sizeof(line) - 4;
         while (take && ((unsigned char)p[take] & 0xC0) == 0x80) take--;
+        // 英文、数字连成的词不从中间断：退到词前面（整行就是一个词时照旧硬断）。/ Never break inside a run of ASCII
+        // letters, digits and marks: back up to its start (a word filling the whole line still breaks hard).
+        if (take && word_byte(p[take - 1]) && word_byte(p[take])) {
+            size_t k = take;
+            while (k && word_byte(p[k - 1])) k--;
+            if (k) take = k;
+        }
+        // 句末标点不放行首：挂在这一行末尾（略出边一点）。/ Closing punctuation never starts a line: it hangs at the end
+        // of this one (slightly past the edge).
+        if (take && closing_punct(p + take)) take += 3;
         memcpy(line, p, take);
         line[take] = 0;
         p += take;
         if (*p == '\n') p++;
+        // 折到下一行的空格不画在行首。/ Spaces carried to the next line are not drawn at its start.
+        else while (*p == ' ') p++;
         if (lines == max_lines - 1 && *p) {
             // 最后一行还没放完：截断并强制加省略号。/ Last line overflows: truncate and force an ellipsis.
             size_t n = strlen(line);

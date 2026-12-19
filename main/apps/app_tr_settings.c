@@ -60,6 +60,8 @@ extern const app_desc_t app_selftest;
 extern const app_desc_t app_tr_wall;
 extern const app_desc_t app_tr_card;
 extern const app_desc_t app_tr_files;
+extern const app_desc_t app_opds;
+void app_opds_open_sources(void);
 extern const app_desc_t app_tr_update;
 
 typedef enum {
@@ -68,7 +70,7 @@ typedef enum {
 } page_t;
 
 // 首页分类。/ Home categories.
-typedef enum { C_NET, C_PROXY, C_DISPLAY, C_WIFI, C_POWER, C_COUNT } cat_t;
+typedef enum { C_NET, C_PROXY, C_DISPLAY, C_WIFI, C_SOURCE, C_POWER, C_COUNT } cat_t;
 
 // 二级页的行：y 是行顶；section 非空时在上方画分组名。/ Sub-page rows: y is the row top; section draws a group name.
 typedef struct {
@@ -286,6 +288,7 @@ static void cat_summary(cat_t c, char* out, size_t cap) {
         else snprintf(out, cap, T("未保存网络"));
         break;
     case C_WIFI: snprintf(out, cap, T("Wi-Fi 传书 · USB 传书")); break;
+    case C_SOURCE: snprintf(out, cap, T("OPDS 书源：浏览目录，下载图书到书库")); break;
     case C_PROXY:
         if (s_px.on && s_px.host[0]) snprintf(out, cap, "%s %.100s:%u", s_px.type == TR_NET_PROXY_HTTP ? "HTTP" : "SOCKS5",
                                               s_px.host, (unsigned)s_px.port);
@@ -301,8 +304,10 @@ static void cat_summary(cat_t c, char* out, size_t cap) {
 }
 
 static void draw_home(uint8_t* fb) {
-    static const char* const NAMES[C_COUNT] = {"Wi-Fi", N_("代理"), N_("显示与阅读"), N_("传书"), N_("电源与设备")};
-    static const tr_icon_t ICONS[C_COUNT] = {TR_ICON_WIFI, TR_ICON_PROXY, TR_ICON_FONT, TR_ICON_IMPORT, TR_ICON_POWER};
+    static const char* const NAMES[C_COUNT] = {"Wi-Fi", N_("代理"), N_("显示与阅读"), N_("传书"), N_("内容来源"),
+                                                     N_("电源与设备")};
+    static const tr_icon_t ICONS[C_COUNT] = {TR_ICON_WIFI, TR_ICON_PROXY, TR_ICON_FONT, TR_ICON_IMPORT, TR_ICON_SOURCE,
+                                                   TR_ICON_POWER};
     tr_title(fb, T("设置"));
     draw_message(fb);
     const int h = home_cat_h();
@@ -818,6 +823,10 @@ static app_redraw_t touch_home(app_ctx_t* ctx, uint16_t y) {
         ctx->request_app = &app_transfer;
         return APP_REDRAW_NONE;
     case C_WIFI: return open_page(P_TRANSFER);
+    case C_SOURCE:
+        app_opds_open_sources();
+        ctx->request_app = &app_opds;
+        return APP_REDRAW_NONE;
     case C_POWER: return open_page(P_POWER);
     default: return APP_REDRAW_NONE;
     }

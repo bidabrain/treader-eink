@@ -86,6 +86,13 @@ static bool key_get(uint8_t key[WIFI_VAULT_KEY_LEN], bool create) {
     return ok;
 }
 
+bool tr_wifi_secret_key(uint8_t key[WIFI_VAULT_KEY_LEN], bool create) {
+    lock();
+    const bool ok = key_get(key, create);
+    unlock();
+    return ok;
+}
+
 // 读卡上的列表。读不开（没钥匙、钥匙不对、坏文件）当空列表、返回 OK；没卡或读写失败返回错误，这时不能覆盖。
 // Read the card list. Unreadable (no key, wrong key, corrupt) counts as empty and returns OK; no card or an I/O failure
 // returns an error, and then the file must not be overwritten.

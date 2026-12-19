@@ -148,10 +148,38 @@ static void test_file(void) {
     clean();
 }
 
+// 通用加密块：来回、类型标记、换钥匙、改一个字节、截短、空数据、缓冲太小。/ Sealed blobs: round trip, tag, other
+// key, one flipped byte, truncation, empty data and a short buffer.
+static void test_seal(void) {
+    uint8_t key[WIFI_VAULT_KEY_LEN], other[WIFI_VAULT_KEY_LEN];
+    memset(key, 7, sizeof(key));
+    memset(other, 8, sizeof(other));
+    const char plain[] = "Calibre\thttps://example.org/opds\tuser\tsecret\n";
+    uint8_t box[sizeof(plain) + WIFI_VAULT_SEAL_EXTRA];
+    char back[sizeof(plain)];
+    size_t n = 0, m = 0;
+    assert(wifi_vault_seal(key, "RPOD", plain, sizeof(plain), box, sizeof(box), &n) == WIFI_VAULT_OK);
+    assert(n == sizeof(plain) + WIFI_VAULT_SEAL_EXTRA);
+    for (size_t i = 0; i + 6 <= n; ++i) assert(memcmp(box + i, "secret", 6));
+    assert(wifi_vault_unseal(key, "RPOD", box, n, back, sizeof(back), &m) == WIFI_VAULT_OK && m == sizeof(plain));
+    assert(!memcmp(back, plain, m));
+    assert(wifi_vault_unseal(key, "RPWF", box, n, back, sizeof(back), &m) == WIFI_VAULT_ERR_FORMAT);
+    assert(wifi_vault_unseal(other, "RPOD", box, n, back, sizeof(back), &m) == WIFI_VAULT_ERR_AUTH);
+    box[30] ^= 1;
+    assert(wifi_vault_unseal(key, "RPOD", box, n, back, sizeof(back), &m) == WIFI_VAULT_ERR_AUTH);
+    box[30] ^= 1;
+    assert(wifi_vault_unseal(key, "RPOD", box, n - 1, back, sizeof(back), &m) == WIFI_VAULT_ERR_FORMAT);
+    assert(wifi_vault_unseal(key, "RPOD", box, n, back, 4, &m) == WIFI_VAULT_ERR_ARG);
+    assert(wifi_vault_seal(key, "RPOD", plain, sizeof(plain), box, sizeof(box) - 1, &n) == WIFI_VAULT_ERR_ARG);
+    assert(wifi_vault_seal(key, "RPOD", NULL, 0, box, sizeof(box), &n) == WIFI_VAULT_OK && n == WIFI_VAULT_SEAL_EXTRA);
+    assert(wifi_vault_unseal(key, "RPOD", box, n, back, sizeof(back), &m) == WIFI_VAULT_OK && m == 0);
+}
+
 int main(void) {
     test_valid();
     test_list();
     test_file();
+    test_seal();
     puts("wifi vault host tests passed");
     return 0;
 }

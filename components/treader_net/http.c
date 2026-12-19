@@ -342,3 +342,109 @@ esp_err_t tr_http_get(const char* url, size_t max, bool image, uint8_t** out, si
     *out_len = len;
     return ESP_OK;
 }
+
+/* ---- 书源下载 / Book source downloads ---- */
+
+// 跟着跳转发 GET，带上认证；成功时停在 200 的响应上，final 写最后的地址。401/403 返回 ESP_ERR_NOT_ALLOWED。
+// GET following redirects with authentication; on success it stops at the 200 reply and final gets the last URL.
+// 401/403 return ESP_ERR_NOT_ALLOWED.
+static esp_err_t auth_begin(esp_http_client_handle_t c, const char* auth, int64_t* length, int* status, char* final,
+                            size_t cap) {
+    esp_err_t err = ESP_FAIL;
+    // 账号只发给最初的主机：跳到别的主机（比如下载用的 CDN）就去掉认证头。/ The account goes only to the first host:
+    // a redirect to another one (a download CDN, say) drops the auth header.
+    char home[96], here[96], url[TR_NET_URL_MAX];
+    home[0] = 0;
+    if (esp_http_client_get_url(c, url, sizeof(url)) == ESP_OK) origin_of(url, home, sizeof(home));
+    for (int hop = 0; hop < 5; hop++) {
+        here[0] = 0;
+        if (esp_http_client_get_url(c, url, sizeof(url)) == ESP_OK) origin_of(url, here, sizeof(here));
+        if (auth && auth[0] && home[0] && !strcasecmp(home, here)) tr_http_header(c, "Authorization", auth);
+        else esp_http_client_delete_header(c, "Authorization");
+        err = tr_http_begin(c, NULL, 0, length, status);
+        if (err != ESP_OK) break;
+        if (*status < 300 || *status >= 400) break;
+        if (esp_http_client_set_redirection(c) != ESP_OK) { err = ESP_FAIL; break; }
+        esp_http_client_close(c);
+    }
+    if (err == ESP_OK && (*status == 401 || *status == 403)) err = ESP_ERR_NOT_ALLOWED;
+    else if (err == ESP_OK && *status != 200) err = ESP_ERR_NOT_FOUND;
+    if (final && cap && esp_http_client_get_url(c, final, (int)cap) != ESP_OK) final[0] = 0;
+    return err;
+}
+
+esp_err_t tr_net_fetch(const char* url, const char* auth, size_t max, uint8_t** out, size_t* out_len, char* final,
+                       size_t cap, const volatile bool* cancel) {
+    *out = NULL;
+    *out_len = 0;
+    esp_http_client_handle_t c = tr_http_take(url, TIMEOUT_MS, HTTP_METHOD_GET, TX_BUF);
+    if (!c) return ESP_ERR_NO_MEM;
+    tr_http_header(c, "Accept", "application/atom+xml,application/xml;q=0.9,*/*;q=0.5");
+    int64_t length = -1;
+    int status = 0;
+    esp_err_t err = auth_begin(c, auth, &length, &status, final, cap);
+    if (err == ESP_OK && length > (int64_t)max) err = ESP_ERR_INVALID_SIZE;
+    const size_t want = err == ESP_OK && length > 0 ? (size_t)length + 1 : max;
+    uint8_t* buf = NULL;
+    size_t len = 0;
+    if (err == ESP_OK && !(buf = heap_caps_malloc(want + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT))) err = ESP_ERR_NO_MEM;
+    while (err == ESP_OK) {
+        if (cancel && *cancel) { err = ESP_ERR_INVALID_STATE; break; }
+        if (len >= want) { err = ESP_ERR_INVALID_SIZE; break; }
+        const int n = esp_http_client_read(c, (char*)buf + len, (int)(want - len));
+        if (n < 0) { err = ESP_FAIL; break; }
+        if (n == 0) break;
+        len += (size_t)n;
+    }
+    if (err == ESP_OK && !esp_http_client_is_complete_data_received(c)) err = ESP_FAIL;
+    if (err == ESP_OK && !len) err = ESP_ERR_INVALID_SIZE;
+    if (err != ESP_OK) ESP_LOGW(TAG, "fetch: %s http=%d", esp_err_to_name(err), status);
+    note(err, status, c);
+    tr_http_give(c, err == ESP_OK);
+    if (err != ESP_OK) { heap_caps_free(buf); return err; }
+    buf[len] = 0;
+    *out = buf;
+    *out_len = len;
+    return ESP_OK;
+}
+
+esp_err_t tr_net_fetch_file(const char* url, const char* auth, const char* path, size_t max,
+                            void (*progress)(int done, int total), const volatile bool* cancel) {
+    char part[300];
+    if (snprintf(part, sizeof(part), "%s.part", path) >= (int)sizeof(part)) return ESP_ERR_INVALID_ARG;
+    esp_http_client_handle_t c = tr_http_take(url, TIMEOUT_MS, HTTP_METHOD_GET, TX_BUF);
+    if (!c) return ESP_ERR_NO_MEM;
+    int64_t length = -1;
+    int status = 0;
+    esp_err_t err = auth_begin(c, auth, &length, &status, NULL, 0);
+    if (err == ESP_OK && length > (int64_t)max) err = ESP_ERR_INVALID_SIZE;
+    FILE* f = err == ESP_OK ? fopen(part, "wb") : NULL;
+    if (err == ESP_OK && !f) err = ESP_ERR_INVALID_STATE;
+    char* buf = err == ESP_OK ? heap_caps_malloc(IO_CHUNK, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : NULL;
+    if (err == ESP_OK && !buf) err = ESP_ERR_NO_MEM;
+    size_t done = 0;
+    while (err == ESP_OK) {
+        if (cancel && *cancel) { err = ESP_ERR_INVALID_STATE; break; }
+        const int n = esp_http_client_read(c, buf, IO_CHUNK);
+        if (n < 0) { err = ESP_FAIL; break; }
+        if (n == 0) break;
+        if (done + (size_t)n > max) { err = ESP_ERR_INVALID_SIZE; break; }
+        if (fwrite(buf, 1, (size_t)n, f) != (size_t)n) { err = ESP_ERR_INVALID_STATE; break; }
+        done += (size_t)n;
+        if (progress) progress((int)done, length > 0 ? (int)length : 0);
+    }
+    heap_caps_free(buf);
+    if (err == ESP_OK && !esp_http_client_is_complete_data_received(c)) err = ESP_FAIL;
+    if (err == ESP_OK && !done) err = ESP_ERR_INVALID_SIZE;
+    if (f && fclose(f)) err = err == ESP_OK ? ESP_ERR_INVALID_STATE : err;
+    if (err != ESP_OK) ESP_LOGW(TAG, "fetch file: %s http=%d", esp_err_to_name(err), status);
+    note(err, status, c);
+    tr_http_give(c, err == ESP_OK);
+    if (err == ESP_OK) {
+        // FAT 不能覆盖改名，先删同名旧文件。/ FAT cannot rename over a file; remove an old one first.
+        remove(path);
+        if (rename(part, path)) err = ESP_ERR_INVALID_STATE;
+    }
+    if (err != ESP_OK) remove(part);
+    return err;
+}

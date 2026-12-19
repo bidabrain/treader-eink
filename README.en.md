@@ -25,6 +25,7 @@ It is based on MindReset's official [Read Pico demo firmware](https://github.com
 - Timed auto page turn: available on the reading and comics toolbars, 3 to 30 seconds in 3-second steps; touching the screen restarts the timer, it stops on the last page, and the device does not auto-lock meanwhile
 - Reading home: the device boots here. A large clock with this week's weekdays, a "Continue reading" card (tap to pick up where you left off), reading statistics (minutes today, the day streak, hours this month, books finished this month, and bars for the seven days of this week) and covers of recent books; tap the statistics for details: total time, a heatmap of the year and the books read longest. The bottom bar has four fixed tabs: Reading, Library, Comics, Settings
 - Reading statistics count only while the book or comic reader is open and you turn pages or tap; 3 minutes without an action does not count, and neither do the lock screen or sleep. They are kept in `.treader/stats.bin` on the SD card, and nothing is recorded without a card. While the clock is unset only the totals grow, not the days
+- Online sources (OPDS): add Calibre, Kavita, Komga, Project Gutenberg and other OPDS catalogs from the library's top right or "Settings → Content sources", browse and search them level by level, and download EPUB or TXT into the library; accounts are stored encrypted on the SD card
 - Books downloaded through Tomato or WeRead in 1.x that are still in `books/` open as plain TXT / EPUB
 
 **Comics**
@@ -45,7 +46,7 @@ It is based on MindReset's official [Read Pico demo firmware](https://github.com
 - Auto-lock: 1, 2, 5 or 10 minutes, or never; lock passcode: 4 digits, off by default; once on, it is required at boot and on every unlock
 
 **System**
-- Settings come in five groups: Wi-Fi, Proxy, Display & reading, Transfer, Power & device
+- Settings come in six groups: Wi-Fi, Proxy, Display & reading, Transfer, Content sources, Power & device
 - Wi-Fi keeps several networks and joins a saved one with a tap, like a phone; when the current network fails it tries the other saved ones
 - LAN proxy (Settings → Proxy): when on, online updates and other connections go through a SOCKS5 or HTTP proxy on your LAN; LAN addresses connect directly and time sync bypasses the proxy, details in [docs/TREADER.md](docs/TREADER.md#局域网代理--lan-proxy)
 - Display size: Normal / Large / Extra large (100% / 115% / 130%), enlarging text, icons and buttons like Android does; the reading body font size is set separately; text depth is adjustable
@@ -105,7 +106,7 @@ Format it as FAT32 and copy **everything** in the repository's [`sdcard/`](sdcar
 | `wallpapers/` | your own or web upload | Lock screen wallpapers, JPG/PNG, at most 2 MB each, 684×1216 portrait recommended |
 | `update/` | your own | Firmware for SD card updates; online update packages are downloaded here first |
 
-The device generates `.treader/` (book reading progress, cover, wallpaper and page caches; deleting it loses book progress), `comics/.treader/` (comic progress and covers) and `treader/wifi/` (saved Wi-Fi, encrypted) by itself. If Treader is already flashed, you can also format the card in "Settings → Power & device → SD card", which creates the folders above.
+The device generates `.treader/` (book reading progress, cover, wallpaper and page caches; deleting it loses book progress), `comics/.treader/` (comic progress and covers), `treader/wifi/` (saved Wi-Fi, encrypted) and `treader/opds/` (online sources, encrypted) by itself. If Treader is already flashed, you can also format the card in "Settings → Power & device → SD card", which creates the folders above.
 
 A card coming from 1.x may still hold `tomato/`, `hupu/`, `rednote/`, `weibo/`, `x/`, `webtoon/`, `weixin/`, `treader/totp/`, `.treader/cache/` and `.treader/trash/`; 2.0 no longer uses them, so they can be deleted on a computer.
 

@@ -69,6 +69,17 @@ wifi_vault_err_t wifi_vault_load(const char* path, const uint8_t key[WIFI_VAULT_
 /// 写入列表：先写 .tmp，再换下正式文件，成功后删掉 .bak（不留下已删网络的旧密码）。
 /// Save the list: write .tmp, swap out the current file, then delete .bak so no forgotten password lingers.
 wifi_vault_err_t wifi_vault_save(const char* path, const uint8_t key[WIFI_VAULT_KEY_LEN], const wifi_vault_t* v);
+/// 加密一段数据（不写文件），给别的小秘密（如书源账号）用同一把钥匙。out 至少 len + WIFI_VAULT_SEAL_EXTRA 字节；
+/// magic 是 4 个字节的类型标记，解开时要一样。
+/// Encrypt a buffer (no file I/O) so other small secrets (such as book-source accounts) can use the same key. out
+/// holds at least len + WIFI_VAULT_SEAL_EXTRA bytes; magic is a 4-byte type tag that unsealing must match.
+#define WIFI_VAULT_SEAL_EXTRA 38
+wifi_vault_err_t wifi_vault_seal(const uint8_t key[WIFI_VAULT_KEY_LEN], const char magic[4], const void* plain,
+                                 size_t len, uint8_t* out, size_t cap, size_t* out_len);
+/// 解开 wifi_vault_seal 的结果；类型标记不对或版本不认识是 FORMAT，钥匙不对或被改过是 AUTH。
+/// Open what wifi_vault_seal made; a wrong tag or unknown version is FORMAT, a wrong key or tampering is AUTH.
+wifi_vault_err_t wifi_vault_unseal(const uint8_t key[WIFI_VAULT_KEY_LEN], const char magic[4], const uint8_t* in,
+                                   size_t len, void* plain, size_t cap, size_t* plain_len);
 /// 取随机数；拿不到时清零并返回 false。/ Random bytes; zeroed with false when unavailable.
 bool wifi_vault_random(uint8_t* out, size_t n);
 /// 擦掉内存，编译器不会省掉。/ Wipe memory in a way the compiler keeps.

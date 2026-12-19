@@ -90,6 +90,27 @@ bool tr_net_ota_info(tr_net_ota_info_t* out);
 /// SHA-256 rename it into place, and a mismatch deletes it. Progress is the status current / total (bytes).
 esp_err_t tr_net_start_ota_download(const tr_net_ota_info_t* info);
 
+/* ---- 书源 / Book sources ---- */
+
+/// 书源地址最长多少字节（含结尾 0）。/ Longest book-source URL in bytes, NUL included.
+#define TR_NET_URL_MAX 512
+
+/// 后台 GET 一个地址（OPDS 目录、搜索描述）到内存，最多 max 字节，跟随跳转；user 非空时用 HTTP Basic 认证。结束后用
+/// tr_net_take_fetch 取结果。401/403 时状态的 error 是 ESP_ERR_NOT_ALLOWED。
+/// GET an address (an OPDS catalog or search description) into memory in the background, at most max bytes,
+/// following redirects; a non-empty user adds HTTP Basic authentication. Take the result with tr_net_take_fetch when
+/// the job ends. On 401/403 the status error is ESP_ERR_NOT_ALLOWED.
+esp_err_t tr_net_start_fetch(const char* url, const char* user, const char* pass, size_t max);
+/// 取走最近一次 fetch 的结果（PSRAM，调用方 heap_caps_free，末尾有 0）；final 写跳转后的地址，用来解析相对链接。
+/// 没有结果返回 false。
+/// Take the last fetch result (PSRAM, caller heap_caps_frees, NUL-terminated); final gets the address after
+/// redirects, for resolving relative links. False when there is none.
+bool tr_net_take_fetch(uint8_t** data, size_t* len, char* final, size_t cap);
+/// 后台把一个地址下载成文件 path（先写 path.part，完整了才改名），最多 max 字节；进度在状态的 current / total。
+/// Download an address into the file path in the background (path.part first, renamed when complete), at most max
+/// bytes; progress is the status current / total.
+esp_err_t tr_net_start_save(const char* url, const char* user, const char* pass, const char* path, size_t max);
+
 /* ---- 局域网代理 / LAN proxy ---- */
 
 typedef enum {

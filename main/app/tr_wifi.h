@@ -35,6 +35,10 @@ typedef struct {
     bool saved;        ///< 保存过（卡上或 NVS 里），否则是本次开机的临时网络 / Saved (card or NVS), else this boot's temporary network
 } tr_wifi_item_t;
 
+/// 卡上加密文件用的钥匙（和保存的 Wi-Fi 同一把，由 NVS 里的设备随机数派生）；create 时没有就新建。调用方用毕擦除。
+/// The key for encrypted card files (the same one as saved Wi-Fi, derived from the device secret in NVS); with create,
+/// make one when missing. The caller wipes it after use.
+bool tr_wifi_secret_key(uint8_t key[32], bool create);
 /// 开机调用一次：注册番茄联网的多网络回调，记下当前网络名。/ Call once at boot: register the multi-network hooks for
 /// Tomato networking and remember the current network's name.
 void tr_wifi_init(void);

@@ -291,3 +291,50 @@ wifi_vault_err_t wifi_vault_save(const char* path, const uint8_t key[WIFI_VAULT_
     unlink(bak);
     return WIFI_VAULT_OK;
 }
+
+/* ---- 通用加密块 / Generic sealed blobs ---- */
+
+// 格式：类型标记 4、版本 1、保留 1、随机数 12、明文长度 4，然后是密文和 16 字节校验；前 22 字节参与校验。
+// Layout: tag 4, version 1, reserved 1, nonce 12, plain length 4, then the ciphertext and a 16-byte tag; the first
+// 22 bytes are authenticated.
+#define SEAL_HDR 22
+
+wifi_vault_err_t wifi_vault_seal(const uint8_t key[WIFI_VAULT_KEY_LEN], const char magic[4], const void* plain,
+                                 size_t len, uint8_t* out, size_t cap, size_t* out_len) {
+    if (!key || !magic || (!plain && len) || !out || !out_len || len > UINT32_MAX - SEAL_HDR - TAG ||
+        cap < len + SEAL_HDR + TAG)
+        return WIFI_VAULT_ERR_ARG;
+    memcpy(out, magic, 4);
+    out[4] = 1;
+    out[5] = 0;
+    if (!wifi_vault_random(out + 6, 12) || !ready()) return WIFI_VAULT_ERR_CRYPTO;
+    put32(out + 18, (uint32_t)len);
+    const psa_key_id_t id = aes_key(key);
+    size_t n = 0;
+    const psa_status_t st = !id ? PSA_ERROR_GENERIC_ERROR :
+        psa_aead_encrypt(id, PSA_ALG_GCM, out + 6, 12, out, SEAL_HDR, plain, len, out + SEAL_HDR, cap - SEAL_HDR, &n);
+    if (id) psa_destroy_key(id);
+    if (st != PSA_SUCCESS || n != len + TAG) return WIFI_VAULT_ERR_CRYPTO;
+    *out_len = SEAL_HDR + n;
+    return WIFI_VAULT_OK;
+}
+
+wifi_vault_err_t wifi_vault_unseal(const uint8_t key[WIFI_VAULT_KEY_LEN], const char magic[4], const uint8_t* in,
+                                   size_t len, void* plain, size_t cap, size_t* plain_len) {
+    if (!key || !magic || !in || !plain || !plain_len) return WIFI_VAULT_ERR_ARG;
+    if (len < SEAL_HDR + TAG || memcmp(in, magic, 4) || in[4] != 1 || get32(in + 18) != len - SEAL_HDR - TAG)
+        return WIFI_VAULT_ERR_FORMAT;
+    if (cap < len - SEAL_HDR - TAG) return WIFI_VAULT_ERR_ARG;
+    if (!ready()) return WIFI_VAULT_ERR_CRYPTO;
+    const psa_key_id_t id = aes_key(key);
+    size_t n = 0;
+    const psa_status_t st = !id ? PSA_ERROR_GENERIC_ERROR :
+        psa_aead_decrypt(id, PSA_ALG_GCM, in + 6, 12, in, SEAL_HDR, in + SEAL_HDR, len - SEAL_HDR, plain, cap, &n);
+    if (id) psa_destroy_key(id);
+    if (st != PSA_SUCCESS) {
+        wifi_vault_wipe(plain, cap);
+        return st == PSA_ERROR_INVALID_SIGNATURE ? WIFI_VAULT_ERR_AUTH : WIFI_VAULT_ERR_CRYPTO;
+    }
+    *plain_len = n;
+    return WIFI_VAULT_OK;
+}

@@ -151,6 +151,7 @@ typedef struct {
 
 static const char* TAG = "book";
 extern const app_desc_t app_transfer;
+extern const app_desc_t app_opds;
 static book_view_t s_view;
 static shelf_entry_t* s_shelf;
 static size_t s_shelf_capacity;
@@ -466,6 +467,11 @@ static EpdRect search_icon_rect(void) {
 // switches to.
 static EpdRect view_icon_rect(void) {
     const EpdRect r = search_icon_rect();
+    return (EpdRect){r.x - r.width, r.y, r.width, r.height};
+}
+// 网上书源（OPDS），在列表 / 网格切换左边。/ Online sources (OPDS), left of the list / grid switch.
+static EpdRect opds_icon_rect(void) {
+    const EpdRect r = view_icon_rect();
     return (EpdRect){r.x - r.width, r.y, r.width, r.height};
 }
 static EpdRect save_retry_rect(void) { return (EpdRect){UI_MARGIN, TR_S(150), ui_content_width(), TR_S(44)}; }
@@ -1135,7 +1141,8 @@ static void draw_shelf(app_ctx_t* ctx, uint8_t* fb) {
     ui_clear_page(fb);
     tr_status_bar(fb);
     tr_title(fb, s_view == BULK ? T("管理书库") : T("书库"));
-    EpdRect si = search_icon_rect(), ii = import_icon_rect(), vi = view_icon_rect();
+    EpdRect si = search_icon_rect(), ii = import_icon_rect(), vi = view_icon_rect(), oi = opds_icon_rect();
+    tr_icon(fb, TR_ICON_SOURCE, oi.x + oi.width / 2, oi.y + oi.height / 2, false);
     tr_icon(fb, app_settings_shelf_grid() ? TR_ICON_TOC : TR_ICON_MENU, vi.x + vi.width / 2, vi.y + vi.height / 2,
             false);
     tr_icon(fb, TR_ICON_SEARCH, si.x + si.width / 2, si.y + si.height / 2, false);
@@ -2218,6 +2225,10 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
             ctx->leaf = first / BOOK_ROWS;
             return APP_REDRAW_PAGE;
         }
+        if (ui_rect_hit(opds_icon_rect(), x, y)) {
+            ctx->request_app = &app_opds;
+            return APP_REDRAW_NONE;
+        }
         if (ui_rect_hit(import_icon_rect(), x, y)) {
             // 先到“设置 › 传书”选 Wi-Fi 还是 USB。/ Go to Settings > Transfer to pick Wi-Fi or USB.
             app_tr_settings_request_transfer();
@@ -2437,6 +2448,8 @@ static int control_at(app_ctx_t* ctx, uint16_t x, uint16_t y, EpdRect* rect) {
         if (ui_rect_hit(*rect, x, y)) return 114;
         *rect = view_icon_rect();
         if (ui_rect_hit(*rect, x, y)) return 118;
+        *rect = opds_icon_rect();
+        if (ui_rect_hit(*rect, x, y)) return 119;
         *rect = import_icon_rect();
         if (ui_rect_hit(*rect, x, y)) return 115;
         *rect = save_retry_rect();

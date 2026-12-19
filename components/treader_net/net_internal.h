@@ -61,6 +61,18 @@ void tr_http_set_detail(const char* text);
 esp_err_t tr_http_get(const char* url, size_t max, bool image, uint8_t** out, size_t* out_len,
                       const volatile bool* cancel);
 
+/// 带认证（整个 Authorization 头的值，可空）GET 到 PSRAM（调用方 heap_caps_free），末尾补 0，跟随跳转；final 写跳转后
+/// 的地址。401/403 返回 ESP_ERR_NOT_ALLOWED，其余非 200 返回 ESP_ERR_NOT_FOUND。
+/// GET with authentication (the whole Authorization value, may be empty) into PSRAM (caller heap_caps_frees) with a
+/// trailing NUL, following redirects; final gets the address after redirects. 401/403 give ESP_ERR_NOT_ALLOWED and
+/// other non-200 replies ESP_ERR_NOT_FOUND.
+esp_err_t tr_net_fetch(const char* url, const char* auth, size_t max, uint8_t** out, size_t* out_len, char* final,
+                       size_t cap, const volatile bool* cancel);
+/// 同上，但写进文件：先写 path.part，收完整了才改名成 path；失败或取消删掉 .part。最多 max 字节。
+/// As above but into a file: write path.part and rename it to path only when complete; failure or cancel removes the
+/// .part. At most max bytes.
+esp_err_t tr_net_fetch_file(const char* url, const char* auth, const char* path, size_t max,
+                            void (*progress)(int done, int total), const volatile bool* cancel);
 /// 按 UTF-8 字符边界截断复制。/ Copy with truncation on a UTF-8 character boundary.
 void tr_net_copy_utf8(char* out, size_t cap, const char* in);
 /// 让 cJSON 用 PSRAM（只需调用一次）。/ Route cJSON allocations to PSRAM (call once).

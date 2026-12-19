@@ -25,6 +25,10 @@ User-visible changes by date and author; Git retains implementation history. See
   Small images in EPUB text now flow with it: icons inside a sentence shrink to one character; images the book floats left or right sit at that side with the text wrapping around them; large images inside a paragraph take a row of their own. Korean justification now widens the spaces between words instead of spreading syllables apart.
 - EPUB 脚注点一下就弹出来看，不用翻到书后；框里“转到原处”可以跳过去。指向别的章节的链接点了直接跳过去。看图页可以点图放大两倍、滑动看别处，正文里的小图和环绕的图也能点开看大图。
   Tap an EPUB footnote to read it in a popup without leaving the page; "Go there" jumps to it. Links to other chapters jump straight there. The image view zooms 2x on a tap and pans with swipes, and images inside the text open in it too.
+- 网上书源（OPDS）：书库右上角或设置 › 内容来源添加 Calibre、Kavita、Komga 等书源，浏览目录、搜索，把 EPUB 或 TXT 下载进书库；账号密码加密存在 TF 卡上。
+  Online sources (OPDS): add Calibre, Kavita, Komga and other catalogs from the library's top right or Settings › Content sources, browse and search them, and download EPUB or TXT into the library; accounts are stored encrypted on the SD card.
+- 界面上的长句换行不再把英文单词从中间拆开，逗号句号不放在行首。
+  Wrapped UI text no longer splits English words, and commas and full stops never start a line.
 - 设置 › 电源与设备 › 文件管理：按文件夹浏览整张 TF 卡，改名、删除（两次确认）、新建文件夹；系统文件夹只能看，正在读的书和字体不能删。
   Settings › Power & device › Files: browse the whole SD card by folder, rename, delete (two confirmations) and create folders; system folders are view-only and the open book and font cannot be deleted.
 - 英文行尾的长词自动加连字符断开（TeX 的英文断词规则），窄栏和绕图的行不再空得那么开。
