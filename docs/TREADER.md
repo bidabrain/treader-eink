@@ -149,10 +149,13 @@
 
 ### 在线升级
 
-页面上半部分是“在线升级”，下半部分是上面的 TF 卡列表。在线升级不改 CI，直接用 CI 已经发布的 `treader-latest`：
+页面上半部分是“在线升级”，下半部分是上面的 TF 卡列表。在线升级不改 CI，直接用 CI 已经发布的 `treader2-latest`：
+
+> 2.0 起用 `treader2-latest`；1.x 设备读的 `treader-latest` 停在 1.2.21，不会被在线升级换成 2.0（1.x 在 `treader-1.x` 分支归档）。
+> From 2.0 the channel is `treader2-latest`; `treader-latest`, read by 1.x devices, stays at 1.2.21 so online upgrades never move them to 2.0 (1.x is archived on the `treader-1.x` branch).
 
 - **检查**：后台任务（`tomato_ota.c`，番茄组件的同步任务里）连已保存的 Wi-Fi，读
-  `api.github.com/repos/bidabrain/treader-eink/releases/tags/treader-latest`（约 6 KB），取里面 `treader-<版本>-upgrade.bin`
+  `api.github.com/repos/bidabrain/treader-eink/releases/tags/treader2-latest`（约 6 KB），取里面 `treader-<版本>-upgrade.bin`
   的大小、下载地址和 `sha256` 摘要。用固定标签而不是“最新发布”，因为仓库里还有安卓 App 的发布。
 - **比较**：只有线上版本号比当前大才提示“下载并升级”；一样显示“已是最新”，带一个“重新安装”（装这个版本号的最新构建）；
   当前更新（本地编译）显示“当前版本比线上新”，不给按钮。

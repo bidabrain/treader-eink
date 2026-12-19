@@ -101,7 +101,7 @@ esp_err_t tomato_http_get(const char* url, size_t max, bool image, uint8_t** out
 
 /* ---- 在线升级 / Online upgrade ---- */
 
-/// 读 GitHub 上 treader-latest 的升级包信息。/ Read the treader-latest package info from GitHub.
+/// 读 GitHub 上 treader2-latest 的升级包信息。/ Read the treader2-latest package info from GitHub.
 esp_err_t tomato_ota_check(tomato_ota_info_t* out, const volatile bool* cancel, char* msg, size_t cap);
 /// 下载并校验升级包，规则见 tomato_sync_start_ota_download。/ Download and verify; see tomato_sync_start_ota_download.
 esp_err_t tomato_ota_download(const tomato_ota_info_t* info, const volatile bool* cancel,

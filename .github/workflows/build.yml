@@ -1,10 +1,10 @@
 # 编译 Treader 固件：用真机的产品配置（sdkconfig.defaults，和设备上一样的 flash / PSRAM 时序），可以直接刷进小纸 Pico；
 # 不带内置番茄服务器，书城默认用 FanqieRankTracker。main 上固件有改动就自动发布：
-#   - “最新构建”（tag treader-latest）每次替换成这次的固件；
+#   - “最新构建”（tag treader2-latest）每次替换成这次的固件；
 #   - 版本号（CMakeLists.txt 的 PROJECT_VER）第一次出现时，另外发布一个固定的 treader-v<版本号>。
 # Build the Treader firmware with the product configuration (sdkconfig.defaults, the device's flash / PSRAM timing),
 # ready to flash on a Read Pico; no built-in Tomato server, FanqieRankTracker as the default bookstore. Every firmware
-# change on main publishes automatically: the rolling "latest build" (tag treader-latest) is replaced each time, and a
+# change on main publishes automatically: the rolling "latest build" (tag treader2-latest) is replaced each time, and a
 # permanent treader-v<version> release is added the first time a PROJECT_VER appears.
 # 同一次还编一个英文版（tools/i18n/en.py 按 i18n/en.tsv 换掉界面中文），文件名带 -en，和中文版放在同一个发布里。
 # The same run also builds the English firmware (tools/i18n/en.py swaps the UI Chinese from i18n/en.tsv); its files
@@ -148,10 +148,10 @@ jobs:
                   return e.code, None
           # 旧的“最新构建”连同 tag 一起删掉，下一步按这次的提交重建。/ Drop the old rolling release and its tag;
           # the next step recreates them at this commit.
-          code, rel = call("GET", f"{api}/releases/tags/treader-latest")
+          code, rel = call("GET", f"{api}/releases/tags/treader2-latest")
           if code == 200:
               call("DELETE", f"{api}/releases/{rel['id']}")
-          call("DELETE", f"{api}/git/refs/tags/treader-latest")
+          call("DELETE", f"{api}/git/refs/tags/treader2-latest")
           code, _ = call("GET", f"{api}/releases/tags/treader-v{os.environ['VER']}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               print(f"new_version={'true' if code == 404 else 'false'}", file=out)
@@ -161,7 +161,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: treader-latest
+          tag_name: treader2-latest
           target_commitish: ${{ github.sha }}
           name: Treader ${{ steps.pkg.outputs.version }} · 最新构建
           body: |
@@ -187,7 +187,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Treader ${{ steps.pkg.outputs.version }}
           body: |
-            Treader ${{ steps.pkg.outputs.version }} 第一次构建。之后同一版本号上的修改只更新“最新构建”（treader-latest）。
+            Treader ${{ steps.pkg.outputs.version }} 第一次构建。之后同一版本号上的修改只更新“最新构建”（treader2-latest）。
             不带内置番茄服务器；书城默认用 FanqieRankTracker 榜单。第一次刷机还要把 `-sdcard.zip` 解压到 TF 卡根目录。刷机见 https://bidabrain.github.io/treader-eink/ 。带 `-en` 的是英文界面版。
             First build of Treader ${{ steps.pkg.outputs.version }}. Files with `-en` are the English firmware; unzip `-sdcard.zip` to the SD card root on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/
           files: out/*

@@ -168,7 +168,7 @@ For the full hardware table, pinout and low-level components, see the original R
 
 ### 1. Prepare the SD card
 
-Format it as FAT32 and copy **everything** in the repository's [`sdcard/`](sdcard/README.md) folder to the root of the card, and the layout is complete. If you would rather not download the whole repository, `treader-<version>-sdcard.zip` in [Releases](https://github.com/bidabrain/treader-eink/releases/tag/treader-latest) has the same content (shared by the Chinese and English builds); unzip it and copy everything inside (the flashing web page also has an "SD card files" button):
+Format it as FAT32 and copy **everything** in the repository's [`sdcard/`](sdcard/README.md) folder to the root of the card, and the layout is complete. If you would rather not download the whole repository, `treader-<version>-sdcard.zip` in [Releases](https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest) has the same content (shared by the Chinese and English builds); unzip it and copy everything inside (the flashing web page also has an "SD card files" button):
 
 | Path on the card | Source | Notes |
 | --- | --- | --- |
@@ -193,7 +193,7 @@ idf.py build
 
 To build your own Tomato server into the firmware (similar to `local.properties` in the Android app), see [Built-in default server](#built-in-default-server-optional).
 
-**Don't want to build it yourself**: GitHub Actions builds the firmware after every change and publishes it to [Releases](https://github.com/bidabrain/treader-eink/releases): the "latest build" (`treader-latest`) is always current, and each new version number also gets its own `treader-v<version>`. It uses the same configuration as the real device and can be flashed directly. For the English UI, use `treader-<version>-full-en.bin` for a first flash or when the partition table changes, and `treader-<version>-upgrade-en.bin` to upgrade (the Chinese builds are `treader-<version>-full.bin` / `treader-<version>-upgrade.bin`); `treader-<version>-sdcard.zip` holds the font and pinyin dictionary to put on the SD card on first flash, shared by both languages. These builds **have no built-in Tomato server**: to use Tomato, first [set up your own download server](#self-hosted-tomato-download-server), then enter its address and password on the device under "Settings › Content sources › Tomato"; the Store uses the FanqieRankTracker rankings by default. The flashing web page also has download buttons.
+**Don't want to build it yourself**: GitHub Actions builds the firmware after every change and publishes it to [Releases](https://github.com/bidabrain/treader-eink/releases): the "latest build" (`treader2-latest`) is always current, and each new version number also gets its own `treader-v<version>`. It uses the same configuration as the real device and can be flashed directly. For the English UI, use `treader-<version>-full-en.bin` for a first flash or when the partition table changes, and `treader-<version>-upgrade-en.bin` to upgrade (the Chinese builds are `treader-<version>-full.bin` / `treader-<version>-upgrade.bin`); `treader-<version>-sdcard.zip` holds the font and pinyin dictionary to put on the SD card on first flash, shared by both languages. These builds **have no built-in Tomato server**: to use Tomato, first [set up your own download server](#self-hosted-tomato-download-server), then enter its address and password on the device under "Settings › Content sources › Tomato"; the Store uses the FanqieRankTracker rankings by default. The flashing web page also has download buttons.
 
 The English firmware's online update only installs English packages, and the Chinese firmware only Chinese ones. To switch language, flash the other build; an upgrade package keeps your settings and progress.
 
@@ -235,7 +235,7 @@ Once Treader is installed, you no longer need a computer. Both methods are under
 
 **Online update** (the public releases on GitHub):
 
-1. Tap "Check for updates". The device joins a saved Wi-Fi network and reads the version number of the "latest build" (`treader-latest`) on GitHub.
+1. Tap "Check for updates". The device joins a saved Wi-Fi network and reads the version number of the "latest build" (`treader2-latest`) on GitHub.
 2. If the online version is newer, it shows "Found x.y.z"; tap "Download and update". The same version shows "Up to date", with "Reinstall" available if needed; if the current version is newer (your own build), nothing is offered.
 3. The package is first downloaded to `update/` on the SD card with a progress bar; if the network drops it resumes automatically, and if you leave the page and come back the button becomes "Resume download". It is written only after both the size and SHA-256 check out, then the device restarts; once the new version is up, the downloaded package is deleted automatically. The English build fetches the `-en` package and the Chinese build the Chinese one.
 

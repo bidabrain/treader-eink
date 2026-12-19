@@ -2,21 +2,24 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 中文：在线升级的联网部分。读 GitHub 上 treader-latest 发布的升级包信息，把升级包下载到 TF 卡 update 文件夹：
+ * 中文：在线升级的联网部分。读 GitHub 上 treader2-latest 发布的升级包信息，把升级包下载到 TF 卡 update 文件夹：
  * 先写 .part，断了可以续传（同一次多次重试，换次也接着下），大小和 SHA-256 都对上才改名成正式文件。
  * 写进程序槽、切换启动和重启由系统升级页按 TF 卡升级的原流程做。
  *
- * English: Network side of the online upgrade. Read the package info of the treader-latest GitHub release and
+ * English: Network side of the online upgrade. Read the package info of the treader2-latest GitHub release and
  * download the package into the TF card's update folder: write a .part file that resumes after a break (several
  * retries per run, and across runs), renaming it into place only when size and SHA-256 match. Writing the app slot,
  * switching boot and restarting stay with the system upgrade page and its TF card flow.
  *
- * 冻结：只从这个仓库的 treader-latest 取；文件名只收 treader-<版本><TOMATO_OTA_SUFFIX>（中文版 -upgrade.bin、
+ * 冻结：只从这个仓库的 treader2-latest 取；文件名只收 treader-<版本><TOMATO_OTA_SUFFIX>（中文版 -upgrade.bin、
  * 英文版 -upgrade-en.bin：有了英文版固件以后，两种语言各升各的，不能互相升过去）；校验不对的文件删掉，绝不改名到位；
- * 不在这里写 flash。
- * Frozen: fetch only this repo's treader-latest; accept only treader-<version><TOMATO_OTA_SUFFIX> names (-upgrade.bin
+ * 不在这里写 flash。2.0 起通道从 treader-latest 换成 treader2-latest：1.x 设备仍读 treader-latest（停在 1.2.21），
+ * 不会被在线升级静默换成删了联网内容的 2.0。
+ * Frozen: fetch only this repo's treader2-latest; accept only treader-<version><TOMATO_OTA_SUFFIX> names (-upgrade.bin
  * for Chinese, -upgrade-en.bin for English: with an English firmware each language must update to itself, never to
- * the other); delete a file that fails verification and never rename it into place; never write flash here.
+ * the other); delete a file that fails verification and never rename it into place; never write flash here. From 2.0
+ * the channel moved from treader-latest to treader2-latest: 1.x devices still read treader-latest (held at 1.2.21) and
+ * are never silently upgraded to a 2.0 without the online content.
  */
 
 #include <ctype.h>
@@ -36,7 +39,7 @@
 #include "tomato_internal.h"
 
 #define TAG "tomato_ota"
-#define RELEASE_URL "https://api.github.com/repos/bidabrain/treader-eink/releases/tags/treader-latest"
+#define RELEASE_URL "https://api.github.com/repos/bidabrain/treader-eink/releases/tags/treader2-latest"
 #define RELEASE_MAX (256 * 1024)
 #define NAME_PREFIX "treader-"
 #define NAME_SUFFIX TOMATO_OTA_SUFFIX

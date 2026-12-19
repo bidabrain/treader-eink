@@ -426,9 +426,9 @@
         <h3><svg class="dl-ic"><use href="#i-down"/></svg>Download the latest firmware <span class="dl-ver" id="dlVer"></span></h3>
         <p>GitHub Actions builds and publishes the firmware automatically after every change, with the same configuration as the real device, so it can be flashed straight onto Read Pico. These are the English builds; after downloading, drag the file into step 1 below.</p>
         <div class="row">
-          <a class="btn solid small" id="dlFull" href="https://github.com/bidabrain/treader-eink/releases/tag/treader-latest">Full image (first flash)</a>
-          <a class="btn small" id="dlUp" href="https://github.com/bidabrain/treader-eink/releases/tag/treader-latest">Upgrade package</a>
-          <a class="btn small" id="dlSd" href="https://github.com/bidabrain/treader-eink/releases/tag/treader-latest">SD card files</a>
+          <a class="btn solid small" id="dlFull" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">Full image (first flash)</a>
+          <a class="btn small" id="dlUp" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">Upgrade package</a>
+          <a class="btn small" id="dlSd" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">SD card files</a>
           <a class="dl-more" href="https://github.com/bidabrain/treader-eink/releases">All versions ›</a>
         </div>
         <p><b>The first flash also needs an SD card:</b> download the "SD card files" (<code>treader-&lt;version&gt;-sdcard.zip</code>, with the fonts and the pinyin dictionary), unzip it and copy <b>everything inside</b> to the root of a FAT32 SD card (not the unzipped folder itself). Without it the UI is missing characters and you can't type Chinese. Later firmware upgrades don't need it copied again.</p>
@@ -537,7 +537,7 @@ document.getElementById("copyMirror").addEventListener("click", (e) => {
     .catch(() => {});
 });
 // 最新构建的三个文件直接给下载链接（英文版），并写上版本和日期。/ Link the latest build's three files directly (English build), with version and date.
-fetch("https://api.github.com/repos/bidabrain/treader-eink/releases/tags/treader-latest")
+fetch("https://api.github.com/repos/bidabrain/treader-eink/releases/tags/treader2-latest")
   .then((r) => (r.ok ? r.json() : null))
   .then((rel) => {
     if (!rel) return;

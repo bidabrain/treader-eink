@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * 系统升级：从 TF 卡的 update 文件夹（或根目录）读固件，写进另一个程序槽，校验通过后重启。
- * 在线升级先由后台任务把 GitHub 上 treader-latest 的升级包下载到 update 文件夹并校验，再走同一个写入流程；
+ * 在线升级先由后台任务把 GitHub 上 treader2-latest 的升级包下载到 update 文件夹并校验，再走同一个写入流程；
  * 新固件正常启动后删掉这个升级包。
  * 新固件启动失败时引导程序自动退回旧版本（见 app_main 的 esp_ota_mark_app_valid_cancel_rollback）。
  * 从“关于 Treader”进入，不在菜单里。
  *
  * System upgrade: read firmware from the TF card's update folder (or root), write it to the other app slot,
- * verify and reboot. The online upgrade first has the background task download and verify the treader-latest
+ * verify and reboot. The online upgrade first has the background task download and verify the treader2-latest
  * package from GitHub into the update folder, then uses the same write flow; the package is deleted once the new
  * firmware boots. If the new app fails to boot, the bootloader rolls back (see app_main). Opened from
  * "About Treader"; not in the menu.

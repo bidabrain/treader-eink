@@ -169,7 +169,7 @@
 
 ### 1. 准备 TF 卡
 
-格式化成 FAT32，把仓库 [`sdcard/`](sdcard/README.md) 文件夹里的**全部内容**复制到卡的根目录，结构就齐了。不想下载整个仓库的话，[Releases](https://github.com/bidabrain/treader-eink/releases/tag/treader-latest) 里的 `treader-版本号-sdcard.zip` 就是同样的内容，解压后复制里面的全部内容（刷机网页上也有“TF 卡文件”按钮）：
+格式化成 FAT32，把仓库 [`sdcard/`](sdcard/README.md) 文件夹里的**全部内容**复制到卡的根目录，结构就齐了。不想下载整个仓库的话，[Releases](https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest) 里的 `treader-版本号-sdcard.zip` 就是同样的内容，解压后复制里面的全部内容（刷机网页上也有“TF 卡文件”按钮）：
 
 | 卡上路径 | 来源 | 说明 |
 | --- | --- | --- |
@@ -195,7 +195,7 @@ idf.py build
 
 想把自己的番茄服务器编进固件（类似安卓版的 `local.properties`），见[内置默认服务器](#内置默认服务器可选)。
 
-**不想自己编译**：GitHub Actions 在固件每次改动后自动编译并发布到 [Releases](https://github.com/bidabrain/treader-eink/releases)：“最新构建”（`treader-latest`）随时是最新的，每个新版本号另有一个 `treader-v版本号`。用的是和真机一样的配置，可以直接刷；`treader-版本号-full.bin` 第一次刷或分区表有变化时用，`treader-版本号-upgrade.bin` 用来升级，`treader-版本号-sdcard.zip` 是第一次刷机要放进 TF 卡的字体和拼音词库。这些固件**不带内置番茄服务器**，要用番茄小说先[自建下载服务器](#自建番茄下载服务器)，再在设备“设置 › 内容来源 › 番茄小说”填地址和密码；书城默认用 FanqieRankTracker 榜单。刷机网页上也有下载按钮。
+**不想自己编译**：GitHub Actions 在固件每次改动后自动编译并发布到 [Releases](https://github.com/bidabrain/treader-eink/releases)：“最新构建”（`treader2-latest`）随时是最新的，每个新版本号另有一个 `treader-v版本号`。用的是和真机一样的配置，可以直接刷；`treader-版本号-full.bin` 第一次刷或分区表有变化时用，`treader-版本号-upgrade.bin` 用来升级，`treader-版本号-sdcard.zip` 是第一次刷机要放进 TF 卡的字体和拼音词库。这些固件**不带内置番茄服务器**，要用番茄小说先[自建下载服务器](#自建番茄下载服务器)，再在设备“设置 › 内容来源 › 番茄小说”填地址和密码；书城默认用 FanqieRankTracker 榜单。刷机网页上也有下载按钮。
 
 **英文界面版**：同一个发布里还有 `treader-版本号-full-en.bin` 和 `treader-版本号-upgrade-en.bin`，界面是英文，其他和中文版一样（TF 卡文件共用）。中文版在线升级只升到中文版，英文版只升到英文版；想换语言，刷另一版的升级包就行，设置和阅读进度都保留。英文版是编译前用 `tools/i18n/en.py` 按 `i18n/en.tsv` 把界面中文换成英文编出来的，仓库源码不变。
 
@@ -237,7 +237,7 @@ python -m esptool --chip esp32s3 merge-bin -o treader-full.bin --flash-mode dio 
 
 **在线升级**（用 GitHub 上的公开版）：
 
-1. 点“检查更新”。设备连上已保存的 Wi-Fi，读 GitHub 上“最新构建”（`treader-latest`）的版本号。
+1. 点“检查更新”。设备连上已保存的 Wi-Fi，读 GitHub 上“最新构建”（`treader2-latest`）的版本号。
 2. 线上版本比当前新，会显示“发现 x.y.z”，点“下载并升级”。一样的版本显示“已是最新”，需要时可以点“重新安装”；当前版本更新（自己编译的）则不提示。
 3. 升级包先下载到 TF 卡 `update/`，有进度条；网络断了会自动接着下，离开页面再回来按钮变成“继续下载”。下完大小和 SHA-256 都核对通过才写入，然后自动重启；新版本起来后自动删掉下载的升级包。
 

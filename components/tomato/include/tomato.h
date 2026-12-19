@@ -596,7 +596,7 @@ bool tomato_wt_updating(void);
 /// itself (older firmware only accepts the "-upgrade.bin" ending and never picks the English package).
 #define TOMATO_OTA_SUFFIX "-upgrade.bin"
 
-/// GitHub 上 treader-latest 发布里的升级包。/ The upgrade package in the treader-latest GitHub release.
+/// GitHub 上 treader2-latest 发布里的升级包。/ The upgrade package in the treader2-latest GitHub release.
 typedef struct {
     char version[24];      ///< 文件名里的版本号 / Version from the file name
     char name[64];         ///< treader-<版本>-upgrade.bin
@@ -606,8 +606,8 @@ typedef struct {
     bool has_sha256;       ///< GitHub 给了摘要 / GitHub supplied a digest
 } tomato_ota_info_t;
 
-/// 联网读 treader-latest 的升级包信息；结束后用 tomato_sync_ota_info 取结果。
-/// Fetch the treader-latest package info; read it with tomato_sync_ota_info when the job ends.
+/// 联网读 treader2-latest 的升级包信息；结束后用 tomato_sync_ota_info 取结果。
+/// Fetch the treader2-latest package info; read it with tomato_sync_ota_info when the job ends.
 esp_err_t tomato_sync_start_ota_check(void);
 /// 最近一次成功检查的结果；还没有返回 false。/ The last successful check; false if none yet.
 bool tomato_sync_ota_info(tomato_ota_info_t* out);
