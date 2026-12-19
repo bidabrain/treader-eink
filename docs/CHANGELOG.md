@@ -17,6 +17,8 @@ User-visible changes by date and author; Git retains implementation history. See
   The UI comes in Chinese, English and Korean in one firmware: the first boot asks for a language, changed later in Settings › Display & reading › Language with immediate effect; the daily tarot's message, advice and keywords follow it, and the transfer and wallpaper upload pages show in the device language. The built-in font gains Hangul (the 2350 common KS X 1001 syllables and jamo), also shown when a card font lacks it. There is no separate `-en` English build any more.
 - 输入法跟着界面语言走：中文界面在全拼和英文之间切换，韩文界面在韩文两步式（두벌식）和英文之间切换，英文界面只有英文。新增韩文键盘：Shift 打双辅音和 ㅒㅖ，复合元音和复合收音自动合成，退格按字母退。去掉九键。韩文界面的书库搜索默认用韩文。
   Input methods follow the UI language: pinyin and English for Chinese, Korean two-set (두벌식) and English for Korean, English only for English. A new Korean keyboard: shift gives the double consonants and ㅒ ㅖ, compound vowels and finals combine, and backspace removes one letter at a time. T9 is gone. Library search starts in Korean under the Korean UI.
+- 正文断行按语言分开处理：英文、韩文在空格处断，不再把一个词从中间切开；中文遵守避头尾，逗号句号、右括号右引号不放行首，左括号左引号不留行尾。段落中间的行两端对齐：中文和韩文把多出的宽度分到字间，英文只加在空格上，太稀的行不对齐。
+  Body text breaks by language: English and Korean break at spaces and no longer split a word in half; Chinese follows line-start and line-end rules, so commas, full stops and closing brackets and quotes never start a line and opening ones never end it. Lines inside a paragraph are justified: Chinese and Korean spread the spare width between characters, English only widens spaces, and lines that would be too sparse stay ragged.
 
 ## 2026-11-29 · Treader 1.2.21
 

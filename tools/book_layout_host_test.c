@@ -16,6 +16,7 @@ static size_t measured_codepoints;
 static size_t measure_calls;
 static int first_draw_px, last_draw_px;
 static size_t image_pixels;
+static int draw_x[256], draw_n;
 void epd_draw_pixel(int x, int y, uint8_t color, uint8_t* fb) {
     (void)color; (void)fb;
     assert(x >= 0 && y >= 0);
@@ -36,6 +37,7 @@ void ttf_draw_text_px(uint8_t* fb, int x, int y, int px, const char* text,
                       enum EpdFontFlags align, uint8_t fg, uint8_t bg) {
     (void)fb; (void)x; (void)y; (void)px; (void)align;
     assert(fg <= 15 && bg <= 15);
+    if (draw_n < 256) draw_x[draw_n++] = x;
     if (!drawn[0]) first_draw_px = px;
     last_draw_px = px;
     assert(strlen(drawn) + strlen(text) < sizeof(drawn));
@@ -56,10 +58,12 @@ int main(void) {
         book_layout_draw_page(&fb, i, r, 10);
     }
     assert(strcmp(drawn, text) == 0);
+    // 英文词不切开：“iiW”放不下就整个换行，汉字前后都能断。/ English words stay whole: "iiW" moves down as one, and
+    // a break is allowed on either side of a Han character.
     const char mixed[] = "Wi甲iiW";
     assert(book_layout_build(mixed, strlen(mixed), r, 10));
     assert(book_layout_page_count() == 2);
-    assert(book_layout_page_start_offset(1) == 7);
+    assert(book_layout_page_start_offset(1) == 5);
     drawn[0] = 0;
     book_layout_draw_page(&fb, 0, r, 10);
     book_layout_draw_page(&fb, 1, r, 10);
@@ -214,9 +218,44 @@ int main(void) {
     drawn[0] = 0;
     for (size_t i = 0; i < 2; ++i) book_layout_draw_page(&fb, i, r, 10);
     assert(!strcmp(drawn, "abc"));
+    // 行尾空格挂在行外，不会单独成一行。/ Trailing spaces hang outside the line and never make a line of their own.
     assert(book_layout_build("ab  \nc", 6, r, 10));
-    assert(book_layout_page_count() == 2 && book_layout_page_start_offset(1) == 5);
+    assert(book_layout_page_count() == 1);
     book_layout_set_style(150, 1, false, false, false);
+    // 断行规则：一页一行（行高 15），看第二页从哪里开始。/ Break rules: one line a page (line height 15); check
+    // where page two starts.
+    r = (EpdRect){0, 0, 50, 15};
+    assert(book_layout_build("ab cd ef", 8, r, 10) && book_layout_page_start_offset(1) == 6);   // 在空格处断 / At the space
+    assert(book_layout_build("abcdefgh", 8, r, 10) && book_layout_page_start_offset(1) == 5);   // 长词按字切 / Long word split
+    const char comma[] = "甲乙丙丁戊，己";   // 逗号不上行首：戊一起下去 / The comma takes 戊 down with it
+    assert(book_layout_build(comma, strlen(comma), r, 10) && book_layout_page_start_offset(1) == 12);
+    const char open_q[] = "甲乙丙丁「戊";     // 「不留行尾 / 「 never ends a line
+    assert(book_layout_build(open_q, strlen(open_q), r, 10) && book_layout_page_start_offset(1) == 12);
+    const char ko[] = "가나 다라마바";        // 韩文在空格处断 / Korean breaks at the space
+    assert(book_layout_build(ko, strlen(ko), r, 10) && book_layout_page_start_offset(1) == 7);
+    assert(book_layout_build("a-bcdefg", 8, r, 10) && book_layout_page_start_offset(1) == 2);   // 连字符后 / After a hyphen
+    // 两端对齐：段中的行把多出的 5 像素分到 4 个字间（2 1 1 1），段末一行不对齐、整行一次画。
+    // Justification: a line inside a paragraph spreads its spare 5 px over 4 gaps (2 1 1 1); the paragraph's last line
+    // is not justified and draws in one call.
+    r = (EpdRect){0, 0, 55, 100};
+    const char han[] = "甲乙丙丁戊己";
+    assert(book_layout_build(han, strlen(han), r, 10) && book_layout_page_count() == 1);
+    drawn[0] = 0; draw_n = 0;
+    book_layout_draw_page(&fb, 0, r, 10);
+    assert(!strcmp(drawn, han) && draw_n == 6);
+    assert(draw_x[0] == 0 && draw_x[1] == 12 && draw_x[2] == 23 && draw_x[3] == 34 && draw_x[4] == 45 && draw_x[5] == 0);
+    // 英文行把多出的宽度给空格；太稀（每处超过一个字宽）就不对齐。/ English lines give the spare width to spaces;
+    // too sparse (over one character per gap) stays ragged.
+    r = (EpdRect){0, 0, 55, 100};
+    assert(book_layout_build("ab cd efgh", 10, r, 10));
+    drawn[0] = 0; draw_n = 0;
+    book_layout_draw_page(&fb, 0, r, 10);
+    assert(!strcmp(drawn, "abcdefgh") && draw_n == 5 && draw_x[2] == 35 && draw_x[3] == 45);
+    r = (EpdRect){0, 0, 95, 100};
+    assert(book_layout_build("ab cd efghijk", 13, r, 10));
+    drawn[0] = 0; draw_n = 0;
+    book_layout_draw_page(&fb, 0, r, 10);
+    assert(draw_n == 2 && draw_x[0] == 0);
     book_layout_free();
     puts("book_layout_host_test: PASS");
 }
