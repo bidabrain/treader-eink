@@ -20,6 +20,7 @@
  */
 #include "book_jpegdec.h"
 #include "book_image.h"
+#include "../mem_pool.h"
 #include "esp_heap_caps.h"
 #include <string.h>
 #include "vendor/jpegdec/JPEGDEC.h"
@@ -182,9 +183,9 @@ bool book_jpegdec_decode(const uint8_t* data, size_t len, size_t budget,
         .scaled_width = (iw + (1u << scale) - 1) >> scale,
         .scaled_height = (ih + (1u << scale) - 1) >> scale,
     };
-    JPEGIMAGE* jpg = heap_caps_calloc(1, sizeof(*jpg), PSRAM_CAPS);
+    JPEGIMAGE* jpg = mem_decode_calloc(1, sizeof(*jpg));
     ctx.jpg = jpg;
-    ctx.out = heap_caps_malloc((size_t)w * h, PSRAM_CAPS);
+    ctx.out = mem_decode_alloc((size_t)w * h);
     bool ok = false;
     if (!jpg || !ctx.out) goto done;
     memset(ctx.out, 255, (size_t)w * h);

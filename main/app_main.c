@@ -12,6 +12,7 @@
 #include "heap_diag.h"
 #include "perf_diag.h"
 #include "book_cover.h"
+#include "mem_pool.h"
 #include "mem_reclaim.h"
 #include "pinyin_ime.h"
 #include "esp_ota_ops.h"
@@ -74,6 +75,9 @@ extern const app_desc_t app_lang;
 void app_main(void) {
     tr_board_hw_t hw;
     if (tr_board_init(&hw) != ESP_OK) return;
+    // 屏幕起来就按这块板子划好整屏帧区和解码区，之后的分配碰不到它们。/ Once the panel is up, set aside the frame
+    // and decode areas for this board; nothing allocated later can touch them.
+    mem_pool_init((size_t)epd_width() * epd_height() / 2);
     app_settings_init();
     // 多个保存的 Wi-Fi：注册联网的换网回调，记下当前网络名给状态栏。/ Several saved Wi-Fi networks: register the
     // network-switch hooks and remember the current name for the status bar.

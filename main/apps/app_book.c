@@ -90,6 +90,7 @@
 #include <sys/stat.h>
 #include <time.h>
 
+#include "../mem_pool.h"
 #include "../perf_diag.h"
 #include "app.h"
 #include "app_registry.h"
@@ -1151,7 +1152,7 @@ static void prep_task(void* arg) {
 static void ensure_prep(void) {
     if (!s_draw_lock) s_draw_lock = xSemaphoreCreateMutex();
     if (!s_prep_done) s_prep_done = xSemaphoreCreateBinary();
-    if (!s_next_fb) s_next_fb = heap_caps_aligned_alloc(16, fb_bytes(), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!s_next_fb) s_next_fb = mem_frame_alloc(fb_bytes());
     if (!s_prep_task && s_draw_lock && s_prep_done && s_next_fb) {
         if (xTaskCreatePinnedToCore(prep_task, "book_prep", 12 * 1024, NULL, 3, &s_prep_task, 1) != pdPASS)
             s_prep_task = NULL;

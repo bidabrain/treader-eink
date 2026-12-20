@@ -9,6 +9,7 @@
  */
 #include "book_image.h"
 #include "book_jpegdec.h"
+#include "../mem_pool.h"
 #include "esp_heap_caps.h"
 #include <stdlib.h>
 #include <string.h>
@@ -47,7 +48,7 @@ static size_t allocated;
 
 static void* image_alloc(size_t n) {
     if (n > SIZE_MAX - sizeof(allocation_t) || n + sizeof(allocation_t) > IMAGE_HEAP_MAX - allocated) return NULL;
-    allocation_t* p = heap_caps_malloc(sizeof(*p) + n, PSRAM_CAPS);
+    allocation_t* p = mem_decode_alloc(sizeof(*p) + n);
     if (!p) return NULL;
     p->size = n; allocated += n + sizeof(*p);
     return p + 1;
@@ -63,7 +64,7 @@ static void* image_realloc(void* ptr, size_t n) {
     allocation_t* old = (allocation_t*)ptr - 1;
     size_t prior = old->size;
     if (n > SIZE_MAX - sizeof(*old) || n > IMAGE_HEAP_MAX - (allocated - prior)) return NULL;
-    allocation_t* p = heap_caps_realloc(old, sizeof(*old) + n, PSRAM_CAPS);
+    allocation_t* p = mem_decode_realloc(old, sizeof(*old) + n);
     if (!p) return NULL;
     p->size = n; allocated = allocated - prior + n;
     return p + 1;
@@ -230,11 +231,11 @@ static bool png_decode(const uint8_t* data, size_t len, size_t budget,
     if ((size_t)s.dw * s.dh > budget) return false;
     s.row_n = ((size_t)s.w * s.channels * s.bits + 7) / 8;
     s.bpp = s.channels * s.bits / 8 ? s.channels * s.bits / 8 : 1;
-    s.cur = heap_caps_malloc(s.row_n + 1, PSRAM_CAPS);
-    s.prev = heap_caps_malloc(s.row_n + 1, PSRAM_CAPS);
-    uint8_t* dict = heap_caps_malloc(TINFL_LZ_DICT_SIZE, PSRAM_CAPS);
-    tinfl_decompressor* inf = heap_caps_malloc(sizeof(*inf), PSRAM_CAPS);
-    s.out = heap_caps_malloc((size_t)s.dw * s.dh, PSRAM_CAPS);
+    s.cur = mem_decode_alloc(s.row_n + 1);
+    s.prev = mem_decode_alloc(s.row_n + 1);
+    uint8_t* dict = mem_decode_alloc(TINFL_LZ_DICT_SIZE);
+    tinfl_decompressor* inf = mem_decode_alloc(sizeof(*inf));
+    s.out = mem_decode_alloc((size_t)s.dw * s.dh);
     bool ok = false, done = false;
     if (!s.cur || !s.prev || !dict || !inf || !s.out) goto out;
     tinfl_init(inf);
@@ -318,7 +319,7 @@ static int jpeg_write(JDEC* jd, void* bitmap, JRECT* r) {
 }
 static bool jpeg_decode(const uint8_t* data, size_t len, size_t budget,
                         uint8_t** pixels, uint16_t* width, uint16_t* height) {
-    void* work = heap_caps_malloc(8192, PSRAM_CAPS);
+    void* work = mem_decode_alloc(8192);
     if (!work) return false;
     JDEC jd;
     jpeg_io_t io = {.data=data, .len=len};
@@ -331,7 +332,7 @@ static bool jpeg_decode(const uint8_t* data, size_t len, size_t budget,
     // 阅读插图允许至多两倍放大，优先在 JPEG 解码阶段降采样。/ Allow at most 2x enlargement to reduce work during JPEG decoding.
     while (scale < 3 && ((unsigned)jd.width >> (scale + 1)) >= (io.width + 1) / 2 && ((unsigned)jd.height >> (scale + 1)) >= (io.height + 1) / 2) ++scale;
     io.scaled_width = jd.width >> scale; io.scaled_height = jd.height >> scale;
-    io.out = heap_caps_malloc((size_t)io.width * io.height, PSRAM_CAPS);
+    io.out = mem_decode_alloc((size_t)io.width * io.height);
     if (!io.out) goto done;
     memset(io.out, 255, (size_t)io.width * io.height);
     ok = jd_decomp(&jd, jpeg_write, (uint8_t)scale) == JDR_OK;
@@ -425,7 +426,7 @@ static bool decode_locked(const uint8_t* data, size_t len, size_t budget,
     if (size > budget) return false;
     uint8_t* gray = stbi_load_from_memory(data, (int)len, &w, &h, &channels, 2);
     if (!gray) return false;
-    uint8_t* out = heap_caps_malloc(size, PSRAM_CAPS);
+    uint8_t* out = mem_decode_alloc(size);
     if (out) {
         for (int y = 0; y < dh; ++y) for (int x = 0; x < dw; ++x) {
             size_t at = ((size_t)((int64_t)y * h / dh) * w + (size_t)((int64_t)x * w / dw)) * 2;

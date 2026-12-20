@@ -53,6 +53,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "esp_log.h"
+#include "mem_pool.h"
 #include "mem_reclaim.h"
 #include "settings.h"
 #include "tr_nav.h"
@@ -437,7 +438,7 @@ static uint8_t* render_page(int idx) {
         if (w < 1) w = 1;
         if (h < 1) h = 1;
     }
-    uint8_t* frame = heap_caps_malloc((size_t)epd_width() * epd_height() / 2, PSRAM_CAPS);
+    uint8_t* frame = mem_frame_alloc((size_t)epd_width() * epd_height() / 2);
     if (frame) {
         dec_gate();
         ui_clear_page(frame);
@@ -454,13 +455,34 @@ static uint8_t* render_page(int idx) {
 // after it.
 static int dec_pick(void) {
     if (!s_zip || s_target < 0 || s_target >= s_page_count) return -1;
-    if (!slot_of(s_target)) return s_target;
+    if (!slot_of(s_target)) {
+        // 屏幕以外那一格反正要被目标页换掉，先放掉，新帧好落回帧区。/ The off-screen slot is about to be replaced
+        // by the target anyway; drop it first so the new frame lands back in the frame area.
+        const int v = s_slot[0].idx == s_cur ? 1 : 0;
+        if (s_slot[v].idx != s_cur) slot_clear(&s_slot[v]);
+        return s_target;
+    }
     // 目标页好了但还没显示：马上要刷屏，先不预读。/ The target is ready but not shown yet: a refresh is coming, so no
     // prefetch now.
     if (s_target != s_cur || !s_prefetch_ok) return -1;
     const int next = s_target + 1;
-    if (next < s_page_count && !slot_of(next)) return next;
-    return -1;
+    if (next >= s_page_count || slot_of(next)) return -1;
+    // 预读只用帧区空着的地方，不和要显示的页抢：屏幕以外那一格（上一页）先放掉，让新帧落回帧区；解码要的内存
+    // 不够就不预读，等翻到时再解。/ A prefetch only uses spare room and never competes with the page to show: drop
+    // the slot off screen (the previous page) so the new frame lands back in the frame area; with too little memory
+    // for decoding, skip the prefetch and decode when the page is turned to.
+    const int v = s_slot[0].idx == s_cur ? 1 : 0;
+    if (s_slot[v].idx != s_cur) slot_clear(&s_slot[v]);
+    const size_t frame = (size_t)epd_width() * epd_height() / 2;
+    if (!mem_frame_room(frame) && heap_caps_get_largest_free_block(PSRAM_CAPS) < frame + 256 * 1024) {
+        PERF_LOG("comic prefetch %d skipped: no frame memory", next);
+        return -1;
+    }
+    if (!mem_decode_room(zip_entry_size(s_zip, s_pages[next]) + 648u * 1000u + 64u * 1024u)) {
+        PERF_LOG("comic prefetch %d skipped: no decode memory", next);
+        return -1;
+    }
+    return next;
 }
 
 // 持锁调用：放进不是屏幕上这一页的那一格；预读不挤掉还在等的目标页。/ With the lock held: store into the slot that is
@@ -629,7 +651,7 @@ static bool decode_entry(zip_reader_t* z, int entry, unsigned box_w, unsigned bo
                  (unsigned)(len + 2u * 1024u * 1024u), (unsigned)heap_caps_get_largest_free_block(PSRAM_CAPS));
         return false;
     }
-    uint8_t* data = heap_caps_malloc(len, PSRAM_CAPS);
+    uint8_t* data = mem_decode_alloc(len);
     if (!data) { ESP_LOGW(TAG, "page %d: no memory for %u bytes", entry, (unsigned)len); return false; }
     const esp_err_t zerr = zip_extract(z, entry, data, len);
     bool ok = zerr == ESP_OK && (box_w ? book_image_decode_fit(data, len, box_w, box_h, false, gray, w, h)

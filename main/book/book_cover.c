@@ -22,6 +22,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 
+#include "../mem_pool.h"
 #include "book_image.h"
 #include "book_mobi.h"
 #include "comic_store.h"
@@ -369,7 +370,7 @@ static uint8_t* file_bytes(const char* path, size_t* len) {
     if (fseek(f, 0, SEEK_END) == 0) {
         long n = ftell(f);
         if (n > 0 && (unsigned long)n <= IMAGE_MAX && fseek(f, 0, SEEK_SET) == 0 &&
-            (data = heap_caps_malloc((size_t)n, PSRAM_CAPS))) {
+            (data = mem_decode_alloc((size_t)n))) {
             if (fread(data, 1, (size_t)n, f) == (size_t)n) *len = (size_t)n;
             else { heap_caps_free(data); data = NULL; }
         }
@@ -632,8 +633,9 @@ bool book_screen_build(const char* image) {
     bool ok = data && book_image_decode_fit(data, len, BOOK_SCREEN_W, BOOK_SCREEN_H, true, &gray, &w, &h);
     heap_caps_free(data);
     const bool exact = ok && w == BOOK_SCREEN_W && h == BOOK_SCREEN_H;
-    uint8_t* full = !ok ? NULL : exact ? gray : heap_caps_malloc((size_t)BOOK_SCREEN_W * BOOK_SCREEN_H, PSRAM_CAPS);
-    uint8_t* packed = full ? heap_caps_calloc(1, BOOK_SCREEN_BYTES, PSRAM_CAPS) : NULL;
+    uint8_t* full = !ok ? NULL : exact ? gray : mem_decode_alloc((size_t)BOOK_SCREEN_W * BOOK_SCREEN_H);
+    uint8_t* packed = full ? mem_frame_alloc(BOOK_SCREEN_BYTES) : NULL;
+    if (packed) memset(packed, 0, BOOK_SCREEN_BYTES);
     ok = packed != NULL;
     if (ok) {
         if (!exact) fit_image(gray, w, h, full, BOOK_SCREEN_W, BOOK_SCREEN_H);
@@ -664,7 +666,7 @@ bool book_screen_build(const char* image) {
 uint8_t* book_screen_load(const char* image) {
     FILE* f = image ? open_screen(image) : NULL;
     if (!f) return NULL;
-    uint8_t* packed = heap_caps_malloc(BOOK_SCREEN_BYTES, PSRAM_CAPS);
+    uint8_t* packed = mem_frame_alloc(BOOK_SCREEN_BYTES);
     if (packed && fread(packed, 1, BOOK_SCREEN_BYTES, f) != BOOK_SCREEN_BYTES) { heap_caps_free(packed); packed = NULL; }
     fclose(f);
     return packed;

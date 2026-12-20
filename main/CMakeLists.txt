@@ -53,6 +53,7 @@ idf_component_register(
         "heap_diag.c"
         "perf_diag.c"
         "mem_reclaim.c"
+        "mem_pool.c"
         "sleep.c"
         "settings.c"
         "app/app_loop.c"

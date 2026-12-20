@@ -21,6 +21,7 @@
  */
 
 #include "heap_diag.h"
+#include "mem_pool.h"
 
 #if TREADER_HEAP_DIAG
 
@@ -180,6 +181,7 @@ static void dump(void) {
     ESP_LOGI(TAG, "psram used %u in %d blocks (small <4K: %u in %d), free %u, largest free %u",
              (unsigned)w->used, w->used_blocks, (unsigned)w->small_used, w->small_blocks, (unsigned)w->free,
              (unsigned)w->largest_free);
+    mem_pool_log("diag");
     // 按总字节从多到少打出各种大小。/ Sizes by total bytes, most first.
     group_t g[GROUP_N];
     memcpy(g, w->groups, sizeof(g));
