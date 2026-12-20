@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Treader contributors
+# SPDX-License-Identifier: Apache-2.0
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
+jinja2==3.1.6
+python-multipart==0.0.37
+itsdangerous==2.2.0
+pillow==13.0.0
+numpy==2.5.5
+pymupdf==2.3
+charset-normalizer==3.5.3
+rapidocr_onnxruntime==1.4.4

@@ -1,0 +1,17 @@
+{# SPDX-FileCopyrightText: 2026 Treader contributors / SPDX-License-Identifier: Apache-2.0 #}
+{% extends "base.html" %}
+{% block title %}{{ t("登录") }}{% endblock %}
+{% block body %}
+<section class="auth">
+  <img src="/static/icon.svg" alt="" class="auth-logo">
+  <h1>OPDS Library</h1>
+  {% if locked %}<p class="msg bad">{{ t("错误次数太多，5 分钟后再试。") }}</p>
+  {% elif error %}<p class="msg bad">{{ t("密码不对。") }}</p>{% endif %}
+  <form method="post" class="stack">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>{{ t("面板密码") }}<input type="password" name="password" required autofocus autocomplete="current-password"></label>
+    <button class="btn primary">{{ t("登录") }}</button>
+  </form>
+  <div class="langs-inline"><a href="/lang/zh">中文</a> · <a href="/lang/en">English</a> · <a href="/lang/ko">한국어</a></div>
+</section>
+{% endblock %}

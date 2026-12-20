@@ -1,0 +1,157 @@
+{# SPDX-FileCopyrightText: 2026 Treader contributors / SPDX-License-Identifier: Apache-2.0 #}
+{% extends "base.html" %}
+{% block title %}{{ t("设置") }}{% endblock %}
+{% macro done(name) %}{% if saved == name %}<p class="msg ok">{{ t("已保存。") }}</p>{% endif %}{% endmacro %}
+{% block body %}
+<div class="head">
+  <div>
+    <div class="mono">{{ t("设置") }}</div>
+    <h1>{{ t("设置") }}</h1>
+  </div>
+</div>
+<nav class="toc mono">
+  <a href="#opds">OPDS</a><a href="#comic">{{ t("漫画") }}</a><a href="#book">{{ t("书里的图") }}</a><a href="#txt">TXT</a>
+  <a href="#tunnel">Cloudflare</a><a href="#password">{{ t("面板密码") }}</a><a href="#general">{{ t("语言") }}</a>
+</nav>
+
+<section class="panel" id="opds">
+  <h2>{{ t("OPDS 书源") }}</h2>
+  {{ done("opds") }}
+  {% if error == "opds" %}<p class="msg bad">{{ t("换用户名时要同时填密码。") }}</p>{% endif %}
+  <p class="muted">{{ t("在阅读器里添加这个地址。Treader：书库右上角的网上书源，或 设置 › 内容来源。") }}</p>
+  <p><code class="copy" title="{{ t('点一下复制') }}">{{ 'https' if https else 'http' }}://{{ host }}/opds</code></p>
+  <form method="post" action="/settings/opds" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="row">
+      <label class="grow">{{ t("用户名") }}<input name="user" value="{{ cfg.opds_user }}" autocomplete="off"></label>
+      <label class="grow">{{ t("密码") }}<input type="password" name="password" autocomplete="new-password" placeholder="{{ t('不改就留空') if cfg.opds_user else '' }}"></label>
+    </div>
+    <p class="hint">{{ t("用户名留空就是不设密码，谁知道地址都能看和下载。放到公网上建议设一个。这和面板密码是分开的。") }}</p>
+    <div class="row"><button class="btn small primary">{{ t("保存") }}</button>
+      <span class="hint">{{ t("现在：") }}{{ t("要密码") if cfg.opds_user else t("不要密码") }}</span></div>
+  </form>
+</section>
+
+<section class="panel" id="comic">
+  <h2>{{ t("漫画处理") }}</h2>
+  {{ done("comic") }}
+  <p class="muted">{{ t("所有漫画都按这些参数转成 CBZ。默认值适合 4.7 寸 16 级灰的墨水屏（Read Pico、Metalio）。改了只影响以后的上传。") }}</p>
+  <form method="post" action="/settings/comic" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% set c = cfg.comic %}
+    <div class="row">
+      <label>{{ t("宽") }}<input name="width" type="number" value="{{ c.width }}"></label>
+      <label>{{ t("高") }}<input name="height" type="number" value="{{ c.height }}"></label>
+      <label>{{ t("灰度级数") }}<select name="levels">{% for v in (2, 4, 8, 16, 256) %}<option value="{{ v }}" {{ 'selected' if c.levels == v }}>{{ v }}{{ ' (' ~ t("不量化") ~ ')' if v == 256 }}</option>{% endfor %}</select></label>
+      <label>{{ t("抖动") }}<select name="dither"><option value="fs" {{ 'selected' if c.dither == 'fs' }}>Floyd–Steinberg</option><option value="none" {{ 'selected' if c.dither == 'none' }}>{{ t("不抖动") }}</option></select></label>
+    </div>
+    <div class="row">
+      <label>Gamma<input name="gamma" type="number" step="0.05" value="{{ c.gamma }}"></label>
+      <label>{{ t("压黑 %") }}<input name="black_pct" type="number" step="0.1" value="{{ c.black_pct }}"></label>
+      <label>{{ t("提白 %") }}<input name="white_pct" type="number" step="0.1" value="{{ c.white_pct }}"></label>
+      <label>{{ t("JPEG 质量") }}<input name="quality" type="number" value="{{ c.quality }}"></label>
+    </div>
+    <div class="row">
+      <label>{{ t("跨页") }}<select name="spread">
+        <option value="rtl" {{ 'selected' if c.spread == 'rtl' }}>{{ t("拆两页，先右后左（日漫）") }}</option>
+        <option value="ltr" {{ 'selected' if c.spread == 'ltr' }}>{{ t("拆两页，先左后右") }}</option>
+        <option value="rotate" {{ 'selected' if c.spread == 'rotate' }}>{{ t("转 90°") }}</option>
+        <option value="none" {{ 'selected' if c.spread == 'none' }}>{{ t("不处理") }}</option></select></label>
+      <label>{{ t("输出") }}<select name="format"><option value="jpg" {{ 'selected' if c.format == 'jpg' }}>JPEG</option><option value="png" {{ 'selected' if c.format == 'png' }}>PNG</option></select></label>
+      <label>{{ t("白边阈值") }}<input name="trim_white" type="number" value="{{ c.trim_white }}"></label>
+      <label>{{ t("每边最多切") }}<input name="trim_max" type="number" step="0.01" value="{{ c.trim_max }}"></label>
+    </div>
+    <div class="checks">
+      <label class="check"><input type="checkbox" name="trim" {{ 'checked' if c.trim }}> {{ t("切白边") }}</label>
+      <label class="check"><input type="checkbox" name="upscale" {{ 'checked' if c.upscale }}> {{ t("小图放大到屏幕大小") }}</label>
+      <label class="check"><input type="checkbox" name="pad" {{ 'checked' if c.pad }}> {{ t("补白到正好屏幕大小") }}</label>
+      <label class="check"><input type="checkbox" name="autosplit" {{ 'checked' if c.autosplit }}> {{ t("整卷 PDF 自动分话（书签或目录页）") }}</label>
+    </div>
+    <div class="row"><button class="btn small primary">{{ t("保存") }}</button><button class="btn small" name="reset" value="1">{{ t("恢复默认") }}</button></div>
+  </form>
+</section>
+
+<section class="panel" id="book">
+  <h2>{{ t("书里的图") }}</h2>
+  {{ done("book") }}
+  <p class="muted">{{ t("EPUB、MOBI、AZW3 入库时，比这大的图缩小，按需要转灰阶，书变小。MOBI、AZW3 要经 Calibre 转一次，省得不多就保留原文件。") }}</p>
+  <form method="post" action="/settings/book" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% set b = cfg.book %}
+    <div class="row">
+      <label>{{ t("最大宽") }}<input name="max_width" type="number" value="{{ b.max_width }}"></label>
+      <label>{{ t("最大高") }}<input name="max_height" type="number" value="{{ b.max_height }}"></label>
+      <label>{{ t("JPEG 质量") }}<input name="quality" type="number" value="{{ b.quality }}"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="grayscale" {{ 'checked' if b.grayscale }}> {{ t("转灰阶（封面也是）") }}</label>
+    <div class="row"><button class="btn small primary">{{ t("保存") }}</button></div>
+  </form>
+</section>
+
+<section class="panel" id="txt">
+  <h2>{{ t("TXT 分章") }}</h2>
+  {{ done("txt") }}
+  {% if error == "regex" %}<p class="msg bad">{{ t("有一条正则写错了。") }}</p>{% endif %}
+  <p class="muted">{{ t("默认认“第…章/节/卷/回/集/部/篇”、Chapter N、序章、楔子、番外这类标题行，和 Treader 一样。这里可以每行加一条正则。") }}</p>
+  <form method="post" action="/settings/txt" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <textarea name="rules" rows="4" class="mono-input" placeholder="^卷[一二三四五六七八九十]+&#10;^\d+\.\s">{{ cfg.txt_rules }}</textarea>
+    <div class="row"><button class="btn small primary">{{ t("保存") }}</button></div>
+  </form>
+</section>
+
+<section class="panel" id="tunnel">
+  <h2>Cloudflare Tunnel</h2>
+  {{ done("tunnel") }}
+  <p class="muted">{{ t("在 Cloudflare Zero Trust 里建一个隧道，把公网主机名指到 http://localhost:8080，再把隧道 token 填在这里。面板和 /opds 用同一个域名。") }}</p>
+  <p class="hint">{{ t("不要给这个域名开 Cloudflare Access 和 Bot Fight Mode，否则阅读器会被挡住；面板有自己的密码，OPDS 用上面的账号。") }}</p>
+  <div class="status" id="tunnel-status" data-installed="{{ tunnel.installed|int }}">
+    <span class="pill {{ 'ok' if tunnel.connected else ('warn' if tunnel.running else '') }}">
+      {% if not tunnel.installed %}{{ t("没装 cloudflared") }}{% elif tunnel.connected %}{{ t("已连上") }} · {{ tunnel.connections }}{% elif tunnel.running %}{{ t("连接中") }}{% elif tunnel.configured %}{{ t("没在运行") }}{% else %}{{ t("没设置") }}{% endif %}
+    </span>
+    {% if tunnel.error %}<p class="hint bad-text">{{ tunnel.error }}</p>{% endif %}
+  </div>
+  {% if tunnel.from_env %}
+  <p class="hint">{{ t("token 来自环境变量 TUNNEL_TOKEN，这里改不了。") }}</p>
+  {% else %}
+  <form method="post" action="/settings/tunnel" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="grow">{{ t("隧道 token") }}<input type="password" name="token" autocomplete="off" placeholder="{{ t('已设置，不改就留空') if cfg.tunnel_token else 'eyJh…' }}"></label>
+    <button class="btn small primary">{{ t("保存并重启") }}</button>
+    {% if cfg.tunnel_token %}<button class="btn small" name="clear" value="1">{{ t("停用") }}</button>{% endif %}
+  </form>
+  {% endif %}
+  <details><summary>{{ t("日志") }}</summary><pre class="preview" id="tunnel-logs">{{ tunnel.logs|join("\n") }}</pre></details>
+</section>
+
+<section class="panel" id="password">
+  <h2>{{ t("面板密码") }}</h2>
+  {{ done("password") }}
+  {% if error == "old" %}<p class="msg bad">{{ t("原密码不对。") }}</p>{% elif error == "new" %}<p class="msg bad">{{ t("密码至少 6 位，两次要一样。") }}</p>{% endif %}
+  <form method="post" action="/settings/password" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="row">
+      <label class="grow">{{ t("原密码") }}<input type="password" name="old" required autocomplete="current-password"></label>
+      <label class="grow">{{ t("新密码") }}<input type="password" name="new" minlength="6" required autocomplete="new-password"></label>
+      <label class="grow">{{ t("再输一次") }}<input type="password" name="new2" minlength="6" required autocomplete="new-password"></label>
+    </div>
+    <div class="row"><button class="btn small primary">{{ t("改密码") }}</button><span class="hint">{{ t("改了以后别的浏览器要重新登录。") }}</span></div>
+  </form>
+</section>
+
+<section class="panel" id="general">
+  <h2>{{ t("语言") }}</h2>
+  {{ done("general") }}
+  <form method="post" action="/settings/general" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="grow">{{ t("OPDS 目录和默认界面语言") }}<select name="lang">
+      <option value="" {{ 'selected' if not cfg.lang }}>{{ t("跟浏览器") }}</option>
+      <option value="zh" {{ 'selected' if cfg.lang == 'zh' }}>中文</option>
+      <option value="en" {{ 'selected' if cfg.lang == 'en' }}>English</option>
+      <option value="ko" {{ 'selected' if cfg.lang == 'ko' }}>한국어</option></select></label>
+    <button class="btn small primary">{{ t("保存") }}</button>
+  </form>
+  <p class="hint">{{ t("右上角的中 / EN / 한 只换这个浏览器的界面。") }}</p>
+  <p class="mono">OPDS Library {{ version }} · Calibre {{ t("可用") if calibre else t("不可用") }}</p>
+</section>
+{% endblock %}

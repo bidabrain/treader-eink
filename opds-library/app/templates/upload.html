@@ -1,0 +1,56 @@
+{# SPDX-FileCopyrightText: 2026 Treader contributors / SPDX-License-Identifier: Apache-2.0 #}
+{% extends "base.html" %}
+{% block title %}{{ t("上传") }}{% endblock %}
+{% block body %}
+<div class="head">
+  <div>
+    <div class="mono">{{ t("上传") }}</div>
+    <h1>{{ t("上传小说和漫画") }}</h1>
+    <p class="muted">{{ t("小说：EPUB、MOBI、AZW3、TXT、PDF。漫画：CBZ、CBR、ZIP、RAR、PDF、图片文件夹。") }}</p>
+  </div>
+</div>
+
+<section class="drop" id="drop">
+  <p class="big">{{ t("把文件或文件夹拖到这里") }}</p>
+  <div class="row center">
+    <label class="btn small">{{ t("选文件") }}<input type="file" id="pick-files" multiple hidden></label>
+    <label class="btn small">{{ t("选文件夹") }}<input type="file" id="pick-dir" webkitdirectory multiple hidden></label>
+  </div>
+  <ul id="queue" class="queue"></ul>
+</section>
+
+<section class="panel opts">
+  <h2>{{ t("这次上传") }}</h2>
+  <label class="check"><input type="checkbox" id="opt-txt-epub"> {{ t("TXT 转成 EPUB（不勾就按 UTF-8 TXT 入库）") }}</label>
+  <label class="check"><input type="checkbox" id="opt-pdf-comic"> {{ t("PDF 都当漫画（不勾就自动判断：有文字的转 EPUB，扫描版问你）") }}</label>
+  <label>{{ t("漫画系列名（可选，不填就从文件名猜）") }}<input id="opt-series" placeholder="{{ t('比如：海贼王') }}"></label>
+  <div class="row">
+    <button class="btn primary" id="start" disabled>{{ t("开始上传") }}</button>
+    <span class="hint" id="up-status"></span>
+  </div>
+  {% if not calibre %}<p class="msg bad">{{ t("没有找到 Calibre：MOBI、AZW3 只能原样入库，读不出书名和封面。") }}</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="row">
+    <h2 class="grow">{{ t("任务") }}</h2>
+    <button class="btn small" id="clear-jobs">{{ t("清除已完成") }}</button>
+  </div>
+  <table class="jobs">
+    <tbody id="jobs"><tr><td class="muted">…</td></tr></tbody>
+  </table>
+</section>
+{% endblock %}
+{% block script %}
+<script>
+window.T = {
+  queued: {{ t("排队中")|tojson }}, running: {{ t("处理中")|tojson }}, done: {{ t("完成")|tojson }},
+  failed: {{ t("失败")|tojson }}, action: {{ t("等你决定")|tojson }}, scanned: {{ t("这是扫描版 PDF，没有文字，不能转 EPUB。")|tojson }},
+  toComic: {{ t("转为漫画")|tojson }}, remove: {{ t("删除")|tojson }}, retry: {{ t("重试")|tojson }}, open: {{ t("查看")|tojson }},
+  none: {{ t("没有任务。")|tojson }}, uploading: {{ t("上传中")|tojson }}, uploaded: {{ t("已上传，开始处理")|tojson }},
+  skipped: {{ t("跳过不认识的文件：")|tojson }}, upFailed: {{ t("上传失败：")|tojson }}, files: {{ t("{n} 个文件")|tojson }},
+  kinds: { book: {{ t("小说")|tojson }}, txt: "TXT", txt2epub: "TXT → EPUB", pdf: "PDF", comic_archive: {{ t("漫画")|tojson }}, comic_images: {{ t("图片")|tojson }} }
+};
+</script>
+<script src="/static/upload.js?v={{ version }}"></script>
+{% endblock %}

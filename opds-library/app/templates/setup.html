@@ -1,0 +1,17 @@
+{# SPDX-FileCopyrightText: 2026 Treader contributors / SPDX-License-Identifier: Apache-2.0 #}
+{% extends "base.html" %}
+{% block title %}{{ t("设置面板密码") }}{% endblock %}
+{% block body %}
+<section class="auth">
+  <img src="/static/icon.svg" alt="" class="auth-logo">
+  <h1>{{ t("欢迎使用 OPDS Library") }}</h1>
+  <p class="muted">{{ t("先设一个面板密码。OPDS 书源的密码在设置里单独设，也可以不设。") }}</p>
+  {% if error %}<p class="msg bad">{{ t("密码至少 6 位，两次要一样。") }}</p>{% endif %}
+  <form method="post" class="stack">
+    <label>{{ t("面板密码") }}<input type="password" name="password" minlength="6" required autofocus autocomplete="new-password"></label>
+    <label>{{ t("再输一次") }}<input type="password" name="password2" minlength="6" required autocomplete="new-password"></label>
+    <button class="btn primary">{{ t("开始使用") }}</button>
+  </form>
+  <div class="langs-inline"><a href="/lang/zh">中文</a> · <a href="/lang/en">English</a> · <a href="/lang/ko">한국어</a></div>
+</section>
+{% endblock %}

@@ -1,0 +1,36 @@
+{# SPDX-FileCopyrightText: 2026 Treader contributors / SPDX-License-Identifier: Apache-2.0 #}
+{% extends "base.html" %}
+{% block title %}{{ name }}{% endblock %}
+{% block body %}
+<div class="head">
+  <div>
+    <div class="mono"><a href="/?kind=comic">{{ t("漫画") }}</a> / {{ t("系列") }}</div>
+    <h1>{{ name }}</h1>
+    <p class="muted">{{ t("{n} 话").replace("{n}", total|string) }} · {{ fmt_size(size) }}</p>
+  </div>
+</div>
+<div class="grid">
+{% for r in rows %}
+  <a class="card" href="/item/{{ r.id }}">
+    <div class="cover">{% if r.has_cover %}<img loading="lazy" src="/cover/{{ r.id }}.jpg?v={{ cover_v(r) }}" alt="">{% else %}<div class="ph"><span>{{ r.title }}</span></div>{% endif %}<span class="fmt">{{ r.pages }} p</span></div>
+    <div class="ttl">{% if r.number is not none %}{{ t("第 {n} 话").replace("{n}", number_text(r.number)) }}{% else %}{{ r.title }}{% endif %}</div>
+    <div class="sub">{{ fmt_size(r.size) }}</div>
+  </a>
+{% endfor %}
+</div>
+
+<section class="panel">
+  <h2>{{ t("整个系列") }}</h2>
+  <form method="post" action="/series/rename" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="name" value="{{ name }}">
+    <label class="grow">{{ t("系列名") }}<input name="new" value="{{ name }}" required></label>
+    <button class="btn small">{{ t("改名") }}</button>
+  </form>
+  <form method="post" action="/series/delete" class="row" data-confirm="{{ t('删除这个系列的全部 {n} 话？删了找不回来。').replace('{n}', total|string) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="name" value="{{ name }}">
+    <button class="btn small danger">{{ t("删除整个系列") }}</button>
+  </form>
+</section>
+{% endblock %}

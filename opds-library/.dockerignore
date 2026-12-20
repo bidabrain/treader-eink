@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Treader contributors
+# SPDX-License-Identifier: Apache-2.0
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+tests/
+requirements-dev.txt

@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Treader contributors
+# SPDX-License-Identifier: Apache-2.0
+#
+# 中文：一键部署：docker compose up -d，然后打开 http://<NAS 的地址>:8080 设面板密码。
+# English: One-step deploy: docker compose up -d, then open http://<NAS address>:8080 and set the panel password.
+services:
+  opds-library:
+    image: ghcr.io/bidabrain/opds-library:latest
+    container_name: opds-library
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      - TZ=Asia/Shanghai
+      # 也可以在面板的设置里填 token。/ The token can also be set in the panel's settings.
+      # - TUNNEL_TOKEN=eyJh...
+      # 同时处理漫画页的进程数，默认 CPU 核数减一。/ Processes for comic pages; default is CPU cores minus one.
+      # - OPDS_LIBRARY_WORKERS=2

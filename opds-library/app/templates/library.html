@@ -1,0 +1,65 @@
+{# SPDX-FileCopyrightText: 2026 Treader contributors / SPDX-License-Identifier: Apache-2.0 #}
+{% extends "base.html" %}
+{% block body %}
+<div class="head">
+  <div>
+    <div class="mono">{{ t("书库") }}</div>
+    <h1>{{ t("小说") if kind == "book" else t("漫画") }}</h1>
+  </div>
+  <form class="search" method="get">
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="{{ t('搜索书名、作者、系列') }}">
+  </form>
+</div>
+<div class="tabs">
+  <a href="/?kind=book" class="{{ 'on' if kind == 'book' }}">{{ t("小说") }} <span>{{ counts.book }}</span></a>
+  <a href="/?kind=comic" class="{{ 'on' if kind == 'comic' }}">{{ t("漫画") }} <span>{{ counts.comic }}</span></a>
+  <span class="grow"></span>
+  <span class="mono">{{ fmt_size(counts.size) }}</span>
+  <a href="/upload" class="btn small primary">+ {{ t("上传") }}</a>
+</div>
+{% if active %}<p class="msg"><a class="link" href="/upload">{{ t("有 {n} 个任务在处理").replace("{n}", active|string) }}</a></p>{% endif %}
+
+{% if kind == "book" %}
+  {% if not rows %}
+  <div class="empty">{{ t("还没有书。上传 EPUB、MOBI、AZW3、TXT 或 PDF。") if not q else t("没有找到。") }}</div>
+  {% endif %}
+  <div class="grid">
+  {% for r in rows %}
+    <a class="card" href="/item/{{ r.id }}">
+      <div class="cover">{% if r.has_cover %}<img loading="lazy" src="/cover/{{ r.id }}.jpg?v={{ cover_v(r) }}" alt="">{% else %}<div class="ph"><span>{{ r.title }}</span></div>{% endif %}<span class="fmt">{{ r.format|upper }}</span></div>
+      <div class="ttl">{{ r.title }}</div>
+      <div class="sub">{{ r.author or "—" }}</div>
+    </a>
+  {% endfor %}
+  </div>
+{% else %}
+  {% if not rows and not singles %}
+  <div class="empty">{{ t("还没有漫画。上传 CBZ、CBR、ZIP、RAR、PDF 或图片文件夹。") if not q else t("没有找到。") }}</div>
+  {% endif %}
+  <div class="grid">
+  {% for g in rows %}
+    <a class="card" href="/series?name={{ g.name|urlencode }}">
+      <div class="cover stack3">{% if g.cover_id %}<img loading="lazy" src="/cover/{{ g.cover_id }}.jpg" alt="" onerror="this.remove()">{% endif %}<span class="fmt">{{ t("{n} 话").replace("{n}", g.n|string) }}</span></div>
+      <div class="ttl">{{ g.name }}</div>
+      <div class="sub">{{ t("系列") }}</div>
+    </a>
+  {% endfor %}
+  {% for r in singles %}
+    <a class="card" href="/item/{{ r.id }}">
+      <div class="cover">{% if r.has_cover %}<img loading="lazy" src="/cover/{{ r.id }}.jpg?v={{ cover_v(r) }}" alt="">{% else %}<div class="ph"><span>{{ r.title }}</span></div>{% endif %}<span class="fmt">CBZ</span></div>
+      <div class="ttl">{{ r.title }}</div>
+      <div class="sub">{{ t("单本") }} · {{ r.pages }} p</div>
+    </a>
+  {% endfor %}
+  </div>
+{% endif %}
+
+{% if pages > 1 %}
+<div class="pager">
+  {% if page > 1 %}<a class="btn small" href="?kind={{ kind }}&q={{ q|urlencode }}&page={{ page - 1 }}">←</a>{% endif %}
+  <span class="mono">{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn small" href="?kind={{ kind }}&q={{ q|urlencode }}&page={{ page + 1 }}">→</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

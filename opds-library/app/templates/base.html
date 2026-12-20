@@ -1,0 +1,38 @@
+{# SPDX-FileCopyrightText: 2026 Treader contributors / SPDX-License-Identifier: Apache-2.0 #}
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{% block title %}{{ t("书库") }}{% endblock %} · OPDS Library</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css?v={{ version }}">
+</head>
+<body{% if csrf %} data-csrf="{{ csrf }}"{% endif %}>
+{% if csrf %}
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/static/icon.svg" alt=""><span>OPDS Library</span></a>
+    <nav class="links">
+      <a href="/?kind=book" class="{{ 'on' if path == '/' or path.startswith('/item') or path.startswith('/series') }}">{{ t("书库") }}</a>
+      <a href="/upload" class="{{ 'on' if path == '/upload' }}">{{ t("上传") }}<span class="dot" id="job-dot" hidden></span></a>
+      <a href="/settings" class="{{ 'on' if path == '/settings' }}">{{ t("设置") }}</a>
+    </nav>
+    <div class="langs">
+      <a href="/lang/zh" class="{{ 'on' if lang == 'zh' }}">中</a>
+      <a href="/lang/en" class="{{ 'on' if lang == 'en' }}">EN</a>
+      <a href="/lang/ko" class="{{ 'on' if lang == 'ko' }}">한</a>
+    </div>
+    <form method="post" action="/logout" class="logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ t("退出") }}</button></form>
+  </div>
+</header>
+{% endif %}
+<main class="wrap">
+{% block body %}{% endblock %}
+</main>
+<footer class="wrap foot mono">OPDS Library {{ version }} · <a href="https://github.com/bidabrain/treader-eink/tree/main/opds-library" target="_blank" rel="noopener">GitHub</a></footer>
+<script src="/static/app.js?v={{ version }}"></script>
+{% block script %}{% endblock %}
+</body>
+</html>

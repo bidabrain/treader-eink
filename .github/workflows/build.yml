@@ -22,7 +22,7 @@ on:
   push:
     branches: [main]
     # 只改文档、网页时不用编固件。/ Skip the firmware build for docs and the site.
-    paths-ignore: ["**.md", "docs/**", "site/**", ".github/workflows/pages.yml"]
+    paths-ignore: ["**.md", "docs/**", "site/**", ".github/workflows/pages.yml", "opds-library/**", ".github/workflows/opds-library.yml"]
   pull_request:
   workflow_dispatch:
 
