@@ -282,8 +282,25 @@ input[type=file] { display: none; }
    中文：首屏动画画在 canvas 上（site.js），宽高比 4:3；宣传片还没放上来时显示占位，视频文件到了 site.js 换成播放器。
    English: the hero animation is drawn on a 4:3 canvas (site.js); until the film is uploaded a placeholder shows, and
    site.js swaps in the player once the file is there. */
-.hero-art { filter: none; max-width: 1100px; }
-.hero-fold { display: block; width: 100%; aspect-ratio: 4 / 3; }
+/* 首屏：左边短字，右边短片（同 TreaderOS）。/ Hero: short text on the left, the clip on the right (as on TreaderOS). */
+.hero.split { padding: 40px 0 56px; }
+.hero.split .wrap { display: grid; grid-template-columns: 1.05fr .95fr; gap: 32px; align-items: center; min-height: 620px; }
+.hero.split .actions { justify-content: flex-start; }
+.hero.split .display { margin: 22px 0 6px; line-height: .94; letter-spacing: -.06em; }
+.hero.split .tagline { font: italic clamp(24px, 2.6vw, 34px)/1.25 var(--serif); color: var(--muted); margin: 0 0 22px; letter-spacing: -.01em; }
+.hero.split .lead { font-size: 16px; line-height: 1.75; max-width: 520px; }
+.hero-note { max-width: 520px; margin: 16px 0 0; font-size: 13px; line-height: 1.7; color: var(--soft); border-left: 2px solid var(--blue-strong); padding-left: 12px; }
+.formats { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 22px; }
+.formats span { font: 600 11px var(--mono); letter-spacing: .06em; color: var(--white); background: var(--ink); padding: 4px 9px; border-radius: 2px; }
+.formats span.on { background: var(--blue-strong); }
+.meta-line { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 28px; font: 10px var(--mono); letter-spacing: .08em; color: var(--soft); }
+.hero.split .hero-art { position: relative; margin: 0; max-width: none; filter: none; display: grid; place-items: center; }
+.hero-film { width: min(480px, 100%); aspect-ratio: 720 / 810; display: block; background: var(--paper); }
+.device-caption { position: absolute; bottom: 4px; right: 5px; font: 10px var(--mono); letter-spacing: .08em; color: var(--soft); }
+@media (max-width: 800px) {
+  .hero.split .wrap { grid-template-columns: 1fr; min-height: 0; }
+  .device-caption { display: none; }
+}
 .film-block { padding: 110px 24px 0; text-align: center; }
 .film-block .h2 { margin: 12px 0 34px; }
 .film { position: relative; aspect-ratio: 16 / 9; border-radius: 22px; overflow: hidden; background: #15181d; }

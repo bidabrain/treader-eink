@@ -79,129 +79,20 @@ document.querySelectorAll("[data-dots]").forEach((el) => {
   el.innerHTML = `<svg viewBox="${flat ? `0 0 ${len} 7` : `0 0 7 ${len}`}" fill="currentColor" aria-hidden="true">${dots.join("")}</svg>`;
 });
 
-/* ---- 折纸开场 / Paper-fold opening ----
-   中文：首屏的画布动画：一圈蓝色折纸光圈展开，一张白纸落下、压出折痕、一分为二，两半各翻过来变成 Metalio E-Ink4-Plus
-   和小纸 Pico，屏幕上的界面像墨水屏整刷那样（先黑、再白、再出新页）轮换。图片用 data-hero 给的设备图；不想要动效的
-   系统直接停在最后一帧。
-   English: the hero's canvas animation: a blue paper halo unfolds, a white sheet drops, creases and splits in two, and
-   each half flips into the Metalio E-Ink4-Plus and the Read Pico, whose screens then change like an e-ink full refresh
-   (black, white, new page). Pictures are the device images listed in data-hero; with reduced motion it rests on the
-   last frame. */
-(() => {
-  const cv = document.querySelector("canvas.hero-fold");
-  if (!cv) return;
-  const clamp = (x) => Math.min(1, Math.max(0, x));
-  const seg = (t, a, b) => clamp((t - a) / (b - a));
-  const out = (p) => 1 - Math.pow(1 - p, 3);
-  const inOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
-  const back = (p) => 1 + 2.5 * Math.pow(p - 1, 3) + 1.5 * Math.pow(p - 1, 2);
-  const lerp = (a, b, p) => a + (b - a) * p;
-  const SW = 1200, SH = 900;
-  // 设备图里屏幕的位置（和 compose_site.py 的外框一致）。/ Where the screen sits in each device image (matches the
-  // frames in compose_site.py).
-  const KIND = {
-    pico: { w: 640, h: 1124, scr: [24, 24, 592, 1052] },
-    metalio: { w: 640, h: 1148, scr: [43, 43, 541, 962] },
-  };
-  const S = 0.56;
-  const DEV = [
-    { kind: "metalio", x: 425, y: 478, a: -5, list: cv.dataset.left.split(","), from: -1 },
-    { kind: "pico", x: 785, y: 462, a: 6, list: cv.dataset.right.split(","), from: 1 },
-  ];
-  const base = cv.dataset.base;
-  const imgs = {};
-  const load = (n) => imgs[n] || (imgs[n] = Object.assign(new Image(), { src: `${base}${n}.webp` }));
-  DEV.forEach((d) => d.list.forEach(load));
-  const ctx = cv.getContext("2d");
-  function size() {
-    const r = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = cv.clientWidth * r; cv.height = cv.clientWidth * r * SH / SW;
+// 首屏短片播一遍；系统要求减少动效、或者浏览器不让自动播放时，直接停在最后一帧（poster 就是最后一帧）。
+// The hero clip plays once; with reduced motion, or when the browser refuses autoplay, it rests on the last frame
+// (the poster is that frame).
+{
+  const hv = document.querySelector(".hero-film");
+  if (hv) {
+    const toEnd = () => {
+      const go = () => { hv.currentTime = Math.max(0, hv.duration - 0.05); };
+      hv.readyState >= 1 ? go() : hv.addEventListener("loadedmetadata", go, { once: true });
+    };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) toEnd();
+    else hv.play().catch(toEnd);
   }
-  function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
-  function halo(p) {
-    if (p <= 0) return;
-    const r = 330 * back(p), n = 16;
-    ctx.save(); ctx.translate(600, 470); ctx.rotate((1 - out(p)) * -0.7);
-    for (let i = 0; i < n; i++) {
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, (i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2); ctx.closePath();
-      ctx.fillStyle = i % 2 ? "#d3deef" : "#c4d4ec"; ctx.fill();
-    }
-    ctx.restore();
-  }
-  // 一张纸或一台设备：sx 是翻面（负数是背面），show 是设备图的淡入。/ A sheet or a device: sx flips it (negative is
-  // the back) and show fades the device picture in.
-  function piece(o) {
-    ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.a * Math.PI / 180);
-    ctx.shadowColor = "rgba(28,42,68,.22)"; ctx.shadowBlur = 30 + o.lift * 40; ctx.shadowOffsetY = 16 + o.lift * 24;
-    ctx.save(); ctx.scale(Math.max(Math.abs(o.sx), 0.002), 1);
-    rr(-o.w / 2, -o.h / 2, o.w, o.h, o.r);
-    ctx.fillStyle = o.sx >= 0 ? "#fbfcfe" : "#c4d4ec"; ctx.fill();
-    ctx.shadowColor = "transparent";
-    const edge = 1 - Math.abs(o.sx);
-    if (edge > 0) { ctx.fillStyle = `rgba(20,24,32,${0.25 * edge})`; ctx.fill(); }
-    ctx.restore();
-    if (o.show > 0 && o.img && o.img.complete && o.img.naturalWidth) {
-      ctx.globalAlpha = o.show; ctx.shadowColor = "transparent";
-      ctx.drawImage(o.img, -o.w / 2, -o.h / 2, o.w, o.h);
-      if (o.flash) {
-        const k = KIND[o.kind], f = o.w / k.w, [sx, sy, sw, sh] = k.scr;
-        ctx.globalAlpha = o.show * o.flash.a; ctx.fillStyle = o.flash.c;
-        ctx.fillRect(-o.w / 2 + sx * f, -o.h / 2 + sy * f, sw * f, sh * f);
-      }
-    }
-    ctx.restore();
-  }
-  const SHEET = { w: 620, h: 600, x: 600, y: 480 };
-  const STEP = 3.2;
-  function frame(t) {
-    ctx.setTransform(cv.width / SW, 0, 0, cv.width / SW, 0, 0);
-    ctx.clearRect(0, 0, SW, SH);
-    halo(seg(t, 0.1, 1.3));
-    const land = out(seg(t, 0.5, 1.5)), crease = seg(t, 1.5, 2.1), split = inOut(seg(t, 2.1, 2.7));
-    const flip = inOut(seg(t, 2.7, 3.7)), morph = inOut(seg(t, 3.6, 5.2)), show = seg(t, 4.8, 5.4);
-    const float = t > 5.2 ? Math.sin((t - 5.2) * Math.PI * 2 / 6) : 0;
-    if (land <= 0) return;
-    ctx.save(); ctx.globalAlpha = clamp(land * 2);
-    const yOff = (1 - land) * -90, rot = (1 - land) * -5;
-    if (split <= 0) {
-      piece({ x: SHEET.x, y: SHEET.y + yOff, w: SHEET.w, h: SHEET.h, a: rot, r: 3, sx: 1, lift: 0.4 * (1 - land), show: 0 });
-      if (crease > 0) {
-        ctx.save(); ctx.translate(SHEET.x, SHEET.y + yOff); ctx.setLineDash([10, 9]); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(58,95,156,.75)";
-        ctx.beginPath(); ctx.moveTo(0, -SHEET.h / 2 + 16); ctx.lineTo(0, -SHEET.h / 2 + 16 + (SHEET.h - 32) * out(crease)); ctx.stroke(); ctx.restore();
-      }
-    } else {
-      DEV.forEach((d, i) => {
-        const k = KIND[d.kind], half = SHEET.w / 2;
-        // 屏幕轮换：每 STEP 秒一页，换页前先黑后白。/ Screens change every STEP seconds, black then white first.
-        const lt = Math.max(0, t - 6.4 - i * STEP / 2), n = Math.floor(lt / STEP), ph = lt - n * STEP;
-        let idx = n % d.list.length, flash = null;
-        if (t > 6.4 && ph > STEP - 0.5) {
-          const q = (ph - (STEP - 0.5)) / 0.5;
-          flash = q < 0.45 ? { c: "#000", a: q / 0.45 } : { c: "#fff", a: 1 - Math.max(0, (q - 0.75) / 0.25) };
-          if (q > 0.75) idx = (n + 1) % d.list.length;
-        }
-        piece({
-          kind: d.kind, img: imgs[d.list[idx]], flash, show,
-          x: lerp(SHEET.x + d.from * (half / 2 + split * 26), d.x, morph), y: lerp(SHEET.y + yOff, d.y, morph) + d.from * float * 5,
-          w: lerp(half, k.w * S, morph), h: lerp(SHEET.h, k.h * S, morph), a: lerp(rot, d.a, morph), r: lerp(3, 26, morph),
-          sx: Math.cos(Math.PI * flip), lift: Math.sin(Math.PI * flip) * 0.8,
-        });
-      });
-    }
-    ctx.restore();
-  }
-  size();
-  window.addEventListener("resize", size);
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let t0 = null;
-  function tick(now) {
-    if (t0 === null) t0 = now;
-    frame(still ? 5.6 : (now - t0) / 1000);
-    requestAnimationFrame(tick);
-  }
-  // 图片到了再开演，免得翻过来是空的。/ Start once the pictures arrive, so nothing flips over to a blank.
-  Promise.all(Object.values(imgs).map((im) => im.decode().catch(() => {}))).then(() => requestAnimationFrame(tick));
-})();
+}
 
 // 宣传片：视频文件在了就换成播放器，不在就留着占位。/ The film: show the player when the file is there, otherwise
 // keep the placeholder.
