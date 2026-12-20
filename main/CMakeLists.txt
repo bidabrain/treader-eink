@@ -100,6 +100,8 @@ idf_component_register(
     INCLUDE_DIRS "." "app" "apps" "font" "ui" "factory" "book"
     EMBED_FILES
         "assets/lock_4bpp.bin"
+        "assets/logo_v.bin"
+        "assets/logo_h.bin"
         "assets/builtin.ttf"
         "assets/builtin_ko.ttf"
     EMBED_TXTFILES

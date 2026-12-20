@@ -1069,6 +1069,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"正在加载和排版…", {"Loading and laying out…", "불러와서 레이아웃 중…"}},
     {"正在加载图片…", {"Loading image…", "이미지를 불러오는 중…"}},
     {"正在启动…", {"Starting…", "시작하는 중…"}},
+    {"正在唤醒…", {"Waking up…", "깨우는 중…"}},
     {"正在处理图片，请稍候…", {"Processing image, please wait…", "이미지 처리 중이에요. 잠시 기다려요…"}},
     {"正在恢复…", {"Restoring…", "복원 중…"}},
     {"正在打开网页服务…", {"Starting web service…", "웹 서비스 여는 중…"}},
@@ -1498,4 +1499,4 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"；所选可重试", {"; selected ones can be retried", "; 선택한 항목은 재시도 가능"}},
 };
 
-const int TR_I18N_COUNT = 1486;
+const int TR_I18N_COUNT = 1487;

@@ -4,7 +4,7 @@
 # 在仓库根运行：python tools/brand/gen_logo.py docs/images/brand（需要 fonttools）。
 # English: Generate the Treader 2.0 logo (vertical and horizontal SVG): the book lattice, "treader" outlined from
 # Resource Han Rounded and a superscript "2.0" from Noto Sans CJK at 900. Run from the repository root:
-# python tools/brand/gen_logo.py docs/images/brand (needs fonttools).
+# python tools/brand/gen_logo.py docs/images/brand [main/assets] (needs fonttools; with main/assets also cairosvg).
 import sys
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
@@ -41,7 +41,11 @@ def word(x,base,asc):
     d2,bb2=path(bold,'2.0',ss,bb[2]+asc*0.06,bb[1]+ (run(bold,'2')[2][3]/bold['head'].unitsPerEm)*ss)
     return f'<path fill="#8a8a8a" d="{d}"/><path fill="#1a1a1a" d="{d2}"/>',bb,bb2
 def svg(w,h,body,name):
-    open(f'{out}/{name}.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:.0f} {h:.0f}" role="img"><title>Treader 2.0</title>{body}</svg>\n')
+    # 背景透明；另出一份深色模式用的 -dark（格架和 2.0 换浅色）。/ Transparent background; a -dark copy for dark
+    # mode swaps the lattice and 2.0 to a light ink.
+    doc=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:.0f} {h:.0f}" role="img"><title>Treader 2.0</title>{body}</svg>\n'
+    open(f'{out}/{name}.svg','w').write(doc)
+    open(f'{out}/{name}-dark.svg','w').write(doc.replace('#1a1a1a','#f2f2f2').replace('#8a8a8a','#9c9c9c'))
 # horizontal: mark height H; ascender = 0.66 H, vertically centered on the black lattice; gap 0.16 H
 H=240; s=H/MH; pad=24
 mark=MARK.format(tx=pad-MX0*s,ty=pad-MY0*s,s=round(s,4))
@@ -59,3 +63,26 @@ top=pad+Hm+Hm*0.14; base=top+asc
 wd,bb,bb2=word((W-tw)/2,base,asc)
 svg(W,base+asc*0.05+pad+asc*0.25,mark+wd,'treader-logo-vertical')
 print('ok')
+
+# ---- 固件用的位图 / Firmware bitmaps ----
+# 每像素一个字节：高 4 位灰度（0 黑 15 白）、低 4 位不透明度（0 透明 15 不透明），前面 4 字节是宽、高（u16 小端）。
+# 透明背景，画到任何底色上都没有白块。需要 cairosvg（和 libcairo）。
+# One byte a pixel: gray in the high nibble (0 black, 15 white), opacity in the low nibble (0 clear, 15 solid), after a
+# 4-byte header of width and height (u16 little-endian). The background is transparent, so no white box on any fill.
+# Needs cairosvg (and libcairo).
+def export_bin(svgfile, width, dest):
+    import io, struct, cairosvg
+    from PIL import Image
+    png = cairosvg.svg2png(url=svgfile, output_width=width)
+    im = Image.open(io.BytesIO(png)).convert('RGBA')
+    w, h = im.size
+    data = bytearray(struct.pack('<HH', w, h))
+    for r, g, b, a in im.get_flattened_data():
+        gray = (r * 299 + g * 587 + b * 114) // 1000
+        data.append(((gray * 15 + 127) // 255) << 4 | ((a * 15 + 127) // 255))
+    open(dest, 'wb').write(bytes(data))
+
+if len(sys.argv) > 2:
+    assets = sys.argv[2]
+    export_bin(f'{out}/treader-logo-vertical.svg', 300, f'{assets}/logo_v.bin')
+    export_bin(f'{out}/treader-logo-horizontal.svg', 420, f'{assets}/logo_h.bin')

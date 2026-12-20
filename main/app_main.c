@@ -67,13 +67,26 @@ static bool images_match_panel(void) {
     return false;
 }
 
-// 开机页（软睡唤醒也是开机）：用内置字体按界面语言画，卡上的字体之后再加载。
-// The boot page (waking from soft sleep is a boot too): drawn with the built-in font in the UI language; the card
-// font loads afterwards.
-static void draw_boot_page(uint8_t* fb) {
-    const int mid = TR_H / 2;
-    tr_text(fb, TR_W / 2, mid - TR_S(70), TR_S(72), "Treader", EPD_DRAW_ALIGN_CENTER, true);
-    tr_text_dim(fb, TR_W / 2, mid + TR_S(30), TR_S(30), T("正在启动…"), EPD_DRAW_ALIGN_CENTER);
+// 开机页：用内置字体按界面语言画，卡上的字体之后再加载。开机用竖版 logo；软睡后按键唤醒（PMU 报按键开机、设置是
+// 软睡）用横版，提示“正在唤醒…”。关机后按键开机也报按键，所以设成软睡时偶尔会把开机当成唤醒，只差在画面上。
+// The boot page: drawn with the built-in font in the UI language; the card font loads afterwards. A boot shows the
+// vertical logo; a key wake after soft sleep (the PMU reports a key power-on and the setting is soft sleep) shows the
+// horizontal one with "Waking up…". A key power-on after power off reports the same, so with soft sleep set a boot
+// may occasionally look like a wake; only the picture differs.
+static bool booting_from_soft_sleep(bool pmu_ready) {
+    if (!pmu_ready || app_settings_sleep_mode() != APP_SLEEP_DEEP) return false;
+    (void)read_pico_pmu_poll();
+    const pmu_snapshot_t* s = read_pico_pmu_get();
+    return s && s->wake_reason == 2;   // 2 = 按键开机 / key power-on
+}
+
+static void draw_boot_page(uint8_t* fb, bool wake) {
+    int w, h;
+    tr_logo_size(wake, &w, &h);
+    const int top = TR_H / 2 - h / 2 - TR_S(40);
+    tr_logo(fb, wake, (TR_W - w) / 2, top);
+    tr_text_dim(fb, TR_W / 2, top + h + TR_S(56), TR_S(30), wake ? T("正在唤醒…") : T("正在启动…"),
+                EPD_DRAW_ALIGN_CENTER);
 }
 
 // 选界面语言的页（apps/app_lang.c）。/ The UI language page (apps/app_lang.c).
@@ -105,7 +118,7 @@ void app_main(void) {
     read_pico_i2c_census_take();
     epd_clear();
     epd_hl_set_all_white(&hl);
-    draw_boot_page(framebuffer);
+    draw_boot_page(framebuffer, booting_from_soft_sleep(hw.pmu_ready));
     update_display_from_white(&hl);
 
     // 再换成设置里的字体；打不开时留着内置字体。/ Then switch to the chosen font; the built-in one stays if it fails.

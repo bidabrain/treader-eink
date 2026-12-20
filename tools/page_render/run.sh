@@ -39,6 +39,13 @@ for p in "${pages[@]}"; do
     mkdir -p "$OBJ"
     (cd main/assets && ld -r -b binary -o "../../$OBJ/builtin_ttf.o" builtin.ttf)
     OBJS="$OBJ/builtin_ttf.o"
+    # Treader 2.0 logo 位图（旧基线没有就不链）。/ The Treader 2.0 logo bitmaps (skipped when the baseline lacks them).
+    for lg in logo_v logo_h; do
+        if [ -f "$SRC/main/assets/$lg.bin" ]; then
+            (cd "$SRC/main/assets" && ld -r -b binary -o "$OLDPWD/$OBJ/$lg.o" "$lg.bin")
+            OBJS="$OBJS $OBJ/$lg.o"
+        fi
+    done
     if [ -f "$SRC/main/assets/builtin_ko.ttf" ]; then
         (cd "$SRC/main/assets" && ld -r -b binary -o "$OLDPWD/$OBJ/builtin_ko_ttf.o" builtin_ko.ttf)
         OBJS="$OBJS $OBJ/builtin_ko_ttf.o"

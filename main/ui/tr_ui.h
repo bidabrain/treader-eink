@@ -93,6 +93,13 @@ int tr_wrap(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char
 
 /// 细线；soft 用浅灰。/ Hairline; soft uses light gray.
 void tr_hline(uint8_t* fb, int y, int x, int w, bool soft);
+
+/// Treader 2.0 logo 的尺寸：竖版（开机、关机）或横版（关于、唤醒）。/ Size of the Treader 2.0 logo: vertical (boot,
+/// power off) or horizontal (About, wake).
+void tr_logo_size(bool horizontal, int* w, int* h);
+/// 把 logo 画在 (x, y) 左上角，背景透明，按不透明度和底色混合。/ Draw the logo with its top-left at (x, y); the
+/// background is transparent and edges blend with the fill underneath.
+void tr_logo(uint8_t* fb, bool horizontal, int x, int y);
 /// 顶部状态栏：时间（未对时则不显示）与电量。/ Status bar: time (hidden until set) and battery.
 void tr_status_bar(uint8_t* fb);
 /// 页标题（大号粗体）。/ Page title (large bold).

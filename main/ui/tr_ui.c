@@ -230,6 +230,54 @@ int tr_wrap(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char
 
 /* ---- 线与栏 / Lines and bars ---- */
 
+/* ---- Logo ---- */
+
+// tools/brand/gen_logo.py 生成：4 字节宽高，然后每像素一字节（高 4 位灰度、低 4 位不透明度）。
+// Made by tools/brand/gen_logo.py: a 4-byte width and height, then a byte a pixel (gray high nibble, opacity low).
+extern const uint8_t logo_v_bin_start[] asm("_binary_logo_v_bin_start");
+extern const uint8_t logo_h_bin_start[] asm("_binary_logo_h_bin_start");
+
+static const uint8_t* logo_data(bool horizontal) { return horizontal ? logo_h_bin_start : logo_v_bin_start; }
+
+void tr_logo_size(bool horizontal, int* w, int* h) {
+    const uint8_t* d = logo_data(horizontal);
+    *w = d[0] | d[1] << 8;
+    *h = d[2] | d[3] << 8;
+}
+
+void tr_logo(uint8_t* fb, bool horizontal, int x0, int y0) {
+    const uint8_t* d = logo_data(horizontal);
+    int w, h;
+    tr_logo_size(horizontal, &w, &h);
+    const uint8_t* px = d + 4;
+    const bool inv = epd_get_rotation() == EPD_ROT_INVERTED_PORTRAIT;
+    const int pw = epd_width(), ph = epd_height();
+    for (int x = 0; x < w; x++) {
+        const int ux = x0 + x;
+        if (ux < 0 || ux >= (inv ? ph : TR_W)) continue;
+        uint8_t* row = inv ? fb + (size_t)(ph - 1 - ux) * (size_t)(pw / 2) : NULL;
+        for (int y = 0; y < h; y++) {
+            const uint8_t v = px[(size_t)y * w + x];
+            const int a = v & 0x0F;
+            if (!a) continue;
+            const int uy = y0 + y;
+            if (uy < 0) continue;
+            if (inv) {
+                // 倒置竖屏直接读写帧缓冲，和底色混合。/ Inverted portrait reads and writes the frame to blend.
+                if (uy >= pw) break;
+                uint8_t* b = row + uy / 2;
+                const int bg = (uy & 1) ? *b >> 4 : *b & 0x0F;
+                const int g = ((v >> 4) * a + bg * (15 - a) + 7) / 15;
+                *b = (uy & 1) ? (uint8_t)((*b & 0x0F) | (g << 4)) : (uint8_t)((*b & 0xF0) | g);
+            } else {
+                // 其他方向当白底混合。/ Other rotations blend as if on white.
+                const int g = ((v >> 4) * a + 15 * (15 - a) + 7) / 15;
+                epd_draw_pixel(ux, uy, (uint8_t)(g * 17), fb);
+            }
+        }
+    }
+}
+
 void tr_hline(uint8_t* fb, int y, int x, int w, bool soft) {
     epd_fill_rect((EpdRect){x, y, w, 2}, soft ? TR_GRAY_LINE : UI_GRAY_BLACK, fb);
 }

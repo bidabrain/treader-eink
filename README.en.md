@@ -1,5 +1,12 @@
 [中文](README.md) | **English** | [한국어](README.ko.md)
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/brand/treader-logo-vertical-dark.svg">
+    <img src="docs/images/brand/treader-logo-vertical.svg" alt="Treader 2.0" width="200">
+  </picture>
+</p>
+
 # Treader
 
 ![ESP-IDF](https://img.shields.io/badge/ESP--IDF-v6.1-E7352C?style=for-the-badge&logo=espressif&logoColor=white)

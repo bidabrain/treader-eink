@@ -5,6 +5,8 @@ User-visible changes by date and author; Git retains implementation history. See
 
 ## Treader 2.0.0（开发中，未发布 / in development, not released）
 
+- 新 logo：书形格架加 “treader 2.0” 字标。开机和关机画面用竖版，软睡唤醒和关于页用横版；README 和网站也换上，深色模式有浅色版。/ New logo: the book lattice with a “treader” wordmark and a superscript 2.0. Boot and power-off show the vertical version, soft-sleep wake and About the horizontal one; the README and site use it too, with a light version for dark mode.
+
 - Treader 2.0 只做本地阅读：书库（TXT / EPUB）、本地 CBZ 漫画、传书（Wi-Fi 网页上传、USB 传书）、锁屏壁纸与今日塔罗、在线升级和 TF 卡升级都保留。联网内容由另一个项目 TreaderOS 承担。1.x 归档在 `treader-1.x` 分支，最后一版 1.2.21；1.x 设备的在线升级停在 1.2.21，不会自动换成 2.0。
   Treader 2.0 focuses on local reading: the library (TXT / EPUB), local CBZ comics, transfer (Wi-Fi web upload and USB), lock wallpapers and the daily tarot, online and TF card upgrades all stay. Online content moves to the separate TreaderOS project. 1.x is archived on the `treader-1.x` branch, last release 1.2.21; online upgrades on 1.x devices stay at 1.2.21 and never move to 2.0 on their own.
 - 去掉：番茄小说下载和书城、微信读书、小红书、微博、X、虎扑、WEBTOON 发现与订阅、验证器、WebDAV 进度同步、设置里的“内容来源”“底部标签”“同步”和手机网页填写服务器、看帖子大图时的“存为壁纸”、锁屏时为下载保持唤醒。1.x 里番茄或微信读书下载的书仍按文件名当普通 TXT / EPUB 打开；卡上这些功能留下的缓存文件夹设备不再读写，可以在电脑上删掉。

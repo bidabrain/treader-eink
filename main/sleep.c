@@ -27,6 +27,7 @@
 #include "read_pico_pmu_protocol.h"
 #include "sc7a20h_lab.h"
 #include "settings.h"
+#include "tr_ui.h"
 #include "ui_kit.h"
 
 static const char* TAG = "read_pico";
@@ -407,7 +408,7 @@ esp_err_t app_enter_host_sleep(app_sleep_mode_t mode) {
     return err;
 }
 
-static void lock_face_show(EpdiyHighlevelState* hl) {
+static void lock_face_show(EpdiyHighlevelState* hl, bool power_off) {
     // 乐曲的 32 kHz 采样中断和线圈电流会干扰锁屏整屏刷新，先停再上屏轨。
     // The score's 32 kHz sample ISR and coil current disturb the lock-face full refresh; stop it before the rails come up.
     if (read_pico_buzzer_score_busy()) (void)read_pico_buzzer_score_stop();
@@ -416,8 +417,16 @@ static void lock_face_show(EpdiyHighlevelState* hl) {
     epd_poweron();
     epd_clear();
     epd_hl_set_all_white(hl);
-    // Treader：有在读的书就画书卡，否则用官方锁屏图。/ Treader: draw the book card when reading, else the stock image.
-    if (!tr_lock_draw(framebuffer)) ui_draw_full_image(framebuffer, lock_4bpp_bin_start);
+    // Treader：关机画竖版 logo；锁屏有在读的书就画书卡，否则用官方锁屏图。/ Treader: power off draws the vertical
+    // logo; the lock face draws the book card when reading, else the stock image.
+    if (power_off) {
+        ui_clear_page(framebuffer);
+        int w, h;
+        tr_logo_size(false, &w, &h);
+        tr_logo(framebuffer, false, (TR_W - w) / 2, (TR_H - h) / 2 - 40);
+    } else if (!tr_lock_draw(framebuffer)) {
+        ui_draw_full_image(framebuffer, lock_4bpp_bin_start);
+    }
     epd_hl_update_screen_from_white(hl, MODE_GC16, 25);
 
     app_lock_wait_key_idle(800);
@@ -441,8 +450,8 @@ static void lock_face_leave(EpdiyHighlevelState* hl, int64_t* ignore_until_ms) {
 void enter_lock_and_sleep(
     EpdiyHighlevelState* hl, int64_t* ignore_until_ms, sc7a20h_handle_t acc
 ) {
-    lock_face_show(hl);
     app_sleep_mode_t mode = app_settings_sleep_mode();
+    lock_face_show(hl, mode == APP_SLEEP_OFF);
     ESP_LOGI(TAG, "lock %s", app_sleep_mode_name(mode));
 
     // 主机下电只在失败时返回，退到浅睡，至少外设已停、按键可唤醒。

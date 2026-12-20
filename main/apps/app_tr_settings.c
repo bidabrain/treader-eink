@@ -524,7 +524,11 @@ static void about_row(uint8_t* fb, int y, const char* label, const char* value) 
 static void draw_about_intro(uint8_t* fb) {
     const esp_app_desc_t* app = esp_app_get_description();
     char line[64];
-    tr_text(fb, TR_MARGIN, TR_S(184), TR_S(60), "Treader 2.0", EPD_DRAW_ALIGN_LEFT, true);
+    // 横版 logo 代替标题；位图自带一圈透明边，往左挪一点让书形和正文左边对齐。/ The horizontal logo replaces the
+    // title; the bitmap has a transparent margin, so it moves left a little to line the book up with the text.
+    int lw, lh;
+    tr_logo_size(true, &lw, &lh);
+    tr_logo(fb, true, TR_MARGIN - 12, ABOUT_INTRO_Y - TR_S(24) - lh);
     tr_wrap(fb, TR_MARGIN, ABOUT_INTRO_Y, TR_W - 2 * TR_MARGIN, TR_S(28), ABOUT_INTRO_LH, ABOUT_INTRO,
             ABOUT_INTRO_LINES);
     tr_hline(fb, ABOUT_VERSION_Y - 1, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
