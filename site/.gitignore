@@ -1,2 +1,4 @@
 # 发布时从 docs/images 复制进来，不入库。/ Copied in from docs/images at publish time; not committed.
 /img/
+# 刷机页的更新记录也是发布时从 docs/CHANGELOG.md 拷来。/ The flasher's changelog is also copied at publish time.
+/changelog.md

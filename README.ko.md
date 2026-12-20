@@ -135,7 +135,7 @@ idf.py build
 
 **방법 A: 웹으로 플래싱(도구 설치 불필요)**
 
-컴퓨터의 Chrome이나 Edge로 [bidabrain.github.io/treader-eink](https://bidabrain.github.io/treader-eink/)를 열고, 직접 빌드한 `build/treader-full.bin`(또는 내려받은 `treader-<version>-full.bin`)을 끌어다 놓은 뒤 “Upgrade” 또는 “Full install”을 고르고 기기를 연결해 시작합니다. 펌웨어는 컴퓨터에서만 읽고 업로드하지 않습니다. 웹 페이지는 주소별로 나눠 쓰고 기본적으로 설정 영역을 건드리지 않아 Wi-Fi 등 설정이 유지됩니다. 웹 페이지 소스는 [`site/`](site/index.html)에 있습니다.
+컴퓨터의 Chrome이나 Edge로 [설치 페이지](https://bidabrain.github.io/treader-eink/flash.html)를 열고, 직접 빌드한 `build/treader-full.bin`(또는 내려받은 `treader-<version>-full.bin`)을 끌어다 놓은 뒤 “Upgrade” 또는 “Full install”을 고르고 기기를 연결해 시작합니다. 펌웨어는 컴퓨터에서만 읽고 업로드하지 않습니다. 웹 페이지는 주소별로 나눠 쓰고 기본적으로 설정 영역을 건드리지 않아 Wi-Fi 등 설정이 유지됩니다. 웹 페이지 소스는 [`site/`](site/flash.html)에 있고, 소개 페이지의 기기 그림은 `tools/page_render/compose_site.py`가 데모 렌더에서 만듭니다.
 
 **방법 B: 명령줄**
 

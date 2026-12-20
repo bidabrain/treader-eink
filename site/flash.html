@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eef0f4">
+<title>在线刷机 · Treader</title>
+<meta name="description" content="在浏览器里给小纸 Pico 刷 Treader 固件：下载最新构建，用 Chrome 或 Edge 经 USB 直接写入，固件只在本机读取，不会上传。">
+<link rel="alternate" hreflang="zh-CN" href="flash.html">
+<link rel="alternate" hreflang="en" href="en/flash.html">
+<link rel="alternate" hreflang="ko" href="ko/flash.html">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body data-page="flash">
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="./"><img src="img/treader-logo-horizontal.svg" alt="Treader 2.0" width="120" height="30"></a>
+    <nav class="links">
+      <a href="./">介绍</a><a href="#download">下载</a><a class="on" href="#flasher">刷机</a>
+      <a href="https://github.com/bidabrain/treader-eink#readme">文档</a>
+    </nav>
+    <div class="langs"><span class="on">中文</span><a href="en/flash.html" hreflang="en">EN</a><a href="ko/flash.html" hreflang="ko">한국어</a></div>
+    <a class="cta" href="https://github.com/bidabrain/treader-eink">GitHub ↗</a>
+    <button class="menu-btn" type="button" aria-label="菜单">MENU</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <div>
+      <div class="mono">Install · Read Pico</div>
+      <h1 class="h2">在浏览器里<br>刷机。</h1>
+    </div>
+    <p class="lead">用电脑上的 Chrome 或 Edge，USB-C 数据线连上小纸 Pico，三步完成。小纸 Pico 没有 BOOT 键，网页会自动让它进入下载模式。</p>
+  </div>
+
+  <div class="dl-band" id="download">
+    <div class="box">
+      <span class="mono">Step 0 — Download</span> <span class="dl-ver" id="dlVer"></span>
+      <h3>下载最新固件</h3>
+      <p>GitHub Actions 在固件每次改动后自动编译发布，用和真机一样的配置，可以直接刷进小纸 Pico。下载后拖到下面第 1 步。</p>
+      <div class="dl">
+        <a class="main" id="dlFull" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">完整镜像（第一次刷）<small>-full.bin</small></a>
+        <a id="dlUp" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">升级包<small>-upgrade.bin</small></a>
+        <a id="dlSd" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">TF 卡文件<small>-sdcard.zip</small></a>
+      </div>
+      <p><a class="link" href="https://github.com/bidabrain/treader-eink/releases">全部版本 ↗</a></p>
+      <p><b>第一次刷机还要准备 TF 卡：</b>下载“TF 卡文件”（<code>treader-版本-sdcard.zip</code>，含中文字体和拼音词库），解压后把里面的<b>全部内容</b>复制到 FAT32 格式 TF 卡的根目录（不是复制解压出来的文件夹本身）。少了它界面会缺字、不能输入中文。以后升级固件不用再复制。</p>
+    </div>
+    <div class="box blue">
+      <span class="mono" style="color:#3a5f9c">Good to know</span>
+      <h3>2.0 只做本地阅读</h3>
+      <p>下载的是 Treader 2.0（<code>treader2-latest</code>）：书库、漫画、传书、锁屏、在线升级都能直接用，不需要任何服务器。1.x 的联网功能不在这里，最后一版 1.2.21 在 <a class="link" href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x 分支</a>。</p>
+      <p><b>界面语言：</b>一个固件带中文、English、한국어三种界面，第一次开机时选，之后在 设置 › 语言 里改；在线升级对哪种语言都是同一个包。</p>
+    </div>
+  </div>
+
+  <div class="box unsupported" id="unsupported">这个浏览器不支持网页串口（Web Serial）。请用电脑上的 <b>Chrome</b> 或 <b>Edge</b> 打开本页；手机和 Safari、Firefox 都不行。</div>
+
+  <div class="flash-layout" id="flasher">
+    <div class="steps">
+      <div class="box">
+        <span class="mono">Step 1 — File</span>
+        <h3>选择固件</h3>
+        <label class="drop" id="drop" for="file">把 <b>treader-版本-full.bin</b> 拖到这里，或<b>点击选择</b>
+          <small>自己编译的用 <code>build/treader-full.bin</code>；只含主程序的 <code>Read_Pico.bin</code> 也行（只能升级）</small></label>
+        <input type="file" id="file" accept=".bin">
+        <div class="info" id="info"><table id="infoTable"></table></div>
+      </div>
+      <div class="box">
+        <span class="mono">Step 2 — Mode</span>
+        <h3>选择方式</h3>
+        <div class="modes">
+          <label class="mode" id="modeUpgrade"><input type="radio" name="mode" value="upgrade" checked>
+            <div><b>升级（推荐）</b><span>只写主程序，最快。Wi-Fi、阅读进度、壁纸等设置都保留。设备用的是旧分区表（2026-11-17 以前的版本）时请选“完整安装”。</span></div></label>
+          <label class="mode" id="modeFull"><input type="radio" name="mode" value="full">
+            <div><b>完整安装</b><span>写入引导程序、分区表和主程序，跳过设置区，设置仍保留。第一次刷 Treader、或者分区表有变化时用这个。</span></div></label>
+        </div>
+        <label class="erase"><input type="checkbox" id="erase">
+          <span><b>擦除设备</b>：先清空整片 Flash 再完整写入。会删除 Wi-Fi、阅读进度等所有设置（TF 卡不受影响）。只在从其他第三方固件换过来、或系统出问题时勾选。</span></label>
+      </div>
+      <div class="box dark wide">
+        <span class="mono">Step 3 — Flash</span>
+        <h3>连接并刷入</h3>
+        <p>设备要先开机（锁屏选“关机”后 USB 不工作）。点下面的按钮，在弹窗里选设备的串口（通常叫 USB JTAG/serial debug unit）。</p>
+        <div class="go-row">
+          <button id="go" type="button" disabled>连接设备并开始</button>
+          <span class="status" id="status"></span>
+        </div>
+        <div class="bar"><i id="bar"></i></div>
+        <pre class="log" id="log"></pre>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="box">
+        <span class="mono">Privacy</span>
+        <h3>固件不会上传</h3>
+        <p>文件只在你的电脑上读取，通过 USB 直接写进设备。页面会核对文件头，确认是给 ESP32-S3 的 Treader 固件才允许写入；默认不碰设置区，Wi-Fi 和阅读进度都保留。</p>
+      </div>
+      <div class="box notes">
+        <span class="mono">Tips</span>
+        <h3>刷机说明</h3>
+        <ul>
+          <li>写入约 1～2 分钟，<b>完成前不要拔线</b>。完成后设备会自动重启。</li>
+          <li>小纸 Pico <b>没有 BOOT 键</b>，不用按任何键。</li>
+          <li>连接不上：换一根能传数据的线（官方建议 USB-A 转 C）；关掉占用串口的程序（串口监视器、别的刷机页）；拔插 USB；让设备睡眠再唤醒一次，或关机重开。</li>
+          <li><b>第一次刷机后</b>，把“TF 卡文件”解压，里面的全部内容复制到 TF 卡根目录：<code>fonts/</code>（中文字体）和 <code>ime/</code>（拼音词库）是必需的。</li>
+        </ul>
+      </div>
+      <div class="box changes">
+        <span class="mono">What's new</span>
+        <h3>更新记录</h3>
+        <div id="changesBody"><p>正在读取…</p></div>
+        <p><a class="link" href="https://github.com/bidabrain/treader-eink/blob/main/docs/CHANGELOG.md">完整更新记录 ↗</a></p>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <a class="brand" href="./">Treader<i>.</i></a>
+    <nav><a href="./">介绍</a><a href="#download">下载</a><a href="https://github.com/bidabrain/treader-eink">GitHub ↗</a></nav>
+    <div class="fine"><span>刷写由 Espressif 的 esptool-js 完成 · Treader 基于 MindReset Read Pico 示例固件 · Apache-2.0</span><span>非官方固件，与 MindReset 没有隶属关系。刷机有风险，请先备份。</span></div>
+  </div>
+</footer>
+<script src="assets/site.js" defer></script>
+<script type="module" src="assets/flash.js"></script>
+</body>
+</html>

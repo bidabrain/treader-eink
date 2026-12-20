@@ -3,611 +3,209 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eef0f4">
 <title>Treader · Reading firmware for Read Pico</title>
-<meta name="description" content="Treader is open-source local e-ink reading firmware for Read Pico: TXT/EPUB/MOBI/AZW3 reading, CBZ comics, Wi-Fi and USB transfer, lock screen wallpapers and a daily tarot. Flash it right in your browser; the firmware is read locally and never uploaded.">
+<meta name="description" content="Treader is open-source local e-ink reading firmware for Read Pico: TXT/EPUB/MOBI/AZW3 reading, CBZ comics, OPDS catalogs, Wi-Fi and USB transfer, lock screen wallpapers with a daily tarot, and online updates.">
 <link rel="alternate" hreflang="zh-CN" href="../">
 <link rel="alternate" hreflang="en" href="./">
 <link rel="alternate" hreflang="ko" href="../ko/">
-<style>
-  :root {
-    --bg: #f5f4ef; --paper: #fbfaf6; --card: #ffffff; --ink: #141414; --mid: #67665f; --soft: #8d8b83;
-    --line: #dddad1; --chip: #ecebe4; --accent: #141414; --on-accent: #fbfaf6;
-    --ok: #1d7a3a; --warn: #a3470e; --bad: #b3261e; --stage: #e9e7df;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #141413; --paper: #1a1a19; --card: #1f1f1e; --ink: #ecebe6; --mid: #a7a59e; --soft: #85837c;
-      --line: #34332f; --chip: #2a2a28; --accent: #ecebe6; --on-accent: #141413;
-      --ok: #6ccf8b; --warn: #f0a46c; --bad: #f28b82; --stage: #23231f;
-    }
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; -webkit-font-smoothing: antialiased; }
-  a { color: inherit; }
-  img { max-width: 100%; display: block; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
-  .serif { font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif; }
-
-  /* 导航 / Nav */
-  nav { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
-  nav .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
-  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: .3px; text-decoration: none; }
-  .logo i { width: 26px; height: 32px; border: 2.5px solid var(--ink); border-radius: 6px; position: relative; }
-  .logo i::after { content: ""; position: absolute; left: 4px; right: 4px; top: 6px; height: 2px; background: var(--ink); box-shadow: 0 6px 0 var(--ink), 0 12px 0 var(--ink); }
-  nav .links { display: flex; gap: 22px; flex: 1; }
-  nav .links a { text-decoration: none; color: var(--mid); font-size: 15px; }
-  nav .links a:hover { color: var(--ink); }
-  .btn { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 22px; text-decoration: none; cursor: pointer; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); }
-  .btn.solid { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .btn.small { padding: 6px 16px; font-size: 14px; }
-  .btn svg { width: 18px; height: 18px; }
-
-  /* 首屏 / Hero */
-  .hero { text-align: center; padding: 76px 0 0; }
-  .eyebrow { display: inline-block; font-size: 14px; color: var(--mid); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; background: var(--paper); }
-  .hero h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.15; margin: 22px 0 18px; letter-spacing: 1px; font-weight: 800; }
-  .hero p.sub { font-size: clamp(16px, 2vw, 19px); color: var(--mid); max-width: 640px; margin: 0 auto 30px; }
-  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  .stage { margin: 56px auto 0; background: var(--stage); border-radius: 28px 28px 0 0; padding: 40px 24px 0; max-width: 1080px; overflow: hidden; }
-  .stage img { width: 100%; max-width: 1000px; margin: 0 auto -6px; }
-  .facts { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--paper); }
-  .facts div { padding: 22px 18px; text-align: center; border-right: 1px solid var(--line); }
-  .facts div:last-child { border-right: 0; }
-  .facts b { display: block; font-size: 22px; }
-  .facts span { color: var(--mid); font-size: 14px; }
-
-  /* 区块 / Sections */
-  section { padding: 96px 0 0; }
-  .head { max-width: 680px; margin-bottom: 40px; }
-  .head small { color: var(--soft); font-size: 13px; letter-spacing: 2px; }
-  .head h2 { font-size: clamp(28px, 4vw, 40px); line-height: 1.25; margin: 8px 0 12px; }
-  .head p { color: var(--mid); margin: 0; }
-  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-  .feat { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
-  .feat .ic { width: 46px; height: 46px; border: 2px solid var(--ink); border-radius: 13px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
-  .feat .ic svg { width: 26px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .feat h3 { margin: 0 0 6px; font-size: 18px; }
-  .feat p { margin: 0; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
-  .feat.wide { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 32px; }
-  .feat.wide ul { margin: 0; padding-left: 18px; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
-  .feat.wide .row { margin-top: 14px; }
-  .feat .tag { display: inline-block; margin-top: 12px; font-size: 12px; color: var(--mid); background: var(--chip); border-radius: 6px; padding: 1px 8px; }
-
-  /* 截图 / Screens */
-  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
-  .tabs button { font: inherit; font-size: 15px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 7px 18px; cursor: pointer; }
-  .tabs button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
-  .shot { background: #ecebe6; border: 1px solid var(--line); border-radius: 22px; overflow-x: auto; }
-  .shot img { min-width: 900px; width: 100%; }
-  .shot-note { color: var(--mid); font-size: 14px; margin-top: 12px; }
-  .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 auto; max-width: 780px; }
-  .photos figure { margin: 0; }
-  .photos img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); background: #ecebe6; }
-  .photos figcaption { text-align: center; color: var(--mid); font-size: 14px; margin-top: 8px; }
-  @media (max-width: 760px) {
-    .photos { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 58%; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
-    .photos figure { scroll-snap-align: start; }
-  }
-
-  /* 生态 / Ecosystem */
-  .eco { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .eco .feat { padding: 26px; }
-  .secret { margin-top: 16px; border: 1.5px dashed var(--line); border-radius: 18px; background: var(--paper); }
-  .secret summary { list-style: none; cursor: pointer; padding: 18px 22px; display: flex; align-items: center; gap: 14px; }
-  .secret summary::-webkit-details-marker { display: none; }
-  .secret summary .ic { width: 46px; height: 46px; border: 2px dashed var(--ink); border-radius: 13px; display: flex; align-items: center; justify-content: center; flex: none; font-weight: 800; font-size: 20px; }
-  .secret summary b { display: block; font-size: 18px; }
-  .secret summary span { color: var(--mid); font-size: 14.5px; }
-  .secret summary .more { margin-left: auto; color: var(--mid); font-size: 14px; white-space: nowrap; }
-  .secret[open] summary .more { visibility: hidden; }
-  .secret[open] summary .ic { border-style: solid; }
-  .secret .inner { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 0 22px 22px; }
-  .secret .inner ul { margin: 10px 0 16px; padding-left: 18px; color: var(--mid); font-size: 14.5px; }
-  .secret .note { grid-column: 1 / -1; color: var(--soft); font-size: 13px; margin: 0; }
-  .eco ul { margin: 10px 0 16px; padding-left: 18px; color: var(--mid); font-size: 14.5px; }
-  .eco .row { display: flex; gap: 10px; flex-wrap: wrap; }
-
-  /* 刷机 / Flasher */
-  .flash { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin-bottom: 16px; }
-  .card h3 { font-size: 18px; margin: 0 0 14px; display: flex; align-items: center; }
-  .step { display: inline-flex; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 800; align-items: center; justify-content: center; margin-right: 10px; flex: none; }
-  .drop { display: block; border: 2px dashed var(--line); border-radius: 14px; padding: 30px 16px; text-align: center; cursor: pointer; color: var(--mid); background: var(--paper); transition: border-color .15s; }
-  .drop.over, .drop:hover { border-color: var(--ink); color: var(--ink); }
-  .drop b { color: var(--ink); }
-  input[type=file] { display: none; }
-  .info { margin-top: 14px; display: none; }
-  .info table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
-  .info td { padding: 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .info td:first-child { color: var(--mid); width: 6.5em; }
-  .modes { display: grid; gap: 10px; }
-  .mode { display: flex; gap: 12px; align-items: flex-start; border: 1.5px solid var(--line); border-radius: 14px; padding: 13px 15px; cursor: pointer; }
-  .mode:has(input:checked) { border-color: var(--ink); }
-  .mode input { margin-top: 6px; accent-color: var(--ink); }
-  .mode small { display: block; color: var(--mid); font-size: 14px; line-height: 1.6; }
-  .mode.disabled { opacity: .45; cursor: not-allowed; }
-  .erase { margin-top: 12px; display: flex; gap: 10px; align-items: flex-start; color: var(--bad); font-size: 14.5px; }
-  .erase input { margin-top: 6px; accent-color: var(--bad); }
-  #go { font: inherit; font-weight: 800; border: 0; border-radius: 999px; padding: 13px 28px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-  #go:disabled { opacity: .3; cursor: not-allowed; }
-  .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-  .bar { height: 8px; border-radius: 4px; background: var(--chip); overflow: hidden; margin: 18px 0 6px; }
-  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-  .status { font-size: 14.5px; min-height: 1.6em; }
-  .status.ok { color: var(--ok); } .status.bad { color: var(--bad); } .status.warn { color: var(--warn); }
-  pre { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; height: 170px; overflow: auto; font-size: 12.5px; line-height: 1.5; margin: 12px 0 0; white-space: pre-wrap; word-break: break-all; }
-  .notes ul { padding-left: 18px; margin: 0; }
-  .notes li { margin: 8px 0; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
-  .notes li b { color: var(--ink); }
-  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9em; background: var(--chip); border-radius: 5px; padding: 1px 5px; }
-  .dl { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 22px; margin-bottom: 20px; }
-  .dl h3 { margin-bottom: 8px; }
-  .dl p { margin: 0 0 14px; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
-  .dl-ic { width: 22px; height: 22px; margin-right: 8px; color: var(--ink); }
-  .dl-ver { font-weight: 500; color: var(--mid); font-size: 14px; margin-left: 8px; }
-  .dl-more { color: var(--mid); font-size: 14px; }
-  .tip { border: 2px solid var(--ink); border-radius: 18px; background: var(--card); padding: 20px 22px; margin-bottom: 20px; }
-  .tip h3 { margin: 0 0 8px; font-size: 18px; }
-  .tip p { margin: 0 0 10px; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
-  .tip p:last-child { margin-bottom: 0; }
-  .tip .url { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; }
-  .tip p code { overflow-wrap: anywhere; }
-  .tip .url code { font-size: 14px; background: var(--chip); border-radius: 8px; padding: 6px 10px; overflow-wrap: anywhere; color: var(--ink); }
-  .dl-note { border-left: 3px solid var(--ink); padding-left: 16px; }
-  .dl-note b { display: block; margin-bottom: 4px; }
-  .dl-note p { margin: 0; }
-  a.tag { text-decoration: none; }
-  .unsupported { display: none; border-color: var(--bad); color: var(--bad); }
-  .safe { display: flex; gap: 12px; align-items: flex-start; background: var(--paper); }
-  .safe svg { width: 24px; height: 24px; flex: none; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-top: 2px; }
-
-  footer { margin-top: 110px; border-top: 1px solid var(--line); padding: 34px 0 48px; color: var(--mid); font-size: 14px; }
-  footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
-
-  @media (max-width: 900px) {
-    .grid { grid-template-columns: repeat(2, 1fr); }
-    .secret .inner { grid-template-columns: 1fr; }
-    .flash, .eco, .dl, .feat.wide { grid-template-columns: 1fr; }
-    .facts { grid-template-columns: repeat(2, 1fr); }
-    .facts div:nth-child(2) { border-right: 0; }
-    .facts div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
-  }
-  @media (max-width: 620px) {
-    nav .links { display: none; }
-    nav .wrap { justify-content: space-between; }
-    .grid { grid-template-columns: 1fr; }
-    .hero { padding-top: 48px; }
-    .stage { border-radius: 20px 20px 0 0; padding: 24px 8px 0; }
-    section { padding-top: 72px; }
-  }
-</style>
+<link rel="stylesheet" href="../assets/site.css">
 </head>
-<body>
-<svg width="0" height="0" style="position:absolute">
-  <defs>
-    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></symbol>
-    <symbol id="i-comic" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M4 11h16M13 11l-2 10"/></symbol>
-    <symbol id="i-tomato" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7"/><path d="M8.5 6.5L12 8.5l3.5-2M12 8.5V4"/></symbol>
-    <symbol id="i-xhs" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M12 16.5l-3.3-3.3a2.1 2.1 0 0 1 3.3-2.5 2.1 2.1 0 0 1 3.3 2.5z"/></symbol>
-    <symbol id="i-weibo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="4"/><path d="M7 17l-1 4 5-4M10.5 7l-1 7M14.5 7l-1 7M8 9.5h8M7.5 12.5h8"/></symbol>
-    <symbol id="i-bird" viewBox="0 0 24 24"><circle cx="10" cy="14" r="5.5"/><circle cx="15.5" cy="8" r="3"/><path d="M18.4 7.2l3 .6-3 1.6M7.5 12.5L3 7.5l6.5 2.6M5.5 17.5L2.5 20l4.5-.5"/></symbol>
-    <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4v16M7 6.5c3 3 3 8 0 11M17 6.5c-3 3-3 8 0 11"/></symbol>
-    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.5a4 4 0 0 1 6 0"/><circle cx="12" cy="19.5" r=".8"/></symbol>
-    <symbol id="i-sync" viewBox="0 0 24 24"><path d="M19 8a7.5 7.5 0 0 0-13.4-1.6M5 16a7.5 7.5 0 0 0 13.4 1.6"/><path d="M19 3v5h-5M5 21v-5h5"/></symbol>
-    <symbol id="i-gh" viewBox="0 0 24 24"><path d="M12 2.5a9.5 9.5 0 0 0-3 18.5c.5.1.6-.2.6-.5v-1.7c-2.6.6-3.2-1.2-3.2-1.2-.4-1.1-1-1.4-1-1.4-.9-.6 0-.6 0-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1 2.8.8.1-.6.3-1 .6-1.3-2.1-.2-4.3-1-4.3-4.6 0-1 .4-1.9 1-2.6-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a9 9 0 0 1 4.8 0c1.8-1.3 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.7 1 1.6 1 2.6 0 3.6-2.2 4.4-4.3 4.6.3.3.6.9.6 1.7v2.6c0 .3.2.6.7.5A9.5 9.5 0 0 0 12 2.5z" fill="currentColor" stroke="none"/></symbol>
-    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8L20 3M16.5 6.5l2.5 2.5M14 9l2 2"/></symbol>
-    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6z"/><path d="M9 12l2 2 4-4"/></symbol>
-  </defs>
-</svg>
+<body data-page="intro">
 
-<nav>
+<header class="nav">
   <div class="wrap">
-    <a class="logo" href="#top"><picture><source media="(prefers-color-scheme: dark)" srcset="../img/treader-logo-horizontal-dark.svg"><img src="../img/treader-logo-horizontal.svg" alt="Treader 2.0" height="34"></picture></a>
-    <div class="links">
-      <a href="#features">Features</a><a href="#screens">Screens</a><a href="#flash">Web flasher</a>
+    <a class="logo" href="./"><img src="../img/treader-logo-horizontal.svg" alt="Treader 2.0" width="120" height="30"></a>
+    <nav class="links">
+      <a href="#highlights">Highlights</a><a href="#reading">Reading</a><a href="#comics">Comics</a><a href="#transfer">Transfer</a><a href="flash.html">Flash</a>
       <a href="https://github.com/bidabrain/treader-eink/blob/main/README.en.md">Docs</a>
-    </div>
-    <span style="margin-left:auto;display:flex;gap:14px"><a href="../" lang="zh-CN" hreflang="zh-CN" style="text-decoration:none;color:var(--mid);font-size:15px">中文</a><a href="../ko/" lang="ko" hreflang="ko" style="text-decoration:none;color:var(--mid);font-size:15px">한국어</a></span>
-    <a class="btn small" href="https://github.com/bidabrain/treader-eink"><svg><use href="#i-gh"/></svg>GitHub</a>
+    </nav>
+    <div class="langs"><a href="../" hreflang="zh-CN">中文</a><span class="on">EN</span><a href="../ko/" hreflang="ko">한국어</a></div>
+    <a class="cta" href="flash.html">Flash it →</a>
+    <button class="menu-btn" type="button" aria-label="Menu">MENU</button>
   </div>
-</nav>
-
-<header class="hero" id="top">
-  <div class="wrap">
-    <span class="eyebrow">Read Pico · open-source reading firmware</span>
-    <h1>A reading system<br>redesigned for e-ink</h1>
-    <p class="sub">A local TXT / EPUB / MOBI / AZW3 library, CBZ comics, Wi-Fi and USB transfer, lock screen wallpapers and a daily tarot, all laid out anew for a 4.7-inch 16-level grayscale screen and the ESP32-S3. Flash it right in your browser; the firmware file never leaves your computer.</p>
-    <p class="sub">Treader 2.0 is about local reading only: the 1.x features Tomato novels, WeRead, RedNote, Weibo, Hupu, WEBTOON, the Authenticator and WebDAV sync are gone, and online content is covered by the separate TreaderOS project. 1.x is archived on the <a href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x branch</a>; online updates on 1.x devices stay at 1.2.21.</p>
-    <div class="cta">
-      <a class="btn solid" href="#flash">Flash in browser</a>
-      <a class="btn" href="#download"><svg><use href="#i-down"/></svg>Download firmware</a>
-      <a class="btn" href="https://github.com/bidabrain/treader-eink"><svg><use href="#i-gh"/></svg>View source</a>
-    </div>
-  </div>
-  <div class="stage"><img src="../img/en/site-hero.png" width="1200" height="700" alt="Treader's Library, reading and Comics screens"></div>
 </header>
-<div class="facts">
-  <div><b>3 sizes</b><span>Display size scales text and icons together</span></div>
-  <div><b>16-level gray</b><span>Fast partial page turns, timed full refresh clears ghosting</span></div>
-  <div><b>Offline input</b><span>Pinyin, Korean and English keyboards that follow the UI language</span></div>
-  <div><b>Dual app slots</b><span>Online or SD card upgrades, automatic rollback if it fails to boot</span></div>
+
+<main>
+<section class="hero center">
+  <div class="wrap">
+    <div class="mono reveal">Open source · E-ink · Read Pico</div>
+    <h1 class="display reveal">Reading,<br>rewritten for <em>e-ink.</em></h1>
+    <p class="lead reveal">Treader is open-source reading firmware for Read Pico. The library, comics, transfer and lock screen are all laid out again for a 4.7-inch, 16-level gray panel. No server, no account: put in an SD card and read.</p>
+    <div class="actions reveal">
+      <a class="btn primary" href="flash.html">Flash in your browser <span>→</span></a>
+      <a class="btn" href="#highlights">See the screens <span>↓</span></a>
+    </div>
+  </div>
+  <div class="hero-art wrap reveal"><img src="../img/gallery/en/hero.webp" width="1460" height="1094" alt="The library, reading home and comics on Read Pico"></div>
+</section>
+<div class="hero-foot">
+  <div class="wrap facts">
+    <div><b>4 formats</b><span>TXT, EPUB, MOBI and AZW3, with a cover shelf and quick search</span></div>
+    <div><b>One page</b><span>per screen for CBZ comics, grouped by series, one episode into the next</span></div>
+    <div><b>3 sizes</b><span>Text, icons and buttons grow together; nothing runs off the screen</span></div>
+    <div><b>0 servers</b><span>Everything works offline; online updates resume where they stopped</span></div>
+  </div>
 </div>
 
-<main class="wrap">
-  <section id="features">
-    <div class="head">
-      <small>FEATURES</small>
-      <h2>One reader with everything it should have</h2>
-      <p>Every list turns by the page, no scrolling. The bottom bar holds Reading, Library, Comics and Settings, and the right key moves to the next one; if text feels small, set the display size to Large or Extra large.</p>
+<section id="highlights">
+  <div class="wrap g-head reveal">
+    <div>
+      <div class="mono">Gallery</div>
+      <h2 class="h2">The highlights.</h2>
     </div>
-    <div class="grid">
-      <div class="feat"><div class="ic"><svg><use href="#i-book"/></svg></div><h3>Library &amp; reading</h3><p>TXT, EPUB, MOBI and AZW3 shelf with covers and pinyin-initial search; adjustable line spacing, paragraph spacing and margins, per-book progress, and timed auto page turning.</p></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-comic"/></svg></div><h3>Comics</h3><p>CBZ organized by series, one page per screen, and the next chapter starts when you finish one; web uploads are converted to grayscale first so pages turn faster.</p></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-wifi"/></svg></div><h3>Transfer</h3><p>Upload books, fonts and comics from a web page over Wi-Fi, or connect a USB cable and copy straight to the SD card as a USB drive.</p></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-shield"/></svg></div><h3>Lock screen &amp; updates</h3><p>The lock screen shows the book you are reading or a wallpaper with today's tarot card, with an optional passcode; tap "Check for updates" on the device to upgrade online (downloaded to the SD card first, resumes after interruptions, written only after verification), with automatic rollback if it fails to boot.</p></div>
-    </div>
-  </section>
+    <div class="g-ctl"><button class="g-prev" type="button" aria-label="Previous">←</button><button class="g-next" type="button" aria-label="Next">→</button></div>
+  </div>
+  <div class="gallery reveal">
+    <article class="card-g"><span class="mono">Home</span><h3>Reading home</h3><p>A big clock, continue reading, this week's stats and recent books, right at boot.</p><img src="../img/gallery/en/home.webp" width="640" height="1124" loading="lazy" alt="Reading home"></article>
+    <article class="card-g"><span class="mono">Library</span><h3>Library</h3><p>Covers in a list or a grid, quick search, and pages that turn instead of scrolling.</p><img src="../img/gallery/en/shelf.webp" width="640" height="1124" loading="lazy" alt="Library"></article>
+    <article class="card-g"><span class="mono">Reading</span><h3>Reading</h3><p>Fast partial refreshes to turn pages, a full clean now and then; every book keeps its place.</p><img src="../img/gallery/en/reader.webp" width="640" height="1124" loading="lazy" alt="Reading"></article>
+    <article class="card-g"><span class="mono">Typesetting</span><h3>Typesetting</h3><p>Line and paragraph spacing, margins and indents in one panel, applied as you go.</p><img src="../img/gallery/en/typeset.webp" width="640" height="1124" loading="lazy" alt="Typesetting panel"></article>
+    <article class="card-g"><span class="mono">Statistics</span><h3>Reading stats</h3><p>Total time, a year-long heatmap and the books you spent longest with.</p><img src="../img/gallery/en/stats.webp" width="640" height="1124" loading="lazy" alt="Reading statistics"></article>
+    <article class="card-g"><span class="mono">Comics</span><h3>Comics</h3><p>CBZ files grouped by series in a cover grid, with the page of every episode remembered.</p><img src="../img/gallery/en/comics.webp" width="640" height="1124" loading="lazy" alt="Comics shelf"></article>
+    <article class="card-g"><span class="mono">Comic reader</span><h3>Comic reader</h3><p>One page per screen; the next decodes in the background and episodes run on.</p><img src="../img/gallery/en/comic-reader.webp" width="640" height="1124" loading="lazy" alt="Comic reader"></article>
+    <article class="card-g"><span class="mono">OPDS</span><h3>Online sources</h3><p>Connect an OPDS catalog such as Calibre, browse and search, and download into the library.</p><img src="../img/gallery/en/opds.webp" width="640" height="1124" loading="lazy" alt="Online sources"></article>
+    <article class="card-g"><span class="mono">Wi-Fi</span><h3>Wi-Fi transfer</h3><p>The device hosts a hotspot or joins your network; scan the code to upload books, fonts and comics.</p><img src="../img/gallery/en/transfer.webp" width="640" height="1124" loading="lazy" alt="Wi-Fi transfer"></article>
+    <article class="card-g"><span class="mono">USB</span><h3>USB transfer</h3><p>Plug in a cable and the SD card becomes a drive on your computer.</p><img src="../img/gallery/en/usb.webp" width="640" height="1124" loading="lazy" alt="USB transfer"></article>
+    <article class="card-g"><span class="mono">Lock screen</span><h3>Lock screen</h3><p>The book you're reading, or your wallpaper with a daily tarot card; add a PIN if you like.</p><img src="../img/gallery/en/lock.webp" width="640" height="1124" loading="lazy" alt="Wallpaper lock screen"></article>
+    <article class="card-g"><span class="mono">Settings</span><h3>Settings</h3><p>Display size, font, text depth and tap zones, one row each.</p><img src="../img/gallery/en/settings.webp" width="640" height="1124" loading="lazy" alt="Settings"></article>
+    <article class="card-g"><span class="mono">Update</span><h3>Online update</h3><p>Downloads to the SD card, resumes if cut off, writes only after a check, and rolls back if needed.</p><img src="../img/gallery/en/update.webp" width="640" height="1124" loading="lazy" alt="System update"></article>
+  </div>
+  <p class="wrap mono reveal" style="text-transform:none;letter-spacing:.02em">Every picture is drawn by the firmware's real UI code, with demo content.</p>
+</section>
 
-  <section id="screens">
-    <div class="head">
-      <small>SCREENS</small>
-      <h2>Screens designed at the device's real pixels</h2>
-      <p>Every screen is drawn at the actual 684×1216 coordinates. Images are shown as gray gradients here; on the device they are real pictures dithered to 16 levels of gray.</p>
+<section id="reading">
+  <div class="wrap chapter">
+    <div class="reveal">
+      <div class="mono">01 — Reading</div>
+      <h2 class="h2">Books,<br>read properly.</h2>
+      <p class="lead">Put TXT, EPUB, MOBI or AZW3 files on the SD card and they're on the shelf. Page turns redraw only what changed, and the whole screen gets a clean every so often, so long sessions stay crisp.</p>
+      <ul>
+        <li>Progress kept per book; continue from home in one tap</li>
+        <li>Line and paragraph spacing, margins and indents</li>
+        <li>Contents, timed auto page turns and reading stats</li>
+        <li>Put a TTF font on the card and switch to it in Settings</li>
+      </ul>
     </div>
-    <div class="tabs" id="shotTabs">
-      <button class="on" data-img="screens-reading">Library &amp; reading</button>
-      <button data-img="screens-comics">Comics &amp; transfer</button>
-      <button data-img="screens-settings">Settings</button>
-      <button data-img="screens-lock">Lock passcode</button>
-    </div>
-    <div class="shot"><img id="shotImg" src="../img/en/screens-reading.png" width="1508" height="708" alt="Treader screenshots"></div>
-    <p class="shot-note">The screenshots are drawn by the firmware's real UI code, with demo content. For what each page does, see the <a href="https://github.com/bidabrain/treader-eink/blob/main/docs/design/ui.html">design mockups</a> (download and open in a browser).</p>
-  </section>
+    <div class="pics reveal"><img src="../img/gallery/en/shelf.webp" width="640" height="1124" loading="lazy" alt="Library"><img src="../img/gallery/en/reader.webp" width="640" height="1124" loading="lazy" alt="Reading"></div>
+  </div>
+</section>
 
-  <section id="photos">
-    <div class="head">
-      <small>ON THE DEVICE</small>
-      <h2>Photos of the real thing</h2>
-      <p>Shot straight off a Read Pico: what the 16-gray e-ink panel actually looks like (Chinese UI shown).</p>
+<section id="comics">
+  <div class="wrap chapter flip">
+    <div class="reveal">
+      <div class="mono">02 — Comics</div>
+      <h2 class="h2">Comics,<br>a page at a time.</h2>
+      <p class="lead">CBZ files gather into series in a cover grid. The next page decodes in the background so turns keep up, and one episode runs straight into the next.</p>
+      <ul>
+        <li>Each episode remembers its page, with progress under every cover</li>
+        <li>Web uploads convert to gray first for faster turns</li>
+        <li>Kept apart from books; reads only the comics folder on the card</li>
+      </ul>
     </div>
-    <div class="photos">
+    <div class="pics reveal"><img src="../img/gallery/en/comics.webp" width="640" height="1124" loading="lazy" alt="Comics shelf"><img src="../img/gallery/en/comic-reader.webp" width="640" height="1124" loading="lazy" alt="Comic reader"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="panel blue center reveal">
+      <div class="mono" style="color:#3a5f9c">03 — Display size</div>
+      <h2 class="h2">Text too small?<br>Everything grows.</h2>
+      <p class="lead">Normal, large and largest. Font sizes, row heights, icons and buttons scale together, and every page is drawn at each size on a computer to make sure nothing runs off the screen.</p>
+      <img class="sizes-img" src="../img/gallery/en/sizes.webp" width="1100" height="913" loading="lazy" alt="The library at the normal and largest sizes">
+    </div>
+  </div>
+</section>
+
+<section id="transfer">
+  <div class="wrap chapter">
+    <div class="reveal">
+      <div class="mono">04 — Transfer</div>
+      <h2 class="h2">Wireless,<br>or one cable.</h2>
+      <p class="lead">The device runs its own hotspot: scan the code and the upload page opens. It can join your home Wi-Fi too. For speed, plug in a cable and the SD card turns into a USB drive.</p>
+      <ul>
+        <li>Upload books, TTF fonts and comics, straight into the library</li>
+        <li>Save several Wi-Fi networks; it moves on when one fails</li>
+        <li>Download from OPDS catalogs right into the library</li>
+      </ul>
+    </div>
+    <div class="pics reveal"><img src="../img/gallery/en/transfer.webp" width="640" height="1124" loading="lazy" alt="Wi-Fi transfer"><img src="../img/gallery/en/usb.webp" width="640" height="1124" loading="lazy" alt="USB transfer"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap chapter flip">
+    <div class="reveal">
+      <div class="mono">05 — Lock &amp; update</div>
+      <h2 class="h2">Locked,<br>and still lovely.</h2>
+      <p class="lead">The lock screen shows the book you're reading, or your own wallpaper with a daily tarot card on top. For privacy, set a PIN.</p>
+      <ul>
+        <li>Tap "Check for updates" on the device to update online</li>
+        <li>Downloads to the SD card first, resumes if cut off, writes only after a check</li>
+        <li>Two app slots: a version that won't boot rolls back</li>
+      </ul>
+    </div>
+    <div class="pics reveal"><img src="../img/gallery/en/lock.webp" width="640" height="1124" loading="lazy" alt="Wallpaper lock screen"><img src="../img/gallery/en/update.webp" width="640" height="1124" loading="lazy" alt="Online update"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="panel dark reveal">
+      <div class="mono">06 — Open</div>
+      <h2 class="h2">Open, offline,<br>and yours.</h2>
+      <p class="lead">The firmware, the web flasher and this site are all on GitHub. Your books stay on your SD card and never pass through a server.</p>
+      <div class="tiles">
+        <div class="tile"><small>01 / OPEN SOURCE</small><b>Apache-2.0</b><span>Built on MindReset's Read Pico example firmware, every line public</span></div>
+        <div class="tile"><small>02 / OFFLINE</small><b>No server</b><span>No account, no cloud for your books, reads fine offline</span></div>
+        <div class="tile"><small>03 / LANGUAGES</small><b>中文 · English · 한국어</b><span>One firmware, three interfaces, keyboards to match</span></div>
+        <div class="tile"><small>04 / SAFE</small><b>Safe to flash</b><span>Settings are left alone by default; failed updates roll back</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="photos">
+  <div class="wrap">
+    <div class="center sec-head reveal">
+      <div class="mono">On the device</div>
+      <h2 class="h2">On the real thing.</h2>
+      <p class="lead">Photographed on Read Pico: the real look of 16-level gray e-ink (Chinese UI).</p>
+    </div>
+    <div class="photos reveal">
       <figure><img src="../img/device/device-library.jpg" width="723" height="1280" loading="lazy" alt="Library: continue reading and the cover shelf"><figcaption>Library</figcaption></figure>
       <figure><img src="../img/device/device-comics.jpg" width="729" height="1280" loading="lazy" alt="My comics: series covers"><figcaption>Comics</figcaption></figure>
-      <figure><img src="../img/device/device-lock.jpg" width="717" height="1280" loading="lazy" alt="Daily tarot on the wallpaper lock screen"><figcaption>Lock screen &amp; daily tarot</figcaption></figure>
+      <figure><img src="../img/device/device-lock.jpg" width="717" height="1280" loading="lazy" alt="A daily tarot card on the wallpaper lock screen"><figcaption>Lock screen and daily tarot</figcaption></figure>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section id="flash">
-    <div class="head">
-      <small>INSTALL</small>
-      <h2>Flash from your browser</h2>
-      <p>Use Chrome or Edge on a computer and connect Read Pico with a USB-C data cable; three steps and you're done. Read Pico has no BOOT button, so the page puts it into download mode automatically.</p>
+<section>
+  <div class="wrap">
+    <p class="note-card reveal"><b>Treader 2.0 is about local reading.</b> The 1.x online features (Tomato novels, WeRead, Xiaohongshu, Weibo, Hupu, WEBTOON, the authenticator and WebDAV sync) are gone; online content is the job of a separate project, <a class="link" href="https://bidabrain.github.io/treaderos/">TreaderOS</a>. 1.x is archived on the <a class="link" href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x branch</a>, and online updates for 1.x devices stop at 1.2.21.</p>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap reveal">
+    <h2 class="h2">Ready?</h2>
+    <p class="lead" style="margin:0 auto 30px">Use Chrome or Edge on a computer, plug in a cable, and you're done in minutes. The firmware file is read only on your computer and never uploaded.</p>
+    <div class="actions" style="justify-content:center">
+      <a class="btn primary" href="flash.html">Flash in your browser <span>→</span></a>
+      <a class="btn" href="https://github.com/bidabrain/treader-eink">View the source <span>↗</span></a>
     </div>
-
-    <div class="card dl" id="download">
-      <div class="dl-main">
-        <h3><svg class="dl-ic"><use href="#i-down"/></svg>Download the latest firmware <span class="dl-ver" id="dlVer"></span></h3>
-        <p>GitHub Actions builds and publishes the firmware automatically after every change, with the same configuration as the real device, so it can be flashed straight onto Read Pico. After downloading, drag the file into step 1 below.</p>
-        <div class="row">
-          <a class="btn solid small" id="dlFull" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">Full image (first flash)</a>
-          <a class="btn small" id="dlUp" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">Upgrade package</a>
-          <a class="btn small" id="dlSd" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">SD card files</a>
-          <a class="dl-more" href="https://github.com/bidabrain/treader-eink/releases">All versions ›</a>
-        </div>
-        <p><b>The first flash also needs an SD card:</b> download the "SD card files" (<code>treader-&lt;version&gt;-sdcard.zip</code>, with the fonts and the pinyin dictionary), unzip it and copy <b>everything inside</b> to the root of a FAT32 SD card (not the unzipped folder itself). Without it the UI is missing characters and you can't type Chinese. Later firmware upgrades don't need it copied again.</p>
-        <p><b>Language:</b> one firmware carries a Chinese, English and Korean UI. Pick one on first boot and change it later in Settings › Language; online updates are the same package for every language.</p>
-      </div>
-      <div class="dl-note">
-        <b>2.0 is about local reading</b>
-        <p>This is Treader 2.0 (<code>treader2-latest</code>): the library, comics, transfer, lock screen and online updates all work out of the box with no server. The 1.x online features are not here; the last 1.x release, 1.2.21, is on the <a href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x branch</a>.</p>
-      </div>
-    </div>
-
-    <div class="card unsupported" id="unsupported">
-      This browser doesn't support Web Serial. Please open this page in <b>Chrome</b> or <b>Edge</b> on a computer; phones, Safari and Firefox won't work.
-    </div>
-
-    <div class="flash">
-      <div>
-        <div class="card">
-          <h3><span class="step">1</span>Choose firmware</h3>
-          <label class="drop" id="drop" for="file">
-            Drag <b>treader-&lt;version&gt;-full.bin</b> here, or <b>click to choose</b><br>
-            <small>Building it yourself? Use <code>build/treader-full.bin</code>. An app-only <code>Read_Pico.bin</code> is also accepted (upgrade only)</small>
-          </label>
-          <input type="file" id="file" accept=".bin">
-          <div class="info" id="info"><table id="infoTable"></table></div>
-        </div>
-
-        <div class="card">
-          <h3><span class="step">2</span>Choose a mode</h3>
-          <div class="modes">
-            <label class="mode" id="modeUpgrade"><input type="radio" name="mode" value="upgrade" checked>
-              <span><b>Upgrade</b> (recommended)<small>Writes only the app; the fastest. Wi-Fi, reading progress, wallpaper and other settings are kept. If the device still has the old partition table (versions before 2026-11-17), choose "Full install".</small></span></label>
-            <label class="mode" id="modeFull"><input type="radio" name="mode" value="full">
-              <span><b>Full install</b><small>Writes the bootloader, partition table and app, skipping the settings area, so settings are kept. Use this the first time you flash Treader or when the partition table changes.</small></span></label>
-          </div>
-          <label class="erase"><input type="checkbox" id="erase">
-            <span><b>Erase device</b>: wipes the whole flash before a full write. Deletes all settings, including Wi-Fi and reading progress (the SD card is not affected). Only tick this when switching from other third-party firmware or when the system misbehaves.</span></label>
-        </div>
-
-        <div class="card">
-          <h3><span class="step">3</span>Connect and flash</h3>
-          <div class="row">
-            <button id="go" disabled>Connect device and start</button>
-            <span class="status" id="status">Choose a firmware file first</span>
-          </div>
-          <div class="bar"><i id="bar"></i></div>
-          <pre id="log"></pre>
-        </div>
-      </div>
-
-      <div>
-        <div class="card safe">
-          <svg><use href="#i-shield"/></svg>
-          <div><b>Firmware is never uploaded</b><br><span style="color:var(--mid);font-size:14.5px">The file is read only on your computer and written straight to the device over USB. The page checks the file header and only allows writing once it confirms this is Treader firmware for the ESP32-S3. By default it leaves the settings area alone, so Wi-Fi and reading progress are kept.</span></div>
-        </div>
-        <div class="card notes">
-          <h3>Flashing notes</h3>
-          <ul>
-            <li>Click "Connect device and start" and pick the device's serial port in the popup (usually called USB JTAG/serial debug unit).</li>
-            <li>Writing takes about 1 to 2 minutes; <b>don't unplug the cable until it finishes</b>. The device restarts by itself when done.</li>
-            <li>Read Pico <b>has no BOOT button</b>, so you don't need to press anything. The device must be powered on (USB doesn't work after choosing "Power off" on the lock screen).</li>
-            <li>Can't connect: try a cable that carries data (USB-A to C is officially recommended); close programs using the serial port (serial monitors, other flasher pages); unplug and replug USB; put the device to sleep and wake it once, or power it off and on again.</li>
-            <li>Use the <code>treader-&lt;version&gt;-full.bin</code> downloaded above, or <code>build/treader-full.bin</code> (<code>build/Read_Pico.bin</code>) if you build it yourself.</li>
-            <li><b>After the first flash</b>, unzip the "SD card files" downloaded above and copy everything inside to the root of the SD card: <code>fonts/</code> (fonts) and <code>ime/</code> (pinyin dictionary) are required; without them characters are missing and you can't type Chinese.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
+  </div>
+</section>
 </main>
 
-<footer>
+<footer class="footer">
   <div class="wrap">
-    <span>Treader · open-source reading firmware · based on the MindReset Read Pico example firmware · flashing done by Espressif's <a href="https://github.com/espressif/esptool-js">esptool-js</a></span>
-    <span>Unofficial firmware, not affiliated with MindReset. Flashing carries risk; back up first.</span>
+    <a class="brand" href="./">Treader<i>.</i></a>
+    <nav><a href="#highlights">Highlights</a><a href="flash.html">Flash</a><a href="https://github.com/bidabrain/treader-eink/blob/main/docs/CHANGELOG.md">Changelog ↗</a><a href="https://github.com/bidabrain/treader-eink">GitHub ↗</a></nav>
+    <div class="fine"><span>Treader · open-source reading firmware · based on the MindReset Read Pico example firmware · Apache-2.0</span><span>Unofficial firmware, not affiliated with MindReset.</span></div>
   </div>
 </footer>
-
-<script>
-// 截图切换。/ Screenshot tabs.
-document.querySelectorAll("#shotTabs button").forEach((b) => b.addEventListener("click", () => {
-  document.querySelectorAll("#shotTabs button").forEach((x) => x.classList.toggle("on", x === b));
-  document.getElementById("shotImg").src = "../img/en/" + b.dataset.img + ".png";
-}));
-// 最新构建的三个文件直接给下载链接，并写上版本和日期。/ Link the latest build's three files directly, with version and date.
-fetch("https://api.github.com/repos/bidabrain/treader-eink/releases/tags/treader2-latest")
-  .then((r) => (r.ok ? r.json() : null))
-  .then((rel) => {
-    if (!rel) return;
-    const full = rel.assets.find((a) => a.name.endsWith("-full.bin"));
-    const up = rel.assets.find((a) => a.name.endsWith("-upgrade.bin"));
-    const sd = rel.assets.find((a) => a.name.endsWith("-sdcard.zip"));
-    if (full) document.getElementById("dlFull").href = full.browser_download_url;
-    if (up) document.getElementById("dlUp").href = up.browser_download_url;
-    if (sd) document.getElementById("dlSd").href = sd.browser_download_url;
-    const ver = (full || up || {}).name?.match(/treader-(.+?)-(full|upgrade)\.bin/);
-    const day = (rel.published_at || "").slice(0, 10);
-    document.getElementById("dlVer").textContent = (ver ? ver[1] : "") + (day ? " · " + day : "");
-  })
-  .catch(() => {});
-</script>
-
-<script type="module">
-import { ESPLoader, Transport } from "https://cdn.jsdelivr.net/npm/esptool-js@0.7.0/bundle.js";
-
-// 和 Treader 的分区表一致。/ Matches Treader's partition table.
-const NVS_OFFSET = 0x9000;
-const APP_OFFSET = 0x10000;
-const PT_OFFSET = 0x8000;
-// 启动选择区：写完程序把它擦成全 FF，设备才会从刚写的第一个程序槽启动。
-// otadata: blank it after writing so the device boots the slot just written.
-const OTADATA_OFFSET = 0xe10000;
-const OTADATA_SIZE = 0x2000;
-
-const $ = (id) => document.getElementById(id);
-let image = null;   // { bytes, kind: "merged" | "app", app }
-
-if (!("serial" in navigator)) {
-  $("unsupported").style.display = "block";
-}
-
-function log(line) {
-  const el = $("log");
-  el.textContent += line + "\n";
-  el.scrollTop = el.scrollHeight;
-}
-function setStatus(text, cls = "") {
-  const el = $("status");
-  el.textContent = text;
-  el.className = "status " + cls;
-}
-
-const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
-const cstr = (b, o, n) => {
-  let end = o;
-  while (end < o + n && b[end]) end++;
-  return new TextDecoder().decode(b.subarray(o, end));
-};
-
-// 读 ESP-IDF 应用描述（镜像头 24 字节 + 段头 8 字节之后）。/ Read the ESP-IDF app description after the image and segment headers.
-function readApp(b, base) {
-  if (b.length < base + 0x100 || b[base] !== 0xe9) return null;
-  const d = base + 0x20;
-  if (u32(b, d) !== 0xabcd5432) return null;
-  return {
-    chipId: b[base + 12] | (b[base + 13] << 8),
-    version: cstr(b, d + 16, 32),
-    project: cstr(b, d + 48, 32),
-    time: cstr(b, d + 80, 16),
-    date: cstr(b, d + 96, 16),
-  };
-}
-
-function readPartitions(b) {
-  const out = [];
-  for (let o = PT_OFFSET; o + 32 <= Math.min(b.length, PT_OFFSET + 0xc00); o += 32) {
-    if (b[o] !== 0xaa || b[o + 1] !== 0x50) break;
-    out.push({ type: b[o + 2], subtype: b[o + 3], offset: u32(b, o + 4), size: u32(b, o + 8), label: cstr(b, o + 12, 16) });
-  }
-  return out;
-}
-
-function analyse(bytes) {
-  // 单独的主程序。/ App-only image.
-  const appOnly = readApp(bytes, 0);
-  if (appOnly) return { kind: "app", app: appOnly };
-  if (bytes[0] !== 0xe9) throw new Error("This is not an ESP32 firmware image.");
-  if (bytes.length <= APP_OFFSET) throw new Error("This is only the bootloader. Choose the downloaded treader-<version>-full.bin (or build/treader-full.bin if you build it yourself).");
-  const parts = readPartitions(bytes);
-  if (!parts.length) throw new Error("No partition table found. Choose the merged treader-<version>-full.bin (or build/treader-full.bin if you build it yourself).");
-  const nvs = parts.find((p) => p.type === 1 && p.subtype === 2);
-  const app = parts.find((p) => p.type === 0);
-  if (!nvs || nvs.offset !== NVS_OFFSET || !app || app.offset !== APP_OFFSET)
-    throw new Error("The partition layout differs from Treader's, so it won't be flashed, to be safe.");
-  if (bytes.length - APP_OFFSET > app.size) throw new Error("The app is larger than its partition.");
-  const desc = readApp(bytes, APP_OFFSET);
-  if (!desc) throw new Error("There is no valid app at 0x10000.");
-  const ota = parts.find((p) => p.type === 1 && p.subtype === 0);
-  return { kind: "merged", app: desc, parts, otadata: ota ? { offset: ota.offset, size: ota.size } : null };
-}
-
-function showInfo(file, res) {
-  const rows = [
-    ["File", `${file.name} (${(file.size / 1048576).toFixed(2)} MB)`],
-    ["Type", res.kind === "merged" ? "Merged image (bootloader + partition table + app)" : "App only (upgrade only)"],
-    ["Version", res.app.version || "—"],
-    ["Project", res.app.project || "—"],
-    ["Build time", `${res.app.date} ${res.app.time}`],
-  ];
-  if (res.app.chipId !== 9) rows.push(["Chip", "⚠️ This image is not for the ESP32-S3"]);
-  if (res.app.project && res.app.project !== "Read_Pico") rows.push(["Note", "⚠️ The project name is not Read_Pico; this may not be Treader"]);
-  $("infoTable").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v.replace(/</g, "&lt;")}</td></tr>`).join("");
-  $("info").style.display = "block";
-}
-
-function refreshModes() {
-  const merged = image && image.kind === "merged";
-  $("modeFull").classList.toggle("disabled", !merged);
-  $("modeFull").querySelector("input").disabled = !merged;
-  $("erase").disabled = !merged;
-  if (!merged) {
-    $("modeUpgrade").querySelector("input").checked = true;
-    $("erase").checked = false;
-  }
-  $("go").disabled = !image || !("serial" in navigator) || image.app.chipId !== 9;
-}
-
-async function loadFile(file) {
-  $("info").style.display = "none";
-  image = null;
-  try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const res = analyse(bytes);
-    image = { bytes, ...res };
-    showInfo(file, res);
-    setStatus(res.app.chipId === 9 ? "File looks good, ready to start" : "This image is not for the ESP32-S3 and can't be flashed", res.app.chipId === 9 ? "ok" : "bad");
-  } catch (e) {
-    setStatus(e.message, "bad");
-  }
-  refreshModes();
-}
-
-$("file").addEventListener("change", (e) => e.target.files[0] && loadFile(e.target.files[0]));
-const drop = $("drop");
-drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
-drop.addEventListener("dragleave", () => drop.classList.remove("over"));
-drop.addEventListener("drop", (e) => {
-  e.preventDefault();
-  drop.classList.remove("over");
-  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
-});
-$("erase").addEventListener("change", (e) => {
-  if (e.target.checked) $("modeFull").querySelector("input").checked = true;
-});
-document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener("change", () => {
-  if (r.value === "upgrade" && r.checked) $("erase").checked = false;
-}));
-
-// 按方式切出要写的段；默认绝不碰 0x9000～0x10000 的设置区。
-// Slice the regions to write; by default never touch the settings area at 0x9000-0x10000.
-function plan() {
-  const b = image.bytes;
-  const mode = document.querySelector('input[name=mode]:checked').value;
-  const erase = $("erase").checked;
-  if (image.kind === "app") return { erase: false, files: [{ data: b, address: APP_OFFSET }], label: "Upgrading the app" };
-  if (erase) return { erase: true, files: [{ data: b, address: 0 }], label: "Erasing, then writing everything" };
-  if (mode === "full") return {
-    erase: false,
-    files: [{ data: b.slice(0, NVS_OFFSET), address: 0 }, { data: b.slice(APP_OFFSET), address: APP_OFFSET }],
-    label: "Full install (keeping settings)",
-  };
-  return { erase: false, files: [{ data: b.slice(APP_OFFSET), address: APP_OFFSET }], label: "Upgrading the app" };
-}
-
-// 不擦整片时补一段全 FF 的启动选择区。旧分区表没有它，那片地址也没被使用，写 FF 无害。
-// Without a full erase, blank otadata too. Old layouts have none there and the area is unused, so FF is harmless.
-function withOtadata(p) {
-  if (p.erase) return p;
-  const ota = (image.kind === "merged" && image.otadata) || { offset: OTADATA_OFFSET, size: OTADATA_SIZE };
-  p.files.push({ data: new Uint8Array(ota.size).fill(0xff), address: ota.offset });
-  return p;
-}
-
-$("go").addEventListener("click", async () => {
-  const p = withOtadata(plan());
-  if (p.erase && !confirm("This erases all settings on the device (Wi-Fi, reading progress and more). Continue?")) return;
-  $("go").disabled = true;
-  $("log").textContent = "";
-  $("bar").style.width = "0";
-  let transport = null;
-  try {
-    const port = await navigator.serial.requestPort();
-    transport = new Transport(port, true);
-    const terminal = { clean() {}, writeLine: (s) => log(s), write: (s) => log(s) };
-    setStatus("Connecting…");
-    const loader = new ESPLoader({ transport, baudrate: 921600, terminal });
-    const chip = await loader.main();
-    log("Chip: " + chip);
-    if (!/ESP32-S3/i.test(chip)) throw new Error("The connected chip is not an ESP32-S3 (" + chip + "); stopped.");
-    const total = p.files.reduce((n, f) => n + f.data.length, 0);
-    let done = 0;
-    setStatus(p.label + ", don't unplug the cable…", "warn");
-    await loader.writeFlash({
-      fileArray: p.files,
-      flashSize: "keep",
-      flashMode: "keep",
-      flashFreq: "keep",
-      eraseAll: p.erase,
-      compress: true,
-      reportProgress: (i, written, size) => {
-        const before = p.files.slice(0, i).reduce((n, f) => n + f.data.length, 0);
-        done = before + written;
-        $("bar").style.width = Math.min(100, (done / total) * 100).toFixed(1) + "%";
-      },
-    });
-    $("bar").style.width = "100%";
-    log("Write complete, restarting the device…");
-    // esptool-js 0.7.0 的 hard_reset 只把 RTS 拉低、不先拉高；连接时 RTS 已经是低的，芯片收不到复位脉冲，
-    // 设备停在下载模式。这里自己给一个完整脉冲：DTR 低（不进下载模式），RTS 高 200 ms 再放开。
-    // esptool-js 0.7.0's hard_reset only drops RTS without raising it first; RTS is already low after connecting, so
-    // the chip gets no reset pulse and stays in download mode. Send a full pulse: DTR low (no download mode), RTS high
-    // for 200 ms, then released.
-    await loader.after("custom_reset", undefined, "D0|R1|W200|R0|W200");
-    setStatus("Done. The device is restarting; you can unplug the cable once the Treader screen appears.", "ok");
-  } catch (e) {
-    const msg = e && e.message ? e.message : String(e);
-    log("Error: " + msg);
-    if (/No port selected|requestPort/i.test(msg)) setStatus("No device selected", "warn");
-    else setStatus("Failed: " + msg + ". Try another data cable, close other programs using the serial port, or unplug and replug USB, then try again.", "bad");
-  } finally {
-    try { if (transport) await transport.disconnect(); } catch (_) {}
-    refreshModes();
-  }
-});
-</script>
+<script src="../assets/site.js" defer></script>
 </body>
 </html>

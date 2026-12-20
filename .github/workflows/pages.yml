@@ -6,7 +6,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", "docs/images/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "docs/images/**", "docs/CHANGELOG.md", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -30,12 +30,17 @@ jobs:
       # 截图只在 docs/images 存一份，发布时复制；英文页、韩文页的截图在 docs/images/en、docs/images/ko，实机照片在
       # docs/images/device。/ Screenshots live only in docs/images and are copied at publish time; the English and
       # Korean pages' are in docs/images/en and docs/images/ko, device photos in docs/images/device.
+      # 介绍页画廊的设备图在 docs/images/gallery（tools/page_render/compose_site.py 生成）；刷机页的更新记录读
+      # docs/CHANGELOG.md 的拷贝。/ The intro gallery's device pictures are in docs/images/gallery (made by
+      # tools/page_render/compose_site.py); the flasher's changelog reads a copy of docs/CHANGELOG.md.
       - name: Copy screenshots
         run: |
           mkdir -p site/img/en site/img/ko site/img/device
           cp docs/images/*.png site/img/ && cp docs/images/en/*.png site/img/en/ && cp docs/images/ko/*.png site/img/ko/
           cp docs/images/device/*.jpg site/img/device/
           cp docs/images/brand/treader-logo-horizontal*.svg site/img/
+          cp -r docs/images/gallery site/img/
+          cp docs/CHANGELOG.md site/changelog.md
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

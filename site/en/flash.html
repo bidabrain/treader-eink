@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eef0f4">
+<title>Flash · Treader</title>
+<meta name="description" content="Flash Treader onto Read Pico from your browser: download the latest build and write it over USB with Chrome or Edge. The firmware is read locally and never uploaded.">
+<link rel="alternate" hreflang="zh-CN" href="../flash.html">
+<link rel="alternate" hreflang="en" href="flash.html">
+<link rel="alternate" hreflang="ko" href="../ko/flash.html">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-page="flash">
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="./"><img src="../img/treader-logo-horizontal.svg" alt="Treader 2.0" width="120" height="30"></a>
+    <nav class="links">
+      <a href="./">Overview</a><a href="#download">Download</a><a class="on" href="#flasher">Flash</a>
+      <a href="https://github.com/bidabrain/treader-eink/blob/main/README.en.md">Docs</a>
+    </nav>
+    <div class="langs"><a href="../flash.html" hreflang="zh-CN">中文</a><span class="on">EN</span><a href="../ko/flash.html" hreflang="ko">한국어</a></div>
+    <a class="cta" href="https://github.com/bidabrain/treader-eink">GitHub ↗</a>
+    <button class="menu-btn" type="button" aria-label="Menu">MENU</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <div>
+      <div class="mono">Install · Read Pico</div>
+      <h1 class="h2">Flash it<br>in your browser.</h1>
+    </div>
+    <p class="lead">Use Chrome or Edge on a computer and connect Read Pico with a USB-C data cable; three steps and you're done. Read Pico has no BOOT button, so the page puts it into download mode by itself.</p>
+  </div>
+
+  <div class="dl-band" id="download">
+    <div class="box">
+      <span class="mono">Step 0 — Download</span> <span class="dl-ver" id="dlVer"></span>
+      <h3>Download the latest firmware</h3>
+      <p>GitHub Actions builds and publishes the firmware after every change, with the same configuration as the real device, so it flashes straight onto Read Pico. After downloading, drag the file into step 1 below.</p>
+      <div class="dl">
+        <a class="main" id="dlFull" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">Full image (first flash)<small>-full.bin</small></a>
+        <a id="dlUp" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">Upgrade<small>-upgrade.bin</small></a>
+        <a id="dlSd" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">SD card files<small>-sdcard.zip</small></a>
+      </div>
+      <p><a class="link" href="https://github.com/bidabrain/treader-eink/releases">All versions ↗</a></p>
+      <p><b>The first flash also needs an SD card:</b> download the "SD card files" (<code>treader-&lt;version&gt;-sdcard.zip</code>, with the fonts and the pinyin dictionary), unzip it and copy <b>everything inside</b> to the root of a FAT32 SD card (not the unzipped folder itself). Without it the UI is missing characters and you can't type Chinese. Later upgrades don't need it copied again.</p>
+    </div>
+    <div class="box blue">
+      <span class="mono" style="color:#3a5f9c">Good to know</span>
+      <h3>2.0 is about local reading</h3>
+      <p>This is Treader 2.0 (<code>treader2-latest</code>): the library, comics, transfer, lock screen and online updates all work out of the box with no server. The 1.x online features are not here; the last 1.x release, 1.2.21, is on the <a class="link" href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x branch</a>.</p>
+      <p><b>Language:</b> one firmware carries a Chinese, English and Korean UI. Pick one on first boot and change it later in Settings › Language; online updates are the same package for every language.</p>
+    </div>
+  </div>
+
+  <div class="box unsupported" id="unsupported">This browser doesn't support Web Serial. Please open this page in <b>Chrome</b> or <b>Edge</b> on a computer; phones, Safari and Firefox won't work.</div>
+
+  <div class="flash-layout" id="flasher">
+    <div class="steps">
+      <div class="box">
+        <span class="mono">Step 1 — File</span>
+        <h3>Choose firmware</h3>
+        <label class="drop" id="drop" for="file">Drag <b>treader-&lt;version&gt;-full.bin</b> here, or <b>click to choose</b>
+          <small>Building it yourself? Use <code>build/treader-full.bin</code>. An app-only <code>Read_Pico.bin</code> works too (upgrade only)</small></label>
+        <input type="file" id="file" accept=".bin">
+        <div class="info" id="info"><table id="infoTable"></table></div>
+      </div>
+      <div class="box">
+        <span class="mono">Step 2 — Mode</span>
+        <h3>Choose a mode</h3>
+        <div class="modes">
+          <label class="mode" id="modeUpgrade"><input type="radio" name="mode" value="upgrade" checked>
+            <div><b>Upgrade (recommended)</b><span>Writes only the app; the fastest. Wi-Fi, reading progress, wallpaper and other settings are kept. If the device still has the old partition table (versions before 2026-11-17), choose Full install.</span></div></label>
+          <label class="mode" id="modeFull"><input type="radio" name="mode" value="full">
+            <div><b>Full install</b><span>Writes the bootloader, partition table and app, skipping the settings area, so settings are kept. Use it the first time you flash Treader or when the partition table changes.</span></div></label>
+        </div>
+        <label class="erase"><input type="checkbox" id="erase">
+          <span><b>Erase device</b>: wipes the whole flash before a full write, deleting every setting including Wi-Fi and reading progress (the SD card is not affected). Only tick it when coming from other third-party firmware or when the system misbehaves.</span></label>
+      </div>
+      <div class="box dark wide">
+        <span class="mono">Step 3 — Flash</span>
+        <h3>Connect and flash</h3>
+        <p>The device must be on (USB stops working after choosing Power off on the lock screen). Click the button and pick the device's serial port in the popup (usually called USB JTAG/serial debug unit).</p>
+        <div class="go-row">
+          <button id="go" type="button" disabled>Connect device and start</button>
+          <span class="status" id="status"></span>
+        </div>
+        <div class="bar"><i id="bar"></i></div>
+        <pre class="log" id="log"></pre>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="box">
+        <span class="mono">Privacy</span>
+        <h3>Firmware is never uploaded</h3>
+        <p>The file is read only on your computer and written straight to the device over USB. The page checks the file header and only writes once it confirms Treader firmware for the ESP32-S3. By default it leaves the settings area alone, so Wi-Fi and reading progress are kept.</p>
+      </div>
+      <div class="box notes">
+        <span class="mono">Tips</span>
+        <h3>Flashing notes</h3>
+        <ul>
+          <li>Writing takes about 1 to 2 minutes; <b>don't unplug the cable until it finishes</b>. The device restarts by itself.</li>
+          <li>Read Pico <b>has no BOOT button</b>, so there is nothing to press.</li>
+          <li>Can't connect: try a cable that carries data (USB-A to C is officially recommended); close programs using the serial port (serial monitors, other flasher pages); unplug and replug USB; put the device to sleep and wake it, or power it off and on.</li>
+          <li><b>After the first flash</b>, unzip the "SD card files" and copy everything inside to the root of the SD card: <code>fonts/</code> and <code>ime/</code> (the pinyin dictionary) are required.</li>
+        </ul>
+      </div>
+      <div class="box changes">
+        <span class="mono">What's new</span>
+        <h3>Changelog</h3>
+        <div id="changesBody"><p>Loading…</p></div>
+        <p><a class="link" href="https://github.com/bidabrain/treader-eink/blob/main/docs/CHANGELOG.md">Full changelog ↗</a></p>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <a class="brand" href="./">Treader<i>.</i></a>
+    <nav><a href="./">Overview</a><a href="#download">Download</a><a href="https://github.com/bidabrain/treader-eink">GitHub ↗</a></nav>
+    <div class="fine"><span>Flashing by Espressif's esptool-js · Treader is based on the MindReset Read Pico example firmware · Apache-2.0</span><span>Unofficial firmware, not affiliated with MindReset. Flashing carries risk; back up first.</span></div>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+<script type="module" src="../assets/flash.js"></script>
+</body>
+</html>

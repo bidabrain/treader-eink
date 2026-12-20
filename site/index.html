@@ -3,611 +3,209 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eef0f4">
 <title>Treader · 小纸 Pico 阅读固件</title>
-<meta name="description" content="Treader 是给小纸 Pico 用的开源墨水屏本地阅读固件：TXT/EPUB/MOBI/AZW3 阅读、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗。在浏览器里直接刷机，固件只在本机读取，不会上传。">
+<meta name="description" content="Treader 是给小纸 Pico 用的开源墨水屏本地阅读固件：TXT/EPUB/MOBI/AZW3 阅读、CBZ 漫画、网上书源、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗、在线升级。">
 <link rel="alternate" hreflang="zh-CN" href="./">
 <link rel="alternate" hreflang="en" href="en/">
 <link rel="alternate" hreflang="ko" href="ko/">
-<style>
-  :root {
-    --bg: #f5f4ef; --paper: #fbfaf6; --card: #ffffff; --ink: #141414; --mid: #67665f; --soft: #8d8b83;
-    --line: #dddad1; --chip: #ecebe4; --accent: #141414; --on-accent: #fbfaf6;
-    --ok: #1d7a3a; --warn: #a3470e; --bad: #b3261e; --stage: #e9e7df;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #141413; --paper: #1a1a19; --card: #1f1f1e; --ink: #ecebe6; --mid: #a7a59e; --soft: #85837c;
-      --line: #34332f; --chip: #2a2a28; --accent: #ecebe6; --on-accent: #141413;
-      --ok: #6ccf8b; --warn: #f0a46c; --bad: #f28b82; --stage: #23231f;
-    }
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.7 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  a { color: inherit; }
-  img { max-width: 100%; display: block; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
-  .serif { font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif; }
-
-  /* 导航 / Nav */
-  nav { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
-  nav .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
-  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: .3px; text-decoration: none; }
-  .logo i { width: 26px; height: 32px; border: 2.5px solid var(--ink); border-radius: 6px; position: relative; }
-  .logo i::after { content: ""; position: absolute; left: 4px; right: 4px; top: 6px; height: 2px; background: var(--ink); box-shadow: 0 6px 0 var(--ink), 0 12px 0 var(--ink); }
-  nav .links { display: flex; gap: 22px; flex: 1; }
-  nav .links a { text-decoration: none; color: var(--mid); font-size: 15px; }
-  nav .links a:hover { color: var(--ink); }
-  .btn { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 22px; text-decoration: none; cursor: pointer; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); }
-  .btn.solid { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .btn.small { padding: 6px 16px; font-size: 14px; }
-  .btn svg { width: 18px; height: 18px; }
-
-  /* 首屏 / Hero */
-  .hero { text-align: center; padding: 76px 0 0; }
-  .eyebrow { display: inline-block; font-size: 14px; color: var(--mid); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; background: var(--paper); }
-  .hero h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.15; margin: 22px 0 18px; letter-spacing: 1px; font-weight: 800; }
-  .hero p.sub { font-size: clamp(16px, 2vw, 19px); color: var(--mid); max-width: 640px; margin: 0 auto 30px; }
-  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  .stage { margin: 56px auto 0; background: var(--stage); border-radius: 28px 28px 0 0; padding: 40px 24px 0; max-width: 1080px; overflow: hidden; }
-  .stage img { width: 100%; max-width: 1000px; margin: 0 auto -6px; }
-  .facts { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--paper); }
-  .facts div { padding: 22px 18px; text-align: center; border-right: 1px solid var(--line); }
-  .facts div:last-child { border-right: 0; }
-  .facts b { display: block; font-size: 22px; }
-  .facts span { color: var(--mid); font-size: 14px; }
-
-  /* 区块 / Sections */
-  section { padding: 96px 0 0; }
-  .head { max-width: 680px; margin-bottom: 40px; }
-  .head small { color: var(--soft); font-size: 13px; letter-spacing: 2px; }
-  .head h2 { font-size: clamp(28px, 4vw, 40px); line-height: 1.25; margin: 8px 0 12px; }
-  .head p { color: var(--mid); margin: 0; }
-  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-  .feat { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
-  .feat .ic { width: 46px; height: 46px; border: 2px solid var(--ink); border-radius: 13px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
-  .feat .ic svg { width: 26px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .feat h3 { margin: 0 0 6px; font-size: 18px; }
-  .feat p { margin: 0; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
-  .feat.wide { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 32px; }
-  .feat.wide ul { margin: 0; padding-left: 18px; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
-  .feat.wide .row { margin-top: 14px; }
-  .feat .tag { display: inline-block; margin-top: 12px; font-size: 12px; color: var(--mid); background: var(--chip); border-radius: 6px; padding: 1px 8px; }
-
-  /* 截图 / Screens */
-  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
-  .tabs button { font: inherit; font-size: 15px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 7px 18px; cursor: pointer; }
-  .tabs button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
-  .shot { background: #ecebe6; border: 1px solid var(--line); border-radius: 22px; overflow-x: auto; }
-  .shot img { min-width: 900px; width: 100%; }
-  .shot-note { color: var(--mid); font-size: 14px; margin-top: 12px; }
-  .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 auto; max-width: 780px; }
-  .photos figure { margin: 0; }
-  .photos img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); background: #ecebe6; }
-  .photos figcaption { text-align: center; color: var(--mid); font-size: 14px; margin-top: 8px; }
-  @media (max-width: 760px) {
-    .photos { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 58%; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
-    .photos figure { scroll-snap-align: start; }
-  }
-
-  /* 生态 / Ecosystem */
-  .eco { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .eco .feat { padding: 26px; }
-  .secret { margin-top: 16px; border: 1.5px dashed var(--line); border-radius: 18px; background: var(--paper); }
-  .secret summary { list-style: none; cursor: pointer; padding: 18px 22px; display: flex; align-items: center; gap: 14px; }
-  .secret summary::-webkit-details-marker { display: none; }
-  .secret summary .ic { width: 46px; height: 46px; border: 2px dashed var(--ink); border-radius: 13px; display: flex; align-items: center; justify-content: center; flex: none; font-weight: 800; font-size: 20px; }
-  .secret summary b { display: block; font-size: 18px; }
-  .secret summary span { color: var(--mid); font-size: 14.5px; }
-  .secret summary .more { margin-left: auto; color: var(--mid); font-size: 14px; white-space: nowrap; }
-  .secret[open] summary .more { visibility: hidden; }
-  .secret[open] summary .ic { border-style: solid; }
-  .secret .inner { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 0 22px 22px; }
-  .secret .inner ul { margin: 10px 0 16px; padding-left: 18px; color: var(--mid); font-size: 14.5px; }
-  .secret .note { grid-column: 1 / -1; color: var(--soft); font-size: 13px; margin: 0; }
-  .eco ul { margin: 10px 0 16px; padding-left: 18px; color: var(--mid); font-size: 14.5px; }
-  .eco .row { display: flex; gap: 10px; flex-wrap: wrap; }
-
-  /* 刷机 / Flasher */
-  .flash { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin-bottom: 16px; }
-  .card h3 { font-size: 18px; margin: 0 0 14px; display: flex; align-items: center; }
-  .step { display: inline-flex; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 800; align-items: center; justify-content: center; margin-right: 10px; flex: none; }
-  .drop { display: block; border: 2px dashed var(--line); border-radius: 14px; padding: 30px 16px; text-align: center; cursor: pointer; color: var(--mid); background: var(--paper); transition: border-color .15s; }
-  .drop.over, .drop:hover { border-color: var(--ink); color: var(--ink); }
-  .drop b { color: var(--ink); }
-  input[type=file] { display: none; }
-  .info { margin-top: 14px; display: none; }
-  .info table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
-  .info td { padding: 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .info td:first-child { color: var(--mid); width: 6.5em; }
-  .modes { display: grid; gap: 10px; }
-  .mode { display: flex; gap: 12px; align-items: flex-start; border: 1.5px solid var(--line); border-radius: 14px; padding: 13px 15px; cursor: pointer; }
-  .mode:has(input:checked) { border-color: var(--ink); }
-  .mode input { margin-top: 6px; accent-color: var(--ink); }
-  .mode small { display: block; color: var(--mid); font-size: 14px; line-height: 1.6; }
-  .mode.disabled { opacity: .45; cursor: not-allowed; }
-  .erase { margin-top: 12px; display: flex; gap: 10px; align-items: flex-start; color: var(--bad); font-size: 14.5px; }
-  .erase input { margin-top: 6px; accent-color: var(--bad); }
-  #go { font: inherit; font-weight: 800; border: 0; border-radius: 999px; padding: 13px 28px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-  #go:disabled { opacity: .3; cursor: not-allowed; }
-  .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-  .bar { height: 8px; border-radius: 4px; background: var(--chip); overflow: hidden; margin: 18px 0 6px; }
-  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-  .status { font-size: 14.5px; min-height: 1.6em; }
-  .status.ok { color: var(--ok); } .status.bad { color: var(--bad); } .status.warn { color: var(--warn); }
-  pre { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; height: 170px; overflow: auto; font-size: 12.5px; line-height: 1.5; margin: 12px 0 0; white-space: pre-wrap; word-break: break-all; }
-  .notes ul { padding-left: 18px; margin: 0; }
-  .notes li { margin: 8px 0; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
-  .notes li b { color: var(--ink); }
-  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9em; background: var(--chip); border-radius: 5px; padding: 1px 5px; }
-  .dl { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 22px; margin-bottom: 20px; }
-  .dl h3 { margin-bottom: 8px; }
-  .dl p { margin: 0 0 14px; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
-  .dl-ic { width: 22px; height: 22px; margin-right: 8px; color: var(--ink); }
-  .dl-ver { font-weight: 500; color: var(--mid); font-size: 14px; margin-left: 8px; }
-  .dl-more { color: var(--mid); font-size: 14px; }
-  .tip { border: 2px solid var(--ink); border-radius: 18px; background: var(--card); padding: 20px 22px; margin-bottom: 20px; }
-  .tip h3 { margin: 0 0 8px; font-size: 18px; }
-  .tip p { margin: 0 0 10px; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
-  .tip p:last-child { margin-bottom: 0; }
-  .tip .url { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; }
-  .tip p code { overflow-wrap: anywhere; }
-  .tip .url code { font-size: 14px; background: var(--chip); border-radius: 8px; padding: 6px 10px; overflow-wrap: anywhere; color: var(--ink); }
-  .dl-note { border-left: 3px solid var(--ink); padding-left: 16px; }
-  .dl-note b { display: block; margin-bottom: 4px; }
-  .dl-note p { margin: 0; }
-  a.tag { text-decoration: none; }
-  .unsupported { display: none; border-color: var(--bad); color: var(--bad); }
-  .safe { display: flex; gap: 12px; align-items: flex-start; background: var(--paper); }
-  .safe svg { width: 24px; height: 24px; flex: none; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-top: 2px; }
-
-  footer { margin-top: 110px; border-top: 1px solid var(--line); padding: 34px 0 48px; color: var(--mid); font-size: 14px; }
-  footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
-
-  @media (max-width: 900px) {
-    .grid { grid-template-columns: repeat(2, 1fr); }
-    .secret .inner { grid-template-columns: 1fr; }
-    .flash, .eco, .dl, .feat.wide { grid-template-columns: 1fr; }
-    .facts { grid-template-columns: repeat(2, 1fr); }
-    .facts div:nth-child(2) { border-right: 0; }
-    .facts div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
-  }
-  @media (max-width: 620px) {
-    nav .links { display: none; }
-    nav .wrap { justify-content: space-between; }
-    .grid { grid-template-columns: 1fr; }
-    .hero { padding-top: 48px; }
-    .stage { border-radius: 20px 20px 0 0; padding: 24px 8px 0; }
-    section { padding-top: 72px; }
-  }
-</style>
+<link rel="stylesheet" href="assets/site.css">
 </head>
-<body>
-<svg width="0" height="0" style="position:absolute">
-  <defs>
-    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></symbol>
-    <symbol id="i-comic" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M4 11h16M13 11l-2 10"/></symbol>
-    <symbol id="i-tomato" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7"/><path d="M8.5 6.5L12 8.5l3.5-2M12 8.5V4"/></symbol>
-    <symbol id="i-xhs" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M12 16.5l-3.3-3.3a2.1 2.1 0 0 1 3.3-2.5 2.1 2.1 0 0 1 3.3 2.5z"/></symbol>
-    <symbol id="i-weibo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="4"/><path d="M7 17l-1 4 5-4M10.5 7l-1 7M14.5 7l-1 7M8 9.5h8M7.5 12.5h8"/></symbol>
-    <symbol id="i-bird" viewBox="0 0 24 24"><circle cx="10" cy="14" r="5.5"/><circle cx="15.5" cy="8" r="3"/><path d="M18.4 7.2l3 .6-3 1.6M7.5 12.5L3 7.5l6.5 2.6M5.5 17.5L2.5 20l4.5-.5"/></symbol>
-    <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4v16M7 6.5c3 3 3 8 0 11M17 6.5c-3 3-3 8 0 11"/></symbol>
-    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.5a4 4 0 0 1 6 0"/><circle cx="12" cy="19.5" r=".8"/></symbol>
-    <symbol id="i-sync" viewBox="0 0 24 24"><path d="M19 8a7.5 7.5 0 0 0-13.4-1.6M5 16a7.5 7.5 0 0 0 13.4 1.6"/><path d="M19 3v5h-5M5 21v-5h5"/></symbol>
-    <symbol id="i-gh" viewBox="0 0 24 24"><path d="M12 2.5a9.5 9.5 0 0 0-3 18.5c.5.1.6-.2.6-.5v-1.7c-2.6.6-3.2-1.2-3.2-1.2-.4-1.1-1-1.4-1-1.4-.9-.6 0-.6 0-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1 2.8.8.1-.6.3-1 .6-1.3-2.1-.2-4.3-1-4.3-4.6 0-1 .4-1.9 1-2.6-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a9 9 0 0 1 4.8 0c1.8-1.3 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.7 1 1.6 1 2.6 0 3.6-2.2 4.4-4.3 4.6.3.3.6.9.6 1.7v2.6c0 .3.2.6.7.5A9.5 9.5 0 0 0 12 2.5z" fill="currentColor" stroke="none"/></symbol>
-    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8L20 3M16.5 6.5l2.5 2.5M14 9l2 2"/></symbol>
-    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6z"/><path d="M9 12l2 2 4-4"/></symbol>
-  </defs>
-</svg>
+<body data-page="intro">
 
-<nav>
+<header class="nav">
   <div class="wrap">
-    <a class="logo" href="#top"><picture><source media="(prefers-color-scheme: dark)" srcset="img/treader-logo-horizontal-dark.svg"><img src="img/treader-logo-horizontal.svg" alt="Treader 2.0" height="34"></picture></a>
-    <div class="links">
-      <a href="#features">功能</a><a href="#screens">界面</a><a href="#flash">在线刷机</a>
+    <a class="logo" href="./"><img src="img/treader-logo-horizontal.svg" alt="Treader 2.0" width="120" height="30"></a>
+    <nav class="links">
+      <a href="#highlights">亮点</a><a href="#reading">阅读</a><a href="#comics">漫画</a><a href="#transfer">传书</a><a href="flash.html">刷机</a>
       <a href="https://github.com/bidabrain/treader-eink#readme">文档</a>
-    </div>
-    <span style="margin-left:auto;display:flex;gap:14px"><a href="en/" lang="en" hreflang="en" style="text-decoration:none;color:var(--mid);font-size:15px">English</a><a href="ko/" lang="ko" hreflang="ko" style="text-decoration:none;color:var(--mid);font-size:15px">한국어</a></span>
-    <a class="btn small" href="https://github.com/bidabrain/treader-eink"><svg><use href="#i-gh"/></svg>GitHub</a>
+    </nav>
+    <div class="langs"><span class="on">中文</span><a href="en/" hreflang="en">EN</a><a href="ko/" hreflang="ko">한국어</a></div>
+    <a class="cta" href="flash.html">在线刷机 →</a>
+    <button class="menu-btn" type="button" aria-label="菜单">MENU</button>
   </div>
-</nav>
-
-<header class="hero" id="top">
-  <div class="wrap">
-    <span class="eyebrow">小纸 Pico · Read Pico 开源阅读固件</span>
-    <h1>为墨水屏<br>重新设计的阅读系统</h1>
-    <p class="sub">本地 TXT / EPUB / MOBI / AZW3 书库、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗——全部为 4.7 寸 16 级灰度屏和 ESP32-S3 重新排版。浏览器里就能刷机，固件文件不会离开你的电脑。</p>
-    <p class="sub">Treader 2.0 只做本地阅读：1.x 里的番茄小说、微信读书、小红书、微博、虎扑、WEBTOON、验证器和 WebDAV 同步都去掉了，联网内容由另一个项目 TreaderOS 承担。1.x 归档在 <a href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x 分支</a>，1.x 设备的在线升级停在 1.2.21。</p>
-    <div class="cta">
-      <a class="btn solid" href="#flash">在线刷机</a>
-      <a class="btn" href="#download"><svg><use href="#i-down"/></svg>下载固件</a>
-      <a class="btn" href="https://github.com/bidabrain/treader-eink"><svg><use href="#i-gh"/></svg>查看源码</a>
-    </div>
-  </div>
-  <div class="stage"><img src="img/site-hero.png" width="1200" height="700" alt="Treader 的书库、阅读和漫画界面"></div>
 </header>
-<div class="facts">
-  <div><b>3 档</b><span>显示大小，字和图标一起放大</span></div>
-  <div><b>16 级灰度</b><span>局部快刷翻页，定时整屏清残影</span></div>
-  <div><b>离线输入</b><span>全拼、韩文和英文键盘，跟界面语言走</span></div>
-  <div><b>双程序槽</b><span>在线或 TF 卡升级，起不来自动退回</span></div>
+
+<main>
+<section class="hero center">
+  <div class="wrap">
+    <div class="mono reveal">Open source · E-ink · Read Pico</div>
+    <h1 class="display reveal">为墨水屏，<br>重新写一遍<em>阅读。</em></h1>
+    <p class="lead reveal">Treader 是小纸 Pico 的开源阅读固件。书库、漫画、传书和锁屏，全部为 4.7 寸 16 级灰度屏重新排版。不要服务器，不要账号，插上 TF 卡就能读。</p>
+    <div class="actions reveal">
+      <a class="btn primary" href="flash.html">在线刷机 <span>→</span></a>
+      <a class="btn" href="#highlights">看看界面 <span>↓</span></a>
+    </div>
+  </div>
+  <div class="hero-art wrap reveal"><img src="img/gallery/zh/hero.webp" width="1460" height="1094" alt="小纸 Pico 上的书库、阅读首页和漫画"></div>
+</section>
+<div class="hero-foot">
+  <div class="wrap facts">
+    <div><b>4 种格式</b><span>TXT、EPUB、MOBI、AZW3，封面书架和拼音搜书</span></div>
+    <div><b>一屏一页</b><span>CBZ 漫画按系列整理，看完一话接下一话</span></div>
+    <div><b>3 档大小</b><span>字、图标和按钮一起放大，哪一页都不超屏</span></div>
+    <div><b>0 台服务器</b><span>全部离线可用，在线升级断了接着下</span></div>
+  </div>
 </div>
 
-<main class="wrap">
-  <section id="features">
-    <div class="head">
-      <small>FEATURES</small>
-      <h2>一台阅读器，该有的都在</h2>
-      <p>所有列表都按页翻，不做滚动；底部固定阅读、书库、漫画、设置四格，右键切到下一格；字嫌小可以把显示大小调到大或特大。</p>
+<section id="highlights">
+  <div class="wrap g-head reveal">
+    <div>
+      <div class="mono">Gallery</div>
+      <h2 class="h2">一眼看完。</h2>
     </div>
-    <div class="grid">
-      <div class="feat"><div class="ic"><svg><use href="#i-book"/></svg></div><h3>书库与阅读</h3><p>TXT、EPUB、MOBI、AZW3 书架和封面，拼音首字母搜索；行距、段距、页边距都能调，逐书记住进度，定时自动翻页。</p></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-comic"/></svg></div><h3>漫画</h3><p>CBZ 按系列整理，一屏一页，一话看完自动接下一话；网页上传时先转成灰度，翻页更快。</p></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-wifi"/></svg></div><h3>传书</h3><p>Wi-Fi 网页上传书、字体和漫画；或者用数据线把 TF 卡当 U 盘直接拷。</p></div>
-      <div class="feat"><div class="ic"><svg><use href="#i-shield"/></svg></div><h3>锁屏与升级</h3><p>锁屏显示在读的书或壁纸，壁纸上悬浮今日塔罗，可设锁屏密码；设备上点“检查更新”就能在线升级（先下到 TF 卡，断了接着下，校验通过才写入），起不来自动退回旧版。</p></div>
-    </div>
-  </section>
+    <div class="g-ctl"><button class="g-prev" type="button" aria-label="上一组">←</button><button class="g-next" type="button" aria-label="下一组">→</button></div>
+  </div>
+  <div class="gallery reveal">
+    <article class="card-g"><span class="mono">Home</span><h3>阅读首页</h3><p>大号时钟、继续阅读、本周统计和最近读过的书，开机就停在这里。</p><img src="img/gallery/zh/home.webp" width="640" height="1124" loading="lazy" alt="阅读首页"></article>
+    <article class="card-g"><span class="mono">Library</span><h3>书库</h3><p>封面书架，列表或网格；拼音首字母搜书，按页翻，不滚动。</p><img src="img/gallery/zh/shelf.webp" width="640" height="1124" loading="lazy" alt="书库"></article>
+    <article class="card-g"><span class="mono">Reading</span><h3>阅读</h3><p>局部快刷翻页，定时整屏清残影；每本书都记住读到哪儿。</p><img src="img/gallery/zh/reader.webp" width="640" height="1124" loading="lazy" alt="阅读"></article>
+    <article class="card-g"><span class="mono">Typesetting</span><h3>排版</h3><p>行距、段距、页边距、首行缩进，一个面板调完，马上看到效果。</p><img src="img/gallery/zh/typeset.webp" width="640" height="1124" loading="lazy" alt="排版面板"></article>
+    <article class="card-g"><span class="mono">Statistics</span><h3>阅读统计</h3><p>累计时长、全年热力图，还有读得最久的那几本书。</p><img src="img/gallery/zh/stats.webp" width="640" height="1124" loading="lazy" alt="阅读统计"></article>
+    <article class="card-g"><span class="mono">Comics</span><h3>漫画</h3><p>CBZ 按系列整理，封面网格，记住每一话看到哪一页。</p><img src="img/gallery/zh/comics.webp" width="640" height="1124" loading="lazy" alt="漫画书架"></article>
+    <article class="card-g"><span class="mono">Comic reader</span><h3>漫画阅读</h3><p>一屏一页，下一页在后台解码，一话看完自动接下一话。</p><img src="img/gallery/zh/comic-reader.webp" width="640" height="1124" loading="lazy" alt="漫画阅读"></article>
+    <article class="card-g"><span class="mono">OPDS</span><h3>网上书源</h3><p>接上 OPDS 书源（比如 Calibre），浏览、搜索，直接下载进书库。</p><img src="img/gallery/zh/opds.webp" width="640" height="1124" loading="lazy" alt="网上书源"></article>
+    <article class="card-g"><span class="mono">Wi-Fi</span><h3>Wi-Fi 传书</h3><p>设备开热点或连家里的网，扫码打开网页，上传书、字体和漫画。</p><img src="img/gallery/zh/transfer.webp" width="640" height="1124" loading="lazy" alt="Wi-Fi 传书"></article>
+    <article class="card-g"><span class="mono">USB</span><h3>USB 传书</h3><p>数据线一插，TF 卡就是电脑上的 U 盘，拷完弹出就好。</p><img src="img/gallery/zh/usb.webp" width="640" height="1124" loading="lazy" alt="USB 传书"></article>
+    <article class="card-g"><span class="mono">Lock screen</span><h3>锁屏</h3><p>在读的书，或者你的壁纸和今日塔罗；还可以设锁屏密码。</p><img src="img/gallery/zh/lock.webp" width="640" height="1124" loading="lazy" alt="壁纸锁屏"></article>
+    <article class="card-g"><span class="mono">Settings</span><h3>设置</h3><p>显示大小、字体、文字深浅、翻页区域，每项一行，一目了然。</p><img src="img/gallery/zh/settings.webp" width="640" height="1124" loading="lazy" alt="设置"></article>
+    <article class="card-g"><span class="mono">Update</span><h3>在线升级</h3><p>先下到 TF 卡，断了接着下，校验通过才写入；起不来自动退回旧版。</p><img src="img/gallery/zh/update.webp" width="640" height="1124" loading="lazy" alt="系统升级"></article>
+  </div>
+  <p class="wrap mono reveal" style="text-transform:none;letter-spacing:.02em">每张图都由固件里真实的界面代码画出，内容是演示数据。</p>
+</section>
 
-  <section id="screens">
-    <div class="head">
-      <small>SCREENS</small>
-      <h2>按设备真实像素设计的界面</h2>
-      <p>每一屏都按 684×1216 的实际坐标绘制，图片用灰度渐变示意，真机上是抖动成 16 级灰度的实际图片。</p>
+<section id="reading">
+  <div class="wrap chapter">
+    <div class="reveal">
+      <div class="mono">01 — Reading</div>
+      <h2 class="h2">书，<br>就该好好地读。</h2>
+      <p class="lead">TXT、EPUB、MOBI、AZW3 放进 TF 卡就出现在书架上。翻页只刷变了的地方，隔一阵整屏清一次残影，读久了也干净。</p>
+      <ul>
+        <li>逐书记住进度，首页一点继续读</li>
+        <li>行距、段距、页边距、首行缩进随手调</li>
+        <li>目录跳章、定时自动翻页、阅读统计</li>
+        <li>卡上放 TTF 字体，在设置里换</li>
+      </ul>
     </div>
-    <div class="tabs" id="shotTabs">
-      <button class="on" data-img="screens-reading">书库与阅读</button>
-      <button data-img="screens-comics">漫画与传书</button>
-      <button data-img="screens-settings">设置</button>
-      <button data-img="screens-lock">锁屏密码</button>
-    </div>
-    <div class="shot"><img id="shotImg" src="img/screens-reading.png" width="1508" height="708" alt="Treader 界面截图"></div>
-    <p class="shot-note">截图用固件真实的界面代码画出，内容是演示数据。每个页面的功能说明见 <a href="https://github.com/bidabrain/treader-eink/blob/main/docs/design/ui.html">设计稿</a>（下载后用浏览器打开）。</p>
-  </section>
+    <div class="pics reveal"><img src="img/gallery/zh/shelf.webp" width="640" height="1124" loading="lazy" alt="书库"><img src="img/gallery/zh/reader.webp" width="640" height="1124" loading="lazy" alt="阅读"></div>
+  </div>
+</section>
 
-  <section id="photos">
-    <div class="head">
-      <small>ON THE DEVICE</small>
-      <h2>实机照片</h2>
-      <p>小纸 Pico 上直接拍的，墨水屏 16 级灰度的真实效果。</p>
+<section id="comics">
+  <div class="wrap chapter flip">
+    <div class="reveal">
+      <div class="mono">02 — Comics</div>
+      <h2 class="h2">漫画，<br>一屏一页。</h2>
+      <p class="lead">CBZ 按系列整理成封面网格。下一页在后台解码，翻得跟手；一话看完直接接下一话。</p>
+      <ul>
+        <li>每一话记住看到哪一页，封面下标出进度</li>
+        <li>网页上传时先转成灰度，翻页更快</li>
+        <li>和书库分开，只读 TF 卡上的 comics 文件夹</li>
+      </ul>
     </div>
-    <div class="photos">
+    <div class="pics reveal"><img src="img/gallery/zh/comics.webp" width="640" height="1124" loading="lazy" alt="漫画书架"><img src="img/gallery/zh/comic-reader.webp" width="640" height="1124" loading="lazy" alt="漫画阅读"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="panel blue center reveal">
+      <div class="mono" style="color:#3a5f9c">03 — Display size</div>
+      <h2 class="h2">字太小？<br>整个界面一起放大。</h2>
+      <p class="lead">正常、大、特大三档。字号、行高、图标和按钮按同一个比例放大，每一页都在电脑上逐档画过，确认不会超出屏幕。</p>
+      <img class="sizes-img" src="img/gallery/zh/sizes.webp" width="1100" height="913" loading="lazy" alt="正常和特大两档的书库">
+    </div>
+  </div>
+</section>
+
+<section id="transfer">
+  <div class="wrap chapter">
+    <div class="reveal">
+      <div class="mono">04 — Transfer</div>
+      <h2 class="h2">无线，<br>或者一根线。</h2>
+      <p class="lead">设备自己开热点，手机扫码就能打开上传网页；也可以连家里的 Wi-Fi。想快一点，插上数据线，TF 卡直接变成 U 盘。</p>
+      <ul>
+        <li>上传书、TTF 字体和漫画，传完就在书库里</li>
+        <li>保存多个 Wi-Fi，连不上自动换下一个</li>
+        <li>网上书源（OPDS）直接下载进书库</li>
+      </ul>
+    </div>
+    <div class="pics reveal"><img src="img/gallery/zh/transfer.webp" width="640" height="1124" loading="lazy" alt="Wi-Fi 传书"><img src="img/gallery/zh/usb.webp" width="640" height="1124" loading="lazy" alt="USB 传书"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap chapter flip">
+    <div class="reveal">
+      <div class="mono">05 — Lock &amp; update</div>
+      <h2 class="h2">锁上，<br>也好看。</h2>
+      <p class="lead">锁屏显示在读的书，或者你自己的壁纸，上面悬浮今日塔罗。想要隐私，就设一个锁屏密码。</p>
+      <ul>
+        <li>设备上点“检查更新”就能在线升级</li>
+        <li>先下载到 TF 卡，断了接着下，校验通过才写入</li>
+        <li>两个程序槽，新版起不来自动退回旧版</li>
+      </ul>
+    </div>
+    <div class="pics reveal"><img src="img/gallery/zh/lock.webp" width="640" height="1124" loading="lazy" alt="壁纸锁屏"><img src="img/gallery/zh/update.webp" width="640" height="1124" loading="lazy" alt="在线升级"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="panel dark reveal">
+      <div class="mono">06 — Open</div>
+      <h2 class="h2">开源，离线，<br>属于你自己。</h2>
+      <p class="lead">固件、网页刷机工具和这页网站的源码都在 GitHub 上。书在你的 TF 卡里，不经过任何服务器。</p>
+      <div class="tiles">
+        <div class="tile"><small>01 / OPEN SOURCE</small><b>Apache-2.0</b><span>基于 MindReset 的 Read Pico 示例固件，代码全部公开</span></div>
+        <div class="tile"><small>02 / OFFLINE</small><b>不要服务器</b><span>不要账号，书不上云，断网照样读</span></div>
+        <div class="tile"><small>03 / LANGUAGES</small><b>中文 · English · 한국어</b><span>一个固件三种界面，输入法跟着换</span></div>
+        <div class="tile"><small>04 / SAFE</small><b>放心刷</b><span>刷机默认不碰设置区，升级失败自动退回</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="photos">
+  <div class="wrap">
+    <div class="center sec-head reveal">
+      <div class="mono">On the device</div>
+      <h2 class="h2">真机上的样子。</h2>
+      <p class="lead">在小纸 Pico 上直接拍的，墨水屏 16 级灰度的真实效果。</p>
+    </div>
+    <div class="photos reveal">
       <figure><img src="img/device/device-library.jpg" width="723" height="1280" loading="lazy" alt="书库：继续阅读和封面书架"><figcaption>书库</figcaption></figure>
       <figure><img src="img/device/device-comics.jpg" width="729" height="1280" loading="lazy" alt="我的漫画：系列封面"><figcaption>漫画</figcaption></figure>
       <figure><img src="img/device/device-lock.jpg" width="717" height="1280" loading="lazy" alt="壁纸锁屏上的今日塔罗"><figcaption>锁屏与今日塔罗</figcaption></figure>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section id="flash">
-    <div class="head">
-      <small>INSTALL</small>
-      <h2>在浏览器里刷机</h2>
-      <p>用电脑上的 Chrome 或 Edge，USB-C 数据线连上小纸 Pico，三步完成。小纸 Pico 没有 BOOT 键，网页会自动让它进入下载模式。</p>
+<section>
+  <div class="wrap">
+    <p class="note-card reveal"><b>Treader 2.0 只做本地阅读。</b>1.x 里的番茄小说、微信读书、小红书、微博、虎扑、WEBTOON、验证器和 WebDAV 同步都去掉了，联网内容由另一个项目 <a class="link" href="https://bidabrain.github.io/treaderos/">TreaderOS</a> 承担。1.x 归档在 <a class="link" href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x 分支</a>，1.x 设备的在线升级停在 1.2.21。</p>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap reveal">
+    <h2 class="h2">准备好了？</h2>
+    <p class="lead" style="margin:0 auto 30px">用电脑上的 Chrome 或 Edge，连上数据线，几分钟装好。固件文件只在你的电脑上读取，不会上传。</p>
+    <div class="actions" style="justify-content:center">
+      <a class="btn primary" href="flash.html">在线刷机 <span>→</span></a>
+      <a class="btn" href="https://github.com/bidabrain/treader-eink">查看源码 <span>↗</span></a>
     </div>
-
-    <div class="card dl" id="download">
-      <div class="dl-main">
-        <h3><svg class="dl-ic"><use href="#i-down"/></svg>下载最新固件 <span class="dl-ver" id="dlVer"></span></h3>
-        <p>GitHub Actions 在固件每次改动后自动编译发布，用和真机一样的配置，可以直接刷进小纸 Pico。下载后拖到下面第 1 步。</p>
-        <p><b>界面语言：</b>一个固件带中文、English、한국어三种界面，第一次开机时选，之后在 设置 › 语言 里改；在线升级对哪种语言都是同一个包。</p>
-        <div class="row">
-          <a class="btn solid small" id="dlFull" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">完整镜像（第一次刷）</a>
-          <a class="btn small" id="dlUp" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">升级包</a>
-          <a class="btn small" id="dlSd" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">TF 卡文件</a>
-          <a class="dl-more" href="https://github.com/bidabrain/treader-eink/releases">全部版本 ›</a>
-        </div>
-        <p><b>第一次刷机还要准备 TF 卡：</b>下载“TF 卡文件”（<code>treader-版本-sdcard.zip</code>，含中文字体和拼音词库），解压后把里面的<b>全部内容</b>复制到 FAT32 格式 TF 卡的根目录（不是复制解压出来的文件夹本身）。少了它界面会缺字、不能输入中文。以后升级固件不用再复制。</p>
-      </div>
-      <div class="dl-note">
-        <b>2.0 只做本地阅读</b>
-        <p>下载的是 Treader 2.0（<code>treader2-latest</code>）：书库、漫画、传书、锁屏、在线升级都能直接用，不需要任何服务器。1.x 的联网功能不在这里，最后一版 1.2.21 在 <a href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x 分支</a>。</p>
-      </div>
-    </div>
-
-    <div class="card unsupported" id="unsupported">
-      这个浏览器不支持网页串口（Web Serial）。请用电脑上的 <b>Chrome</b> 或 <b>Edge</b> 打开本页；手机和 Safari、Firefox 都不行。
-    </div>
-
-    <div class="flash">
-      <div>
-        <div class="card">
-          <h3><span class="step">1</span>选择固件</h3>
-          <label class="drop" id="drop" for="file">
-            把 <b>treader-full.bin</b> 拖到这里，或<b>点击选择</b><br>
-            <small>也接受只含主程序的 <code>Read_Pico.bin</code>（只能升级）</small>
-          </label>
-          <input type="file" id="file" accept=".bin">
-          <div class="info" id="info"><table id="infoTable"></table></div>
-        </div>
-
-        <div class="card">
-          <h3><span class="step">2</span>选择方式</h3>
-          <div class="modes">
-            <label class="mode" id="modeUpgrade"><input type="radio" name="mode" value="upgrade" checked>
-              <span><b>升级</b>（推荐）<small>只写主程序，最快。Wi-Fi、阅读进度、壁纸等设置都保留。设备用的是旧分区表（2026-11-17 以前的版本）时请选“完整安装”。</small></span></label>
-            <label class="mode" id="modeFull"><input type="radio" name="mode" value="full">
-              <span><b>完整安装</b><small>写入引导程序、分区表和主程序，跳过设置区，设置仍保留。第一次刷 Treader、或者分区表有变化时用这个。</small></span></label>
-          </div>
-          <label class="erase"><input type="checkbox" id="erase">
-            <span><b>擦除设备</b>：先清空整片 Flash 再完整写入。会删除 Wi-Fi、阅读进度等所有设置（TF 卡不受影响）。只在从其他第三方固件换过来、或系统出问题时勾选。</span></label>
-        </div>
-
-        <div class="card">
-          <h3><span class="step">3</span>连接并刷入</h3>
-          <div class="row">
-            <button id="go" disabled>连接设备并开始</button>
-            <span class="status" id="status">先选择固件文件</span>
-          </div>
-          <div class="bar"><i id="bar"></i></div>
-          <pre id="log"></pre>
-        </div>
-      </div>
-
-      <div>
-        <div class="card safe">
-          <svg><use href="#i-shield"/></svg>
-          <div><b>固件不会上传</b><br><span style="color:var(--mid);font-size:14.5px">文件只在你的电脑上读取，通过 USB 直接写进设备。页面会核对文件头，确认是给 ESP32-S3 的 Treader 固件才允许写入；默认不碰设置区，Wi-Fi 和阅读进度都保留。</span></div>
-        </div>
-        <div class="card notes">
-          <h3>刷机说明</h3>
-          <ul>
-            <li>点“连接设备并开始”，在弹窗里选设备的串口（通常叫 USB JTAG/serial debug unit）。</li>
-            <li>写入约 1～2 分钟，<b>完成前不要拔线</b>。完成后设备会自动重启。</li>
-            <li>小纸 Pico <b>没有 BOOT 键</b>，不用按任何键。设备要先开机（锁屏选“关机”时 USB 不工作）。</li>
-            <li>连接不上：换一根能传数据的线（官方建议 USB-A 转 C）；关掉占用串口的程序（串口监视器、别的刷机页）；拔插 USB；让设备睡眠再唤醒一次，或关机重开。</li>
-            <li>固件用上面下载的，或者自己编译的 <code>build/treader-full.bin</code>（<code>build/Read_Pico.bin</code>）。</li>
-            <li><b>第一次刷机后</b>，把上面下载的“TF 卡文件”解压，里面的全部内容复制到 TF 卡根目录：<code>fonts/</code>（中文字体）和 <code>ime/</code>（拼音词库）是必需的，少了会缺字、不能输入中文。</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
+  </div>
+</section>
 </main>
 
-<footer>
+<footer class="footer">
   <div class="wrap">
-    <span>Treader · 开源阅读固件 · 基于 MindReset Read Pico 示例固件 · 刷写由 Espressif 的 <a href="https://github.com/espressif/esptool-js">esptool-js</a> 完成</span>
-    <span>非官方固件，与 MindReset 没有隶属关系。刷机有风险，请先备份。</span>
+    <a class="brand" href="./">Treader<i>.</i></a>
+    <nav><a href="#highlights">亮点</a><a href="flash.html">刷机</a><a href="https://github.com/bidabrain/treader-eink/blob/main/docs/CHANGELOG.md">更新记录 ↗</a><a href="https://github.com/bidabrain/treader-eink">GitHub ↗</a></nav>
+    <div class="fine"><span>Treader · 开源阅读固件 · 基于 MindReset Read Pico 示例固件 · Apache-2.0</span><span>非官方固件，与 MindReset 没有隶属关系。</span></div>
   </div>
 </footer>
-
-<script>
-// 截图切换。/ Screenshot tabs.
-document.querySelectorAll("#shotTabs button").forEach((b) => b.addEventListener("click", () => {
-  document.querySelectorAll("#shotTabs button").forEach((x) => x.classList.toggle("on", x === b));
-  document.getElementById("shotImg").src = "img/" + b.dataset.img + ".png";
-}));
-// 最新构建的三个文件直接给下载链接，并写上版本和日期。/ Link the latest build's three files directly, with version and date.
-fetch("https://api.github.com/repos/bidabrain/treader-eink/releases/tags/treader2-latest")
-  .then((r) => (r.ok ? r.json() : null))
-  .then((rel) => {
-    if (!rel) return;
-    const full = rel.assets.find((a) => a.name.endsWith("-full.bin"));
-    const up = rel.assets.find((a) => a.name.endsWith("-upgrade.bin"));
-    const sd = rel.assets.find((a) => a.name.endsWith("-sdcard.zip"));
-    if (full) document.getElementById("dlFull").href = full.browser_download_url;
-    if (up) document.getElementById("dlUp").href = up.browser_download_url;
-    if (sd) document.getElementById("dlSd").href = sd.browser_download_url;
-    const ver = (full || up || {}).name?.match(/treader-(.+?)-(full|upgrade)\.bin/);
-    const day = (rel.published_at || "").slice(0, 10);
-    document.getElementById("dlVer").textContent = (ver ? ver[1] : "") + (day ? " · " + day : "");
-  })
-  .catch(() => {});
-</script>
-
-<script type="module">
-import { ESPLoader, Transport } from "https://cdn.jsdelivr.net/npm/esptool-js@0.7.0/bundle.js";
-
-// 和 Treader 的分区表一致。/ Matches Treader's partition table.
-const NVS_OFFSET = 0x9000;
-const APP_OFFSET = 0x10000;
-const PT_OFFSET = 0x8000;
-// 启动选择区：写完程序把它擦成全 FF，设备才会从刚写的第一个程序槽启动。
-// otadata: blank it after writing so the device boots the slot just written.
-const OTADATA_OFFSET = 0xe10000;
-const OTADATA_SIZE = 0x2000;
-
-const $ = (id) => document.getElementById(id);
-let image = null;   // { bytes, kind: "merged" | "app", app }
-
-if (!("serial" in navigator)) {
-  $("unsupported").style.display = "block";
-}
-
-function log(line) {
-  const el = $("log");
-  el.textContent += line + "\n";
-  el.scrollTop = el.scrollHeight;
-}
-function setStatus(text, cls = "") {
-  const el = $("status");
-  el.textContent = text;
-  el.className = "status " + cls;
-}
-
-const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
-const cstr = (b, o, n) => {
-  let end = o;
-  while (end < o + n && b[end]) end++;
-  return new TextDecoder().decode(b.subarray(o, end));
-};
-
-// 读 ESP-IDF 应用描述（镜像头 24 字节 + 段头 8 字节之后）。/ Read the ESP-IDF app description after the image and segment headers.
-function readApp(b, base) {
-  if (b.length < base + 0x100 || b[base] !== 0xe9) return null;
-  const d = base + 0x20;
-  if (u32(b, d) !== 0xabcd5432) return null;
-  return {
-    chipId: b[base + 12] | (b[base + 13] << 8),
-    version: cstr(b, d + 16, 32),
-    project: cstr(b, d + 48, 32),
-    time: cstr(b, d + 80, 16),
-    date: cstr(b, d + 96, 16),
-  };
-}
-
-function readPartitions(b) {
-  const out = [];
-  for (let o = PT_OFFSET; o + 32 <= Math.min(b.length, PT_OFFSET + 0xc00); o += 32) {
-    if (b[o] !== 0xaa || b[o + 1] !== 0x50) break;
-    out.push({ type: b[o + 2], subtype: b[o + 3], offset: u32(b, o + 4), size: u32(b, o + 8), label: cstr(b, o + 12, 16) });
-  }
-  return out;
-}
-
-function analyse(bytes) {
-  // 单独的主程序。/ App-only image.
-  const appOnly = readApp(bytes, 0);
-  if (appOnly) return { kind: "app", app: appOnly };
-  if (bytes[0] !== 0xe9) throw new Error("不是 ESP32 固件镜像。");
-  if (bytes.length <= APP_OFFSET) throw new Error("这只是引导程序，请选 build 目录里的 treader-full.bin。");
-  const parts = readPartitions(bytes);
-  if (!parts.length) throw new Error("没找到分区表。请选 build 目录里合并好的 treader-full.bin。");
-  const nvs = parts.find((p) => p.type === 1 && p.subtype === 2);
-  const app = parts.find((p) => p.type === 0);
-  if (!nvs || nvs.offset !== NVS_OFFSET || !app || app.offset !== APP_OFFSET)
-    throw new Error("分区布局和 Treader 不一样，为安全起见不刷。");
-  if (bytes.length - APP_OFFSET > app.size) throw new Error("主程序比分区还大。");
-  const desc = readApp(bytes, APP_OFFSET);
-  if (!desc) throw new Error("0x10000 处不是有效的主程序。");
-  const ota = parts.find((p) => p.type === 1 && p.subtype === 0);
-  return { kind: "merged", app: desc, parts, otadata: ota ? { offset: ota.offset, size: ota.size } : null };
-}
-
-function showInfo(file, res) {
-  const rows = [
-    ["文件", `${file.name}（${(file.size / 1048576).toFixed(2)} MB）`],
-    ["类型", res.kind === "merged" ? "合并镜像（引导程序 + 分区表 + 主程序）" : "只有主程序（只能升级）"],
-    ["版本", res.app.version || "—"],
-    ["工程", res.app.project || "—"],
-    ["编译时间", `${res.app.date} ${res.app.time}`],
-  ];
-  if (res.app.chipId !== 9) rows.push(["芯片", "⚠️ 镜像不是给 ESP32-S3 的"]);
-  if (res.app.project && res.app.project !== "Read_Pico") rows.push(["提示", "⚠️ 工程名不是 Read_Pico，可能不是 Treader"]);
-  $("infoTable").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v.replace(/</g, "&lt;")}</td></tr>`).join("");
-  $("info").style.display = "block";
-}
-
-function refreshModes() {
-  const merged = image && image.kind === "merged";
-  $("modeFull").classList.toggle("disabled", !merged);
-  $("modeFull").querySelector("input").disabled = !merged;
-  $("erase").disabled = !merged;
-  if (!merged) {
-    $("modeUpgrade").querySelector("input").checked = true;
-    $("erase").checked = false;
-  }
-  $("go").disabled = !image || !("serial" in navigator) || image.app.chipId !== 9;
-}
-
-async function loadFile(file) {
-  $("info").style.display = "none";
-  image = null;
-  try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const res = analyse(bytes);
-    image = { bytes, ...res };
-    showInfo(file, res);
-    setStatus(res.app.chipId === 9 ? "文件没问题，可以开始" : "这个镜像不是给 ESP32-S3 的，不能刷", res.app.chipId === 9 ? "ok" : "bad");
-  } catch (e) {
-    setStatus(e.message, "bad");
-  }
-  refreshModes();
-}
-
-$("file").addEventListener("change", (e) => e.target.files[0] && loadFile(e.target.files[0]));
-const drop = $("drop");
-drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
-drop.addEventListener("dragleave", () => drop.classList.remove("over"));
-drop.addEventListener("drop", (e) => {
-  e.preventDefault();
-  drop.classList.remove("over");
-  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
-});
-$("erase").addEventListener("change", (e) => {
-  if (e.target.checked) $("modeFull").querySelector("input").checked = true;
-});
-document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener("change", () => {
-  if (r.value === "upgrade" && r.checked) $("erase").checked = false;
-}));
-
-// 按方式切出要写的段；默认绝不碰 0x9000～0x10000 的设置区。
-// Slice the regions to write; by default never touch the settings area at 0x9000-0x10000.
-function plan() {
-  const b = image.bytes;
-  const mode = document.querySelector('input[name=mode]:checked').value;
-  const erase = $("erase").checked;
-  if (image.kind === "app") return { erase: false, files: [{ data: b, address: APP_OFFSET }], label: "升级主程序" };
-  if (erase) return { erase: true, files: [{ data: b, address: 0 }], label: "擦除后完整写入" };
-  if (mode === "full") return {
-    erase: false,
-    files: [{ data: b.slice(0, NVS_OFFSET), address: 0 }, { data: b.slice(APP_OFFSET), address: APP_OFFSET }],
-    label: "完整安装（保留设置）",
-  };
-  return { erase: false, files: [{ data: b.slice(APP_OFFSET), address: APP_OFFSET }], label: "升级主程序" };
-}
-
-// 不擦整片时补一段全 FF 的启动选择区。旧分区表没有它，那片地址也没被使用，写 FF 无害。
-// Without a full erase, blank otadata too. Old layouts have none there and the area is unused, so FF is harmless.
-function withOtadata(p) {
-  if (p.erase) return p;
-  const ota = (image.kind === "merged" && image.otadata) || { offset: OTADATA_OFFSET, size: OTADATA_SIZE };
-  p.files.push({ data: new Uint8Array(ota.size).fill(0xff), address: ota.offset });
-  return p;
-}
-
-$("go").addEventListener("click", async () => {
-  const p = withOtadata(plan());
-  if (p.erase && !confirm("会清空设备上的所有设置（Wi-Fi、阅读进度等），确定继续？")) return;
-  $("go").disabled = true;
-  $("log").textContent = "";
-  $("bar").style.width = "0";
-  let transport = null;
-  try {
-    const port = await navigator.serial.requestPort();
-    transport = new Transport(port, true);
-    const terminal = { clean() {}, writeLine: (s) => log(s), write: (s) => log(s) };
-    setStatus("正在连接…");
-    const loader = new ESPLoader({ transport, baudrate: 921600, terminal });
-    const chip = await loader.main();
-    log("芯片：" + chip);
-    if (!/ESP32-S3/i.test(chip)) throw new Error("连接的不是 ESP32-S3（" + chip + "），已停止。");
-    const total = p.files.reduce((n, f) => n + f.data.length, 0);
-    let done = 0;
-    setStatus(p.label + "，请勿拔线…", "warn");
-    await loader.writeFlash({
-      fileArray: p.files,
-      flashSize: "keep",
-      flashMode: "keep",
-      flashFreq: "keep",
-      eraseAll: p.erase,
-      compress: true,
-      reportProgress: (i, written, size) => {
-        const before = p.files.slice(0, i).reduce((n, f) => n + f.data.length, 0);
-        done = before + written;
-        $("bar").style.width = Math.min(100, (done / total) * 100).toFixed(1) + "%";
-      },
-    });
-    $("bar").style.width = "100%";
-    log("写入完成，正在重启设备…");
-    // esptool-js 0.7.0 的 hard_reset 只把 RTS 拉低、不先拉高；连接时 RTS 已经是低的，芯片收不到复位脉冲，
-    // 设备停在下载模式。这里自己给一个完整脉冲：DTR 低（不进下载模式），RTS 高 200 ms 再放开。
-    // esptool-js 0.7.0's hard_reset only drops RTS without raising it first; RTS is already low after connecting, so
-    // the chip gets no reset pulse and stays in download mode. Send a full pulse: DTR low (no download mode), RTS high
-    // for 200 ms, then released.
-    await loader.after("custom_reset", undefined, "D0|R1|W200|R0|W200");
-    setStatus("完成。已让设备重启，屏幕出现 Treader 界面后就可以拔线。", "ok");
-  } catch (e) {
-    const msg = e && e.message ? e.message : String(e);
-    log("错误：" + msg);
-    if (/No port selected|requestPort/i.test(msg)) setStatus("没有选择设备", "warn");
-    else setStatus("失败：" + msg + "。换根数据线、关掉其他占用串口的程序，或拔插 USB 后再试。", "bad");
-  } finally {
-    try { if (transport) await transport.disconnect(); } catch (_) {}
-    refreshModes();
-  }
-});
-</script>
+<script src="assets/site.js" defer></script>
 </body>
 </html>

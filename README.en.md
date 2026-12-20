@@ -135,7 +135,7 @@ idf.py build
 
 **Option A: flash from the web (no tools to install)**
 
-Open [bidabrain.github.io/treader-eink](https://bidabrain.github.io/treader-eink/) in Chrome or Edge on a computer, drag in the `build/treader-full.bin` you built (or a downloaded `treader-<version>-full.bin`), choose "Upgrade" or "Full install", and connect the device to start. The firmware is read only on your computer and never uploaded; the page writes it in segments by address and by default leaves the settings area alone, so Wi-Fi and other settings are kept. The page source is in [`site/`](site/index.html).
+Open the [flasher page](https://bidabrain.github.io/treader-eink/flash.html) in Chrome or Edge on a computer, drag in the `build/treader-full.bin` you built (or a downloaded `treader-<version>-full.bin`), choose "Upgrade" or "Full install", and connect the device to start. The firmware is read only on your computer and never uploaded; the page writes it in segments by address and by default leaves the settings area alone, so Wi-Fi and other settings are kept. The page source is in [`site/`](site/flash.html); the intro page's device pictures are made from the demo renders by `tools/page_render/compose_site.py`.
 
 **Option B: command line**
 

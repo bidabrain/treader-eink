@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eef0f4">
+<title>설치 · Treader</title>
+<meta name="description" content="브라우저에서 Read Pico에 Treader를 설치하세요. 최신 빌드를 내려받아 Chrome이나 Edge로 USB를 통해 바로 기록합니다. 펌웨어는 내 컴퓨터에서만 읽고 업로드하지 않습니다.">
+<link rel="alternate" hreflang="zh-CN" href="../flash.html">
+<link rel="alternate" hreflang="en" href="../en/flash.html">
+<link rel="alternate" hreflang="ko" href="flash.html">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-page="flash">
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="./"><img src="../img/treader-logo-horizontal.svg" alt="Treader 2.0" width="120" height="30"></a>
+    <nav class="links">
+      <a href="./">소개</a><a href="#download">다운로드</a><a class="on" href="#flasher">설치</a>
+      <a href="https://github.com/bidabrain/treader-eink/blob/main/README.ko.md">문서</a>
+    </nav>
+    <div class="langs"><a href="../flash.html" hreflang="zh-CN">中文</a><a href="../en/flash.html" hreflang="en">EN</a><span class="on">한국어</span></div>
+    <a class="cta" href="https://github.com/bidabrain/treader-eink">GitHub ↗</a>
+    <button class="menu-btn" type="button" aria-label="메뉴">MENU</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <div>
+      <div class="mono">Install · Read Pico</div>
+      <h1 class="h2">브라우저에서<br>설치하기.</h1>
+    </div>
+    <p class="lead">컴퓨터의 Chrome이나 Edge에서 USB-C 데이터 케이블로 Read Pico를 연결하면 세 단계로 끝납니다. Read Pico에는 BOOT 버튼이 없어 페이지가 알아서 다운로드 모드로 전환합니다.</p>
+  </div>
+
+  <div class="dl-band" id="download">
+    <div class="box">
+      <span class="mono">Step 0 — Download</span> <span class="dl-ver" id="dlVer"></span>
+      <h3>최신 펌웨어 다운로드</h3>
+      <p>펌웨어가 바뀔 때마다 GitHub Actions가 실제 기기와 같은 설정으로 자동 빌드해 배포하므로 Read Pico에 바로 설치할 수 있습니다. 내려받은 뒤 아래 1단계로 끌어 놓으세요.</p>
+      <div class="dl">
+        <a class="main" id="dlFull" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">전체 이미지(첫 설치)<small>-full.bin</small></a>
+        <a id="dlUp" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">업데이트 패키지<small>-upgrade.bin</small></a>
+        <a id="dlSd" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">SD 카드 파일<small>-sdcard.zip</small></a>
+      </div>
+      <p><a class="link" href="https://github.com/bidabrain/treader-eink/releases">모든 버전 ↗</a></p>
+      <p><b>첫 설치에는 SD 카드도 필요합니다.</b> "SD 카드 파일"(<code>treader-&lt;버전&gt;-sdcard.zip</code>, 글꼴과 병음 사전 포함)을 내려받아 압축을 풀고, <b>안의 내용 전체</b>를 FAT32 SD 카드의 루트에 복사하세요(압축을 푼 폴더 자체가 아닙니다). 없으면 화면에 글자가 빠지고 중국어를 입력할 수 없습니다. 이후 업데이트 때는 다시 복사하지 않아도 됩니다.</p>
+    </div>
+    <div class="box blue">
+      <span class="mono" style="color:#3a5f9c">Good to know</span>
+      <h3>2.0은 로컬 독서 전용</h3>
+      <p>이것은 Treader 2.0(<code>treader2-latest</code>)입니다. 서재, 만화, 책 전송, 잠금 화면, 온라인 업데이트 모두 서버 없이 바로 쓸 수 있습니다. 1.x의 온라인 기능은 여기에 없으며, 1.x 마지막 버전 1.2.21은 <a class="link" href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x 브랜치</a>에 있습니다.</p>
+      <p><b>언어:</b> 펌웨어 하나에 중국어, 영어, 한국어 화면이 모두 들어 있습니다. 처음 켤 때 고르고, 나중에 설정 › 언어에서 바꿀 수 있습니다. 온라인 업데이트는 어떤 언어든 같은 패키지입니다.</p>
+    </div>
+  </div>
+
+  <div class="box unsupported" id="unsupported">이 브라우저는 Web Serial을 지원하지 않습니다. 컴퓨터의 <b>Chrome</b>이나 <b>Edge</b>로 이 페이지를 여세요. 휴대폰, Safari, Firefox에서는 안 됩니다.</div>
+
+  <div class="flash-layout" id="flasher">
+    <div class="steps">
+      <div class="box">
+        <span class="mono">Step 1 — File</span>
+        <h3>펌웨어 선택</h3>
+        <label class="drop" id="drop" for="file"><b>treader-&lt;버전&gt;-full.bin</b>을 여기로 끌어 놓거나 <b>클릭해서 선택</b>하세요
+          <small>직접 빌드했다면 <code>build/treader-full.bin</code>을 쓰세요. 앱만 있는 <code>Read_Pico.bin</code>도 받습니다(업데이트 전용)</small></label>
+        <input type="file" id="file" accept=".bin">
+        <div class="info" id="info"><table id="infoTable"></table></div>
+      </div>
+      <div class="box">
+        <span class="mono">Step 2 — Mode</span>
+        <h3>방식 선택</h3>
+        <div class="modes">
+          <label class="mode" id="modeUpgrade"><input type="radio" name="mode" value="upgrade" checked>
+            <div><b>업데이트(권장)</b><span>앱만 기록해 가장 빠릅니다. Wi-Fi, 읽기 진도, 배경화면 등 설정이 모두 유지됩니다. 기기가 예전 파티션 테이블(2026-11-17 이전 버전)이면 "전체 설치"를 고르세요.</span></div></label>
+          <label class="mode" id="modeFull"><input type="radio" name="mode" value="full">
+            <div><b>전체 설치</b><span>부트로더, 파티션 테이블, 앱을 기록하고 설정 영역은 건너뛰므로 설정이 유지됩니다. Treader를 처음 설치하거나 파티션 테이블이 바뀌었을 때 쓰세요.</span></div></label>
+        </div>
+        <label class="erase"><input type="checkbox" id="erase">
+          <span><b>기기 지우기</b>: 전체 기록 전에 플래시 전체를 비웁니다. Wi-Fi와 읽기 진도를 포함한 모든 설정이 지워집니다(SD 카드는 영향 없음). 다른 서드파티 펌웨어에서 바꿀 때나 시스템에 문제가 있을 때만 체크하세요.</span></label>
+      </div>
+      <div class="box dark wide">
+        <span class="mono">Step 3 — Flash</span>
+        <h3>연결하고 설치</h3>
+        <p>기기는 켜져 있어야 합니다(잠금 화면에서 "전원 끄기"를 고른 뒤에는 USB가 동작하지 않습니다). 버튼을 누르고 팝업에서 기기의 시리얼 포트를 고르세요(보통 USB JTAG/serial debug unit이라는 이름입니다).</p>
+        <div class="go-row">
+          <button id="go" type="button" disabled>기기 연결 후 시작</button>
+          <span class="status" id="status"></span>
+        </div>
+        <div class="bar"><i id="bar"></i></div>
+        <pre class="log" id="log"></pre>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="box">
+        <span class="mono">Privacy</span>
+        <h3>펌웨어는 업로드되지 않습니다</h3>
+        <p>파일은 내 컴퓨터에서만 읽고 USB로 기기에 바로 기록합니다. 페이지가 파일 헤더를 확인해 ESP32-S3용 Treader 펌웨어일 때만 기록을 허용합니다. 기본적으로 설정 영역은 건드리지 않아 Wi-Fi와 읽기 진도가 유지됩니다.</p>
+      </div>
+      <div class="box notes">
+        <span class="mono">Tips</span>
+        <h3>설치 안내</h3>
+        <ul>
+          <li>기록에는 1~2분쯤 걸립니다. <b>끝나기 전에 케이블을 뽑지 마세요</b>. 끝나면 기기가 스스로 다시 시작합니다.</li>
+          <li>Read Pico에는 <b>BOOT 버튼이 없으므로</b> 아무것도 누를 필요가 없습니다.</li>
+          <li>연결이 안 되면: 데이터 전송이 되는 케이블로 바꾸고(공식 권장은 USB-A to C), 시리얼 포트를 쓰는 프로그램을 닫고, USB를 뽑았다 다시 꽂고, 기기를 한 번 절전했다 깨우거나 껐다 켜 보세요.</li>
+          <li><b>첫 설치 후에는</b> "SD 카드 파일"의 압축을 풀어 안의 내용 전체를 SD 카드 루트에 복사하세요. <code>fonts/</code>와 <code>ime/</code>(병음 사전)는 꼭 필요합니다.</li>
+        </ul>
+      </div>
+      <div class="box changes">
+        <span class="mono">What's new</span>
+        <h3>변경 기록</h3>
+        <div id="changesBody"><p>불러오는 중…</p></div>
+        <p><a class="link" href="https://github.com/bidabrain/treader-eink/blob/main/docs/CHANGELOG.md">전체 변경 기록 ↗</a></p>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <a class="brand" href="./">Treader<i>.</i></a>
+    <nav><a href="./">소개</a><a href="#download">다운로드</a><a href="https://github.com/bidabrain/treader-eink">GitHub ↗</a></nav>
+    <div class="fine"><span>설치는 Espressif의 esptool-js로 진행 · Treader는 MindReset Read Pico 예제 펌웨어 기반 · Apache-2.0</span><span>비공식 펌웨어이며 MindReset과 관계가 없습니다. 설치에는 위험이 따르니 먼저 백업하세요.</span></div>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+<script type="module" src="../assets/flash.js"></script>
+</body>
+</html>
