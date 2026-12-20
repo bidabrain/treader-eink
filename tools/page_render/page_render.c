@@ -234,8 +234,6 @@ char hr_wifi_name[33];
 const char* tr_wifi_current_name(void) { return hr_wifi_name; }
 __attribute__((weak)) bool tr_wifi_card_ok(void) { return true; }
 __attribute__((weak)) bool tr_net_time_valid(void) { return true; }
-// 改动前的代码（compare.sh 的基线）还叫这个名字。/ The pre-change code (compare.sh baseline) still uses this name.
-__attribute__((weak)) bool tomato_time_valid(void) { return true; }
 // 触摸采样（tr_pin.c 进出键盘时暂停）：截图里什么也不做。/ Touch sampling (tr_pin.c pauses it around the pad): a
 // no-op for screenshots.
 void app_touch_pause(void) {}

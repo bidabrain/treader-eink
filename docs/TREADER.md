@@ -8,8 +8,8 @@ TF 卡缓存包在 2.0 里都去掉了，联网内容由另一个项目 TreaderO
 1.x 的这些功能说明见那个分支里的本文件。
 
 设计原则：设备是 ESP32-S3 单片机，**能少做就少做**。只有黑白灰界面，没有颜色和主题，没有动画；
-图片（封面、壁纸、漫画页）只在需要时解码一次并缓存到 TF 卡。界面风格参考 RickyOS，全部界面和功能说明见
-[design/ui.html](design/ui.html)（唯一的设计稿）。联网只在一次操作期间打开，做完就断。
+图片（封面、壁纸、漫画页）只在需要时解码一次并缓存到 TF 卡。界面是 Metro 风格，各页面的样子见 README 的界面预览
+和[项目主页](https://bidabrain.github.io/treader-eink/#highlights)。联网只在一次操作期间打开，做完就断。
 
 ## 当前状态
 
@@ -200,7 +200,7 @@ TF 卡缓存包在 2.0 里都去掉了，联网内容由另一个项目 TreaderO
 
 ## 漫画
 
-底部第二个标签（`main/apps/app_comic.c`，数据在 `main/book/comic_store.c`），和书库分开管理，只读 TF 卡上的本地 CBZ。界面见 [design/ui.html](design/ui.html) 的“漫画”和“Wi-Fi 传书”“USB 传书”几节。
+底部第二个标签（`main/apps/app_comic.c`，数据在 `main/book/comic_store.c`），和书库分开管理，只读 TF 卡上的本地 CBZ。
 
 - **放在哪**：TF 卡 `comics/`。子文件夹是一部系列（只认一层），里面的 CBZ 按文件名自然排序（`第2话` 在 `第10话` 前面）；直接放在 `comics/` 下的 CBZ 是单本。别的文件和更深的文件夹都忽略。
 - **上传**：传书网页的“上传漫画”。浏览器解开 CBZ（存储或 Deflate 压缩；文件名 UTF-8 或 GBK），每张图（JPEG、PNG、WebP、GIF、BMP、AVIF，看浏览器支持）转灰度、缩到不超过 648×1000，存成 JPEG（质量 0.85）；高宽比超过屏幕 1.5 倍的长图按屏幕比例切成几张。再按 `0001.jpg` 起的顺序打成不压缩的 ZIP，保留 `ComicInfo.xml`，`PUT /comics?name=…&series=…` 逐个上传。一边转下一话一边传上一话。选文件夹时系列名默认用文件夹名。

@@ -25,7 +25,7 @@ for d in "$SRC"/drivers/epdiy "$SRC"/components/epdiy; do [ -d "$d" ] && INC="$I
 for d in "$SRC"/components/*/include "$SRC"/drivers/*/include "$SRC"/boards/*/components/*/include \
     managed_components/*/include; do [ -d "$d" ] && INC="$INC -I$d"; done
 CFLAGS="-std=gnu11 -O1 -g -w -fno-pie -no-pie -DPAGE_RENDER_HOST ${HR_EXTRA_CFLAGS:-}"
-COMMON="tools/page_render/page_render.c tools/page_render/baseline_stubs.c $SRC/main/ui/tr_ui.c $SRC/main/ui/ui_kit.c $SRC/main/ui/datamatrix.c \
+COMMON="tools/page_render/page_render.c $SRC/main/ui/tr_ui.c $SRC/main/ui/ui_kit.c $SRC/main/ui/datamatrix.c \
 $SRC/main/font/ttf_font.c $SRC/main/settings.c"
 # 有界面翻译表的源码（2.0 起）才画多种语言；更早的（compare.sh 的基线）只有中文。/ Only sources with the UI
 # translation table (2.0 on) draw several languages; older ones (compare.sh's baseline) are Chinese only.

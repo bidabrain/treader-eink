@@ -484,10 +484,6 @@ esp_err_t read_pico_transfer_load_saved_wifi(char ssid[33], char password[65]) {
     return err;
 }
 
-esp_err_t read_pico_transfer_load_wifi(char ssid[33], char password[65]) {
-    return read_pico_transfer_load_current_wifi(ssid, password, NULL);
-}
-
 esp_err_t read_pico_transfer_set_session_wifi(const char *ssid, const char *password) {
     transfer_credentials_t next = {0};
     if (ssid && !credentials_from_text(ssid, password ? password : "", &next)) return ESP_ERR_INVALID_ARG;
@@ -1351,11 +1347,11 @@ esp_err_t read_pico_transfer_start(const read_pico_transfer_cfg_t *cfg) {
     return ESP_OK;
 fail:
     clear_secret(&wifi, sizeof(wifi)); clear_secret(&saved, sizeof(saved));
-    // 启动失败：资源已全部释放，状态必须停在 STOPPED，只记下错误码。原来这里又把状态改成 ERROR，之后番茄、书城、
-    // 虎扑联网和设置里扫描 / 保存 Wi-Fi 都以为传书还占着 Wi-Fi，一直失败。传书页自己记启动错误，不看这里的状态。
+    // 启动失败：资源已全部释放，状态必须停在 STOPPED，只记下错误码。原来这里又把状态改成 ERROR，之后联网任务和
+    // 设置里扫描 / 保存 Wi-Fi 都以为传书还占着 Wi-Fi，一直失败。传书页自己记启动错误，不看这里的状态。
     // Failed start: everything is released, so the state must stay STOPPED with only the error code kept. It used to be
-    // overwritten with ERROR, after which Tomato, store and Hupu networking plus the settings scan/save all thought the
-    // transfer still held Wi-Fi and kept failing. The transfer page tracks its own start error and ignores this state.
+    // overwritten with ERROR, after which the network job plus the settings scan/save all thought the transfer still
+    // held Wi-Fi and kept failing. The transfer page tracks its own start error and ignores this state.
     read_pico_transfer_stop();
     portENTER_CRITICAL(&s_lock); s_status.last_error = err; portEXIT_CRITICAL(&s_lock);
     return err;

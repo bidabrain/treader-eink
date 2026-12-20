@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * 保存的多个 Wi-Fi：列表加密放在 TF 卡 treader/wifi/known.bin，钥匙是 NVS（命名空间 rp_wifi）里的随机数；
- * NVS 里原来那一份凭据是“当前网络”（最后一次连上的保存网络），本次开机临时用的网络只在内存。番茄联网连不上当前网络时，
+ * NVS 里原来那一份凭据是“当前网络”（最后一次连上的保存网络），本次开机临时用的网络只在内存。联网连不上当前网络时，
  * 这里扫描并给出保存过、在范围内的别的网络，连上的写回 NVS。
  * Several saved Wi-Fi networks: the list sits encrypted on the TF card at treader/wifi/known.bin under a random key in
  * NVS (namespace rp_wifi); the original NVS credentials are the "current network" (the saved network last joined) and a
- * network used for this boot only stays in memory. When Tomato networking cannot join the current network, this module
+ * network used for this boot only stays in memory. When the network job cannot join the current network, this module
  * scans and offers other saved networks in range, and the one that joins is written back to NVS.
  *
  * 冻结：卡上只存加密文件，密码不进日志、不进界面；没卡、卡交给 USB 或文件读不开时只剩 NVS 里那一个，不报错。
@@ -39,8 +39,8 @@ typedef struct {
 /// The key for encrypted card files (the same one as saved Wi-Fi, derived from the device secret in NVS); with create,
 /// make one when missing. The caller wipes it after use.
 bool tr_wifi_secret_key(uint8_t key[32], bool create);
-/// 开机调用一次：注册番茄联网的多网络回调，记下当前网络名。/ Call once at boot: register the multi-network hooks for
-/// Tomato networking and remember the current network's name.
+/// 开机调用一次：注册联网任务的多网络回调，记下当前网络名。/ Call once at boot: register the multi-network hooks for
+/// the network job and remember the current network's name.
 void tr_wifi_init(void);
 /// 当前网络名（状态栏用，只读内存），没有为空串。/ Current network name for the status bar (memory only); empty when none.
 const char* tr_wifi_current_name(void);

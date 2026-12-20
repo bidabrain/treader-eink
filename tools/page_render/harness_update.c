@@ -14,10 +14,6 @@ const esp_app_desc_t* esp_app_get_description(void) { return &s_desc; }
 static const esp_partition_t s_run = {.label = "ota_0", .size = 0x300000};
 static const esp_partition_t s_next = {.label = "ota_1", .size = 0x300000};
 const esp_partition_t* esp_ota_get_running_partition(void) { return &s_run; }
-static bool s_builtin;
-#ifdef HR_BASELINE   // 改动前的代码有内置服务器 / The pre-change code has a built-in server
-bool tomato_config_has_builtin(void) { return s_builtin; }
-#endif
 static fw_file_t s_mock[FILE_MAX];
 
 static void shot(const char* name) {
@@ -106,7 +102,6 @@ void hr_scenes(void) {
     shot_band("confirm");
     s_view = V_OTA_CONFIRM;
     s_reinstall = true;
-    s_builtin = true;
     shot_band("ota_confirm");
     s_view = V_WRITING;
     s_done = 1000000;

@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * 局域网代理（SOCKS5 / HTTP CONNECT）。链接时拦截 lwIP 的 connect 和 getaddrinfo：所有走 esp-tls 的流量
- * （esp_http_client、WebDAV、升级……）不改调用方就经代理出去。要走代理的域名拿到一个假地址（198.18.0.x），connect 时
+ * （esp_http_client、书源、升级……）不改调用方就经代理出去。要走代理的域名拿到一个假地址（198.18.0.x），connect 时
  * 换回域名交给代理解析；TLS 仍在设备和目标之间端到端，代理只转发密文。代理的那条连接就是传数据的那条，不多占连接。
  *
  * English: LAN proxy (SOCKS5 / HTTP CONNECT). lwIP's connect and getaddrinfo are intercepted at link time, so everything
- * going through esp-tls (esp_http_client, WebDAV, OTA, ...) leaves via the proxy without touching the callers. A name
+ * going through esp-tls (esp_http_client, OPDS, OTA, ...) leaves via the proxy without touching the callers. A name
  * that must go through the proxy gets a fake address (198.18.0.x) and connect swaps the name back in for the proxy to
  * resolve; TLS stays end to end between the device and the target and the proxy only relays ciphertext. The connection
  * to the proxy is the one that carries the data, so no extra connection is held.

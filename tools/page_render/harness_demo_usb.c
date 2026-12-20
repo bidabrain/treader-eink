@@ -47,7 +47,7 @@ void hr_scenes(void) {
     render(&ctx, hr_fb);
     hr_shot("running");
 
-    // 设计文档 ui.html 的 USB 传书图。/ USB transfer figures for the ui.html design doc.
+    // USB 传书演示图。/ USB transfer demo figures.
     on_enter(&ctx);
     hr_no_bar_check();
     render(&ctx, hr_fb);

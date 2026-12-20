@@ -246,11 +246,6 @@ void hr_draw_gray(uint8_t* fb, int x, int y, int w, int h, const uint8_t* px, bo
     }
 }
 
-#ifdef HR_BASELINE   // 改动前的代码叫 hupu_img_draw / The pre-change code calls hupu_img_draw
-void hupu_img_draw(uint8_t* fb, int x, int y, int w, int h, const uint8_t* px, bool border) {
-    hr_draw_gray(fb, x, y, w, h, px, border);
-}
-#endif
 
 // 话名：系列页和工具条用。/ Episode names for the series page and the toolbar.
 static const char* const EPISODES[24] = {
@@ -361,7 +356,7 @@ void hr_scenes(void) {
     render(&ctx, hr_fb);
     hr_shot("reader");
 
-    // 设计文档 ui.html 的漫画图。/ Comics figures for the ui.html design doc.
+    // 漫画演示图。/ Comics demo figures.
     setup();
     s_view = V_SHELF;
     render(&ctx, hr_fb);

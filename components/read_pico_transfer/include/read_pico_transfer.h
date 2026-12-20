@@ -100,19 +100,17 @@ esp_err_t read_pico_transfer_get_saved_wifi(char ssid[33], bool *configured);
 /// Read only the name of the network actually used: the temporary one if set, else the one saved in NVS; session may
 /// be NULL.
 esp_err_t read_pico_transfer_get_current_wifi(char ssid[33], bool *configured, bool *session);
-/// 读出实际要连的凭据（临时网络优先），供番茄同步自行连网；调用方用毕须擦除密码。未配置返回 ESP_ERR_NOT_FOUND。
-/// Read the credentials actually used (temporary first) so Tomato sync can connect on its own; caller must wipe the
+/// 读出实际要连的凭据（临时网络优先），供联网任务自行连网；调用方用毕须擦除密码。未配置返回 ESP_ERR_NOT_FOUND。
+/// Read the credentials actually used (temporary first) so the network job can connect on its own; caller must wipe the
 /// password. ESP_ERR_NOT_FOUND when unset.
 esp_err_t read_pico_transfer_load_current_wifi(char ssid[33], char password[65], bool *session);
 /// 只读 NVS 里保存的凭据（不看临时网络）；调用方用毕须擦除密码。未配置返回 ESP_ERR_NOT_FOUND。
 /// Read only the credentials saved in NVS (ignoring the temporary network); caller must wipe the password.
 /// ESP_ERR_NOT_FOUND when unset.
 esp_err_t read_pico_transfer_load_saved_wifi(char ssid[33], char password[65]);
-/// 同 load_current_wifi，不问是不是临时网络。/ Same as load_current_wifi without the temporary flag.
-esp_err_t read_pico_transfer_load_wifi(char ssid[33], char password[65]);
-/// 设本次开机临时用的网络（只在内存里，优先于 NVS，重启就没了）；ssid 为 NULL 清掉。传书和番茄联网都用它。
+/// 设本次开机临时用的网络（只在内存里，优先于 NVS，重启就没了）；ssid 为 NULL 清掉。传书和联网任务都用它。
 /// Set the network for this boot only (memory only, ahead of NVS, gone after a restart); NULL ssid clears it. Both
-/// transfer and Tomato networking use it.
+/// transfer and the network job use it.
 esp_err_t read_pico_transfer_set_session_wifi(const char *ssid, const char *password);
 /// 把临时网络写进 NVS 并清掉临时的；任何状态都可以（写的就是正在用的那个）。没有临时网络返回 ESP_ERR_NOT_FOUND。
 /// Write the temporary network to NVS and clear it; allowed in any state since it is the network in use.

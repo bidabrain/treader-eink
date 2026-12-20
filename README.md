@@ -86,7 +86,7 @@
 
 ![自动锁屏与锁屏密码](docs/images/screens-lock.png)
 
-全部界面和每个页面的功能：[docs/design/ui.html](docs/design/ui.html)（下载后用浏览器打开，每一屏都是真实界面代码画出的截图）。
+更多界面见[项目主页](https://bidabrain.github.io/treader-eink/#highlights)，小纸 Pico 和 Metalio 的都有。
 
 ## 硬件
 
@@ -273,7 +273,6 @@ Wi-Fi 按中国信道（1～13）工作。设备只用 IPv4；电脑能打开而
 
 | 文档 | 内容 |
 | --- | --- |
-| [docs/design/ui.html](docs/design/ui.html) | 全部界面示意图和每个页面的功能（唯一的设计稿） |
 | [docs/TREADER.md](docs/TREADER.md) | Treader 的行为细节、TF 卡目录、各模块职责、已知限制 |
 | [sdcard/README.md](sdcard/README.md) | TF 卡模板和字体许可 |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 版本变更 |

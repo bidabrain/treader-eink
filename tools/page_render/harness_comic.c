@@ -4,8 +4,7 @@
  * 中文：漫画页的渲染测试。/ English: Render bench for the comics page.
  * 冻结：只在电脑上跑。/ Frozen: host-only.
  */
-// 图片走 hr_draw_gray 替身，不做抖动，基线的 hupu_img_draw 画得一样。/ Images go to the hr_draw_gray stand-in without
-// dithering, drawn the same as the baseline's hupu_img_draw.
+// 图片走 hr_draw_gray 替身，不做抖动。/ Images go to the hr_draw_gray stand-in, without dithering.
 #define ui_draw_gray hr_draw_gray
 #include "app_comic.c"   // 按 -I 找：当前源码或 SRC_ROOT / Found via -I: current sources or SRC_ROOT
 #include "page_render.h"
@@ -19,11 +18,6 @@ void hr_draw_gray(uint8_t* fb, int x, int y, int w, int h, const uint8_t* px, bo
     epd_draw_rect((EpdRect){x, y, w, h}, 0x00, fb);
     (void)border;
 }
-#ifdef HR_BASELINE   // 改动前的代码叫 hupu_img_draw / The pre-change code calls hupu_img_draw
-void hupu_img_draw(uint8_t* fb, int x, int y, int w, int h, const uint8_t* px, bool border) {
-    hr_draw_gray(fb, x, y, w, h, px, border);
-}
-#endif
 
 // 进度替身：按话序号给出未看 / 看完 / 在看。/ Progress stand-in: unread / finished / reading by episode index.
 bool comic_progress_get(const char* path, comic_progress_t* out) {

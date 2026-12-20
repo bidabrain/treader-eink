@@ -50,9 +50,9 @@
  * page; on the shelf the home key goes to the reading home instead of page one or a full refresh (a hold still
  * refreshes). Actions in the reader feed reading statistics (reading_stats); leaving or locking stops the timing.
  * User revision: load images only after a tap and return without repagination; cache one viewed image in the current chapter and distinguish visited-chapter origins from the first occurrence in the whole book.
- * Treader 修订：书架和阅读工具条改成 RickyOS 风格（docs/design/ui.html），书架带底部标签栏；工具条的晃动开关换成“菜单”入口，
+ * Treader 修订：书架和阅读工具条改成 RickyOS 风格，书架带底部标签栏；工具条的晃动开关换成“菜单”入口，
  * 去掉阅读页常驻菜单把手。功能和交互逻辑不变。
- * Treader revision: shelf and reading toolbar restyled after RickyOS (docs/design/ui.html) with a tab bar on the shelf;
+ * Treader revision: shelf and reading toolbar restyled after RickyOS with a tab bar on the shelf;
  * the toolbar shake toggle becomes a Menu entry and the reader drops its persistent menu handle. Behavior and
  * interaction logic are unchanged.
  * Treader 修订（2026-11-20，用户要求按 Material 3 灰阶重做界面）：书架、继续阅读卡片、详情和确认弹窗、工具条与目录换成 Material 3

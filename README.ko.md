@@ -86,7 +86,7 @@ MindReset 공식 [Read Pico 예제 펌웨어](https://github.com/MindReset/read_
 
 ![자동 잠금과 잠금 비밀번호](docs/images/ko/screens-lock.png)
 
-전체 화면과 각 페이지의 기능: [docs/design/ui.html](docs/design/ui.html)(내려받아 브라우저로 여세요. 모든 화면이 실제 화면 코드로 그린 스크린샷입니다).
+더 많은 화면은 [프로젝트 페이지](https://bidabrain.github.io/treader-eink/ko/#highlights)에서 볼 수 있습니다. Read Pico와 Metalio 모두 있습니다.
 
 ## 하드웨어
 
@@ -273,7 +273,6 @@ Wi-Fi는 중국 채널 규격(1~13)으로 동작합니다. 기기는 IPv4만 씁
 
 | 문서 | 내용 |
 | --- | --- |
-| [docs/design/ui.html](docs/design/ui.html) | 전체 화면 시안과 각 페이지의 기능(유일한 디자인 문서) |
 | [docs/TREADER.md](docs/TREADER.md) | Treader 동작 세부, SD 카드 구조, 모듈별 역할, 알려진 제한(중국어) |
 | [sdcard/README.md](sdcard/README.md) | SD 카드 템플릿과 글꼴 라이선스 |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 버전별 변경 사항 |

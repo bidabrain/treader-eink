@@ -505,35 +505,6 @@ esp_err_t book_progress_set_last_path(const char* path) {
 
 /* ---- Treader 扩展 / Treader extensions ---- */
 
-esp_err_t book_progress_resize(const char* path, uint32_t old_size, uint32_t new_size) {
-    if (!path_valid(path)) return ESP_ERR_INVALID_ARG;
-    lock();
-    esp_err_t err = ensure_loaded() ? ESP_OK : ESP_ERR_INVALID_STATE;
-    const int i = err == ESP_OK ? table_find(path) : -1;
-    if (i >= 0) {
-        uint8_t data[RECORD_CAP];
-        const size_t len = s_tab[i].len;
-        memcpy(data, s_tab[i].rec, len);
-        if (get32(data + 4) != old_size) err = ESP_ERR_INVALID_STATE;
-        // 改文件大小，章节和章内偏移照旧；不动序号，更新不算“最近读过”。百分比按位置占全书的比例跟着重算：文件变大
-        // 说明后面有新章节，最多 99%，不再显示“读完”。
-        // Change the size; chapter and offset stay, and the sequence is untouched so an update is not a "recent read".
-        // The percentage is rescaled as the position's share of the book: a larger file means new chapters follow, so
-        // it stays at 99% at most and no longer shows "finished".
-        if (err == ESP_OK) {
-            put32(data + 4, new_size);
-            if (new_size > old_size) {
-                const uint32_t pct = data[15] > 100 ? 100 : data[15];
-                const uint32_t scaled = (uint32_t)((uint64_t)pct * old_size / new_size);
-                data[15] = (uint8_t)(scaled > 99 ? 99 : scaled);
-            }
-            err = commit_record(data, len, s_seq);
-        }
-    }
-    unlock();
-    return warn_error(err);
-}
-
 static int recent_cmp(const void* a, const void* b) {
     const book_progress_recent_t* x = a;
     const book_progress_recent_t* y = b;
@@ -566,18 +537,3 @@ int book_progress_recent(book_progress_recent_t* out, int max) {
     return count;
 }
 
-esp_err_t book_progress_import(const char* path, const book_progress_t* progress) {
-    if (!path_valid(path) || !progress_valid(progress)) return ESP_ERR_INVALID_ARG;
-    lock();
-    esp_err_t err = ensure_loaded() ? ESP_OK : ESP_ERR_INVALID_STATE;
-    if (err == ESP_OK) {
-        // 沿用已有记录的序号；没有记录就记 0，排在最近阅读的最后。
-        // Keep the existing sequence; with no record use 0 so it sorts last in "recent".
-        const int i = table_find(path);
-        uint8_t data[RECORD_CAP];
-        const size_t len = encode(data, path, progress, i >= 0 ? record_order(s_tab[i].rec) : 0);
-        err = commit_record(data, len, s_seq);
-    }
-    unlock();
-    return warn_error(err);
-}

@@ -605,25 +605,6 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         seg24(fb, x, y, 130, 40, 130, 200, c);
         seg24(fb, x, y, 165, 45, 200, 195, c);
         break;
-    case TR_ICON_TOMATO:
-        // 番茄：圆果子、两片叶子和果柄。/ Tomato: round fruit, two leaves and a stem.
-        thick_circle(fb, cx, y + P(22), P(12), c);
-        seg24(fb, x, y, 85, 65, 120, 87, c);
-        seg24(fb, x, y, 120, 87, 155, 65, c);
-        seg24(fb, x, y, 120, 87, 120, 35, c);
-        break;
-    case TR_ICON_BALL:
-        // 篮球：圆、横竖两线、两条弧。/ Basketball: circle, cross lines and two curves.
-        thick_circle(fb, cx, cy, P(15), c);
-        seg24(fb, x, y, 30, 120, 210, 120, c);
-        seg24(fb, x, y, 120, 30, 120, 210, c);
-        seg24(fb, x, y, 60, 55, 84, 90, c);
-        seg24(fb, x, y, 84, 90, 84, 150, c);
-        seg24(fb, x, y, 84, 150, 60, 185, c);
-        seg24(fb, x, y, 180, 55, 156, 90, c);
-        seg24(fb, x, y, 156, 90, 156, 150, c);
-        seg24(fb, x, y, 156, 150, 180, 185, c);
-        break;
     case TR_ICON_SETTINGS:
         // 两根滑杆，各一个圆钮。/ Two sliders, each with a round knob.
         seg24(fb, x, y, 40, 70, 125, 70, c);
@@ -673,15 +654,6 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         seg24(fb, x, y, 30, 120, 130, 120, c);
         seg24(fb, x, y, 130, 30, 130, 210, c);
         break;
-    case TR_ICON_XHS:
-        // 小红书：圆角卡片上三行字。/ Xiaohongshu: a rounded card with three text lines.
-        ui_draw_round_rect(fb, (EpdRect){x + P(7), y + P(5), P(26), P(30)}, P(5), c);
-        ui_draw_round_rect(fb, (EpdRect){x + P(7) + 1, y + P(5) + 1, P(26) - 2, P(30) - 2}, P(5) - 1, c);
-        ui_draw_round_rect(fb, (EpdRect){x + P(7) + 2, y + P(5) + 2, P(26) - 4, P(30) - 4}, P(5) - 2, c);
-        seg24(fb, x, y, 80, 80, 160, 80, c);
-        seg24(fb, x, y, 80, 120, 160, 120, c);
-        seg24(fb, x, y, 80, 160, 130, 160, c);
-        break;
     case TR_ICON_FONT:
         // “Aa”：大 A 和小 a 的笔画。/ "Aa": strokes of a large and a small A.
         thick_line(fb, x + P(5), y + P(32), x + P(13), y + P(10), c);
@@ -690,15 +662,6 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         thick_line(fb, x + P(24), y + P(32), x + P(29), y + P(19), c);
         thick_line(fb, x + P(29), y + P(19), x + P(34), y + P(32), c);
         thick_line(fb, x + P(26), y + P(28), x + P(32), y + P(28), c);
-        break;
-    case TR_ICON_TABS:
-        // 底部一排三格，上面两行字。/ A three-cell bar at the bottom with two text lines above.
-        ui_draw_round_rect(fb, (EpdRect){x + P(5), y + P(22), P(30), P(12)}, P(3), c);
-        ui_draw_round_rect(fb, (EpdRect){x + P(5) + 1, y + P(22) + 1, P(30) - 2, P(12) - 2}, P(3) - 1, c);
-        thick_line(fb, x + P(15), y + P(22), x + P(15), y + P(34), c);
-        thick_line(fb, x + P(25), y + P(22), x + P(25), y + P(34), c);
-        thick_line(fb, x + P(9), y + P(8), x + P(31), y + P(8), c);
-        thick_line(fb, x + P(9), y + P(14), x + P(23), y + P(14), c);
         break;
     case TR_ICON_WIFI:
         // 三道弧：只画圆在 y+24 以上的部分（以前画整圆再涂掉下半边，涂得不够，底下露出两段弧）。
@@ -733,50 +696,11 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         epd_fill_rect((EpdRect){x + P(25), y + P(13), P(6), P(5)}, c, fb);
         epd_fill_circle(cx, y + P(33), P(4), c, fb);
         break;
-    case TR_ICON_WEIBO:
-        // 微博：带尾巴的对话框里一个话题“#”。/ Weibo: a speech bubble with a tail holding a topic "#".
-        seg24(fb, x, y, 40, 50, 200, 50, c);
-        seg24(fb, x, y, 200, 50, 200, 160, c);
-        seg24(fb, x, y, 200, 160, 100, 160, c);
-        seg24(fb, x, y, 100, 160, 40, 200, c);
-        seg24(fb, x, y, 40, 200, 40, 50, c);
-        seg24(fb, x, y, 100, 75, 90, 135, c);
-        seg24(fb, x, y, 140, 75, 130, 135, c);
-        seg24(fb, x, y, 80, 95, 155, 95, c);
-        seg24(fb, x, y, 75, 115, 150, 115, c);
-        break;
-    case TR_ICON_X:
-        // X：一只简化的小鸟（圆身子、圆头、尖嘴、上扬的翅膀、短尾巴）。/ X: a simple bird (round body and head, a
-        // pointed beak, a raised wing and a short tail).
-        epd_fill_circle(x + P(18), y + P(24), P(10), c, fb);
-        epd_fill_circle(x + P(28), y + P(15), P(6), c, fb);
-        epd_fill_triangle(x + P(33), y + P(12), x + P(39), y + P(13), x + P(33), y + P(17), c, fb);
-        epd_fill_triangle(x + P(9), y + P(21), x + P(23), y + P(18), x + P(4), y + P(9), c, fb);
-        epd_fill_triangle(x + P(10), y + P(27), x + P(2), y + P(31), x + P(13), y + P(33), c, fb);
-        break;
     case TR_ICON_POWER:
         // 电源键：开口的圆和一竖。/ Power symbol: an open circle and a bar.
         thick_circle(fb, cx, y + P(21), P(12), c);
         epd_fill_rect((EpdRect){cx - P(6), y + P(4), P(12), P(12)}, bg, fb);
         thick_line(fb, cx, y + P(5), cx, y + P(19), c);
-        break;
-    case TR_ICON_KEY:
-        // 钥匙：左边圆环，右边钥匙杆和两个齿。/ Key: a ring on the left, the shaft and two teeth on the right.
-        thick_circle(fb, x + P(12), cy, P(7), c);
-        thick_line(fb, x + P(19), cy, x + P(36), cy, c);
-        thick_line(fb, x + P(30), cy, x + P(30), cy + P(7), c);
-        thick_line(fb, x + P(35), cy, x + P(35), cy + P(6), c);
-        break;
-    case TR_ICON_LOCK:
-        // 锁：上面半圆锁环，下面锁身和锁孔。/ Padlock: a half-ring shackle over the body with a keyhole.
-        thick_circle(fb, cx, y + P(15), P(8), c);
-        epd_fill_rect((EpdRect){cx - P(10), y + P(15), P(20), P(6)}, bg, fb);
-        thick_line(fb, cx - P(8), y + P(15), cx - P(8), y + P(19), c);
-        thick_line(fb, cx + P(8), y + P(15), cx + P(8), y + P(19), c);
-        ui_draw_round_rect(fb, (EpdRect){x + P(8), y + P(19), P(24), P(17)}, P(3), c);
-        ui_draw_round_rect(fb, (EpdRect){x + P(8) + 1, y + P(19) + 1, P(24) - 2, P(17) - 2}, P(3) - 1, c);
-        epd_fill_circle(cx, y + P(26), P(2), c, fb);
-        thick_line(fb, cx, y + P(26), cx, y + P(31), c);
         break;
     case TR_ICON_PROXY:
         // 代理：设备圆点，中间一个方框，对面圆点，三者连成线。/ Proxy: a device dot, a box in between and a far dot,

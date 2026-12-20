@@ -198,10 +198,9 @@ esp_err_t tr_http_begin(esp_http_client_handle_t c, const char* body, int body_l
             err = ESP_FAIL;
         }
         // 服务器可能已经关了空闲连接：只有复用来的连接才值得重连一次。关掉的连接马上就读到结尾；等满超时说明是服务器
-        // 慢（比如小红书的图还在做），重连只会再等一轮，取消也要多卡一轮。
+        // 慢，重连只会再等一轮，取消也要多卡一轮。
         // The server may have closed the idle connection: only a reused one is worth one reconnect. A closed one
-        // reads its end at once; running into the timeout means the server is slow (say, Xiaohongshu images still
-        // being made), and a reconnect would only wait another round and hold up a cancel just as long.
+        // reads its end at once; running into the timeout means the server is slow, and a reconnect would only wait another round and hold up a cancel just as long.
         // 新连接建不起来（Wi-Fi 刚连上、信号弱时常见）也再试一次；服务器真的不通就是多等一轮。
         // A new connection that never opens (common right after Wi-Fi joins on a weak signal) gets one more try too;
         // an unreachable server only costs one more round.
@@ -307,9 +306,9 @@ esp_err_t tr_http_get(const char* url, size_t max, bool image, uint8_t** out, si
     }
     if (err == ESP_OK && status != 200) err = ESP_ERR_NOT_FOUND;
     // 多留一个字节放结尾 0，文本可以直接当字符串用。/ One spare byte for a NUL so text can be used as a string.
-    // 知道长度就只申请这么多（虎扑一张图几十 KB，原来每张都先要 1 MB，PSRAM 碎了就失败）；多 1 字节用来发现
-    // 实际比声明的长。/ With a known length, allocate just that (a Hupu image is tens of KB; asking 1 MB per image
-    // failed once PSRAM fragmented); one extra byte catches a body longer than declared.
+    // 知道长度就只申请这么多（一张图常常只有几十 KB，原来每次都先要 1 MB，PSRAM 碎了就失败）；多 1 字节用来发现
+    // 实际比声明的长。/ With a known length, allocate just that (an image is often tens of KB; asking 1 MB each
+    // time failed once PSRAM fragmented); one extra byte catches a body longer than declared.
     if (err == ESP_OK && length > (int64_t)max) err = ESP_ERR_INVALID_SIZE;
     const size_t cap = err == ESP_OK && length > 0 ? (size_t)length + 1 : max;
     if (err == ESP_OK && !(buf = heap_caps_malloc(cap + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT))) err = ESP_ERR_NO_MEM;

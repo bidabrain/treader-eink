@@ -86,7 +86,7 @@ Screenshots drawn on a computer at the device's pixel size (684×1216) with the 
 
 ![Auto-lock and lock passcode](docs/images/en/screens-lock.png)
 
-Every screen and what each page does: [docs/design/ui.html](docs/design/ui.html) (download it and open it in a browser; every screen is a screenshot drawn with the real UI code).
+More screens, on both the Read Pico and the Metalio, are on the [project page](https://bidabrain.github.io/treader-eink/en/#highlights).
 
 ## Hardware
 
@@ -273,7 +273,6 @@ Compared with the official firmware, NVS has not moved, so settings can be kept 
 
 | Document | Contents |
 | --- | --- |
-| [docs/design/ui.html](docs/design/ui.html) | Mockups of every screen and what each page does (the single design document) |
 | [docs/TREADER.md](docs/TREADER.md) | Treader behavior details, SD card layout, module responsibilities, known limits (Chinese) |
 | [sdcard/README.md](sdcard/README.md) | SD card template and font licenses |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | Release changes |

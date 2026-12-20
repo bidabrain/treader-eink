@@ -145,8 +145,6 @@ int main(int argc, char **argv) {
             assert(book_chapter_title(i, title, sizeof(title)) == ESP_OK);
             sum += len; free(out);
         }
-        assert(book_position_fits(argv[a], book_chapter_count() - 1, 0));
-        assert(!book_position_fits(argv[a], book_chapter_count(), 0));
         printf("fixture %s: %zu chapters, %zu UTF-8 bytes\n", argv[a], book_chapter_count(), sum);
         book_close();
         assert(book_kind() == BOOK_KIND_TXT && book_chapter_count() == 0);

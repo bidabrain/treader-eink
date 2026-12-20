@@ -35,8 +35,7 @@ void hr_scenes(void) {
     draw_locked(hr_fb, fmt("输错太多次，%d 秒后再试", 268));
     hr_shot("locked");
 
-    // 设计文档 ui.html 的图（编号见 docs/local/ui-figures.json）。/ Figures for the design doc ui.html (numbers from
-    // docs/local/ui-figures.json).
+    // 锁屏密码演示图。/ Lock passcode demo figures.
     hr_no_bar_check();
     draw_all(hr_fb, HR_T("设置锁屏密码"), HR_T("输入 4 位数字"), 2, true);
     hr_shot("ui63");

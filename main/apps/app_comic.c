@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * 漫画：书架（封面网格，系列和单本）、系列的话列表、一屏一页的 CBZ 阅读和工具条、详情（清进度、删除）。
- * 和书库分开管理，只看 TF 卡 comics/。版式见 docs/design/ui.html 的“漫画”一节。
+ * 和书库分开管理，只看 TF 卡 comics/。
  *
  * Comics: a shelf (cover grid of series and singles), a series' episode list, one-page-per-screen CBZ reading with a
  * toolbar, and a detail page (clear progress, delete). Managed apart from the library; only reads comics/ on the TF
- * card. Layout follows the "comics" section of docs/design/ui.html.
+ * card.
  *
  * 冻结：只解 JPEG / PNG（网页上传时已统一转成灰度 JPEG）；页面按整页缩放，不做滚动；解码一次一页，在后台任务里做
  * （2026-12-20 改：真机实测一页解码加缩放、抖动约 1.2 秒，放在主循环里时翻页按键排队超过 1.5 秒被整笔丢掉，所以挪到

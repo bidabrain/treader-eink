@@ -170,8 +170,8 @@ void hr_scenes(void) {
     book_layout_free();
     s_text = NULL;
 
-    // 设计文档（docs/design/ui.html）的图：书架、阅读、工具条（自动翻页 15 秒）、排版面板。
-    // Design doc (docs/design/ui.html) figures: shelf, reader, toolbar (auto turn at 15 s), layout panel.
+    // 演示图（网站和 README 的预览从这里挑）：书架、阅读、工具条（自动翻页 15 秒）、排版面板。
+    // Demo figures (the site and README previews pick from these): shelf, reader, toolbar (auto turn at 15 s), layout panel.
     hr_shelf(&ctx, "ui0");
     hr_reader(&ctx);
     hr_no_bar_check();

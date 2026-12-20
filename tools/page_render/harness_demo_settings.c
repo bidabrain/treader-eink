@@ -26,23 +26,8 @@ esp_err_t HR_SD_GET_INFO(HR_SD_INFO* info) {
     info->free_bytes = 44238163558ull;   // 41.2 GB
     return ESP_OK;
 }
-#ifdef HR_BASELINE   // 改动前的设置页还读番茄和验证器 / The pre-change settings still read Tomato and the authenticator
-esp_err_t tomato_store_url_load(char* out, size_t cap) { (void)out; (void)cap; return ESP_FAIL; }
-void tomato_sync_get_status(tomato_status_t* out) { memset(out, 0, sizeof(*out)); }
-int tomato_red_list_limit(void) { return 50; }
-int tomato_wb_list_limit(void) { return 30; }
-int tomato_x_list_limit(void) { return 20; }
-bool tomato_sync_busy(void) { return false; }
-bool tomato_sync_preemptible(void) { return false; }
-bool tomato_config_has_builtin(void) { return false; }
-bool tomato_feed_more_on(void) { return false; }
-tr_auth_state_t tr_auth_state(void) { return TR_AUTH_LOCKED; }
-int tr_auth_count(void) { return -1; }
-esp_err_t tomato_proxy_load(tomato_proxy_t* out) { memset(out, 0, sizeof(*out)); return ESP_OK; }
-#else
 bool tr_net_busy(void) { return false; }
 esp_err_t tr_net_proxy_load(tr_net_proxy_t* out) { memset(out, 0, sizeof(*out)); return ESP_OK; }
-#endif
 bool tr_time_valid(void) { return true; }
 static const esp_app_desc_t s_desc = {.version = "0.9.0", .date = "Nov 21 2026", .time = "15:43:00"};
 const esp_app_desc_t* esp_app_get_description(void) { return &s_desc; }
@@ -121,8 +106,7 @@ void hr_scenes(void) {
     hr_allow_fit();
     page(P_POWER, "power");
 
-    // 设计文档 ui.html 的图：编号对应 docs/local/ui-figures.json。/ Figures for the design doc ui.html; numbers follow
-    // docs/local/ui-figures.json.
+    // 设置演示图。/ Settings demo figures.
     hr_allow_fit();
     page(P_TRANSFER, "ui17");
     hr_allow_fit();

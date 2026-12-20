@@ -161,10 +161,6 @@ bool tr_net_time_valid(void);
 /// 上次取走之后是否又用 SNTP 对过时（取走即清零）。主程序据此把时间写进 PMU 的 RTC。
 /// Whether SNTP set the time since the last call (cleared on read); the app then writes it to the PMU RTC.
 bool tr_net_take_time_synced(void);
-/// 最近一次 SNTP 对时把系统时间往前（正）或往后（负）挪了多少毫秒；对时前时间无效时为 INT32_MIN。
-/// How many milliseconds the last SNTP sync moved the clock forward (positive) or back; INT32_MIN when the time was
-/// invalid before.
-int32_t tr_net_last_time_fix_ms(void);
 /// 用当前的 Wi-Fi（临时网络优先）试连一次，不换别的保存网络，连上就断开；会阻塞到连上或超时。后台在跑任务或传书
 /// 占着 Wi-Fi 时直接失败。msg 写结果（连上了，或者连不上的原因）。
 /// Try the current Wi-Fi (temporary first) once without switching to other saved networks, then disconnect; blocks

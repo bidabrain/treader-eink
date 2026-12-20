@@ -148,7 +148,6 @@ int main(void) {
     assert(book_progress_forget(sd) == ESP_FAIL && book_progress_watch_invalidated(watch_a));
     assert(book_progress_last_path(out, sizeof(out)) && !strcmp(out, sd) && book_progress_load(sd, p.file_size, &q));
     assert(book_progress_set_last_path(flash) == ESP_FAIL && book_progress_last_path(out, sizeof(out)) && !strcmp(out, sd));
-    assert(book_progress_resize(sd, p.file_size, p.file_size + 10) == ESP_FAIL && book_progress_load(sd, p.file_size, &q));
     book_progress_watch_destroy(watch_b); book_progress_watch_destroy(watch_a);
     restore_card();
     assert(book_progress_save(sd, &p) == ESP_OK && book_progress_load(sd, p.file_size, &q) && q.last_open_s == 5);
@@ -217,21 +216,7 @@ int main(void) {
     book_progress_set_dir(dir, 3);
     assert(book_progress_recent(recent, 5) == 3);
 
-    // 改大小：序号不变，百分比按比例缩小、最多 99%；大小不符不改。/ Resize keeps the sequence and scales the
-    // percentage to 99% at most; a size mismatch changes nothing.
-    book_progress_t full = p; full.pct = 100;
-    assert(book_progress_import(books[2], &full) == ESP_OK);
-    assert(book_progress_load(books[2], p.file_size, &q) && q.last_open_s == 3 && q.pct == 100);
-    assert(book_progress_resize(books[2], p.file_size, p.file_size + 1) == ESP_OK);
-    assert(book_progress_load(books[2], p.file_size + 1, &q) && q.pct == 99 && q.last_open_s == 3 && q.byte_off == p.byte_off);
-    assert(book_progress_resize(books[2], p.file_size, p.file_size * 2) == ESP_ERR_INVALID_STATE);
-    assert(book_progress_resize(books[2], p.file_size + 1, p.file_size * 2 + 2) == ESP_OK);
-    assert(book_progress_load(books[2], p.file_size * 2 + 2, &q) && q.pct == 49);
-    assert(book_progress_resize(books[1], 1, 2) == ESP_OK);
-    // 导入：新书序号 0、排最后，排在最后。/ Import: a new book gets sequence 0 and sorts last.
     book_progress_set_dir(dir, 10);
-    assert(book_progress_import(books[1], &p) == ESP_OK && book_progress_load(books[1], p.file_size, &q) && q.last_open_s == 0);
-    assert(book_progress_recent(recent, 5) == 4 && !strcmp(recent[3].path, books[1]));
     assert(book_progress_save(books[1], &p) == ESP_OK && book_progress_load(books[1], p.file_size, &q) && q.last_open_s == 6);
 
     // 从 NVS 搬：没卡时不动 NVS；卡上已有的书不被盖；v1 能续读、不进最近；序号接着走；搬完清空 rp_books。

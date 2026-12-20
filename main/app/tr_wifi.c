@@ -2,11 +2,11 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 中文：保存的多个 Wi-Fi，见 tr_wifi.h。卡上的读写和钥匙由一把互斥锁串起来（界面和番茄联网任务都会调）；
+ * 中文：保存的多个 Wi-Fi，见 tr_wifi.h。卡上的读写和钥匙由一把互斥锁串起来（界面和联网任务都会调）；
  * 列表放堆上，用完擦除。
  *
  * English: several saved Wi-Fi networks, see tr_wifi.h. Card I/O and the key sit behind one mutex because both the UI
- * and the Tomato networking task call in; the list lives on the heap and is wiped after use.
+ * and the network job call in; the list lives on the heap and is wiped after use.
  */
 
 #include "tr_wifi.h"
@@ -169,7 +169,7 @@ const char* tr_wifi_current_name(void) {
     return s_shown;
 }
 
-/* ---- 番茄联网回调 / Tomato networking hooks ---- */
+/* ---- 联网回调 / Network hooks ---- */
 
 static int hook_candidates(const char* failed, tr_net_wifi_cred_t* out, int max) {
     wifi_vault_t* v = vault_new();

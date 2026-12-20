@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Treader 界面原语：状态栏、底部标签栏、文字封面、进度条、胶囊按钮、线条图标、自动换行。
- * 风格是 Material 3 灰阶，版式见 docs/design/ui.html；灰色只用下面的 TR_GRAY_* 几级。图片封面交给 book_cover 画。
+ * 风格是 Metro 灰阶；灰色只用下面的 TR_GRAY_* 几级。图片封面交给 book_cover 画。
  * 会被 DU 局部刷新的控件（进度条、按下态、描边按钮）只用 DU 下也能分清的深色，浅灰只做整页刷新的底色。
  *
  * Treader UI primitives: status bar, tab bar, text covers, progress, pills, line icons, wrapped text. The style is
- * Material 3 in grays, laid out per docs/design/ui.html, using only the TR_GRAY_* levels below; image covers come from
+ * Metro in grays, using only the TR_GRAY_* levels below; image covers come from
  * book_cover. Controls that DU area updates touch (progress, pressed states, outlined pills) use only dark tones that
  * survive DU; light grays are backgrounds for page refreshes.
  *
@@ -57,11 +57,9 @@ typedef enum {
 } tr_tab_t;
 
 typedef enum {
-    TR_ICON_HOME, TR_ICON_BOOKS, TR_ICON_TOMATO, TR_ICON_SETTINGS,
-    TR_ICON_SEARCH, TR_ICON_SYNC, TR_ICON_IMPORT,
-    TR_ICON_TOC, TR_ICON_MENU, TR_ICON_REFRESH, TR_ICON_BALL, TR_ICON_COMIC,
-    TR_ICON_XHS, TR_ICON_FONT, TR_ICON_TABS, TR_ICON_WIFI, TR_ICON_SOURCE, TR_ICON_POWER, TR_ICON_USB, TR_ICON_WEIBO, TR_ICON_X,
-    TR_ICON_KEY, TR_ICON_LOCK, TR_ICON_PROXY, TR_ICON_GLOBE, TR_ICON_IMAGE, TR_ICON_CLOUD,
+    TR_ICON_HOME, TR_ICON_BOOKS, TR_ICON_SETTINGS, TR_ICON_SEARCH, TR_ICON_SYNC, TR_ICON_IMPORT, TR_ICON_TOC,
+    TR_ICON_MENU, TR_ICON_REFRESH, TR_ICON_COMIC, TR_ICON_FONT, TR_ICON_WIFI, TR_ICON_SOURCE, TR_ICON_POWER,
+    TR_ICON_USB, TR_ICON_PROXY, TR_ICON_GLOBE, TR_ICON_IMAGE, TR_ICON_CLOUD,
 } tr_icon_t;
 
 /// 文字，按行上沿定位；bold 用可变字体 700 字重。/ Text by line top; bold uses VF weight 700.
@@ -219,8 +217,6 @@ int tr_badge(uint8_t* fb, int right, int y, const char* label, bool filled, int 
 /// Metro 按钮（名字沿用）：直角方框，filled 为黑底白字，否则黑色粗描边。/ Metro button (the name stays): a square box;
 /// filled = black with white text, else a thick black frame.
 void tr_pill(uint8_t* fb, EpdRect r, const char* label, bool filled, int px);
-/// 番茄页“书架 / 书城”分段按钮的位置。/ Where the Tomato "shelf / store" segment sits.
-#define TR_SEGMENT_RECT (EpdRect){TR_MARGIN, TR_S(160), TR_W - 2 * TR_MARGIN, TR_S(64)}
 /// Metro 选项排：每段一个字，选中的粗黑加下划线，其余灰色；热区和以前的分段按钮一样等分。/ Metro option row: one label
 /// per cell, the active one bold black and underlined, the rest gray; hit cells split evenly as before.
 void tr_segment(uint8_t* fb, EpdRect r, const char* const* labels, int n, int active);
