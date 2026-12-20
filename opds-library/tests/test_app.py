@@ -222,3 +222,30 @@ def test_paging(client):
     assert client.get(nxt).text.count("<entry>") == 50
     r = client.get("/opds/authors")
     assert all(len(h) < 120 for h in re.findall(r'href="([^"]+)"', r.text))
+
+
+def test_sweep_temporary_files(client):
+    # 一天没动的上传、没有任务的任务目录、旧的 .part 被清掉；新的和还有任务的留着。
+    # / Stale uploads, job folders without a job and old .part files go; fresh ones and live jobs stay.
+    import time
+    now = time.time()
+    old = now - 2 * 86400
+
+    def make(path: Path, mtime: float) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x")
+        os.utime(path, (mtime, mtime))
+        os.utime(path.parent, (mtime, mtime))
+        return path
+
+    stale_up = make(config.TMP / "up-stale0000" / "f" / "a.txt", old).parent.parent
+    os.utime(stale_up, (old, old))
+    fresh_up = make(config.TMP / "up-fresh0000" / "f" / "a.txt", now).parent.parent
+    orphan = make(config.TMP / "job-999999" / "a.txt", old).parent
+    live_id = db.add_job("book", "live", {})
+    live = make(jobs.job_dir(live_id) / "a.txt", old).parent
+    part = make(config.LIBRARY / "comics" / "x.cbz.part", old)
+    assert jobs.sweep(now) == 3
+    assert not stale_up.exists() and not orphan.exists() and not part.exists()
+    assert fresh_up.exists() and live.exists()
+    jobs.remove(live_id)

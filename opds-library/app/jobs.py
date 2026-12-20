@@ -2,15 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # 中文：后台任务：一个线程按顺序处理上传（一次一个任务；漫画的页在进程池里并行）。任务的文件在 tmp/job-<id>/，
-# 做完删掉；扫描版 PDF 停在“待处理”，等面板里选“转为漫画”。
+# 做完删掉；扫描版 PDF 停在“待处理”，等面板里选“转为漫画”。开机和之后每小时清一次临时文件（见 sweep）。
 # English: Background jobs: one thread processes uploads in order (one job at a time; comic pages run in a process
 # pool). A job's files live in tmp/job-<id>/ and are removed when it ends; a scanned PDF waits in "action" until the
-# panel chooses "convert to comic".
+# panel chooses "convert to comic". Temporary files are swept at start and hourly after that (see sweep).
 from __future__ import annotations
 
 import logging
 import shutil
 import threading
+import time
 import traceback
 from pathlib import Path
 
@@ -20,6 +21,9 @@ from .convert import calibre, comic as comicconv, epub as epubconv, pdfbook, txt
 log = logging.getLogger("opds-library.jobs")
 _wake = threading.Event()
 _thread: threading.Thread | None = None
+SWEEP_EVERY = 3600
+UPLOAD_MAX_AGE = 24 * 3600   # 没传完的上传留一天，够续传 / Unfinished uploads stay a day, long enough to resume
+ORPHAN_MAX_AGE = 3600
 
 
 def job_dir(job_id: int) -> Path:
@@ -37,8 +41,62 @@ def wake() -> None:
     _wake.set()
 
 
+def _newest_mtime(path: Path) -> float:
+    # 文件夹里最后改动的时间（分块追加只改文件，不改文件夹）。/ Latest change inside a folder (chunks touch files only).
+    newest = path.stat().st_mtime
+    for f in path.rglob("*"):
+        try:
+            newest = max(newest, f.stat().st_mtime)
+        except OSError:
+            pass
+    return newest
+
+
+def sweep(now: float | None = None) -> int:
+    # 清掉没人要的临时文件：一天没动的上传、数据库里已没有任务的任务目录、书库里写到一半的 .part。返回删了几个。
+    # / Remove temporary files nobody owns: uploads untouched for a day, job folders whose job is gone, and .part files
+    # left half written in the library. Returns how many were removed.
+    now = time.time() if now is None else now
+    removed = 0
+    for d in config.TMP.glob("up-*"):
+        try:
+            if d.is_dir() and now - _newest_mtime(d) > UPLOAD_MAX_AGE:
+                shutil.rmtree(d, ignore_errors=True)
+                removed += 1
+        except OSError:
+            pass
+    for d in config.TMP.glob("job-*"):
+        try:
+            jid = int(d.name[4:])
+        except ValueError:
+            continue
+        try:
+            if db.get_job(jid) is None and now - _newest_mtime(d) > ORPHAN_MAX_AGE:
+                shutil.rmtree(d, ignore_errors=True)
+                removed += 1
+        except OSError:
+            pass
+    for f in config.LIBRARY.rglob("*.part"):
+        try:
+            if now - f.stat().st_mtime > ORPHAN_MAX_AGE:
+                f.unlink()
+                removed += 1
+        except OSError:
+            pass
+    if removed:
+        log.info("sweep: removed %d temporary item(s)", removed)
+    return removed
+
+
 def _loop() -> None:
+    last_sweep = 0.0
     while True:
+        if time.time() - last_sweep > SWEEP_EVERY:
+            last_sweep = time.time()
+            try:
+                sweep()
+            except Exception:
+                log.warning("sweep failed: %s", traceback.format_exc())
         job = db.next_job()
         if job is None:
             _wake.wait(5)
