@@ -52,7 +52,7 @@
 确认清除进度？	Clear progress?	진행 기록을 지울까요?
 # main/apps/app_book.c:836
 图书详情	Book details	책 정보
-# main/apps/app_book.c:839 components/read_pico_transfer/read_pico_transfer.c:967
+# main/apps/app_book.c:839 components/read_pico_transfer/read_pico_transfer.c:963
 内置存储	Built-in storage	내장 저장소
 # main/apps/app_book.c:839 main/apps/app_tr_card.c:185 main/apps/app_tr_card.c:323 …
 TF 卡	SD card	SD 카드
@@ -288,7 +288,7 @@ TF 卡已移除	SD card removed	SD 카드가 빠졌어요
 按名字	By name	이름순
 # main/apps/app_book.c:1299
 本地	Local	로컬
-# main/apps/app_tr_update.c:517 main/apps/app_tr_update.c:518
+# main/apps/app_tr_update.c:523 main/apps/app_tr_update.c:524
 检查更新	Check for updates	업데이트 확인
 # main/apps/app_comic.c:825
 还没有漫画。设置 → Wi-Fi 与传书，用手机网页上传 CBZ；也可以用读卡器把 CBZ 放进 TF 卡的 comics 文件夹，一部漫画的多话放在同一个子文件夹里。	No comics yet. In Settings → Wi-Fi & transfer, upload CBZ files from a phone browser, or use a card reader to put CBZ files in the comics folder on the SD card, keeping all episodes of a series in one subfolder.	아직 만화가 없어요. 설정 → Wi-Fi 및 전송에서 휴대폰 브라우저로 CBZ를 올리거나, 카드 리더로 SD 카드의 comics 폴더에 CBZ를 넣어요. 한 작품의 여러 화는 같은 하위 폴더에 넣어요.
@@ -432,7 +432,7 @@ TF 卡和内置字体	SD card and built-in fonts	SD 카드 및 내장 글꼴
 已满	Full	완충
 # main/pico/app_home.c:63
 故障	Fault	고장
-# main/apps/app_sleep.c:137 main/apps/app_tr_update.c:569 main/pico/app_home.c:64
+# main/apps/app_sleep.c:137 main/apps/app_tr_update.c:575 main/pico/app_home.c:64
 未知	Unknown	알 수 없음
 # main/pico/app_home.c:73
 %u.%03u V　%u%%	%u.%03u V  %u%%	%u.%03u V　%u%%
@@ -484,7 +484,7 @@ PMU 版本	PMU version	PMU 버전
 浅睡	Light sleep	얕은 절전
 # main/apps/app_sleep.c:91
 深睡	Deep sleep	깊은 절전
-# main/apps/app_sleep.c:91 main/apps/app_tr_settings.c:1078 main/apps/app_tr_settings.c:1106
+# main/apps/app_sleep.c:91 main/apps/app_tr_settings.c:1077 main/apps/app_tr_settings.c:1105
 关机	Power off	전원 끄기
 # main/apps/app_sleep.c:94 main/apps/app_sleep.c:129
 按键	Key	버튼
@@ -542,9 +542,9 @@ CW32 无应答	CW32 not responding	CW32 응답 없음
 锁屏后	After lock	잠금 후
 # main/apps/app_sleep.c:408
 试睡与锁屏	Sleep test and lock	절전 테스트 및 잠금
-# components/treader_net/ota.c:277
+# components/treader_net/ota.c:282
 内存不足	Out of memory	메모리가 부족해요
-# main/apps/app_tr_settings.c:1036 main/apps/app_tr_settings.c:1264 main/apps/app_tr_settings.c:1269
+# main/apps/app_tr_settings.c:1035 main/apps/app_tr_settings.c:1263 main/apps/app_tr_settings.c:1268
 保存失败	Save failed	저장 실패
 # main/apps/app_tr_settings.c:246
 未设置	Not set	설정 안 됨
@@ -622,7 +622,7 @@ wallpapers　锁屏壁纸（JPG、PNG）	wallpapers — Lock screen wallpapers (
 显示大小	Display size	화면 크기
 # main/apps/app_tr_wall.c:178 main/apps/app_tr_wall.c:315 main/apps/app_tr_wall.c:540
 锁屏壁纸	Lock screen wallpaper	잠금 화면 배경
-# main/apps/app_tr_settings.c:118 main/apps/app_tr_settings.c:778
+# main/apps/app_tr_settings.c:118 main/apps/app_tr_settings.c:777
 翻页区域	Page turn zones	넘기기 영역
 # main/apps/app_tr_settings.c:124
 左右	Left/right	좌우
@@ -644,15 +644,15 @@ wallpapers　锁屏壁纸（JPG、PNG）	wallpapers — Lock screen wallpapers (
 自动锁屏	Auto lock	자동 잠금
 # main/apps/app_tr_settings.c:141
 锁屏密码	Lock PIN	잠금 비밀번호
-# main/apps/app_tr_settings.c:142 main/apps/app_tr_settings.c:290 main/apps/app_tr_settings.c:723
+# main/apps/app_tr_settings.c:142 main/apps/app_tr_settings.c:290 main/apps/app_tr_settings.c:722
 时间与时区	Time & time zone	시간 및 시간대
-# main/apps/app_tr_settings.c:145 main/apps/app_tr_settings.c:622 main/apps/app_tr_settings.c:625
+# main/apps/app_tr_settings.c:145 main/apps/app_tr_settings.c:621 main/apps/app_tr_settings.c:624
 关于 Treader	About Treader	Treader 정보
 # main/apps/app_tr_settings.c:148
 自动校时	Auto time sync	자동 시간 설정
-# main/apps/app_tr_settings.c:149 main/apps/app_tr_settings.c:888
+# main/apps/app_tr_settings.c:149 main/apps/app_tr_settings.c:887
 时区	Time zone	시간대
-# main/apps/app_tr_settings.c:150 main/apps/app_tr_settings.c:907
+# main/apps/app_tr_settings.c:150 main/apps/app_tr_settings.c:906
 手动设置时间	Set time manually	시간 직접 설정
 # main/apps/app_opds.c:517 main/apps/app_opds.c:518 main/apps/app_tr_settings.c:169 …
 保存	Save	저장
@@ -678,21 +678,21 @@ wallpapers　锁屏壁纸（JPG、PNG）	wallpapers — Lock screen wallpapers (
 打不开网页服务（%s）	Could not start web service (%s)	웹 서비스를 열 수 없어요(%s)
 # main/apps/app_font_pick.c:299 main/apps/app_font_pick.c:304 main/apps/app_tr_settings.c:291 …
 显示与阅读	Display & reading	디스플레이 및 읽기
-# main/apps/app_tr_settings.c:330 main/apps/app_tr_settings.c:365 main/apps/app_transfer.c:396 …
+# main/apps/app_tr_settings.c:330 main/apps/app_tr_settings.c:364 main/apps/app_transfer.c:396 …
 传书	Transfer	책 전송
 # main/apps/app_sleep.c:259 main/apps/app_tr_card.c:185 main/apps/app_tr_files.c:346 …
 电源与设备	Power & device	전원 및 기기
-# main/apps/app_lang.c:47 main/apps/app_tr_settings.c:292 main/apps/app_tr_settings.c:1390 …
+# main/apps/app_lang.c:47 main/apps/app_tr_settings.c:292 main/apps/app_tr_settings.c:1389 …
 设置	Settings	설정
-# main/apps/app_tr_settings.c:368
+# main/apps/app_tr_settings.c:367
 手机或电脑浏览器上传%s%s	Upload from a phone or computer browser%s%s	휴대폰이나 컴퓨터 브라우저로 올리기%s%s
-# main/apps/app_tr_settings.c:371
+# main/apps/app_tr_settings.c:370
 Wi-Fi 传书	Wi-Fi transfer	Wi-Fi 전송
-# main/apps/app_tr_settings.c:373 main/apps/app_usb.c:199 main/apps/app_usb.c:467
+# main/apps/app_tr_settings.c:372 main/apps/app_usb.c:199 main/apps/app_usb.c:467
 USB 传书	USB transfer	USB 전송
-# main/apps/app_tr_settings.c:374
+# main/apps/app_tr_settings.c:373
 连电脑当 U 盘，拷大文件更方便	Acts as a USB drive on a computer, easier for big files	컴퓨터에 USB 드라이브로 연결해 큰 파일 복사가 편해요
-# main/apps/app_tr_settings.c:376
+# main/apps/app_tr_settings.c:375
 Wi-Fi 传书一边传一边能用设备，只收书、字体和漫画；USB 传书整张卡都能管理，但传输期间设备暂停，结束后重启恢复。	Wi-Fi transfer keeps the device usable while it runs and accepts only books, fonts and comics. USB transfer manages the whole card, but the device pauses during transfer and restarts when done.	Wi-Fi 전송은 전송 중에도 기기를 쓸 수 있고 책, 글꼴, 만화만 받아요. USB 전송은 카드 전체를 관리할 수 있지만 전송 중엔 기기가 멈추고 끝나면 재시작해요.
 # main/apps/app_tr_wall.c:323
 正在打开网页服务…	Starting web service…	웹 서비스 여는 중…
@@ -704,215 +704,215 @@ Wi-Fi 传书一边传一边能用设备，只收书、字体和漫画；USB 传�
 隐藏	Hide	숨기기
 # main/apps/app_transfer.c:568
 显示	Show	디스플레이
-# main/apps/app_tr_settings.c:522
+# main/apps/app_tr_settings.c:521
 MindReset Read Pico 示例固件 · Apache-2.0	MindReset Read Pico sample firmware · Apache-2.0	MindReset Read Pico 예제 펌웨어 · Apache-2.0
-# main/apps/app_tr_settings.c:523
+# main/apps/app_tr_settings.c:522
 epdiy 墨水屏驱动 · LGPL-3.0	epdiy e-paper driver · LGPL-3.0	epdiy 전자잉크 드라이버 · LGPL-3.0
-# main/apps/app_tr_settings.c:524
+# main/apps/app_tr_settings.c:523
 XH View OS 拼音引擎 · Apache-2.0	XH View OS Pinyin engine · Apache-2.0	XH View OS 병음 엔진 · Apache-2.0
-# main/apps/app_tr_settings.c:525
+# main/apps/app_tr_settings.c:524
 jieba、pypinyin 词库数据 · MIT	jieba, pypinyin dictionary data · MIT	jieba, pypinyin 사전 데이터 · MIT
-# main/apps/app_tr_settings.c:526
+# main/apps/app_tr_settings.c:525
 寒蝉端黑体 · SIL OFL 1.1	Chill Duan Hei font · SIL OFL 1.1	Chill Duan Hei 글꼴 · SIL OFL 1.1
-# main/apps/app_tr_settings.c:528
+# main/apps/app_tr_settings.c:527
 stb_truetype、stb_image、TJpgDec、cJSON	stb_truetype, stb_image, TJpgDec, cJSON	stb_truetype, stb_image, TJpgDec, cJSON
-# main/apps/app_tr_settings.c:625
+# main/apps/app_tr_settings.c:624
 开源致谢	Open source credits	오픈 소스 감사
-# main/apps/app_tr_settings.c:557
+# main/apps/app_tr_settings.c:556
 %.20s · TF 卡升级 ›	%.20s · Update from SD card ›	%.20s · SD 카드 업데이트 ›
-# main/apps/app_tr_settings.c:558
+# main/apps/app_tr_settings.c:557
 版本	Version	버전
-# main/apps/app_tr_settings.c:560
+# main/apps/app_tr_settings.c:559
 构建时间	Build time	빌드 시간
-# main/apps/app_tr_settings.c:563
+# main/apps/app_tr_settings.c:562
 设备信息	Device info	기기 정보
-# main/apps/app_tr_settings.c:563
+# main/apps/app_tr_settings.c:562
 电量、存储、芯片 ›	Battery, storage, chips ›	배터리, 저장소, 칩 ›
-# main/apps/app_tr_settings.c:564
+# main/apps/app_tr_settings.c:563
 设备自检	Self-test	자가 점검
-# main/apps/app_tr_settings.c:564
+# main/apps/app_tr_settings.c:563
 屏幕、触摸、电源 ›	Screen, touch, power ›	화면, 터치, 전원 ›
-# main/apps/app_tr_settings.c:788 main/apps/app_tr_wall.c:213 main/apps/app_transfer.c:433 …
+# main/apps/app_tr_settings.c:787 main/apps/app_tr_wall.c:213 main/apps/app_transfer.c:433 …
 当前	Current	현재
-# main/apps/app_tr_settings.c:899
+# main/apps/app_tr_settings.c:898
  · 当前	 · current	 · 현재
-# main/apps/app_tr_settings.c:908
+# main/apps/app_tr_settings.c:907
 年	Year	년
-# main/apps/app_tr_settings.c:908
+# main/apps/app_tr_settings.c:907
 月	Month	월
-# main/apps/app_tr_settings.c:908
+# main/apps/app_tr_settings.c:907
 日	Day	일
-# main/apps/app_tr_settings.c:908
+# main/apps/app_tr_settings.c:907
 时	Hour	시
-# main/apps/app_tr_settings.c:908
+# main/apps/app_tr_settings.c:907
 分	Min	분
-# main/apps/app_tr_settings.c:684
+# main/apps/app_tr_settings.c:683
 按%s %s的本地时间填写，保存后立刻生效。	Enter the local time for %s %s. It takes effect on save.	%s %s 현지 시간으로 입력해요. 저장하면 바로 적용돼요.
-# main/apps/app_tr_settings.c:945
+# main/apps/app_tr_settings.c:944
 时间已设置	Time set	시간을 설정했어요
-# main/apps/app_tr_settings.c:945
+# main/apps/app_tr_settings.c:944
 这个时间不对，没有保存	That time is invalid, not saved	올바르지 않은 시간이라 저장하지 않았어요
-# main/apps/app_tr_settings.c:1036 main/apps/app_tr_settings.c:1269 main/apps/app_transfer.c:433
+# main/apps/app_tr_settings.c:1035 main/apps/app_tr_settings.c:1268 main/apps/app_transfer.c:433
 已保存	Saved	저장됨
-# main/apps/app_tr_settings.c:1186
+# main/apps/app_tr_settings.c:1185
 关闭锁屏密码	Turn off Lock PIN	잠금 비밀번호 끄기
-# main/apps/app_tr_settings.c:1186
+# main/apps/app_tr_settings.c:1185
 输入当前密码	Enter current PIN	현재 비밀번호 입력
-# main/apps/app_tr_settings.c:1191
+# main/apps/app_tr_settings.c:1190
 密码不对，没有关闭	Wrong PIN, not turned off	비밀번호가 틀려 끄지 않았어요
-# main/apps/app_tr_settings.c:1192
+# main/apps/app_tr_settings.c:1191
 已关闭锁屏密码	Lock PIN turned off	잠금 비밀번호를 껐어요
-# main/apps/app_tr_settings.c:1193
+# main/apps/app_tr_settings.c:1192
 关闭失败，再试一次	Couldn't turn off, try again	끄지 못했어요. 다시 시도해요
-# main/apps/app_tr_settings.c:1196 main/apps/app_tr_settings.c:1199
+# main/apps/app_tr_settings.c:1195 main/apps/app_tr_settings.c:1198
 设置锁屏密码	Set Lock PIN	잠금 비밀번호 설정
-# main/apps/app_tr_settings.c:1196
+# main/apps/app_tr_settings.c:1195
 输入 4 位数字	Enter 4 digits	숫자 4자리 입력
-# main/apps/app_tr_settings.c:1199
+# main/apps/app_tr_settings.c:1198
 再输一次确认	Enter again to confirm	한 번 더 입력해 확인
-# main/apps/app_tr_settings.c:1202
+# main/apps/app_tr_settings.c:1201
 已开启：开机和解锁都要输密码	On: PIN needed at power-on and unlock	켜짐: 켤 때와 잠금 해제 때 비밀번호가 필요해요
-# main/apps/app_tr_settings.c:1202
+# main/apps/app_tr_settings.c:1201
 保存失败，再试一次	Couldn't save, try again	저장하지 못했어요. 다시 시도해요
-# main/apps/app_tr_settings.c:1204
+# main/apps/app_tr_settings.c:1203
 两次不一样，没有设置	PINs don't match, not set	두 번 입력이 달라 설정하지 않았어요
-# main/apps/app_tr_settings.c:1237
+# main/apps/app_tr_settings.c:1236
 下次联网时自动对时	Syncs time next time it goes online	다음에 온라인이 되면 시간을 맞춰요
-# main/apps/app_tr_settings.c:1237
+# main/apps/app_tr_settings.c:1236
 已关闭自动校时	Auto time sync turned off	자동 시간 설정을 껐어요
-# main/apps/app_tr_settings.c:1245
+# main/apps/app_tr_settings.c:1244
 先关掉自动校时	Turn off auto time sync first	먼저 자동 시간 설정을 꺼요
-# main/apps/app_tr_settings.c:1340
+# main/apps/app_tr_settings.c:1339
 时区已改为%s	Time zone changed to %s	시간대를 %s(으)로 바꿨어요
 # components/treader_net/job.c:142 components/treader_net/job.c:178
 正在下载	Downloading	다운로드 중
-# main/apps/app_tr_update.c:157
+# main/apps/app_tr_update.c:159
 不是 Treader 固件	Not Treader firmware	Treader 펌웨어가 아니에요
-# main/apps/app_tr_update.c:165
+# main/apps/app_tr_update.c:167
 读不了这个文件	Can't read this file	이 파일을 읽을 수 없어요
-# main/apps/app_tr_update.c:176
+# main/apps/app_tr_update.c:178
 不是 ESP32 固件	Not ESP32 firmware	ESP32 펌웨어가 아니에요
-# main/apps/app_tr_update.c:182
-不是给 ESP32-S3 的固件	Not firmware for ESP32-S3	ESP32-S3용 펌웨어가 아니에요
-# main/apps/app_tr_update.c:183
+# main/apps/app_tr_update.c:186
+不是这台设备的固件	Not firmware for this device	이 기기용 펌웨어가 아니에요
+# main/apps/app_tr_update.c:187
 固件比程序槽还大	Firmware is larger than the app slot	펌웨어가 앱 슬롯보다 커요
-# main/apps/app_tr_update.c:242
+# main/apps/app_tr_update.c:246
 打不开固件文件	Can't open the firmware file	펌웨어 파일을 열 수 없어요
-# main/apps/app_tr_update.c:249
+# main/apps/app_tr_update.c:253
 无法开始写入（%s）	Can't start writing (%s)	쓰기를 시작할 수 없어요(%s)
-# main/apps/app_tr_update.c:275
+# main/apps/app_tr_update.c:279
 读固件文件出错，检查 TF 卡	Error reading firmware file, check the SD card	펌웨어 파일 읽기 오류. SD 카드를 확인해요
-# main/apps/app_tr_update.c:277
+# main/apps/app_tr_update.c:281
 写入失败（%s）	Write failed (%s)	쓰기 실패(%s)
-# main/apps/app_tr_update.c:284
+# main/apps/app_tr_update.c:288
 固件校验失败，文件可能损坏	Firmware check failed, the file may be corrupt	펌웨어 검증 실패. 파일이 손상됐을 수 있어요
-# main/apps/app_tr_update.c:285
+# main/apps/app_tr_update.c:289
 写入收尾失败（%s）	Couldn't finish writing (%s)	쓰기 마무리 실패(%s)
-# main/apps/app_tr_update.c:290
+# main/apps/app_tr_update.c:294
 无法切换启动分区（%s）	Can't switch boot partition (%s)	부팅 파티션을 바꿀 수 없어요(%s)
-# main/apps/app_tr_update.c:372
+# main/apps/app_tr_update.c:378
 无法开始，内存不足	Can't start, out of memory	메모리가 부족해 시작할 수 없어요
-# main/apps/app_tr_update.c:395
+# main/apps/app_tr_update.c:401
 当前分区表不支持升级，请先用网页刷机做一次“完整安装”	The partition table doesn't support updates. Do a full install with the web flasher first	현재 파티션 테이블은 업데이트를 지원하지 않아요. 먼저 웹 플래셔로 “전체 설치”를 해요
-# main/apps/app_tr_update.c:396
+# main/apps/app_tr_update.c:402
 固件超过分区大小，需要用网页刷机做“完整安装”	Firmware is bigger than the partition, do a full install with the web flasher	펌웨어가 파티션보다 커요. 웹 플래셔로 “전체 설치”를 해요
-# main/apps/app_tr_update.c:397
+# main/apps/app_tr_update.c:403
 没有 TF 卡：在线升级要先把升级包下载到卡上	No SD card: online update downloads the package to the card first	SD 카드 없음: 온라인 업데이트는 먼저 카드에 패키지를 받아요
-# main/apps/app_tr_update.c:398
+# main/apps/app_tr_update.c:404
 电量低于 30%，请先充电	Battery below 30%, charge first	배터리가 30% 미만이에요. 먼저 충전해요
-# main/apps/app_tr_update.c:419
+# main/apps/app_tr_update.c:425
 下载的固件和线上版本对不上	Downloaded firmware doesn't match the online version	받은 펌웨어가 온라인 버전과 맞지 않아요
-# main/apps/app_tr_update.c:420
+# main/apps/app_tr_update.c:426
 已下载好，但电量低于 30%，充电后再点升级	Downloaded, but battery is below 30%. Charge, then tap Update	다운로드했지만 배터리가 30% 미만이에요. 충전 후 업데이트를 눌러요
-# main/apps/app_tr_update.c:431
+# main/apps/app_tr_update.c:437
 检查失败	Check failed	확인 실패
-# main/apps/app_tr_update.c:442 components/treader_net/job.c:184
+# main/apps/app_tr_update.c:448 components/treader_net/job.c:184
 下载失败	Download failed	다운로드에 실패했어요
-# main/apps/app_tr_update.c:503 main/apps/app_tr_update.c:866
+# main/apps/app_tr_update.c:509 main/apps/app_tr_update.c:872
 系统升级	Update	시스템 업데이트
-# main/apps/app_tr_update.c:514
+# main/apps/app_tr_update.c:520
 暂停	Pause	일시정지
-# main/apps/app_tr_update.c:515
+# main/apps/app_tr_update.c:521
 重新安装	Reinstall	다시 설치
-# main/apps/app_tr_update.c:516
+# main/apps/app_tr_update.c:522
 继续下载	Resume download	다운로드 계속
-# main/apps/app_tr_update.c:516
+# main/apps/app_tr_update.c:522
 下载并升级	Download and update	받고 업데이트
-# main/apps/app_tr_update.c:517
+# main/apps/app_tr_update.c:523
 重试	Retry	다시 시도
-# main/apps/app_tr_settings.c:331 main/apps/app_tr_update.c:523
+# main/apps/app_tr_settings.c:331 main/apps/app_tr_update.c:529
 在线升级	Online update	온라인 업데이트
-# main/apps/app_tr_update.c:529
-从 GitHub 下载最新版本，先存到 TF 卡，校验后再写入	Downloads from GitHub, checks it, then installs	GitHub에서 최신 버전을 SD 카드에 받아 검증한 뒤 설치해요
-# main/apps/app_tr_update.c:530 main/apps/app_tr_update.c:543
-连接 Wi-Fi…	Connecting to Wi-Fi…	Wi-Fi 연결 중…
-# main/apps/app_tr_update.c:530
-正在检查线上版本…	Checking online version…	온라인 버전 확인 중…
-# main/apps/app_tr_update.c:532
-已是最新（线上 %s）	Up to date (online %s)	최신 버전이에요(온라인 %s)
-# main/apps/app_tr_update.c:533
-“重新安装”会装上 GitHub 上这个版本号的最新构建	Reinstall installs the latest build of this version from GitHub	“다시 설치”는 GitHub에서 이 버전의 최신 빌드를 설치해요
 # main/apps/app_tr_update.c:535
-当前版本比线上新（线上 %s）	This version is newer than online (online %s)	현재 버전이 온라인보다 새로워요(온라인 %s)
-# main/apps/app_tr_update.c:537
-发现 %s · %.1f MB · 已下载 %.1f MB	Found %s · %.1f MB · %.1f MB downloaded	새 버전 %s · %.1f MB · %.1f MB 받음
+从 GitHub 下载最新版本，先存到 TF 卡，校验后再写入	Downloads from GitHub, checks it, then installs	GitHub에서 최신 버전을 SD 카드에 받아 검증한 뒤 설치해요
+# main/apps/app_tr_update.c:536 main/apps/app_tr_update.c:549
+连接 Wi-Fi…	Connecting to Wi-Fi…	Wi-Fi 연결 중…
+# main/apps/app_tr_update.c:536
+正在检查线上版本…	Checking online version…	온라인 버전 확인 중…
+# main/apps/app_tr_update.c:538
+已是最新（线上 %s）	Up to date (online %s)	최신 버전이에요(온라인 %s)
 # main/apps/app_tr_update.c:539
-发现 %s · %.1f MB	Found %s · %.1f MB	새 버전 %s · %.1f MB
-# main/apps/app_tr_update.c:540
-先下载到 TF 卡 update 文件夹，校验通过后自动写入并重启	Downloads to SD card, checks, installs and restarts	SD 카드 update 폴더에 받아 검증되면 자동으로 설치하고 재시작해요
+“重新安装”会装上 GitHub 上这个版本号的最新构建	Reinstall installs the latest build of this version from GitHub	“다시 설치”는 GitHub에서 이 버전의 최신 빌드를 설치해요
+# main/apps/app_tr_update.c:541
+当前版本比线上新（线上 %s）	This version is newer than online (online %s)	현재 버전이 온라인보다 새로워요(온라인 %s)
+# main/apps/app_tr_update.c:543
+发现 %s · %.1f MB · 已下载 %.1f MB	Found %s · %.1f MB · %.1f MB downloaded	새 버전 %s · %.1f MB · %.1f MB 받음
 # main/apps/app_tr_update.c:545
+发现 %s · %.1f MB	Found %s · %.1f MB	새 버전 %s · %.1f MB
+# main/apps/app_tr_update.c:546
+先下载到 TF 卡 update 文件夹，校验通过后自动写入并重启	Downloads to SD card, checks, installs and restarts	SD 카드 update 폴더에 받아 검증되면 자동으로 설치하고 재시작해요
+# main/apps/app_tr_update.c:551
 下载中 %d%% · %.1f / %.1f MB	Downloading %d%% · %.1f / %.1f MB	다운로드 중 %d%% · %.1f / %.1f MB
-# main/apps/app_tr_update.c:563
+# main/apps/app_tr_update.c:569
 %s（%s %s）	%s (%s %s)	%s(%s %s)
-# main/apps/app_tr_update.c:564
-当前版本	Current version	현재 버전
-# main/apps/app_tr_update.c:565
-运行位置	Running from	실행 위치
-# main/apps/app_tr_update.c:568
- · 低于 30%，请先充电	 · below 30%, charge first	 · 30% 미만, 먼저 충전해요
 # main/apps/app_tr_update.c:570
-电量	Battery	배터리
-# main/apps/app_tr_update.c:573
-TF 卡升级	SD card update	SD 카드 업데이트
+当前版本	Current version	현재 버전
+# main/apps/app_tr_update.c:571
+运行位置	Running from	실행 위치
+# main/apps/app_tr_update.c:574
+ · 低于 30%，请先充电	 · below 30%, charge first	 · 30% 미만, 먼저 충전해요
 # main/apps/app_tr_update.c:576
+电量	Battery	배터리
+# main/apps/app_tr_update.c:579
+TF 卡升级	SD card update	SD 카드 업데이트
+# main/apps/app_tr_update.c:582
 当前分区表不支持 TF 卡升级。请先用电脑或网页刷机做一次“完整安装”。	The partition table doesn't support SD card updates. Do a full install from a computer or the web flasher first.	현재 파티션 테이블은 SD 카드 업데이트를 지원하지 않아요. 먼저 컴퓨터나 웹 플래셔로 “전체 설치”를 해요.
-# main/apps/app_tr_update.c:581
+# main/apps/app_tr_update.c:587
 把编译出的 Read_Pico.bin（或 treader-full.bin）放进 TF 卡的 update 文件夹，再回到这里。	Put the built Read_Pico.bin (or treader-full.bin) in the update folder on the SD card, then come back here.	빌드한 Read_Pico.bin(또는 treader-full.bin)을 SD 카드의 update 폴더에 넣고 여기로 돌아와요.
-# main/apps/app_tr_update.c:590
+# main/apps/app_tr_update.c:596
 版本 %s · %s · %.1f MB%s	Version %s · %s · %.1f MB%s	버전 %s · %s · %.1f MB%s
-# main/apps/app_tr_update.c:591
+# main/apps/app_tr_update.c:597
  · 与当前相同	 · current	 · 현재와 같음
-# main/apps/app_tr_update.c:616 main/apps/app_tr_update.c:622
+# main/apps/app_tr_update.c:622 main/apps/app_tr_update.c:628
 升级到 %s？	Update to %s?	%s(으)로 업데이트할까요?
-# main/apps/app_tr_update.c:623
+# main/apps/app_tr_update.c:629
 文件：%s（%s %s）	File: %s (%s %s)	파일: %s(%s %s)
-# main/apps/app_tr_update.c:607
+# main/apps/app_tr_update.c:613
 写入约 1 分钟，期间不要拔 TF 卡。完成后自动重启。设置、阅读进度和 TF 卡上的书都会保留。新固件启动失败时会自动退回当前版本。	Writing takes about 1 minute; don't remove the SD card. It restarts when done. Settings, reading progress and books on the SD card are kept. If the new firmware fails to boot, it goes back to this version.	쓰기는 약 1분 걸려요. 그동안 SD 카드를 빼지 마요. 끝나면 자동으로 재시작해요. 설정, 읽기 기록, SD 카드의 책은 그대로 남아요. 새 펌웨어가 부팅에 실패하면 자동으로 현재 버전으로 돌아가요.
-# main/apps/app_tr_update.c:646
+# main/apps/app_tr_update.c:652
 开始升级	Start update	업데이트 시작
-# main/apps/app_tr_update.c:615
+# main/apps/app_tr_update.c:621
 重新安装 %s？	Reinstall %s?	%s을(를) 다시 설치할까요?
-# main/apps/app_tr_update.c:617
+# main/apps/app_tr_update.c:623
 会装上 GitHub 上这个版本号的最新构建，替换当前固件。	Installs the latest build of this version from GitHub, replacing the current firmware.	GitHub에서 이 버전의 최신 빌드를 설치해 현재 펌웨어를 바꿔요.
-# main/apps/app_tr_update.c:619
+# main/apps/app_tr_update.c:625
 先下载 %.1f MB 到 TF 卡 update 文件夹，校验通过后自动写入并重启。网络断了可以接着下。	Downloads %.1f MB to the update folder on the SD card, then writes and restarts once checked. It resumes if the network drops.	%.1f MB를 SD 카드 update 폴더에 받아 검증되면 자동으로 설치하고 재시작해요. 네트워크가 끊겨도 이어서 받을 수 있어요.
-# main/apps/app_tr_update.c:646 main/apps/app_usb.c:215
+# main/apps/app_tr_update.c:652 main/apps/app_usb.c:215
 开始	Start	시작
-# main/apps/app_tr_update.c:657
+# main/apps/app_tr_update.c:663
 正在写入 %s	Writing %s	%s 쓰는 중
-# main/apps/app_tr_update.c:662
+# main/apps/app_tr_update.c:668
 不要拔 TF 卡，也不要关机。	Don't remove the SD card or power off.	SD 카드를 빼거나 전원을 끄지 마요.
-# main/apps/app_tr_update.c:667
+# main/apps/app_tr_update.c:673
 升级完成，正在重启…	Update done, restarting…	업데이트 완료, 재시작 중…
-# main/apps/app_tr_update.c:727
+# main/apps/app_tr_update.c:733
 电量低于 30%%，请先充电	Battery below 30%%, charge first	배터리가 30%% 미만이에요. 먼저 충전해요
-# main/apps/app_tr_update.c:789
+# main/apps/app_tr_update.c:795
 后台任务被打断，请重试	Background task was interrupted, try again	백그라운드 작업이 중단됐어요. 다시 시도해요
-# main/apps/app_tr_update.c:854
+# main/apps/app_tr_update.c:860
 TF 卡被拔出，升级已取消，当前版本不受影响	SD card removed, update canceled, current version unaffected	SD 카드가 빠져 업데이트를 취소했어요. 현재 버전은 그대로예요
-# main/apps/app_tr_update.c:857
+# main/apps/app_tr_update.c:863
 TF 卡被拔出，下载已停下；插回后可以接着下	SD card removed, download stopped; reinsert to resume	SD 카드가 빠져 다운로드를 멈췄어요. 다시 넣으면 이어 받아요
-# main/apps/app_tr_update.c:867
+# main/apps/app_tr_update.c:873
 在线或从 TF 卡升级固件	Update firmware online or from the SD card	온라인 또는 SD 카드로 펌웨어 업데이트
 # main/apps/app_tr_wall.c:182
 当前：%.120s	Current: %.120s	현재: %.120s
@@ -1326,51 +1326,51 @@ I2C 中断	I2C interrupt	I2C 인터럽트
 没有拼音词库：把 ime/pinyin-v1.bin 放进 TF 卡	No pinyin dictionary: put ime/pinyin-v1.bin on the SD card	병음 사전 없음: ime/pinyin-v1.bin을 SD 카드에 넣어요
 # main/ui/ui_kit.c:1250
 滚滚长江东逝水	The quick brown fox	다람쥐 헌 쳇바퀴에 타고파
-# components/treader_net/http.c:247
+# components/treader_net/http.c:246
 域名解析失败	DNS lookup failed	DNS 조회에 실패했어요
-# components/treader_net/http.c:249
+# components/treader_net/http.c:248
 HTTPS 握手失败	HTTPS handshake failed	HTTPS 핸드셰이크에 실패했어요
-# components/treader_net/http.c:250
+# components/treader_net/http.c:249
 连接服务器超时	Server connection timed out	서버 연결 시간 초과
-# components/treader_net/http.c:251
+# components/treader_net/http.c:250
 连不上服务器 errno %d	Can't reach server, errno %d	서버에 연결할 수 없어요 errno %d
-# components/treader_net/http.c:252
+# components/treader_net/http.c:251
 服务器响应超时	Server response timed out	서버 응답 시간 초과
 # components/treader_net/job.c:121 components/treader_net/job.c:137 components/treader_net/job.c:170 …
 已取消	Canceled	취소됨
-# components/treader_net/net.c:178
+# components/treader_net/net.c:165
 传书还在占用 Wi-Fi	Transfer is using Wi-Fi	전송이 Wi-Fi를 쓰고 있어요
-# components/treader_net/net.c:241
+# components/treader_net/net.c:228
 密码不对或信号太弱	Wrong password or weak signal	비밀번호가 틀렸거나 신호가 약해요
-# components/treader_net/net.c:242
+# components/treader_net/net.c:229
 连上了但没拿到 IP	Connected but got no IP	연결됐지만 IP를 받지 못했어요
-# components/treader_net/ota.c:98
+# components/treader_net/ota.c:103
 读不到线上版本信息	Can't read online version info	온라인 버전 정보를 읽을 수 없어요
-# components/treader_net/ota.c:125
+# components/treader_net/ota.c:130
 线上没有找到升级包	No update package found online	온라인에서 업데이트 패키지를 찾지 못했어요
-# components/treader_net/ota.c:125
+# components/treader_net/ota.c:130
 线上版本信息格式不对	Online version info is malformed	온라인 버전 정보 형식이 잘못됐어요
-# components/treader_net/ota.c:129
+# components/treader_net/ota.c:134
 线上版本 %s	Online version %s	온라인 버전 %s
-# components/treader_net/ota.c:262
-升级包信息不对，请重新检查	Update package info is wrong, check again	업데이트 패키지 정보가 잘못됐어요. 다시 확인해요
 # components/treader_net/ota.c:267
+升级包信息不对，请重新检查	Update package info is wrong, check again	업데이트 패키지 정보가 잘못됐어요. 다시 확인해요
+# components/treader_net/ota.c:272
 无法在 TF 卡上建 update 文件夹	Can't create update folder on SD card	SD 카드에 update 폴더를 만들 수 없어요
-# components/treader_net/ota.c:286
+# components/treader_net/ota.c:291
 已下载过，校验通过	Already downloaded, verified	이미 받았고 검증을 통과했어요
-# components/treader_net/ota.c:299
+# components/treader_net/ota.c:304
 TF 卡空间不足，还需要 %.1f MB	Not enough SD card space, need %.1f MB more	SD 카드 공간 부족, %.1f MB 더 필요해요
-# components/treader_net/ota.c:322
+# components/treader_net/ota.c:327
 已暂停，已下载 %.1f MB，再点会接着下	Paused at %.1f MB, tap again to resume	일시정지됨, %.1f MB 받음. 다시 누르면 이어 받아요
-# components/treader_net/ota.c:329
-写 TF 卡失败，检查卡和剩余空间	SD card write failed, check card and free space	SD 카드 쓰기 실패. 카드와 남은 공간을 확인해요
 # components/treader_net/ota.c:334
+写 TF 卡失败，检查卡和剩余空间	SD card write failed, check card and free space	SD 카드 쓰기 실패. 카드와 남은 공간을 확인해요
+# components/treader_net/ota.c:339
 下载中断，已下载 %.1f MB，再点会接着下	Download interrupted at %.1f MB, tap again to resume	다운로드 중단, %.1f MB 받음. 다시 누르면 이어 받아요
-# components/treader_net/ota.c:343
+# components/treader_net/ota.c:348
 文件校验失败，已删除，请重新下载	File check failed, deleted. Download again	파일 검증 실패로 삭제했어요. 다시 받아요
-# components/treader_net/ota.c:351
-下载好了但改名失败，检查 TF 卡	Downloaded but rename failed, check SD card	받았지만 이름 바꾸기에 실패했어요. SD 카드를 확인해요
 # components/treader_net/ota.c:356
+下载好了但改名失败，检查 TF 卡	Downloaded but rename failed, check SD card	받았지만 이름 바꾸기에 실패했어요. SD 카드를 확인해요
+# components/treader_net/ota.c:361
 下载完成，校验通过	Download complete, verified	다운로드 완료, 검증 통과
 # components/treader_net/job.c:76
 %.56s（%.36s）	%.56s (%.36s)	%.56s(%.36s)
@@ -1384,59 +1384,59 @@ Wi-Fi 连接失败	Wi-Fi connection failed	Wi-Fi 연결 실패
 正在校时	Syncing time	시간 맞추는 중
 # components/treader_net/job.c:189
 校时失败，连不上时间服务器	Time sync failed, can't reach time server	시간 맞추기 실패. 시간 서버에 연결할 수 없어요
-# components/read_pico_transfer/read_pico_transfer.c:702
+# components/read_pico_transfer/read_pico_transfer.c:698
 {\"error\":\"字体校验失败，需要完整的 TrueType TTF（不支持 OTF/CFF、TTC 或 WOFF）\"}	{\"error\":\"Font check failed. A complete TrueType TTF is needed (no OTF/CFF, TTC or WOFF)\"}	{\"error\":\"글꼴 검증 실패. 완전한 TrueType TTF가 필요해요(OTF/CFF, TTC, WOFF 미지원)\"}
-# components/read_pico_transfer/read_pico_transfer.c:703
+# components/read_pico_transfer/read_pico_transfer.c:699
 {\"error\":\"文件超过单文件上限\"}	{\"error\":\"File exceeds the per-file limit\"}	{\"error\":\"파일이 파일당 한도를 넘었어요\"}
-# components/read_pico_transfer/read_pico_transfer.c:704
+# components/read_pico_transfer/read_pico_transfer.c:700
 {\"error\":\"空间不足（TF 卡要给系统留出预留空间）或写入失败\"}	{\"error\":\"Not enough space (the SD card keeps a system reserve) or write failed\"}	{\"error\":\"공간이 부족하거나(SD 카드는 시스템 예약 공간을 남겨요) 쓰기에 실패했어요\"}
-# components/read_pico_transfer/read_pico_transfer.c:705
+# components/read_pico_transfer/read_pico_transfer.c:701
 {\"error\":\"连接中断或接收超时，请重试\"}	{\"error\":\"Connection lost or receive timed out, try again\"}	{\"error\":\"연결이 끊기거나 수신 시간이 초과됐어요. 다시 시도해요\"}
-# components/read_pico_transfer/read_pico_transfer.c:706
+# components/read_pico_transfer/read_pico_transfer.c:702
 {\"error\":\"同名文件已存在，请明确选择替换或跳过\",\"conflict\":true}	{\"error\":\"A file with this name exists, choose replace or skip\",\"conflict\":true}	{\"error\":\"같은 이름의 파일이 있어요. 바꾸기나 건너뛰기를 골라요\",\"conflict\":true}
-# components/read_pico_transfer/read_pico_transfer.c:707
+# components/read_pico_transfer/read_pico_transfer.c:703
 {\"error\":\"文件不存在\"}	{\"error\":\"File not found\"}	{\"error\":\"파일이 없어요\"}
-# components/read_pico_transfer/read_pico_transfer.c:708
+# components/read_pico_transfer/read_pico_transfer.c:704
 {\"error\":\"操作失败，请重试\"}	{\"error\":\"Operation failed, try again\"}	{\"error\":\"작업에 실패했어요. 다시 시도해요\"}
-# components/read_pico_transfer/read_pico_transfer.c:799
+# components/read_pico_transfer/read_pico_transfer.c:795
 {\"error\":\"请在设备热点页面配置网络\"}	{\"error\":\"Set up the network on the device hotspot page\"}	{\"error\":\"기기 핫스폿 페이지에서 네트워크를 설정해요\"}
-# components/read_pico_transfer/read_pico_transfer.c:801
+# components/read_pico_transfer/read_pico_transfer.c:797
 {\"error\":\"遗忘请求不应包含正文\"}	{\"error\":\"A forget request must not have a body\"}	{\"error\":\"삭제 요청에는 본문이 없어야 해요\"}
-# components/read_pico_transfer/read_pico_transfer.c:804
+# components/read_pico_transfer/read_pico_transfer.c:800
 {\"error\":\"无法遗忘网络，请重试\"}	{\"error\":\"Couldn't forget the network, try again\"}	{\"error\":\"네트워크를 삭제할 수 없어요. 다시 시도해요\"}
-# components/read_pico_transfer/read_pico_transfer.c:807
+# components/read_pico_transfer/read_pico_transfer.c:803
 {\"error\":\"网络配置正文长度无效\"}	{\"error\":\"Invalid network config body length\"}	{\"error\":\"네트워크 설정 본문 길이가 잘못됐어요\"}
-# components/read_pico_transfer/read_pico_transfer.c:811
+# components/read_pico_transfer/read_pico_transfer.c:807
 {\"error\":\"接收配置超时，请重试\"}	{\"error\":\"Receiving config timed out, try again\"}	{\"error\":\"설정 수신 시간 초과. 다시 시도해요\"}
-# components/read_pico_transfer/read_pico_transfer.c:816
+# components/read_pico_transfer/read_pico_transfer.c:812
 {\"error\":\"SSID须为1至32字节；密码留空，或8至63个ASCII字符、64位十六进制密钥\"}	{\"error\":\"SSID must be 1 to 32 bytes; password empty, 8 to 63 ASCII characters, or a 64-digit hex key\"}	{\"error\":\"SSID는 1~32바이트, 비밀번호는 비우거나 ASCII 8~63자 또는 16진수 64자리 키여야 해요\"}
-# components/read_pico_transfer/read_pico_transfer.c:831
+# components/read_pico_transfer/read_pico_transfer.c:827
 {\"error\":\"保存网络失败，原配置未主动清除，请重试\"}	{\"error\":\"Saving network failed, the old config was not cleared, try again\"}	{\"error\":\"네트워크 저장 실패. 기존 설정은 지우지 않았어요. 다시 시도해요\"}
-# components/read_pico_transfer/read_pico_transfer.c:844 components/read_pico_transfer/read_pico_transfer.c:861
+# components/read_pico_transfer/read_pico_transfer.c:840 components/read_pico_transfer/read_pico_transfer.c:857
 {\"error\":\"内存不足\"}	{\"error\":\"Out of memory\"}	{\"error\":\"메모리가 부족해요\"}
-# components/read_pico_transfer/read_pico_transfer.c:852
+# components/read_pico_transfer/read_pico_transfer.c:848
 {\"error\":\"请从设备显示的地址打开网页\"}	{\"error\":\"Open the page from the address shown on the device\"}	{\"error\":\"기기에 표시된 주소로 페이지를 열어요\"}
-# components/read_pico_transfer/read_pico_transfer.c:856
+# components/read_pico_transfer/read_pico_transfer.c:852
 {\"error\":\"内容长度不对\"}	{\"error\":\"Wrong content length\"}	{\"error\":\"콘텐츠 길이가 잘못됐어요\"}
-# components/read_pico_transfer/read_pico_transfer.c:867
+# components/read_pico_transfer/read_pico_transfer.c:863
 {\"error\":\"接收超时，请重试\"}	{\"error\":\"Receive timed out, try again\"}	{\"error\":\"수신 시간 초과. 다시 시도해요\"}
-# components/read_pico_transfer/read_pico_transfer.c:929
+# components/read_pico_transfer/read_pico_transfer.c:925
 文件已删除，但阅读进度清理失败；请重试清理进度	File deleted, but clearing reading progress failed; try clearing progress again	파일은 삭제했지만 읽기 기록 정리에 실패했어요. 기록 정리를 다시 시도해요
-# components/read_pico_transfer/read_pico_transfer.c:930
+# components/read_pico_transfer/read_pico_transfer.c:926
 文件已保存，但旧阅读进度清理失败；请重试清理进度	File saved, but clearing old reading progress failed; try clearing progress again	파일은 저장했지만 이전 읽기 기록 정리에 실패했어요. 기록 정리를 다시 시도해요
-# components/read_pico_transfer/read_pico_transfer.c:935
+# components/read_pico_transfer/read_pico_transfer.c:931
 文件已保存，旧文件备份清理失败；备份已保留，请勿重复上传	File saved, but clearing the old file backup failed; backup kept, do not upload again	파일은 저장했지만 이전 파일 백업 정리에 실패했어요. 백업은 남아 있으니 다시 올리지 마요
-# components/read_pico_transfer/read_pico_transfer.c:955 components/read_pico_transfer/read_pico_transfer.c:1088 components/read_pico_transfer/read_pico_transfer.c:1168
+# components/read_pico_transfer/read_pico_transfer.c:951 components/read_pico_transfer/read_pico_transfer.c:1084 components/read_pico_transfer/read_pico_transfer.c:1164
 {\"error\":\"请从设备显示的地址打开管理页面\"}	{\"error\":\"Open the manage page from the address shown on the device\"}	{\"error\":\"기기에 표시된 주소로 관리 페이지를 열어요\"}
-# components/read_pico_transfer/read_pico_transfer.c:972
+# components/read_pico_transfer/read_pico_transfer.c:968
 {\"error\":\"图书不存在\"}	{\"error\":\"Book not found\"}	{\"error\":\"책이 없어요\"}
-# components/read_pico_transfer/read_pico_transfer.c:1012
+# components/read_pico_transfer/read_pico_transfer.c:1008
 {\"error\":\"正在上传或切换网络，请稍后重试\"}	{\"error\":\"Uploading or switching network, try again later\"}	{\"error\":\"업로드 중이거나 네트워크를 바꾸는 중이에요. 잠시 후 다시 시도해요\"}
-# components/read_pico_transfer/read_pico_transfer.c:1092 components/read_pico_transfer/read_pico_transfer.c:1169
+# components/read_pico_transfer/read_pico_transfer.c:1088 components/read_pico_transfer/read_pico_transfer.c:1165
 {\"error\":\"字体需要 TF 卡，请挂载后重新进入传书\"}	{\"error\":\"Fonts need an SD card. Insert it and reopen Transfer\"}	{\"error\":\"글꼴은 SD 카드가 필요해요. 마운트한 뒤 전송을 다시 열어요\"}
-# components/read_pico_transfer/read_pico_transfer.c:1093
+# components/read_pico_transfer/read_pico_transfer.c:1089
 {\"error\":\"漫画需要 TF 卡，请挂载后重新进入传书\"}	{\"error\":\"Comics need an SD card. Insert it and reopen Transfer\"}	{\"error\":\"만화는 SD 카드가 필요해요. 마운트한 뒤 전송을 다시 열어요\"}
-# components/read_pico_transfer/read_pico_transfer.c:1138
+# components/read_pico_transfer/read_pico_transfer.c:1134
 {\"error\":\"网络正在切换，请连接后重试\"}	{\"error\":\"Network is switching, reconnect and try again\"}	{\"error\":\"네트워크를 바꾸는 중이에요. 연결 후 다시 시도해요\"}
 # main/pico/app_home.c:138
 小纸 Pico	Read Pico	Read Pico
@@ -1444,15 +1444,15 @@ Wi-Fi 连接失败	Wi-Fi connection failed	Wi-Fi 연결 실패
 翻页刷新	Page refresh	페이지 새로고침
 # main/apps/app_tr_settings.c:228
 快速	Fast	빠르게
-# main/apps/app_transfer.c:659 components/treader_net/net.c:396
+# main/apps/app_transfer.c:659 components/treader_net/net.c:383
 后台正在联网，稍后再试	Busy online in the background; try later	백그라운드에서 온라인 작업 중이에요. 잠시 후 다시 시도해요
-# components/treader_net/net.c:406
+# components/treader_net/net.c:393
 连上了	Connected	연결됐어요
-# components/treader_net/net.c:407
+# components/treader_net/net.c:394
 没有保存的网络	No saved network	저장된 네트워크 없음
-# components/treader_net/net.c:408
+# components/treader_net/net.c:395
 连不上：%s	Can't connect: %s	연결할 수 없어요: %s
-# components/treader_net/net.c:409
+# components/treader_net/net.c:396
 连不上（%s）	Can't connect (%s)	연결할 수 없어요(%s)
 # main/apps/app_transfer.c:182
 正在连接…	Connecting…	연결 중…
@@ -1496,11 +1496,11 @@ Wi-Fi 连接失败	Wi-Fi connection failed	Wi-Fi 연결 실패
 等待手机上传…	Waiting for the phone...	휴대폰 업로드 기다리는 중…
 # main/apps/app_tr_wall.c:354
 网页会把图片缩成屏幕大小的灰度图再传，可选铺满（裁边）或完整（留白）。传完点“完成”，在列表里点一张设为壁纸。离开这一页就停止。	The web page shrinks pictures to screen-size grayscale before sending, filled (cropped) or whole (with margins). Tap \"Done\" when finished, then pick one in the list. Leaving this page stops it.	웹페이지가 이미지를 화면 크기의 회색조로 줄여 보내요. 꽉 채우기(가장자리 자름)나 전체(여백)를 고를 수 있어요. 다 올렸으면 “완료”를 누르고 목록에서 하나를 배경으로 설정해요. 이 페이지를 나가면 멈춰요.
-# components/read_pico_transfer/read_pico_transfer.c:1097
+# components/read_pico_transfer/read_pico_transfer.c:1093
 {\"error\":\"文件名太长或含有设备不收的字符\"}	{\"error\":\"File name too long or has characters the device rejects\"}	{\"error\":\"파일 이름이 너무 길거나 기기가 받지 않는 문자가 있어요\"}
-# components/read_pico_transfer/read_pico_transfer.c:1127
+# components/read_pico_transfer/read_pico_transfer.c:1123
 {\"error\":\"TF 卡读写出错\"}	{\"error\":\"TF card read or write error\"}	{\"error\":\"SD 카드 읽기/쓰기 오류\"}
-# components/read_pico_transfer/read_pico_transfer.c:1128
+# components/read_pico_transfer/read_pico_transfer.c:1124
 {\"error\":\"同名的图太多，请改个文件名\"}	{\"error\":\"Too many pictures with this name; rename the file\"}	{\"error\":\"같은 이름의 이미지가 너무 많아요. 파일 이름을 바꿔요\"}
 # main/apps/app_tr_settings.c:132
 使用代理	Use proxy	프록시 사용
@@ -1516,15 +1516,15 @@ Wi-Fi 连接失败	Wi-Fi connection failed	Wi-Fi 연결 실패
 代理密码	Proxy password	프록시 비밀번호
 # main/apps/app_tr_settings.c:171
 留空表示不改	Blank keeps the old one	비워 두면 바꾸지 않아요
-# main/apps/app_tr_settings.c:331 main/apps/app_tr_settings.c:429 main/apps/app_tr_settings.c:976
+# main/apps/app_tr_settings.c:331 main/apps/app_tr_settings.c:428 main/apps/app_tr_settings.c:975
 代理	Proxy	프록시
-# main/apps/app_tr_settings.c:1018
+# main/apps/app_tr_settings.c:1017
 格式是 地址:端口，例如 192.168.1.5:7890	Use address:port, e.g. 192.168.1.5:7890	형식은 주소:포트, 예: 192.168.1.5:7890
-# main/apps/app_tr_settings.c:1259
+# main/apps/app_tr_settings.c:1258
 先填代理地址	Set the proxy address first	먼저 프록시 주소를 입력해요
-# main/apps/app_tr_settings.c:1263
+# main/apps/app_tr_settings.c:1262
 已开启，新建的连接走代理	On; new connections use the proxy	켜짐, 새 연결은 프록시를 거쳐요
-# main/apps/app_tr_settings.c:243 main/apps/app_tr_settings.c:1263
+# main/apps/app_tr_settings.c:243 main/apps/app_tr_settings.c:1262
 已关闭	Off	꺼짐
 # main/apps/app_tr_settings.c:133
 协议	Protocol	프로토콜
@@ -1580,9 +1580,9 @@ Wi-Fi 连接失败	Wi-Fi connection failed	Wi-Fi 연결 실패
 当前 · 未保存	Current · not saved	현재 · 저장 안 됨
 # main/apps/app_tr_settings.c:117 main/apps/tr_lock.c:383
 今日塔罗	Daily tarot	오늘의 타로
-# main/apps/app_tr_settings.c:1255
+# main/apps/app_tr_settings.c:1254
 锁屏壁纸上显示今日塔罗	Daily tarot shows on the wallpaper lock	잠금 화면 배경에 오늘의 타로 표시
-# main/apps/app_tr_settings.c:1255
+# main/apps/app_tr_settings.c:1254
 已关闭今日塔罗	Daily tarot is off	오늘의 타로를 껐어요
 # main/apps/tr_lock.c:396
 逆位	Reversed	역방향
@@ -2376,21 +2376,21 @@ Wi-Fi 连接失败	Wi-Fi connection failed	Wi-Fi 연결 실패
 TF 卡上的所有文件都会被删除，无法恢复：书籍和阅读用的文件、字体、拼音词库、壁纸。	All files on the SD card will be deleted for good: books and reading files, fonts, Pinyin dictionary, wallpapers.	SD 카드의 모든 파일이 지워지고 복구할 수 없어요: 책과 읽기 파일, 글꼴, 병음 사전, 배경.
 # main/apps/app_opds.c:192 main/apps/app_tr_card.c:260 main/apps/app_tr_files.c:515
 后台联网还在进行，等它结束再操作。	Network job still running; wait for it to end.	백그라운드 온라인 작업이 아직 진행 중이에요. 끝난 뒤 해요.
-# main/apps/app_tr_settings.c:605
+# main/apps/app_tr_settings.c:604
 非官方固件，与 MindReset 没有隶属关系。各组件按各自许可使用，详见项目仓库。	Unofficial firmware, not affiliated with MindReset. Each component is used under its own license; see the project repository.	비공식 펌웨어로 MindReset과 관련이 없어요. 각 구성 요소는 각자의 라이선스를 따르며, 자세한 내용은 프로젝트 저장소를 봐요.
-# main/apps/app_tr_settings.c:728
+# main/apps/app_tr_settings.c:727
 自动校时开着时，设备每次联网（传书、在线升级等）都会顺便对一次时，按上面的时区显示。关掉后只用手动设置的时间。时间存在电源芯片的时钟里，断电也继续走。	With auto time sync on, the device syncs the time whenever it goes online (transfers, online updates and so on) and shows it in the time zone above. With it off, only the manually set time is used. The time is kept in the power chip's clock and keeps running without power.	자동 시간 설정이 켜져 있으면 기기가 온라인이 될 때마다(전송, 온라인 업데이트 등) 시간을 맞추고 위 시간대로 표시해요. 끄면 직접 설정한 시간만 써요. 시간은 전원 칩의 시계에 저장돼 전원이 꺼져도 계속 가요.
-# main/apps/app_tr_settings.c:980
+# main/apps/app_tr_settings.c:979
 打开后，固件升级的联网经这台局域网代理；局域网里的地址直连，校时不走代理。	When on, firmware updates go through this LAN proxy; LAN addresses connect directly and time sync skips the proxy.	켜면 펌웨어 업데이트가 이 LAN 프록시를 거쳐요. LAN 주소는 직접 연결하고 시간 맞추기는 프록시를 쓰지 않아요.
-# main/apps/app_tr_settings.c:1391
+# main/apps/app_tr_settings.c:1390
 显示、Wi-Fi、传书与设备	Display, Wi-Fi, transfer and device	디스플레이, Wi-Fi, 전송, 기기
 # main/apps/app_tr_settings.c:280 main/apps/app_tr_wall.c:245
 后台正在联网，完成后再试	Network job running, try again when done	백그라운드 온라인 작업 중이에요. 끝나면 다시 시도해요
-# main/apps/app_tr_settings.c:374
+# main/apps/app_tr_settings.c:373
 后台正在联网，完成后再用	Network job running, use it when done	백그라운드 온라인 작업 중이에요. 끝나면 써요
-# main/apps/app_tr_update.c:366
+# main/apps/app_tr_update.c:372
 后台正在联网，等它结束再试	Network job running, try again when it ends	백그라운드 온라인 작업 중이에요. 끝난 뒤 다시 시도해요
-# main/apps/app_tr_update.c:728
+# main/apps/app_tr_update.c:734
 后台还在联网，等它结束再升级	Network job still running, update when it ends	백그라운드 온라인 작업 중이에요. 끝난 뒤 업데이트해요
 # main/apps/app_usb.c:187
 · Wi-Fi 和后台联网都会停掉	· Wi-Fi and background network jobs stop	· Wi-Fi와 백그라운드 온라인 작업이 멈춰요
@@ -2758,11 +2758,11 @@ MATERIALISM · RIGIDITY	=	물질주의 · 경직
 全部 ›	All ›	전체 ›
 # main/apps/app_tr_home.c:353
 读过的书会出现在这里	Books you read show up here	읽은 책이 여기에 나와요
-# main/apps/app_tr_home.c:394
+# main/apps/app_tr_home.c:393
 在书中，遇见更大的世界	A bigger world, one page at a time	책 속에서 더 넓은 세상을
-# main/apps/app_tr_home.c:482 main/apps/app_tr_stats.c:156 main/ui/tr_ui.c:838
+# main/apps/app_tr_home.c:481 main/apps/app_tr_stats.c:156 main/ui/tr_ui.c:751
 阅读	Reading	독서
-# main/apps/app_tr_home.c:483
+# main/apps/app_tr_home.c:482
 时钟、继续阅读与阅读统计	Clock, continue reading, stats	시계, 이어 읽기, 통계
 # main/apps/app_tr_stats.c:55
 %u 小时 %u 分	%u h %u min	%u시간 %u분
@@ -2950,21 +2950,21 @@ TF 卡上的 TXT、EPUB 与 MOBI	TXT, EPUB and MOBI on the SD card	SD 카드의 
 下载 %s	Download %s	%s 받기
 # main/apps/app_tr_card.c:104
 books　书籍（TXT、EPUB、MOBI、AZW3）	books — TXT, EPUB, MOBI and AZW3 books	books　책(TXT, EPUB, MOBI, AZW3)
-# components/read_pico_transfer/read_pico_transfer.c:708
+# components/read_pico_transfer/read_pico_transfer.c:704
 {\"error\":\"文件名或请求无效：图书仅 TXT/EPUB/MOBI/AZW3，字体仅 TTF，漫画仅 CBZ\"}	{\"error\":\"Invalid file name or request: books TXT/EPUB/MOBI/AZW3 only, fonts TTF only, comics CBZ only\"}	{\"error\":\"파일 이름이나 요청이 잘못됐어요: 책은 TXT/EPUB/MOBI/AZW3, 글꼴은 TTF, 만화는 CBZ만 돼요\"}
 # main/apps/app_tr_settings.c:330
 壁纸	Wallpaper	배경화면
 # main/apps/app_tr_settings.c:335
 设置.	Settings.	설정.
-# main/apps/app_tr_settings.c:527
+# main/apps/app_tr_settings.c:526
 源样圆体 · SIL OFL 1.1	Resource Han Rounded · SIL OFL 1.1	Resource Han Rounded 글꼴 · SIL OFL 1.1
-# main/apps/app_tr_settings.c:489
+# main/apps/app_tr_settings.c:488
 小纸 Pico 的开源本地阅读固件。书库读 TXT、EPUB、MOBI、AZW3，也能看 CBZ 漫画；用 Wi-Fi 或 USB 传书，可从 OPDS 书源下载；锁屏壁纸和今日塔罗；界面有中文、English、한국어。	Open-source local reading firmware for the Read Pico. The library reads TXT, EPUB, MOBI and AZW3, plus CBZ comics; send books over Wi-Fi or USB or download them from OPDS sources; lock screen wallpapers and a daily tarot; the UI comes in 中文, English and 한국어.	Read Pico용 오픈 소스 로컬 읽기 펌웨어입니다. 서재에서 TXT, EPUB, MOBI, AZW3와 CBZ 만화를 읽고, Wi-Fi나 USB로 책을 보내거나 OPDS 소스에서 내려받습니다. 잠금 화면 배경과 오늘의 타로, 中文·English·한국어 화면을 지원합니다.
-# main/apps/app_tr_settings.c:622
+# main/apps/app_tr_settings.c:621
 项目网站	Project site	프로젝트 사이트
-# main/apps/app_tr_settings.c:571
+# main/apps/app_tr_settings.c:570
 手机扫码打开：功能介绍、截图、在浏览器里刷机和升级说明。	Scan with a phone: features, screenshots, flashing in the browser and update notes.	휴대폰으로 스캔: 기능 소개, 스크린샷, 브라우저 설치와 업데이트 안내.
-# main/apps/app_tr_settings.c:585
+# main/apps/app_tr_settings.c:584
 源码	Source code	소스 코드
 # main/apps/app_font_pick.c:308
 自己的字体：把 TTF 文件放进 TF 卡的 fonts 文件夹（或用 Wi-Fi 传书上传），回到这页就能选。	Your own fonts: put TTF files in the TF card's fonts folder (or upload them over Wi-Fi), then pick them here.	내 글꼴: TTF 파일을 SD 카드의 fonts 폴더에 넣거나 Wi-Fi로 올린 뒤 여기서 고르세요.
@@ -2974,43 +2974,43 @@ books　书籍（TXT、EPUB、MOBI、AZW3）	books — TXT, EPUB, MOBI and AZW3 
 已下载到漫画：%s	Downloaded to comics: %s	만화에 받았어요: %s
 # main/app_main.c:68
 正在载入…	Loading…	불러오는 중…
-# main/apps/app_tr_settings.c:1074 main/apps/app_tr_settings.c:1106
+# main/apps/app_tr_settings.c:1073 main/apps/app_tr_settings.c:1105
 重启	Restart	재시작
-# main/apps/app_tr_settings.c:1103
+# main/apps/app_tr_settings.c:1102
 关机？	Power off?	전원을 끌까요?
-# main/apps/app_tr_settings.c:1103
+# main/apps/app_tr_settings.c:1102
 重启？	Restart?	재시작할까요?
-# main/apps/app_tr_settings.c:1105
+# main/apps/app_tr_settings.c:1104
 阅读进度都已保存。长按电源键开机。	Reading progress is saved. Hold the power key to turn on.	읽기 진행은 저장되었습니다. 전원 키를 길게 눌러 켜세요.
-# main/apps/app_tr_settings.c:1105
+# main/apps/app_tr_settings.c:1104
 阅读进度都已保存，重启大约需要十秒。	Reading progress is saved. Restarting takes about ten seconds.	읽기 진행은 저장되었습니다. 재시작은 10초쯤 걸립니다.
 # main/apps/app_book.c:1123
 字号	Size	글자 크기
-# main/apps/app_tr_settings.c:114 main/apps/app_tr_settings.c:837
+# main/apps/app_tr_settings.c:114 main/apps/app_tr_settings.c:836
 前光	Front light	프런트 라이트
-# main/apps/app_tr_settings.c:800
+# main/apps/app_tr_settings.c:799
 冷	Cool	차갑게
-# main/apps/app_tr_settings.c:800
+# main/apps/app_tr_settings.c:799
 偏冷	Cooler	약간 차갑게
-# main/apps/app_tr_settings.c:800
+# main/apps/app_tr_settings.c:799
 均衡	Neutral	중간
-# main/apps/app_tr_settings.c:800
+# main/apps/app_tr_settings.c:799
 偏暖	Warmer	약간 따뜻하게
-# main/apps/app_tr_settings.c:800
+# main/apps/app_tr_settings.c:799
 暖	Warm	따뜻하게
-# main/apps/app_tr_settings.c:843
+# main/apps/app_tr_settings.c:842
 开启前光	Front light on	프런트 라이트 켜기
-# main/apps/app_tr_settings.c:848
+# main/apps/app_tr_settings.c:847
 亮度	Brightness	밝기
-# main/apps/app_tr_settings.c:856
+# main/apps/app_tr_settings.c:855
 冷光	Cool	차가운 빛
-# main/apps/app_tr_settings.c:857
+# main/apps/app_tr_settings.c:856
 暖光	Warm	따뜻한 빛
-# main/apps/app_tr_settings.c:858
+# main/apps/app_tr_settings.c:857
 %d%% 暖光	%d%% warm	따뜻한 빛 %d%%
-# main/apps/app_tr_settings.c:859
+# main/apps/app_tr_settings.c:858
 冷暖	Warmth	색온도
-# main/apps/app_tr_settings.c:864
+# main/apps/app_tr_settings.c:863
 锁屏时自动熄灭，唤醒后恢复。	Turns off when locked and back on when woken.	잠그면 꺼지고 깨우면 다시 켜져요.
-# main/apps/app_tr_settings.c:869
+# main/apps/app_tr_settings.c:868
 前光设置失败	Could not set the front light	프런트 라이트를 설정하지 못했어요

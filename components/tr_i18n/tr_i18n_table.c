@@ -316,7 +316,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"不在范围内", {"Out of range", "범위 밖"}},
     {"不是 ESP32 固件", {"Not ESP32 firmware", "ESP32 펌웨어가 아니에요"}},
     {"不是 Treader 固件", {"Not Treader firmware", "Treader 펌웨어가 아니에요"}},
-    {"不是给 ESP32-S3 的固件", {"Not firmware for ESP32-S3", "ESP32-S3용 펌웨어가 아니에요"}},
+    {"不是这台设备的固件", {"Not firmware for this device", "이 기기용 펌웨어가 아니에요"}},
     {"不用壁纸", {"No wallpaper", "배경 없음"}},
     {"不肯放手，让你停在原地。", {"Holding on keeps you stuck.", "놓지 못해서 제자리에 머물러 있어요."}},
     {"不要拔 TF 卡，也不要关机。", {"Don't remove the SD card or power off.", "SD 카드를 빼거나 전원을 끄지 마요."}},

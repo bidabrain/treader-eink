@@ -3,6 +3,10 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## 下一版（开发中 / in development）
+
+- Metalio 能在线升级和 TF 卡升级了：以前固件检查写死只收 ESP32-S3 的包，Metalio 的包下载好也会被拒，提示“不是给 ESP32-S3 的固件”。已经装了 2.0.1 及以前版本的 Metalio 要先用刷机页重刷一次这一版，之后才能在线升级。/ The Metalio can upgrade online and from the TF card: the firmware check accepted only ESP32-S3 packages, so Metalio packages were rejected after downloading ("Not firmware for ESP32-S3"). A Metalio on 2.0.1 or earlier must be reflashed with this version from the flasher once; online upgrades work after that.
+
 ## Treader 2.0.1
 
 - 阅读首页、设置首页和语言页去掉那两道很细的淡灰弧线：在墨水屏上太淡，看着像屏幕裂了。/ The two faint gray arcs are gone from the reading home, the settings home and the language page: on e-ink they were too faint and looked like a cracked screen.

@@ -21,12 +21,13 @@
  * the top (the main action filled on the left, "cancel" on the right) over the dimmed list.
  *
  * 冻结：TF 卡里的文件只在用户确认后写；在线升级在用户点“下载并升级”后下载完自动写，同版本重装要多确认一次
- * （2.0 起没有带内置服务器的本地版本，那一条确认去掉）；只有线上版本号更大才提示升级；电量低于 30% 且没充电时拒绝；只收 ESP32-S3 的 Read_Pico
- * 镜像；写入在 on_tick 里分块做，本页停留期间不锁屏、不自动睡眠；离开本页就停下下载。
+ * （2.0 起没有带内置服务器的本地版本，那一条确认去掉）；只有线上版本号更大才提示升级；电量低于 30% 且没充电时拒绝；只收这台设备芯片的 Read_Pico
+ * 镜像（改于 2026-12-20：原来写死 ESP32-S3，Metalio 的 ESP32-S31 包都被拒，在线升级和 TF 卡升级都用不了）；写入在 on_tick 里分块做，本页停留期间不锁屏、不自动睡眠；离开本页就停下下载。
  * Frozen: write a TF card file only after confirmation; the online upgrade writes once its download finishes after
  * the user taps "Download and upgrade", with an extra confirmation for a same-version reinstall (from 2.0 there is no
  * local build with a built-in server, so that confirmation is gone); offer an upgrade only for a higher online version; refuse below 30% battery unless
- * charging; accept only ESP32-S3 Read_Pico images; write in on_tick chunks; no lock or idle sleep while this page is
+ * charging; accept only Read_Pico images for this device's chip (changed 2026-12-20: it was hard-wired to ESP32-S3,
+ * which rejected every Metalio ESP32-S31 package for both online and TF card upgrades); write in on_tick chunks; no lock or idle sleep while this page is
  * open; leaving the page stops a download.
  */
 
@@ -45,6 +46,7 @@
 #include "esp_ota_ops.h"
 #include "esp_system.h"
 #include "nvs.h"
+#include "sdkconfig.h"
 #include "tr_board.h"
 #include "treader_net.h"
 #include "tr_time.h"
@@ -179,7 +181,9 @@ static void inspect(fw_file_t* fw) {
     }
     fclose(f);
     fw->app_size = (uint32_t)st.st_size - fw->app_offset;
-    if (chip != 9) fw->problem = T("不是给 ESP32-S3 的固件");
+    // 芯片号按编译的板子取（小纸 Pico 是 ESP32-S3，Metalio 是 ESP32-S31）。/ The chip id comes from the board being
+    // built (ESP32-S3 on Read Pico, ESP32-S31 on Metalio).
+    if (chip != CONFIG_IDF_FIRMWARE_CHIP_ID) fw->problem = T("不是这台设备的固件");
     else if (s_target && fw->app_size > s_target->size) fw->problem = T("固件比程序槽还大");
 }
 
