@@ -13,11 +13,11 @@
 ![Target](https://img.shields.io/badge/target-ESP32--S3-E7352C?style=for-the-badge&logo=espressif&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)
 
-**Treader 是给小纸 Pico（Read Pico）用的墨水屏本地阅读固件**：TXT / EPUB / MOBI 书库、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗、在线升级，全部为 4.7 寸 16 级灰度墨水屏和 ESP32-S3 的性能重新设计。
+**Treader 是给小纸 Pico（Read Pico）用的墨水屏本地阅读固件**，另有 Metalio E-Ink4-Plus 测试版：TXT / EPUB / MOBI 书库、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗、在线升级，全部为 4.7 寸 16 级灰度墨水屏重新设计。
 
 它基于 MindReset 官方的 [Read Pico 示例固件](https://github.com/MindReset/read_pico_firmware)，把演示页换成了一套完整的阅读系统。
 
-> Treader is a local e-paper reading firmware for the Read Pico (ESP32-S3, 4.7" 16-gray panel): a TXT/EPUB/MOBI library, CBZ comics, Wi-Fi and USB transfer, lock wallpapers with a daily tarot, and online upgrades. It is built on MindReset's Read Pico demo firmware. See [README.en.md](README.en.md) for the English documentation.
+> Treader is a local e-paper reading firmware for the Read Pico (ESP32-S3, 4.7" 16-gray panel), with a beta for the Metalio E-Ink4-Plus: a TXT/EPUB/MOBI library, CBZ comics, Wi-Fi and USB transfer, lock wallpapers with a daily tarot, and online upgrades. It is built on MindReset's Read Pico demo firmware. See [README.en.md](README.en.md) for the English documentation.
 
 > **Treader 2.0 只做本地阅读。** 1.x 里的番茄小说、书城、微信读书、小红书、微博、X、虎扑、WEBTOON、验证器和 WebDAV 同步在 2.0 里都去掉了，联网内容由另一个项目 TreaderOS 承担。1.x 归档在 [`treader-1.x`](https://github.com/bidabrain/treader-eink/tree/treader-1.x) 分支（最后一版 1.2.21）；1.x 设备的在线升级停在 1.2.21，不会自动换成 2.0。2.0.0 还在开发中，尚未发布。
 
@@ -90,12 +90,14 @@
 
 ## 硬件
 
-| 项目 | 规格 |
-| --- | --- |
-| 设备 | 小纸 Pico（Read Pico，RDP-G01-W） |
-| 主控 | ESP32-S3，16 MB flash，8 MB PSRAM |
-| 屏幕 | 4.7 寸墨水屏，1216 × 684，16 级灰度，触摸 |
-| 存储 | TF 卡（FAT32，书和资源都放这里） |
+| 项目 | 小纸 Pico | Metalio E-Ink4-Plus（测试版） |
+| --- | --- | --- |
+| 设备 | 小纸 Pico（Read Pico，RDP-G01-W） | Metalio E-Ink4-Plus |
+| 主控 | ESP32-S3，16 MB flash，8 MB PSRAM | ESP32-S31，16 MB flash，16 MB PSRAM |
+| 屏幕 | 4.7 寸墨水屏，1216 × 684，16 级灰度，触摸 | 同左，另有冷暖两路前光 |
+| 按键 | 屏下三键、电源键 | 边框三个触摸键、电源键、音量键（翻页）、BOOT 键（开关前光） |
+| 存储 | TF 卡（FAT32，书和资源都放这里） | 同左 |
+| 发布文件 | `treader-版本号-…` | `treader-metalio-版本号-…`（TF 卡文件通用） |
 
 完整的硬件表、引脚和底层组件说明见官方固件的原版说明：[docs/official/README.zh-CN.md](docs/official/README.zh-CN.md)。
 
@@ -155,7 +157,7 @@ idf.py -p COM5 flash monitor
 
 - 从官方出厂固件升级不用擦除，Wi-Fi 等设置会保留。从其他第三方固件换过来，先整片擦除：`idf.py -p COM5 erase-flash flash monitor`。
 - **不要用 esptool 把合并镜像（`merge-bin` 生成的单文件）从 0x0 整个写进去**：中间的空隙会覆盖设置分区（NVS），清掉 Wi-Fi 等设置（1.2.21 以前的版本还有阅读进度），而且不会重置启动选择区。命令行请用 `idf.py flash`（它会同时写 `ota_data_initial.bin`）；合并镜像交给网页刷机，网页会分段写入。
-- 小纸 Pico **没有 BOOT 键**，也不用按任何键：刷机工具通过 USB 自动让设备进入下载模式。设备要先开机（锁屏选“关机”时 USB 不工作）。
+- 小纸 Pico **没有 BOOT 键**，也不用按任何键：刷机工具通过 USB 自动让设备进入下载模式。Metalio 也一样由刷机工具经 USB 进下载模式；第一次刷之前先备份整片，不要整片擦除（见上面硬件一节）。设备要先开机（锁屏选“关机”时 USB 不工作）。
 - 连不上时依次试：换一根能传数据的线（官方建议 USB-A 转 C）；关掉占用串口的程序（串口监视器、别的刷机页）；拔插 USB；让设备睡眠再唤醒一次，或关机重开。Windows 上端口写 `COM5`，不要写成 `\\.\COM5`。
 
 合并镜像这样生成（网页刷机用）：

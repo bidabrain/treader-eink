@@ -13,7 +13,7 @@
 ![Target](https://img.shields.io/badge/target-ESP32--S3-E7352C?style=for-the-badge&logo=espressif&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)
 
-**Treader is a local e-ink reading firmware for the Read Pico**: a TXT / EPUB / MOBI library, CBZ comics, Wi-Fi and USB transfer, lock screen wallpapers with a daily tarot, and online updates, all redesigned around the 4.7" 16-gray e-ink panel and the performance of the ESP32-S3.
+**Treader is a local e-ink reading firmware for the Read Pico**, with a beta for the Metalio E-Ink4-Plus: a TXT / EPUB / MOBI library, CBZ comics, Wi-Fi and USB transfer, lock screen wallpapers with a daily tarot, and online updates, all redesigned around the 4.7" 16-gray e-ink panel.
 
 It is based on MindReset's official [Read Pico demo firmware](https://github.com/MindReset/read_pico_firmware). The demo pages were replaced with a complete reading system.
 
@@ -90,12 +90,14 @@ Every screen and what each page does: [docs/design/ui.html](docs/design/ui.html)
 
 ## Hardware
 
-| Item | Spec |
-| --- | --- |
-| Device | Read Pico (RDP-G01-W) |
-| SoC | ESP32-S3, 16 MB flash, 8 MB PSRAM |
-| Screen | 4.7" e-ink, 1216 × 684, 16 gray levels, touch |
-| Storage | SD card (FAT32; books and resources all live here) |
+| Item | Read Pico | Metalio E-Ink4-Plus (beta) |
+| --- | --- | --- |
+| Device | Read Pico (RDP-G01-W) | Metalio E-Ink4-Plus |
+| SoC | ESP32-S3, 16 MB flash, 8 MB PSRAM | ESP32-S31, 16 MB flash, 16 MB PSRAM |
+| Screen | 4.7" e-ink, 1216 × 684, 16 gray levels, touch | The same, plus a two-channel (cool / warm) frontlight |
+| Keys | Three keys below the panel, power key | Three touch keys on the bezel, power key, volume keys (page turns), BOOT key (frontlight) |
+| Storage | SD card (FAT32; books and resources all live here) | The same |
+| Release files | `treader-<version>-…` | `treader-metalio-<version>-…` (SD card pack shared) |
 
 For the full hardware table, pinout and low-level components, see the original README of the official firmware: [docs/official/README.zh-CN.md](docs/official/README.zh-CN.md).
 
@@ -155,7 +157,7 @@ idf.py -p COM5 flash monitor
 
 - Upgrading from the official factory firmware needs no erase, and settings such as Wi-Fi are kept. Coming from another third-party firmware, erase the whole chip first: `idf.py -p COM5 erase-flash flash monitor`.
 - **Do not use esptool to write a merged image (the single file produced by `merge-bin`) from 0x0 in one go**: the gaps in it overwrite the settings partition (NVS), wiping Wi-Fi and other settings (and, before 1.2.21, reading progress), and the boot selection area is not reset. On the command line use `idf.py flash` (it also writes `ota_data_initial.bin`); leave merged images to the web flasher, which writes them in segments.
-- The Read Pico **has no BOOT button**, and you don't need to press any key: the flashing tool puts the device into download mode over USB automatically. The device must be powered on first (USB does not work after choosing "Power off" from the Lock screen).
+- The Read Pico **has no BOOT button**, and you don't need to press any key: the flashing tool puts the device into download mode over USB automatically. The Metalio also enters download mode over USB through the flashing tool; back up the whole flash before the first flash and never erase the whole chip (see Hardware above). The device must be powered on first (USB does not work after choosing "Power off" from the Lock screen).
 - If it won't connect, try in order: a different cable that carries data (an official recommendation is USB-A to C); close programs holding the serial port (serial monitors, other flashing pages); unplug and replug USB; put the device to sleep and wake it once, or power it off and on. On Windows write the port as `COM5`, not `\\.\COM5`.
 
 Generate a merged image like this (for the web flasher):

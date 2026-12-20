@@ -13,7 +13,7 @@
 ![Target](https://img.shields.io/badge/target-ESP32--S3-E7352C?style=for-the-badge&logo=espressif&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)
 
-**Treader는 Read Pico용 전자잉크 로컬 독서 펌웨어입니다**: TXT / EPUB / MOBI 서재, CBZ 만화, Wi-Fi와 USB 책 전송, 잠금 화면 배경화면과 오늘의 타로, 온라인 업데이트까지 모두 4.7인치 16단계 그레이 전자잉크 화면과 ESP32-S3의 성능에 맞춰 새로 설계했습니다.
+**Treader는 Read Pico용 전자잉크 로컬 독서 펌웨어이며, Metalio E-Ink4-Plus용 베타도 있습니다**: TXT / EPUB / MOBI 서재, CBZ 만화, Wi-Fi와 USB 책 전송, 잠금 화면 배경화면과 오늘의 타로, 온라인 업데이트까지 모두 4.7인치 16단계 그레이 전자잉크 화면에 맞춰 새로 설계했습니다.
 
 MindReset 공식 [Read Pico 예제 펌웨어](https://github.com/MindReset/read_pico_firmware)를 바탕으로, 데모 페이지를 완전한 독서 시스템으로 바꿨습니다.
 
@@ -90,12 +90,14 @@ MindReset 공식 [Read Pico 예제 펌웨어](https://github.com/MindReset/read_
 
 ## 하드웨어
 
-| 항목 | 사양 |
-| --- | --- |
-| 기기 | Read Pico (RDP-G01-W) |
-| SoC | ESP32-S3, 16 MB flash, 8 MB PSRAM |
-| 화면 | 4.7인치 전자잉크, 1216 × 684, 16단계 그레이, 터치 |
-| 저장소 | SD 카드(FAT32, 책과 리소스를 모두 여기에 둠) |
+| 항목 | Read Pico | Metalio E-Ink4-Plus(베타) |
+| --- | --- | --- |
+| 기기 | Read Pico (RDP-G01-W) | Metalio E-Ink4-Plus |
+| SoC | ESP32-S3, 16 MB flash, 8 MB PSRAM | ESP32-S31, 16 MB flash, 16 MB PSRAM |
+| 화면 | 4.7인치 전자잉크, 1216 × 684, 16단계 그레이, 터치 | 같음, 냉온 두 채널 프런트라이트 추가 |
+| 키 | 화면 아래 세 키, 전원 키 | 베젤의 터치 키 셋, 전원 키, 볼륨 키(페이지 넘김), BOOT 키(프런트라이트) |
+| 저장소 | SD 카드(FAT32, 책과 리소스를 모두 여기에 둠) | 같음 |
+| 배포 파일 | `treader-<버전>-…` | `treader-metalio-<버전>-…`(SD 카드 파일 공통) |
 
 전체 하드웨어 표, 핀 배치, 하위 구성 요소는 공식 펌웨어의 원본 설명서를 보세요: [docs/official/README.zh-CN.md](docs/official/README.zh-CN.md).
 
@@ -155,7 +157,7 @@ idf.py -p COM5 flash monitor
 
 - 공식 출고 펌웨어에서 업그레이드할 때는 지울 필요가 없고 Wi-Fi 등 설정이 유지됩니다. 다른 서드파티 펌웨어에서 바꿀 때는 먼저 칩 전체를 지우세요: `idf.py -p COM5 erase-flash flash monitor`.
 - **esptool로 병합 이미지(`merge-bin`으로 만든 단일 파일)를 0x0부터 통째로 쓰지 마세요**: 중간의 빈 공간이 설정 파티션(NVS)을 덮어써 Wi-Fi 등 설정(1.2.21 이전 버전은 읽기 진도까지)이 지워지고, 부팅 선택 영역도 초기화되지 않습니다. 명령줄에서는 `idf.py flash`를 쓰세요(`ota_data_initial.bin`도 함께 씁니다). 병합 이미지는 나눠서 쓰는 웹 플래싱에 맡기세요.
-- Read Pico에는 **BOOT 버튼이 없고**, 아무 키도 누를 필요가 없습니다: 플래싱 도구가 USB로 기기를 다운로드 모드로 자동 전환합니다. 기기는 먼저 켜져 있어야 합니다(잠금 화면에서 “전원 끄기”를 고르면 USB가 동작하지 않습니다).
+- Read Pico에는 **BOOT 버튼이 없고**, 아무 키도 누를 필요가 없습니다: 플래싱 도구가 USB로 기기를 다운로드 모드로 자동 전환합니다. Metalio도 플래싱 도구가 USB로 다운로드 모드로 전환합니다. 처음 설치하기 전에 플래시 전체를 백업하고, 플래시 전체 지우기는 하지 마세요(위 하드웨어 절 참고). 기기는 먼저 켜져 있어야 합니다(잠금 화면에서 “전원 끄기”를 고르면 USB가 동작하지 않습니다).
 - 연결이 안 되면 차례로 시도하세요: 데이터 전송이 되는 다른 케이블(공식 권장은 USB-A to C), 시리얼 포트를 쓰는 프로그램 닫기(시리얼 모니터, 다른 플래싱 페이지), USB 뽑았다 다시 꽂기, 기기를 절전시켰다 한 번 깨우거나 껐다 켜기. Windows에서는 포트를 `\\.\COM5`가 아니라 `COM5`로 쓰세요.
 
 병합 이미지는 이렇게 만듭니다(웹 플래싱용):
