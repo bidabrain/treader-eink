@@ -59,7 +59,9 @@ function rows(ch) {
   if (!g) return null;
   return Array.from({ length: 7 }, (_, i) => parseInt(g.slice(i * 2, i * 2 + 2), 16));
 }
+// 带 data-dots-h 的横着排，从左往右读。/ With data-dots-h the text runs sideways, left to right.
 document.querySelectorAll("[data-dots]").forEach((el) => {
+  const flat = "dotsH" in el.dataset;
   const dots = [];
   let y = 0;
   for (const ch of el.dataset.dots.toUpperCase()) {
@@ -68,9 +70,11 @@ document.querySelectorAll("[data-dots]").forEach((el) => {
     // 字横着排时第 col 列、第 row 行；顺时针转 90° 后 x = 6 - row，y = 列。/ Column col and row row when the text runs
     // sideways; turned 90° clockwise, x = 6 - row and y = column.
     for (let col = 0; col < 5; col++) for (let row = 0; row < 7; row++) {
-      if (r[row] & (16 >> col)) dots.push(`<circle cx="${6 - row + .5}" cy="${y + col + .5}" r=".4"/>`);
+      if (!(r[row] & (16 >> col))) continue;
+      dots.push(flat ? `<circle cx="${y + col + .5}" cy="${row + .5}" r=".4"/>` : `<circle cx="${6 - row + .5}" cy="${y + col + .5}" r=".4"/>`);
     }
     y += 6;
   }
-  el.innerHTML = `<svg viewBox="0 0 7 ${Math.max(1, y - 1)}" fill="currentColor" aria-hidden="true">${dots.join("")}</svg>`;
+  const len = Math.max(1, y - 1);
+  el.innerHTML = `<svg viewBox="${flat ? `0 0 ${len} 7` : `0 0 7 ${len}`}" fill="currentColor" aria-hidden="true">${dots.join("")}</svg>`;
 });

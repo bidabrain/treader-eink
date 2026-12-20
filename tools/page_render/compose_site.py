@@ -32,6 +32,10 @@ GALLERY = {
     "lock": "demo_lock/ui5_100.png",
     "settings": "demo_settings/home_100.png",
     "update": "demo_update/ui68_100.png",
+    # 设置里的三档显示大小（正常、大、特大）。/ The three display sizes in Settings (normal, large, largest).
+    "size-115": "demo_book/shelf_115.png",
+    "size-130": "demo_book/shelf_130.png",
+    "size-145": "demo_book/shelf_145.png",
 }
 HERO = ["demo_book/shelf_100.png", "home/normal_100.png", "demo_comic/shelf_100.png"]
 SIZES = ["demo_book/shelf_100.png", "demo_book/shelf_145.png"]
