@@ -26,7 +26,15 @@
 #define DEC_MAX 8192u                   // 一段正文解压后最多 / Most bytes one text record expands to
 #define CHAPTER_MAX 4096u
 #define CHAPTER_SPLIT (384u * 1024u)    // 旧版 MOBI 一章超过这么长就在段尾切 / Old MOBI chapters past this are cut at a paragraph end
-#define PART_MAX (1536u * 1024u)        // KF8 一个文件最大 / Largest KF8 file
+// 主机测试可以调小这两个值来测分组。/ Host tests may shrink these two to exercise grouping.
+#ifndef PART_MAX
+#define PART_MAX (1536u * 1024u)        // KF8 一个文件整个读的上限 / Largest KF8 file read whole
+#endif
+// 超过 PART_MAX 的 KF8 文件按片段分组，每组连同骨架不超过这么大，各算一章。
+// A KF8 file over PART_MAX is grouped by fragments, each group with its skeleton at most this large, one chapter each.
+#ifndef GROUP_MAX
+#define GROUP_MAX (512u * 1024u)
+#endif
 #define FRAG_MAX 32768u
 #define NCX_MAX 4096u
 #define TAG_MAX 32
@@ -34,7 +42,9 @@
 #define NONE 0xffffffffu
 
 typedef struct {
-    uint32_t start, len;   ///< 正文里的起点和长度 / Start and length in the text
+    uint32_t start, len;   ///< 正文里的起点（进度用）和长度 / Start in the text (for progress) and length
+    uint32_t base;         ///< KF8：骨架在正文里的起点 / KF8: skeleton start in the text
+    uint32_t skip;         ///< KF8：本组之前跳过的片段字节 / KF8: fragment bytes before this group
     uint32_t frag0, frags; ///< KF8：第一个片段和片段数 / KF8: first fragment and count
     uint32_t skel_len;     ///< KF8：骨架长度 / KF8: skeleton length
     char *title;
@@ -690,19 +700,48 @@ static esp_err_t kf8_tables(book_mobi_t *b, const uint8_t *r, uint32_t len) {
     }
     if (err == ESP_OK) {
         memset(b->ch, 0, sk.n * sizeof(chap_t));
+        size_t cap = sk.n;
         uint32_t fp = 0;
         const uint32_t flow0 = b->nflows ? b->flows[1] : b->text_len;
-        for (uint32_t i = 0; i < sk.n; ++i) {
-            chap_t *c = &b->ch[b->count];
-            c->start = sk.v[i].start;
-            c->skel_len = sk.v[i].len;
-            c->frag0 = fp;
-            uint64_t total = sk.v[i].len;
+        for (uint32_t i = 0; err == ESP_OK && i < sk.n; ++i) {
+            const uint32_t base = sk.v[i].start, skel = sk.v[i].len, f0 = fp;
+            uint64_t total = skel;
             for (uint32_t k = 0; k < sk.v[i].file_frags && fp < b->nfrags; ++k, ++fp) total += b->frags[fp].len;
-            c->frags = fp - c->frag0;
-            if (total > PART_MAX || c->start + total > flow0) continue;
-            c->len = (uint32_t)total;
-            b->count++;
+            if (base + total > flow0) continue;
+            // 一般的文件整个算一章；太大的按片段分组，每组配上骨架各算一章。单个片段就超限的照旧跳过。
+            // An ordinary file is one chapter; a large one is grouped by fragments, each group with the skeleton
+            // forming a chapter. A single fragment over the limit is skipped as before.
+            uint32_t k = f0, skip = 0;
+            while (err == ESP_OK && (k < fp || (k == f0 && f0 == fp))) {
+                const uint32_t g0 = k;
+                uint64_t glen = 0;
+                if (total <= PART_MAX) { k = fp; glen = total - skel; }
+                else while (k < fp && (!glen || skel + glen + b->frags[k].len <= GROUP_MAX)) glen += b->frags[k++].len;
+                if (skel + glen > PART_MAX) {
+                    skip += (uint32_t)glen;
+                    if (k == f0) break;
+                    continue;
+                }
+                if (b->count == cap) {
+                    chap_t *grown = psram(cap * 2 * sizeof(chap_t));
+                    if (!grown) { err = ESP_ERR_NO_MEM; break; }
+                    memcpy(grown, b->ch, cap * sizeof(chap_t));
+                    memset(grown + cap, 0, cap * sizeof(chap_t));
+                    free(b->ch);
+                    b->ch = grown;
+                    cap *= 2;
+                }
+                chap_t *c = &b->ch[b->count++];
+                c->base = base;
+                c->skip = skip;
+                c->start = g0 == f0 ? base : base + skel + skip;
+                c->skel_len = skel;
+                c->frag0 = g0;
+                c->frags = k - g0;
+                c->len = (uint32_t)(skel + glen);
+                skip += (uint32_t)glen;
+                if (k == f0) break;
+            }
         }
         if (!b->count) err = ESP_ERR_INVALID_ARG;
     }
@@ -713,17 +752,28 @@ static esp_err_t kf8_tables(book_mobi_t *b, const uint8_t *r, uint32_t len) {
 // 拼出 KF8 第 i 个文件：骨架加上依次插进去的片段。/ Build KF8 file i: the skeleton with its fragments inserted in turn.
 static char *kf8_part(book_mobi_t *b, size_t i, size_t *len) {
     const chap_t *c = &b->ch[i];
-    size_t n;
-    char *raw = text_read(b, c->start, c->start + c->len, &n);
+    // 骨架和本组片段在正文里不一定挨着（前面的组被跳过），分两段读再接上。/ The skeleton and this group's fragments
+    // need not be adjacent in the text (earlier groups are skipped): read both and join them.
+    size_t n, m;
+    char *raw = text_read(b, c->base, c->base + c->skel_len, &n);
     if (!raw) return NULL;
-    if (n != c->len) { free(raw); return NULL; }
+    char *body = text_read(b, c->base + c->skel_len + c->skip, c->base + c->skip + c->len, &m);
+    if (!body || n != c->skel_len || n + m != c->len) { free(raw); free(body); return NULL; }
+    char *joined = psram(c->len + 1);
+    if (!joined) { free(raw); free(body); return NULL; }
+    memcpy(joined, raw, n);
+    memcpy(joined + n, body, m);
+    free(raw);
+    free(body);
+    raw = joined;
     char *out = psram(c->len + 1);
     if (!out) { free(raw); return NULL; }
     memcpy(out, raw, c->skel_len);
     size_t used = c->skel_len, src = c->skel_len;
     for (uint32_t k = 0; k < c->frags; ++k) {
         const frag_t *f = &b->frags[c->frag0 + k];
-        size_t at = f->insert >= c->start ? f->insert - c->start : SIZE_MAX;
+        // 插入点按整个文件算；前面跳过的片段要减掉。/ Insert points count the whole file; subtract skipped fragments.
+        size_t at = f->insert >= c->base + c->skip ? f->insert - c->base - c->skip : SIZE_MAX;
         // 插入点落在标签中间时按 aid 找元素开头标签的结尾。/ An insert point inside a tag is replaced by the end of the
         // opening tag carrying the aid.
         bool bad = at > used;
@@ -1089,7 +1139,7 @@ esp_err_t book_mobi_link(book_mobi_t *b, size_t i, const char *href, char *text,
             if (b->ch[k].frag0 <= (uint32_t)fid && (uint32_t)fid < b->ch[k].frag0 + b->ch[k].frags) { c = k; break; }
         if (c == SIZE_MAX) return ESP_ERR_NOT_FOUND;
         const uint32_t ins = b->frags[fid].insert;
-        at = ins >= b->ch[c].start ? ins - b->ch[c].start + (uint32_t)off : 0;
+        at = ins >= b->ch[c].base + b->ch[c].skip ? ins - b->ch[c].base - b->ch[c].skip + (uint32_t)off : 0;
     } else if (href[0] == '#' && href[1]) {
         c = i;
     } else {

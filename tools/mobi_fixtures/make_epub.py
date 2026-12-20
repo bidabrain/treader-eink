@@ -5,6 +5,7 @@
 #   ebook-convert /tmp/out/small.epub sample.mobi --mobi-file-type old      # 旧版 MOBI
 #   ebook-convert /tmp/out/small.epub sample.azw3                            # 只有 KF8
 #   ebook-convert /tmp/out/small.epub sample_kf8.mobi --mobi-file-type both  # 旧版加 KF8
+#   ebook-convert /tmp/out/big.epub long.azw3                                # 三章长文，测超大文件分组 / long chapters for grouping
 # 内容是这个脚本自己写的，没有版权问题。
 # English: Builds the EPUB behind the MOBI test samples (four chapters, an illustration, a footnote, a cover). The
 # samples were converted with calibre using the commands above; the text is written by this script.

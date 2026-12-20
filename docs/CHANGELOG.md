@@ -5,6 +5,7 @@ User-visible changes by date and author; Git retains implementation history. See
 
 ## 下一版（开发中 / in development）
 
+- AZW3（KF8）书里一个文件超过 1.5 MB 时不再被悄悄跳过（以前整本塞在一章里的书打不开，别的书会少一段正文）：现在按片段分成约 512 KB 一章来读，不用额外缓存。/ A KF8 (AZW3) file over 1.5 MB is no longer silently skipped (a book with everything in one chapter failed to open, others lost that text): it is now read as chapters of about 512 KB grouped by fragments, with no extra cache.
 - 网上书源下载的漫画按系列放：条目标题以所在目录的标题开头（OPDS 书库工具的系列目录就是这样），或者形如“X 第12话”，就存进 `comics/<系列名>/`，同一系列分几次单独下载也会在漫画书架上归成一个系列；认不出系列的照旧单本放。/ Comics downloaded from online sources are grouped by series: when an entry title starts with its catalog's title (as in the OPDS library tool's series catalogs) or reads "X 第12话", it is saved into `comics/<series>/`, so episodes of one series downloaded separately form one series on the comics shelf; unrecognized ones stay single as before.
 - 正文全塞在一个超大章节里的 EPUB（比如由整本 TXT 转成、一章二十几 MB）能打开了：以前单章超过 2 MB 就报“超出上限”。现在第一次打开时把这样的章节在段落结尾切成约 500 KB 一份，存在 TF 卡的 .treader/split 里，之后每份当一章读，打开时显示整理进度；删书或改名时一起删掉。/ EPUBs whose text sits in one huge chapter (say a whole TXT converted into a chapter of over 20 MB) now open: a chapter over 2 MB used to fail with "over limit". On first open such a chapter is cut at paragraph ends into parts of about 500 KB kept in .treader/split on the TF card, each part then reads as a chapter, and the opening shows the progress; deleting or renaming the book removes them.
 

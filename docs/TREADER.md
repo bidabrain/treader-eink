@@ -138,10 +138,10 @@ TF 卡缓存包在 2.0 里都去掉了，联网内容由另一个项目 TreaderO
   - 进度按原文件字节（TXT）或转换后的文字（EPUB 章内）记，换编码识别规则前的进度不受影响。
 - **MOBI 和 AZW3**（`main/book/book_mobi.c`，2.0 起）：扩展名 `.mobi`、`.azw3`、`.azw`、`.prc`，按公开的格式说明自己解析，排版和 EPUB 走同一套（`html_text.c`、`html_css.c`）。
   - 旧版 MOBI（KF7）：正文是 PalmDOC 压缩的一整段 HTML，按 `<mbp:pagebreak>` 和目录（NCX 索引）的位置分章，没字的空段并进下一章；一章超过 384 KB 就在段尾再切。图片的 `recindex`、链接的 `filepos` 都认，CP1252 编码的书转成 UTF-8。打开时要把正文整个解压扫一遍，正文几 MB 的旧版书打开会慢一点。
-  - KF8（AZW3，或 `.mobi` 里同时带着的 KF8 部分）：按骨架索引一个文件一章，把片段插回骨架拼成 XHTML；样式表从 `kindle:flow` 读，图片是 `kindle:embed`，链接 `kindle:pos:fid` 指到片段，目录标题来自 NCX 索引。
+  - KF8（AZW3，或 `.mobi` 里同时带着的 KF8 部分）：按骨架索引一个文件一章，把片段插回骨架拼成 XHTML；样式表从 `kindle:flow` 读，图片是 `kindle:embed`，链接 `kindle:pos:fid` 指到片段，目录标题来自 NCX 索引。一个文件超过 1.5 MB（整本塞在一章里）时按片段分组，每组配上骨架约 512 KB 算一章，标题只给第一组；单个片段就超过 1.5 MB 的才跳过。
   - 进度按解压后正文的字节位置记。有 DRM（加密）的书和 HUFF/CDIC 压缩的书（少数 Kindle 商店书）直接报“文件格式、压缩或加密暂不支持”。
   - 网上书源里 `application/x-mobipocket-ebook` 存成 `.mobi`，`application/x-mobi8-ebook`、`application/vnd.amazon.mobi8-ebook` 存成 `.azw3`。
-  - 主机测试 `tools/book_mobi_host_test.c`：`tools/mobi_fixtures/` 里是 calibre 转出来的旧版、KF8 和两者合一的样本（`make_epub.py` 生成原书），另外自己拼超长章、CP1252、加密、HUFF 和截断、乱改字节的文件。
+  - 主机测试 `tools/book_mobi_host_test.c`：`tools/mobi_fixtures/` 里是 calibre 转出来的旧版、KF8 和两者合一的样本（`make_epub.py` 生成原书），`long.azw3` 用调小的上限编一份测分组，另外自己拼超长章、CP1252、加密、HUFF 和截断、乱改字节的文件。
 - **分页缓存**（2.0 起，`page_cache.c`）：每章排完版后把各页起点记在 TF 卡 `.treader/pages/<书路径散列>.bin`（每本书一个文件，按章一条，最大 1 MB，超了丢最早的）。下次打开这一章、或者调回以前用过的字号和排版时，钥匙对上就直接用，不再一页页排，页脚马上显示“本章 x/y”。
   - 钥匙是这些东西的散列：排版算法版本、正文区宽高、字号、行距段距缩进下划线空行设置、字重、字体文件路径、整章正文、每个块的样子、样式段和图片大小。任何一样变了就对不上，重新排、重新存。
   - 只是缓存：读不到、对不上、文件坏了都当没有；写失败不影响阅读。删书时一起删。不写内部 flash。

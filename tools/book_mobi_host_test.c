@@ -119,6 +119,45 @@ static void check_contiguous(book_mobi_t *b) {
     }
 }
 
+// 每章的每一段都按顺序出现且只出现一次。编译时调小 PART_MAX 会把每个文件按片段分成几章。
+// Every paragraph of every chapter appears once and in order. Built with a small PART_MAX each file is grouped into
+// several chapters by fragments.
+static void grouped(const char *path) {
+    book_mobi_t *b;
+    assert(book_mobi_open(path, &b) == ESP_OK);
+    const size_t count = book_mobi_chapter_count(b);
+#ifdef MOBI_SMALL_PARTS
+    assert(count > 6);
+#else
+    assert(count == 4);
+#endif
+    check_contiguous(b);
+    char title[64];
+    assert(book_mobi_chapter_title(b, 0, title, sizeof(title)) == ESP_OK && !strcmp(title, "第1章 Chapter 1"));
+    size_t cap = 1u << 20, used = 0;
+    char *all = malloc(cap);
+    for (size_t i = 0; i < count; ++i) {
+        html_text_t h;
+        assert(book_mobi_load(b, i, &h) == ESP_OK);
+        assert(used + h.len + 1 < cap);
+        memcpy(all + used, h.utf8, h.len);
+        used += h.len;
+        html_text_free(&h);
+    }
+    all[used] = 0;
+    const char *at = all;
+    for (int c = 1; c <= 3; ++c)
+        for (int k = 1; k < 400; ++k) {
+            char want[64];
+            snprintf(want, sizeof(want), "第 %d 章第 %d 段。", c, k);
+            const char *p = strstr(at, want);
+            assert(p && !strstr(p + 1, want));
+            at = p + strlen(want);
+        }
+    free(all);
+    book_mobi_close(b);
+}
+
 static void synthetic(void) {
     // 分页标记分三章；第三章超长，按段尾再切；CP1252 弯引号换成 UTF-8。/ Page breaks make three chapters; the third
     // is over-long and cut again at paragraph ends; CP1252 curly quotes become UTF-8.
@@ -289,6 +328,11 @@ int main(int argc, char **argv) {
     assert(book_mobi_name("a/b.MOBI") && book_mobi_name("x.azw3") && book_mobi_name("x.azw") && book_mobi_name("x.prc"));
     assert(!book_mobi_name("x.epub") && !book_mobi_name("mobi") && !book_mobi_name(NULL));
     synthetic();
+    grouped("tools/mobi_fixtures/long.azw3");
+#ifdef MOBI_SMALL_PARTS
+    puts("book_mobi grouping test passed");
+    return 0;
+#endif
     sample("tools/mobi_fixtures/sample.mobi", false);
     sample("tools/mobi_fixtures/sample.azw3", true);
     sample("tools/mobi_fixtures/sample_kf8.mobi", true);
