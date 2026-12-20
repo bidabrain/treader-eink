@@ -42,6 +42,7 @@ typedef enum {
     TR_BOARD_CAP_USB_MSC = 1 << 5,       ///< USB 传书（TF 卡当 U 盘）/ USB transfer (the TF card as a USB drive)
     TR_BOARD_CAP_FACTORY_VCOM = 1 << 6,  ///< VCOM 未标定时开机进出厂标定 / Boot gates into factory VCOM when unset
     TR_BOARD_CAP_POWER_STATUS = 1 << 7,  ///< 能报开机原因和唤醒设置 / Reports the boot reason and wake settings
+    TR_BOARD_CAP_FRONTLIGHT = 1 << 8,    ///< 前光（背光），能调亮度和冷暖 / A frontlight with brightness and warmth
 } tr_board_cap_t;
 
 /// 现在有的能力（tr_board_cap_t 的或）。开机后某个外设失败，对应的能力就没有。/ The capabilities present now (tr_board_cap_t
@@ -156,6 +157,16 @@ int tr_board_key_hit(int x, int y);
 /// without TR_BOARD_CAP_POWER_KEY.
 bool tr_board_take_power_key(void);
 
+/// 实体翻页键（比如音量键）按了一下：+1 下一页，-1 上一页，没有就是 0（读走就清掉）。系统每轮问一次；没有这种键的板子
+/// 总是 0。/ A physical page key (such as a volume key) was pressed: +1 next page, -1 previous, 0 for none (cleared when
+/// read). The system asks every tick; always 0 on boards without such keys.
+int tr_board_take_page_key(void);
+
+/// 前光键短按过一次就返回 true（读走就清掉），系统拿它开关前光。没有这种键的板子总是 false。/ True once per short
+/// press of the frontlight key (cleared when read); the system switches the frontlight with it. Always false on boards
+/// without such a key.
+bool tr_board_take_light_key(void);
+
 /// 等电源键松开（最多 timeout_ms），免得进睡那一下被同一次按压叫醒。没有电源键就马上返回。/ Wait for the power key to
 /// be released (timeout_ms at most) so the same press does not wake the sleep it starts. Returns at once without one.
 void tr_board_wait_power_key_release(int timeout_ms);
@@ -217,6 +228,24 @@ esp_err_t tr_board_power_off(void);
 /// 停掉正在放的声音（锁屏整屏刷新前）。没有发声硬件什么也不做。/ Stop any sound playing (before the lock-face full
 /// refresh). Does nothing without sound hardware.
 void tr_board_sound_stop(void);
+
+/* ---- 前光 / Frontlight ---- */
+
+/// 前光状态。亮度、冷暖都是 0..100（冷暖 0 是全冷、100 是全暖）。/ Frontlight state. Brightness and warmth are 0..100
+/// (warmth 0 is fully cool, 100 fully warm).
+typedef struct {
+    bool enabled;     ///< 开着 / On
+    int brightness;   ///< 亮度 / Brightness
+    int warmth;       ///< 暖光占比 / Share of warm light
+} tr_frontlight_t;
+
+/// 读前光现在的状态；没有 TR_BOARD_CAP_FRONTLIGHT 返回 false。/ Read the frontlight's current state; false without
+/// TR_BOARD_CAP_FRONTLIGHT.
+bool tr_board_frontlight_get(tr_frontlight_t* out);
+
+/// 设前光。板子锁屏、睡眠时自己熄灯，醒来恢复到最后设的状态。/ Set the frontlight. The board turns it off for locks and
+/// sleep and restores the last state on waking.
+esp_err_t tr_board_frontlight_set(const tr_frontlight_t* state);
 
 /* ---- 时钟 / Clock ---- */
 

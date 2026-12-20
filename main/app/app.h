@@ -138,6 +138,9 @@ struct app_desc_s {
     /// 可选：owns_keys 页面同键持续按住500ms触发一次，按下回调仍先执行；滑出/中断取消。
     /// Optional: fire once after a 500ms same-key hold on owns_keys pages; press still fires first, leaving/interruption cancels.
     app_redraw_t (*on_key_long)(app_ctx_t* ctx, int key);
+    /// 可选：实体翻页键（比如 Metalio 的音量键），+1 下一页、-1 上一页。没有就不翻。/ Optional: a physical page key
+    /// (such as the Metalio volume keys), +1 next page, -1 previous. Pages without it ignore the keys.
+    app_redraw_t (*on_page)(app_ctx_t* ctx, int dir);
     /// 每轮都调，页面自己判断到不到刷新间隔。
     /// / Called every tick; the page decides if its interval has elapsed.
     app_redraw_t (*on_tick)(app_ctx_t* ctx);

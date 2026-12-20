@@ -2,18 +2,19 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 中文：Metalio E-Ink4-Plus 的 tr_board.h 实现（TF 卡在 metalio_sd.c，出厂 VCOM 在 metalio_vcom.c）：I2C 和 TCA9555、
- * 墨水屏（EPDiy 板子定义加 TPS65185 上电顺序）、FT6336U 触摸和边框三个虚拟键、电源键、BQ27220 电量和 CX25601N 充电
- * 状态、PCF8563 时钟、浅睡 / 深睡 / 关机。引脚、上下电顺序、睡眠和刷屏的板级部分照搬 TreaderOS 的
- * boards/metalio-e-ink4-plus（实机验过，源自 Metalio 官方固件（MIT）和 Free-Ink SDK）；这里去掉了 Treader 用不到的
- * 声音、前光和 4G。
+ * 中文：Metalio E-Ink4-Plus 的 tr_board.h 实现（TF 卡在 metalio_sd.c，USB 传书在 metalio_usb.c，出厂 VCOM 在
+ * metalio_vcom.c）：I2C 和 TCA9555、墨水屏（EPDiy 板子定义加 TPS65185 上电顺序）、FT6336U 触摸和边框三个虚拟键、电源键、
+ * 音量键（翻页）、BOOT 键（开关前光）、冷暖前光、BQ27220 电量和 CX25601N 充电状态、PCF8563 时钟、浅睡 / 深睡 / 关机。
+ * 引脚、上下电顺序、睡眠和刷屏的板级部分照搬 TreaderOS 的 boards/metalio-e-ink4-plus（实机验过，源自 Metalio 官方
+ * 固件（MIT）和 Free-Ink SDK）；这里去掉了 Treader 用不到的声音和 4G。
  *
- * English: Metalio E-Ink4-Plus implementation of tr_board.h (the TF card is in metalio_sd.c, the factory VCOM in
- * metalio_vcom.c): I2C and the TCA9555, the panel (EPDiy board definition plus the TPS65185 power-up order), FT6336U
- * touch and the three bezel virtual keys, the power key, BQ27220 battery and CX25601N charge state, the PCF8563 clock,
- * light sleep / deep sleep / power-off. Pins, power sequences, sleep and the board side of refreshes are taken from
- * TreaderOS boards/metalio-e-ink4-plus (tested on hardware, derived from the Metalio stock firmware (MIT) and the
- * Free-Ink SDK); sound, the frontlight and 4G, which Treader does not use, are left out.
+ * English: Metalio E-Ink4-Plus implementation of tr_board.h (the TF card is in metalio_sd.c, USB transfer in
+ * metalio_usb.c, the factory VCOM in metalio_vcom.c): I2C and the TCA9555, the panel (EPDiy board definition plus the
+ * TPS65185 power-up order), FT6336U touch and the three bezel virtual keys, the power key, the volume keys (page
+ * turns), the BOOT key (frontlight switch), the cool / warm frontlight, BQ27220 battery and CX25601N charge state, the
+ * PCF8563 clock, light sleep / deep sleep / power-off. Pins, power sequences, sleep and the board side of refreshes
+ * are taken from TreaderOS boards/metalio-e-ink4-plus (tested on hardware, derived from the Metalio stock firmware
+ * (MIT) and the Free-Ink SDK); sound and 4G, which Treader does not use, are left out.
  *
  * 冻结：不写充电芯片的充电参数和私有寄存器；VCOM 只用出厂值、缓存或默认值，不提供修改入口；功放（PA_EN）一直关着。
  * Frozen: no charger settings or private registers are written; VCOM uses the factory, cached or default value with no
@@ -41,6 +42,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "fca9555.h"
+#include "frontlight_pwm.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -49,6 +51,7 @@
 #include "metalio_keys.h"
 #include "metalio_power.h"
 #include "metalio_sleep.h"
+#include "metalio_usb.h"
 #include "metalio_vcom.h"
 #include "metalio_wake_snapshot.h"
 #include "output_lcd/lcd_driver.h"
@@ -79,9 +82,13 @@ static const gpio_num_t PIN_DATA[8] = {GPIO_NUM_8,  GPIO_NUM_9,  GPIO_NUM_10, GP
 #define PIN_SPV GPIO_NUM_35
 #define PIN_BORDER GPIO_NUM_37
 #define PIN_CKV GPIO_NUM_40
-// 前光冷暖两路：Treader 不用，开机拉低关着。/ The frontlight's two channels: unused by Treader, driven low at boot.
+// 前光冷暖两路（PWM）。/ The frontlight's cool and warm channels (PWM).
 #define PIN_LIGHT_A GPIO_NUM_6
 #define PIN_LIGHT_B GPIO_NUM_7
+// BOOT 键（官方固件拿它当 AI 键）：短按开关前光。按着超过 1 秒不算短按。/ The BOOT key (the stock firmware's AI key): a
+// short press switches the frontlight. A hold over 1 s is not a short press.
+#define PIN_BOOT_KEY GPIO_NUM_61
+#define BOOT_SHORT_MS 1000
 #define PIN_SD_CLK GPIO_NUM_24
 #define PIN_SD_CMD GPIO_NUM_25
 #define PIN_SD_D0 GPIO_NUM_20
@@ -158,6 +165,11 @@ static metalio_keys_t s_keys;
 static bool s_keys_paused = true;
 static bool s_key_irq_ready;
 static char s_wake_snapshot[200];
+static frontlight_pwm_t s_light;
+static bool s_boot_ready;
+static int s_boot_idle;
+static bool s_boot_candidate, s_boot_down, s_boot_click;
+static int64_t s_boot_candidate_at, s_boot_down_at;
 
 /* ---- TCA9555 ---- */
 
@@ -515,18 +527,47 @@ static void IRAM_ATTR exp_isr(void* arg) {
     if (woken) portYIELD_FROM_ISR();
 }
 
+// BOOT 键（照 TreaderOS）：开机按空闲电平定极性，消抖 30 ms，松手时按下不到 1 秒算一次短按。以下三个都在
+// s_event_lock 里调。/ The BOOT key (after TreaderOS): polarity from the idle level at boot, 30 ms debounce, and a
+// release within 1 s of the press is a short press. The three below are called under s_event_lock.
+static bool boot_level_pressed(void) { return s_boot_ready && gpio_get_level(PIN_BOOT_KEY) != s_boot_idle; }
+static void boot_reset(int64_t now) {
+    s_boot_candidate = s_boot_down = boot_level_pressed();
+    s_boot_candidate_at = now;
+    s_boot_click = false;
+}
+static void boot_sample(int64_t now) {
+    if (!s_boot_ready) return;
+    const bool pressed = boot_level_pressed();
+    if (pressed != s_boot_candidate) {
+        s_boot_candidate = pressed;
+        s_boot_candidate_at = now;
+        return;
+    }
+    if (pressed == s_boot_down || now - s_boot_candidate_at < 30) return;
+    if (pressed) s_boot_down_at = now;
+    else if (now - s_boot_down_at < BOOT_SHORT_MS) s_boot_click = true;
+    s_boot_down = pressed;
+}
+static bool boot_needs_poll(void) { return s_boot_ready && (s_boot_down || s_boot_candidate != s_boot_down); }
+
 static void key_task(void* arg) {
     (void)arg;
     bool read_ok = true;
     for (;;) {
         portENTER_CRITICAL(&s_event_lock);
         const bool irq_idle = s_key_irq_ready && gpio_get_level(PIN_EXP_INT) != 0;
-        const unsigned wait_ms = metalio_keys_wait_ms(&s_keys, read_ok, irq_idle);
+        unsigned wait_ms = metalio_keys_wait_ms(&s_keys, read_ok, irq_idle);
+        // BOOT 键按着或在消抖时也要轮询。/ Poll too while the BOOT key is held or debouncing.
+        if (!wait_ms && boot_needs_poll()) wait_ms = 20;
         portEXIT_CRITICAL(&s_event_lock);
         xSemaphoreTake(s_key_sem, wait_ms ? pdMS_TO_TICKS(wait_ms) : portMAX_DELAY);
         xSemaphoreTake(s_key_gate, portMAX_DELAY);
         uint16_t in = 0;
         read_ok = exp_read(&in);
+        portENTER_CRITICAL(&s_event_lock);
+        if (!s_keys_paused) boot_sample(esp_timer_get_time() / 1000);
+        portEXIT_CRITICAL(&s_event_lock);
         xSemaphoreGive(s_key_gate);
     }
 }
@@ -548,7 +589,7 @@ static void release_holds(void) {
         gpio_set_direction(EPD_BUS_PINS[i], GPIO_MODE_OUTPUT);
         gpio_set_level(EPD_BUS_PINS[i], 0);
     }
-    // 前光不用，拉低关着。/ The frontlight is unused; hold it off.
+    // 前光先拉低关着，之后由 PWM 接管。/ Hold the frontlight off until the PWM takes over.
     drive_low(PIN_LIGHT_A);
     drive_low(PIN_LIGHT_B);
 }
@@ -654,6 +695,22 @@ static void init_keys(void) {
     gpio_config(&io);
     gpio_install_isr_service(0);
     s_key_irq_ready = gpio_isr_handler_add(PIN_EXP_INT, exp_isr, NULL) == ESP_OK;
+    // BOOT 键：上拉输入，两个边沿都叫醒按键任务；浅睡不拿它唤醒。/ BOOT key: pulled-up input, both edges wake the key
+    // task; it does not wake the device from light sleep.
+    const gpio_config_t boot = {
+        .pin_bit_mask = 1ull << PIN_BOOT_KEY,
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_ENABLE,
+        .intr_type = GPIO_INTR_ANYEDGE,
+    };
+    if (gpio_config(&boot) == ESP_OK) {
+        esp_rom_delay_us(50);
+        s_boot_idle = gpio_get_level(PIN_BOOT_KEY);
+        s_boot_ready = gpio_isr_handler_add(PIN_BOOT_KEY, exp_isr, NULL) == ESP_OK;
+        if (!s_boot_ready) ESP_LOGW(TAG, "BOOT key interrupt unavailable");
+        else ESP_LOGI(TAG, "BOOT key idle level %d", s_boot_idle);
+    }
+    boot_reset(esp_timer_get_time() / 1000);
     uint16_t initial = 0xffff;
     if (exp_read(&initial)) metalio_keys_reset(&s_keys, initial, esp_timer_get_time() / 1000);
     else metalio_keys_reset_unknown(&s_keys, esp_timer_get_time() / 1000);
@@ -677,6 +734,10 @@ uint32_t tr_board_caps(void) {
     if (s_exp) caps |= TR_BOARD_CAP_POWER_KEY;
     if (s_rtc) caps |= TR_BOARD_CAP_RTC;
     if (s_acc) caps |= TR_BOARD_CAP_ACCEL;
+    if (s_light.ready) caps |= TR_BOARD_CAP_FRONTLIGHT;
+    // TF 卡当 U 盘走 S31 的高速 USB（metalio_usb.c）。/ The TF card as a USB drive over the S31's high-speed USB
+    // (metalio_usb.c).
+    caps |= TR_BOARD_CAP_USB_MSC;
     return caps;
 }
 
@@ -688,6 +749,9 @@ esp_err_t tr_board_init(tr_board_hw_t* out) {
     if (!s_io_lock || !s_key_gate) return ESP_ERR_NO_MEM;
     s31_bias_init();
     release_holds();
+    // Type-C 口默认接 USB 串口 / JTAG（照官方固件开机拉高 GPIO36）。/ The Type-C port defaults to USB Serial/JTAG (the
+    // stock firmware drives GPIO36 high at boot).
+    metalio_usb_route_serial(true);
     // 浅睡时射频电源域保持通电（Wi-Fi 照样关着，只是不断电）：断电后射频时钟开关全清零，醒来开 Wi-Fi 时
     // esp_phy_enable 会断言崩溃（TreaderOS 0.0.34）。/ Keep the modem power domain up in light sleep (Wi-Fi still off,
     // just not unpowered): a power-down clears the modem clock gates and starting Wi-Fi after waking asserts in
@@ -750,9 +814,10 @@ esp_err_t tr_board_init(tr_board_hw_t* out) {
     if (bq27220_init(s_bus, BQ27220_ADDR_DEFAULT, I2C_HZ, &s_gauge) != ESP_OK) s_gauge = NULL;
     if (cx25601n_init(s_bus, CX25601N_ADDR_DEFAULT, I2C_HZ, &s_charger) != ESP_OK) s_charger = NULL;
     if (pcf8563_init(s_bus, 0x51, I2C_HZ, &s_rtc) != ESP_OK) s_rtc = NULL;
+    if (frontlight_pwm_init(&s_light, PIN_LIGHT_A, PIN_LIGHT_B) != ESP_OK) ESP_LOGW(TAG, "frontlight unavailable");
     init_keys();
-    ESP_LOGI(TAG, "peripherals: touch=%d motion=%d gauge=%d charger=%d rtc=%d", s_touch != NULL, s_acc != NULL,
-             s_gauge != NULL, s_charger != NULL, s_rtc != NULL);
+    ESP_LOGI(TAG, "peripherals: touch=%d motion=%d gauge=%d charger=%d rtc=%d frontlight=%d", s_touch != NULL,
+             s_acc != NULL, s_gauge != NULL, s_charger != NULL, s_rtc != NULL, s_light.ready);
     ESP_LOGI(TAG, "%s", s_wake_snapshot);
     return ESP_OK;
 }
@@ -891,11 +956,29 @@ static bool wait_power_key_up(int timeout_ms) {
 
 void tr_board_wait_power_key_release(int timeout_ms) { (void)wait_power_key_up(timeout_ms); }
 
+// 音量键：音量加是上一页，音量减是下一页（照 TreaderOS）。/ The volume keys: volume up is the previous page and volume
+// down the next (as in TreaderOS).
+int tr_board_take_page_key(void) {
+    portENTER_CRITICAL(&s_event_lock);
+    const int page = metalio_keys_take_page(&s_keys);
+    portEXIT_CRITICAL(&s_event_lock);
+    return page;
+}
+
+bool tr_board_take_light_key(void) {
+    portENTER_CRITICAL(&s_event_lock);
+    const bool pressed = s_boot_click;
+    s_boot_click = false;
+    portEXIT_CRITICAL(&s_event_lock);
+    return pressed;
+}
+
 void tr_board_discard_events(void) {
     portENTER_CRITICAL(&s_event_lock);
     (void)metalio_keys_take_power(&s_keys);
     while (metalio_keys_take_page(&s_keys)) {
     }
+    s_boot_click = false;
     portEXIT_CRITICAL(&s_event_lock);
 }
 
@@ -954,6 +1037,19 @@ esp_err_t tr_board_power_status(bool refresh, tr_board_power_status_t* out) {
 
 void tr_board_sound_stop(void) {}
 
+/* ---- 前光 / Frontlight ---- */
+
+bool tr_board_frontlight_get(tr_frontlight_t* out) {
+    if (!out || !s_light.ready) return false;
+    *out = (tr_frontlight_t){s_light.enabled, s_light.brightness, s_light.warmth};
+    return true;
+}
+
+esp_err_t tr_board_frontlight_set(const tr_frontlight_t* state) {
+    if (!state) return ESP_ERR_INVALID_ARG;
+    return frontlight_pwm_set(&s_light, state->enabled, state->brightness, state->warmth);
+}
+
 /* ---- 睡眠 / Sleep ---- */
 
 typedef struct { bool motion; bool slept; } sleep_context_t;
@@ -973,6 +1069,7 @@ static void keys_resume(void) {
     portENTER_CRITICAL(&s_event_lock);
     if (sampled) metalio_keys_reset(&s_keys, in, esp_timer_get_time() / 1000);
     else metalio_keys_reset_unknown(&s_keys, esp_timer_get_time() / 1000);
+    boot_reset(esp_timer_get_time() / 1000);
     s_keys_paused = false;
     portEXIT_CRITICAL(&s_event_lock);
     gpio_set_intr_type(PIN_EXP_INT, GPIO_INTR_NEGEDGE);
@@ -1032,6 +1129,10 @@ tr_board_wake_t tr_board_light_sleep(bool pickup_wake) {
     sleep_context_t ctx = {0};
     metalio_wake_t reason = METALIO_SLEEP_ERROR;
     bool ready = internal_stack && wait_power_key_up(3000);
+    // 睡前熄灯，醒来照原样点亮（照 TreaderOS）。/ Lights off before sleeping, restored as they were on waking (after
+    // TreaderOS).
+    const tr_frontlight_t light = {s_light.enabled, s_light.brightness, s_light.warmth};
+    if (s_light.ready && frontlight_pwm_set(&s_light, false, light.brightness, light.warmth) != ESP_OK) ready = false;
     epd_poweroff();
     if (s_panel.fault) ready = false;
     else epd_bus_park();
@@ -1068,6 +1169,7 @@ tr_board_wake_t tr_board_light_sleep(bool pickup_wake) {
     }
     (void)wait_power_key_up(3000);
     keys_resume();
+    if (s_light.ready && tr_board_frontlight_set(&light) != ESP_OK) ESP_LOGW(TAG, "frontlight wake restore failed");
     // 睡前就按了电源键（没真睡）也算没睡成。/ A power press before it ever slept also counts as never slept.
     if (!ctx.slept) return TR_BOARD_WAKE_NONE;
     return reason == METALIO_WAKE_PICKUP ? TR_BOARD_WAKE_PICKUP : TR_BOARD_WAKE_KEY;
@@ -1081,6 +1183,8 @@ static esp_err_t prepare_power_down(void) {
     epd_poweroff();
     if (s_panel.fault) return ESP_FAIL;
     if (!wait_power_key_up(3000)) return ESP_FAIL;
+    if (s_light.ready && frontlight_pwm_set(&s_light, false, s_light.brightness, s_light.warmth) != ESP_OK)
+        return ESP_FAIL;
     if (s_acc && (sc7a20h_disable_motion(s_acc) != ESP_OK || sc7a20h_power_down(s_acc) != ESP_OK)) return ESP_FAIL;
     return tr_board_sd_sync();
 }
@@ -1206,9 +1310,8 @@ esp_err_t tr_board_rtc_set(int64_t unix_sec) {
 
 /* ---- 加速度计 / Accelerometer ---- */
 
-// 晃动翻页先不做：INT1 和扩展口中断共线，开晃动路由要和拿起唤醒一起在实机上核对。拿起唤醒在浅睡里做。/ Shake page
-// turns are not done yet: INT1 shares the expander interrupt line, and routing motion needs checking on hardware
-// together with pickup wake. Pickup wake works in light sleep.
+// 不做晃动翻页（产品里没有这个功能的入口）；拿起唤醒在浅睡里做。/ No shake page turns (the product has no entry for
+// them); pickup wake works in light sleep.
 bool tr_board_shake_start(int ths_mg, int duration) {
     (void)ths_mg;
     (void)duration;

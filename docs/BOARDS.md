@@ -13,7 +13,7 @@ today: Read Pico (`read-pico`, the default) and the Metalio E-Ink4-Plus (`metali
 | --- | --- |
 | `components/` | 系统组件，和硬件无关；`tr_board/` 是板级接口（只有头文件）/ System components, hardware-independent; `tr_board/` is the board interface (a header only) |
 | `drivers/` | 芯片驱动，一颗芯片一个，不知道自己在哪块板上 / Chip drivers, one per chip, unaware of the board they sit on |
-| `boards/<板型>/board.cmake` | 目标芯片 `BOARD_TARGET` 和显示用的板名 `BOARD_DISPLAY_NAME`；可选 `BOARD_RAILS_IDLE_MS`（高压轨空闲多久断电，默认 8000）和 `BOARD_GC16_EVERY`（几次差分刷升一次 GC16，默认 14）/ The target chip `BOARD_TARGET` and the display name `BOARD_DISPLAY_NAME`; optional `BOARD_RAILS_IDLE_MS` (how long idle rails stay up, default 8000) and `BOARD_GC16_EVERY` (soft updates per GC16, default 14) |
+| `boards/<板型>/board.cmake` | 目标芯片 `BOARD_TARGET` 和显示用的板名 `BOARD_DISPLAY_NAME`；可选 `BOARD_RAILS_IDLE_MS`（高压轨空闲多久断电，默认 8000）、`BOARD_GC16_EVERY`（几次差分刷升一次 GC16，默认 14）和 `BOARD_IMAGE_GAMMA`（图片压暗的伽马，默认不调）/ The target chip `BOARD_TARGET` and the display name `BOARD_DISPLAY_NAME`; optional `BOARD_RAILS_IDLE_MS` (how long idle rails stay up, default 8000), `BOARD_GC16_EVERY` (soft updates per GC16, default 14) and `BOARD_IMAGE_GAMMA` (picture darkening gamma, unset by default) |
 | `boards/<板型>/sdkconfig.defaults` | 这块板的配置（芯片、flash 和 PSRAM 时序、缓存、CPU、控制台、USB），叠在仓库根的共用配置之后 / The board's configuration (chip, flash and PSRAM timing, cache, CPU, console, USB), applied after the shared one at the root |
 | `boards/<板型>/components/board/` | 板级接口的实现；在 `PRIV_REQUIRES` 里列出用到的驱动 / The interface implementation; lists the drivers it uses in `PRIV_REQUIRES` |
 | `boards/<板型>/components/…` | 只有这块板有的东西（BSP、板上单片机的协议、USB 传书）/ What only this board has (BSP, the on-board MCU protocol, USB transfer) |
@@ -57,8 +57,11 @@ See the header for details. It covers:
 - 墨水屏：日常、跟手、8 灰阶波形，每次推屏前的扫描时序和预填行数，撤驱动，供数不足时退回安全像素时钟。/ Panel:
   everyday, follow and 8-gray waveforms, scan timing and prefill before each update, drive release and the pixel clock
   fallback on underrun.
-- 触摸和按键：一帧触摸（屏幕坐标）、屏外三键（返回 / 主页 / 下一个）、电源键短按。/ Touch, the three keys outside
-  the panel (back / home / next) and the power key.
+- 触摸和按键：一帧触摸（屏幕坐标）、屏外三键（返回 / 主页 / 下一个）、电源键短按、实体翻页键（交给页面的
+  `on_page`）和前光键。/ Touch, the three keys outside the panel (back / home / next), the power key, physical page
+  keys (handed to a page's `on_page`) and a frontlight key.
+- 前光：开关、亮度、冷暖；板子睡前熄灯、醒来恢复，设置存在 NVS。/ Frontlight: on/off, brightness and warmth; the
+  board turns it off for sleep and restores it on waking, and the setting lives in NVS.
 - 电源：电量和充电、外部供电、开机原因和闹钟、浅睡（可选拿起唤醒）、软睡、关机、睡前停声音。/ Battery and charging,
   external power, boot reason and alarm, light sleep (optional pickup wake), soft sleep, power-off, stopping sound
   before sleep.
@@ -76,13 +79,14 @@ that row on the transfer page, and no board pages hide the device and self-test 
 
 ESP32-S31，1216×684 墨水屏（8 位总线，20 MHz，供数不足退 16 MHz），TPS65185 屏幕电源，TCA9555 扩展口（屏幕电源控制、
 电源键、音量键、触摸复位、关机脉冲），FT6336U 触摸（屏下边框三个虚拟键：主页、返回、下一个），BQ27220 电量计，
-CX25601N 充电芯片（只读），PCF8563 时钟，SC7A20H 加速度计。板级代码照搬 TreaderOS 的同名板子，那边在真机上验过。
+CX25601N 充电芯片（只读），PCF8563 时钟，SC7A20H 加速度计，冷暖两路前光。板级代码照搬 TreaderOS 的同名板子，那边在真机上
+验过；USB 传书照 Metalio 官方固件。
 
 ESP32-S31, a 1216x684 panel (8-bit bus at 20 MHz, 16 MHz after an underrun), the TPS65185 panel PMIC, a TCA9555
 expander (panel power control, power key, volume keys, touch reset, power-off pulses), FT6336U touch (three virtual
 keys on the bezel below the panel: home, back, next), the BQ27220 gauge, the CX25601N charger (read only), the PCF8563
-clock and the SC7A20H accelerometer. The board code is taken from TreaderOS's board of the same name, tested on
-hardware there.
+clock, the SC7A20H accelerometer and a two-channel (cool / warm) frontlight. The board code is taken from TreaderOS's
+board of the same name, tested on hardware there; USB transfer follows the Metalio stock firmware.
 
 - VCOM：出厂值在主板的一颗小单片机里，开机后台走串口读（`metalio_vcom.c`），读到就缓存在 RTC 内存和 NVS，下次冷上电
   换上；没读到用缓存或默认 1.20 V。这块板没有 PMU，是 AGENTS.md 里“VCOM 只在 PMU、不写 NVS”的例外。/ VCOM: the factory
@@ -92,9 +96,19 @@ hardware there.
 - 软睡是深睡：电源键经扩展口中断叫醒后重新开机。关机给电源芯片发两串脉冲，没关掉就退到深睡。/ Soft sleep is deep
   sleep: the power key wakes it through the expander interrupt and it boots again. Power-off pulses the power IC twice
   and falls back to deep sleep if power stays.
-- 还没接：音量键和 BOOT 键（`tr_board.h` 没有对应的键）、晃动翻页（加速度计和扩展口共用中断线，要在真机上核对）、USB
-  传书、图片伽马。/ Not wired yet: the volume and BOOT keys (`tr_board.h` has no keys for them), shake page turns (the
-  accelerometer shares the expander's interrupt line and needs checking on hardware), USB transfer and image gamma.
+- 按键：音量加上一页、音量减下一页（看书、看漫画时；书架和目录翻一屏），侧面 BOOT 键短按开关前光，亮度和冷暖在
+  设置 › 显示与阅读 › 前光（照 TreaderOS）。/ Keys: volume up is the previous page and volume down the next (in books and
+  comics; a screen on the shelf and TOC), and a short press of the side BOOT key switches the frontlight, with brightness
+  and warmth in Settings › Display & reading › Front light (as in TreaderOS).
+- USB 传书：TF 卡经 TinyUSB 当 U 盘，走 S31 的高速 USB；Type-C 口由 GPIO36 的模拟开关在串口 / JTAG（高，开机默认）和
+  U 盘（低）之间切换，结束时拨回串口再重启（照 Metalio 官方固件，`metalio_usb.c`）。传书期间没有调试串口。/ USB
+  transfer: TinyUSB exposes the TF card as a drive on the S31's high-speed USB; the GPIO36 analog switch routes the
+  Type-C port to Serial/JTAG (high, the boot default) or the drive (low), and returns it to Serial/JTAG before the
+  restart that ends a session (after the Metalio stock firmware, `metalio_usb.c`). There is no debug console during a
+  transfer.
+- 图片压暗：`BOARD_IMAGE_GAMMA 1.6`（照 TreaderOS），图片解码后先压暗中间调再抖动。/ Picture darkening:
+  `BOARD_IMAGE_GAMMA 1.6` (as in TreaderOS) darkens mid tones after decoding, before dithering.
+- 不做晃动翻页（产品里没有入口）。/ No shake page turns (the product has no entry for them).
 
 ## 检查 / Checks
 

@@ -34,3 +34,13 @@ CONFIG_ESP_WIFI_RX_BA_WIN=8
 # No PSRAM read/write self-test at boot (all 16 MB on every boot and wake). Cost: a faulty PSRAM is not reported at boot,
 # only when the bad memory is used.
 # CONFIG_SPIRAM_MEMTEST is not set
+
+# USB 传书：TinyUSB 的 U 盘走 S31 的高速 USB（照 Metalio 官方固件）。/ USB transfer: the TinyUSB drive on the S31's
+# high-speed USB (as in the Metalio stock firmware).
+CONFIG_TINYUSB_MSC_ENABLED=y
+CONFIG_TINYUSB_MSC_BUFSIZE=8192
+CONFIG_TINYUSB_DESC_MANUFACTURER_STRING="Treader"
+CONFIG_TINYUSB_DESC_PRODUCT_STRING="Metalio E-Ink4-Plus"
+CONFIG_TINYUSB_DESC_MSC_STRING="Metalio TF"
+CONFIG_TINYUSB_SUSPEND_CALLBACK=y
+CONFIG_TINYUSB_RESUME_CALLBACK=y

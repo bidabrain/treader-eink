@@ -27,6 +27,7 @@
 #include "freertos/task.h"
 #include "sdmmc_cmd.h"
 #include "tr_board.h"
+#include "metalio_usb.h"
 
 #define SD_MOUNT_POINT "/sdcard"
 #define PIN_SD_CLK GPIO_NUM_24
@@ -305,9 +306,33 @@ esp_err_t tr_board_sd_format(void) {
 
 /* ---- USB 传书 / USB transfer ---- */
 
-// 这块板先不做 USB 传书（tr_board_caps 里没有 TR_BOARD_CAP_USB_MSC）。/ No USB transfer on this board yet
-// (TR_BOARD_CAP_USB_MSC is absent from tr_board_caps).
-esp_err_t tr_board_usb_take_card(void) { return ESP_ERR_NOT_SUPPORTED; }
-esp_err_t tr_board_usb_start(void) { return ESP_ERR_NOT_SUPPORTED; }
-void tr_board_usb_get_status(tr_usb_status_t* out) { memset(out, 0, sizeof(*out)); }
-void tr_board_usb_stop(void) {}
+// 把卡从文件系统拿下来、按同样的总线设置重新初始化成裸卡交给 USB（metalio_usb.c）。之后只能重启恢复。照小纸 Pico 的
+// read_pico_sd_take_for_usb。/ Take the card off the filesystem and initialise it again as a raw card with the same
+// bus settings for USB (metalio_usb.c). Only a restart recovers. Follows Read Pico's read_pico_sd_take_for_usb.
+esp_err_t metalio_sd_take_for_usb(sdmmc_card_t** out) {
+    static sdmmc_card_t raw;
+    if (!out) return ESP_ERR_INVALID_ARG;
+    if (!s_present) return ESP_ERR_NOT_FOUND;
+    if (!begin_operation()) return ESP_ERR_NOT_FINISHED;
+    close_card();
+    sdmmc_host_t host;
+    sdmmc_slot_config_t slot;
+    host_slot(&host, &slot);
+    esp_err_t err = host.init();
+    if (err == ESP_OK || err == ESP_ERR_INVALID_STATE) err = sdmmc_host_init_slot(host.slot, &slot);
+    if (err == ESP_OK) {
+        memset(&raw, 0, sizeof(raw));
+        err = sdmmc_card_init(&host, &raw);
+        if (err == ESP_ERR_TIMEOUT) {
+            vTaskDelay(pdMS_TO_TICKS(200));
+            err = sdmmc_card_init(&host, &raw);
+        }
+    }
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "usb take: %s", esp_err_to_name(err));
+        return err;   // 卡已卸载，调用方重启恢复 / The card is unmounted; the caller restarts to recover
+    }
+    *out = &raw;
+    ESP_LOGI(TAG, "card handed to usb");
+    return ESP_OK;
+}

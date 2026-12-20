@@ -50,6 +50,7 @@
 #define NVS_KEY_TIME_AUTO "time_auto"
 #define NVS_KEY_TURN_ZONE "turn_zone" // 看书时的翻页区域 / Reader tap zones
 #define NVS_KEY_TZ "tz"
+#define NVS_KEY_LIGHT "flight"      // 前光：开关、亮度、冷暖三个字节 / Frontlight: on, brightness, warmth bytes
 #define NVS_KEY_PIN_FAILS "pin_fails" // 连续输错次数 / Consecutive wrong PIN tries
 #define NVS_KEY_PIN "pin_hash"      // 8 字节盐 + 32 字节 SHA-256 / 8-byte salt + 32-byte SHA-256
 #define PIN_SALT_LEN 8
@@ -86,6 +87,9 @@ static bool s_time_auto = true;
 static uint8_t s_turn_zone;   // 默认左右 / Left and right by default
 static uint8_t s_tz;
 static bool s_pin_on;
+// 前光默认关，亮度、冷暖都 50（同 TreaderOS）。/ The frontlight defaults off at 50 brightness and 50 warmth (as in
+// TreaderOS).
+static uint8_t s_light[3] = {0, 50, 50};
 static uint8_t s_pin[PIN_SALT_LEN + PIN_HASH_LEN];
 
 static void nvs_put_u8(const char* key, uint8_t value);
@@ -195,6 +199,11 @@ void app_settings_init(void) {
     uint8_t turn_zone = 0;
     if (nvs_get_u8(h, NVS_KEY_TURN_ZONE, &turn_zone) == ESP_OK && turn_zone < APP_TURN_ZONES) s_turn_zone = turn_zone;
     if (nvs_get_u8(h, NVS_KEY_TZ, &tz) == ESP_OK && tz < app_settings_tz_count()) s_tz = tz;
+    uint8_t light[3];
+    size_t light_len = sizeof(light);
+    if (nvs_get_blob(h, NVS_KEY_LIGHT, light, &light_len) == ESP_OK && light_len == sizeof(light) && light[0] <= 1 &&
+        light[1] <= 100 && light[2] <= 100)
+        memcpy(s_light, light, sizeof(light));
     size_t pin_len = sizeof(s_pin);
     s_pin_on = nvs_get_blob(h, NVS_KEY_PIN, s_pin, &pin_len) == ESP_OK && pin_len == sizeof(s_pin);
     nvs_close(h);
@@ -500,6 +509,27 @@ void app_settings_set_turn_zone(uint8_t zone) {
     if (zone >= APP_TURN_ZONES || zone == s_turn_zone) return;
     s_turn_zone = zone;
     nvs_put_u8(NVS_KEY_TURN_ZONE, zone);
+}
+
+void app_settings_frontlight(bool* on, int* brightness, int* warmth) {
+    *on = s_light[0] != 0;
+    // 亮度最低 10%：0% 等于没开（同 TreaderOS）。/ Brightness is at least 10%: 0% is the same as off (as in TreaderOS).
+    *brightness = s_light[1] < 10 ? 10 : s_light[1];
+    *warmth = s_light[2];
+}
+
+void app_settings_set_frontlight(bool on, int brightness, int warmth) {
+    if (brightness < 10) brightness = 10;
+    if (brightness > 100) brightness = 100;
+    if (warmth < 0) warmth = 0;
+    if (warmth > 100) warmth = 100;
+    const uint8_t next[3] = {on ? 1 : 0, (uint8_t)brightness, (uint8_t)warmth};
+    if (!memcmp(next, s_light, sizeof(next))) return;
+    memcpy(s_light, next, sizeof(next));
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
+    if (nvs_set_blob(h, NVS_KEY_LIGHT, next, sizeof(next)) == ESP_OK) nvs_commit(h);
+    nvs_close(h);
 }
 
 bool app_settings_time_auto(void) {

@@ -9,3 +9,8 @@ set(BOARD_RAILS_IDLE_MS 0)
 # 差分刷连续多少次后升一次整屏 GC16：Metalio 官方固件是 15。不写就是 14（小纸 Pico）。/ Soft updates before one is
 # promoted to a full GC16: 15 in the Metalio vendor firmware. Unset means 14 (Read Pico).
 set(BOARD_GC16_EVERY 15)
+# 图片压成 16 级灰度前的变暗伽马（照 TreaderOS）：这块屏的中间灰阶显得比小纸还浅，淡色照片几乎看不清，压得更深。不写就
+# 不调（小纸 Pico）。/ Darkening gamma before pictures are reduced to 16 grays (after TreaderOS): this panel shows mid
+# grays even lighter than the Read Pico and pale photos nearly vanish, so press them darker. Unset means no change (Read
+# Pico).
+set(BOARD_IMAGE_GAMMA 1.6)

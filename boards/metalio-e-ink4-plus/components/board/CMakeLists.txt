@@ -6,6 +6,7 @@ idf_component_register(
         "board.c"
         "metalio_sd.c"
         "metalio_sleep.c"
+        "metalio_usb.c"
         "metalio_vcom.c"
         "metalio_vcom_cache.c"
     REQUIRES
@@ -20,6 +21,7 @@ idf_component_register(
         bq27220
         cx25601n
         fca9555
+        frontlight_pwm
         sc7a20h
         pcf8563
         esp_driver_gpio
@@ -33,3 +35,9 @@ idf_component_register(
         freertos
         log
 )
+
+# 数 USB 传书的读写量：包住 sdmmc 读写（同小纸 Pico 的 read_pico_usb）。/ Count USB transfer bytes by wrapping sdmmc
+# reads and writes (as Read Pico's read_pico_usb).
+target_link_libraries(${COMPONENT_LIB} INTERFACE
+    "-Wl,--wrap=sdmmc_read_sectors"
+    "-Wl,--wrap=sdmmc_write_sectors")

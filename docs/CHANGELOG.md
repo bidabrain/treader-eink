@@ -5,7 +5,7 @@ User-visible changes by date and author; Git retains implementation history. See
 
 ## Treader 2.0.0（开发中，未发布 / in development, not released）
 
-- 支持第二块板子 Metalio E-Ink4-Plus（ESP32-S31，1216×684 屏）：开机、刷屏、触摸和边框三键、电源键、电量、时钟、TF 卡、浅睡、深睡和关机，板级代码来自 TreaderOS 的真机版本；目前只编译通过，还没在真机上跑过。音量键、晃动翻页和 USB 传书还没接。/ A second board, the Metalio E-Ink4-Plus (ESP32-S31, 1216x684 panel): boot, refreshes, touch and the three bezel keys, the power key, battery, clock, TF card, light sleep, deep sleep and power-off, with board code from TreaderOS's hardware-tested version; it compiles but has not run on hardware yet. The volume keys, shake page turns and USB transfer are not wired yet.
+- 支持第二块板子 Metalio E-Ink4-Plus（ESP32-S31，1216×684 屏）：开机、刷屏、触摸和边框三键、电源键、电量、时钟、TF 卡、浅睡、深睡和关机，板级代码来自 TreaderOS 的真机版本；音量键翻页、BOOT 键开关前光，设置 › 显示与阅读 › 前光 调亮度和冷暖，USB 传书（照 Metalio 官方固件），图片压暗一些免得淡色图看不清；目前只编译通过，还没在真机上跑过。/ A second board, the Metalio E-Ink4-Plus (ESP32-S31, 1216x684 panel): boot, refreshes, touch and the three bezel keys, the power key, battery, clock, TF card, light sleep, deep sleep and power-off, with board code from TreaderOS's hardware-tested version; the volume keys turn pages, the BOOT key switches the front light, Settings › Display & reading › Front light sets brightness and warmth, USB transfer follows the Metalio stock firmware, and pictures are darkened a little so pale ones stay visible; it compiles but has not run on hardware yet.
 
 - 漫画进度表按需变大，不再一次要一大块连续内存；以前要不到时漫画页没有“继续看”、封面下全是“未看”。/ The comic progress table grows as needed instead of taking one large contiguous block; when that block was unavailable the comics page lost “continue” and every cover read “unread”.
 

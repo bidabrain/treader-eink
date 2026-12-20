@@ -31,6 +31,10 @@ void app_loop_run(const app_loop_config_t* config);
 /// (say, while settings serves its web form); release it before leaving.
 void app_loop_hold_awake(bool on);
 
+/// 设前光并存进设置；板子没有前光或设不上返回 false，设置不变。/ Set the frontlight and save it in the settings; false
+/// without a frontlight or when setting fails, leaving the settings unchanged.
+bool app_frontlight_set(bool on, int brightness, int warmth);
+
 #ifdef __cplusplus
 }
 #endif

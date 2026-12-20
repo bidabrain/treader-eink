@@ -37,6 +37,20 @@ void ui_wifi_qr_draw(uint8_t* fb, EpdRect area) {
     epd_fill_rect((EpdRect){area.x + 12, area.y + 12, area.width - 24, area.height - 24}, 0xFF, fb);
 }
 esp_err_t nvs_open(const char* ns, nvs_open_mode_t m, nvs_handle_t* h) { (void)ns; (void)m; (void)h; return ESP_FAIL; }
+#ifndef HR_BASELINE
+// 前光（Metalio）：有前光时显示页多一行，另有前光页。/ The frontlight (Metalio): with one, the display page gains a
+// row and there is a frontlight page.
+static bool s_mock_light;
+uint32_t tr_board_caps(void) {
+    return TR_BOARD_CAP_POWER_KEY | TR_BOARD_CAP_RTC | TR_BOARD_CAP_ACCEL | TR_BOARD_CAP_SOFT_SLEEP |
+           TR_BOARD_CAP_POWER_OFF | TR_BOARD_CAP_USB_MSC | TR_BOARD_CAP_FACTORY_VCOM | TR_BOARD_CAP_POWER_STATUS |
+           (s_mock_light ? TR_BOARD_CAP_FRONTLIGHT : 0);
+}
+bool app_frontlight_set(bool on, int brightness, int warmth) {
+    app_settings_set_frontlight(on, brightness, warmth);
+    return true;
+}
+#endif
 
 
 static app_ctx_t s_ctx;
@@ -120,6 +134,23 @@ void hr_scenes(void) {
     page(P_HOME, "home_darker");
     tr_text_depth_apply(0);
     app_settings_set_turn_zone(APP_TURN_SIDES);
+#ifndef HR_BASELINE
+    // 有前光的板子：显示页第一行是前光；前光页关着、开着（偏暖）、设置失败。/ A board with a frontlight: the display
+    // page starts with the frontlight row; the frontlight page off, on (warmer) and failing.
+    s_mock_light = true;
+    hr_allow_fit();
+    page(P_DISPLAY, "display_light");
+    page(P_LIGHT, "light_off");
+    app_settings_set_frontlight(true, 75, 75);
+    hr_allow_fit();
+    page(P_DISPLAY, "display_light_on");
+    page(P_LIGHT, "light_on");
+    snprintf(s_message, sizeof(s_message), "%s", HR_T("前光设置失败"));
+    page(P_LIGHT, "light_failed");
+    s_message[0] = 0;
+    app_settings_set_frontlight(false, 50, 50);
+    s_mock_light = false;
+#endif
     hr_allow_fit();
     page(P_TRANSFER, "transfer");
     s_mock_busy = true;

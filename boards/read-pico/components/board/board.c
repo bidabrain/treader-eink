@@ -109,6 +109,18 @@ esp_err_t tr_board_touch_read(tr_touch_t* out) {
 
 bool tr_board_take_power_key(void) { return read_pico_pmu_take_key_short(); }
 
+// 没有实体翻页键、前光键和前光。/ No physical page keys, frontlight key or frontlight.
+int tr_board_take_page_key(void) { return 0; }
+bool tr_board_take_light_key(void) { return false; }
+bool tr_board_frontlight_get(tr_frontlight_t* out) {
+    (void)out;
+    return false;
+}
+esp_err_t tr_board_frontlight_set(const tr_frontlight_t* state) {
+    (void)state;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
 /* ---- 电量 / Battery ---- */
 
 // 电量按电池静置电压查表（和 TreaderOS 同一张），不用芯片的百分比。/ The level comes from the rest-voltage table

@@ -346,6 +346,26 @@ done:
 static bool decode_locked(const uint8_t* data, size_t len, size_t budget,
                           uint8_t** pixels, uint16_t* width, uint16_t* height);
 
+#ifdef BOARD_IMAGE_GAMMA
+#include <math.h>
+// 图片色调（板子在 board.cmake 里设 BOARD_IMAGE_GAMMA 才有）：解出来的灰度先过这张表把中间调压暗，再缩放、抖动成
+// 16 级灰；有的屏中间灰显得很浅，淡色图片几乎看不清（照 TreaderOS）。只给图片用，文字和界面不过它。没设的板子（小纸
+// Pico）一点不变。/ Picture tone (only when the board sets BOARD_IMAGE_GAMMA in board.cmake): decoded grays pass this
+// table, which darkens mid tones, before scaling and dithering to 16 grays; on some panels mid grays look so light that
+// pale pictures nearly vanish (after TreaderOS). Pictures only; text and UI skip it. Boards without it (Read Pico) are
+// unchanged.
+static void apply_tone(uint8_t* px, size_t n) {
+    static uint8_t table[256];
+    static bool ready;
+    if (!ready) {
+        for (int i = 0; i < 256; i++)
+            table[i] = (uint8_t)(powf(i / 255.0f, (float)BOARD_IMAGE_GAMMA) * 255.0f + 0.5f);
+        ready = true;
+    }
+    for (size_t i = 0; i < n; i++) px[i] = table[px[i]];
+}
+#endif
+
 // 插图和封面共用全局分配计数和输出框，必须一次只解一张；加锁后从哪个任务调用都安全。
 // Illustrations and covers share the global allocation count and output box, so decode one at a time; the lock makes
 // any caller task safe.
@@ -365,6 +385,9 @@ static bool decode_boxed(const uint8_t* data, size_t len, size_t budget, unsigne
     s_box_h = box_h;
     s_cover = cover;
     bool ok = decode_locked(data, len, budget, pixels, width, height);
+#ifdef BOARD_IMAGE_GAMMA
+    if (ok) apply_tone(*pixels, (size_t)*width * *height);
+#endif
     PERF_LOG("decode %s %u B -> %ux%u: %ld ms%s", s_perf_path, (unsigned)len, ok ? (unsigned)*width : 0u,
              ok ? (unsigned)*height : 0u, PERF_US(t_decode) / 1000, ok ? "" : " FAILED");
     s_box_w = 648;

@@ -25,10 +25,12 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
 #include "app.h"
+#include "app_loop.h"
 #include "board_pages.h"
 #include "tr_pin.h"
 #include "esp_app_desc.h"
@@ -83,7 +85,7 @@ extern const app_desc_t app_tr_update;
 
 typedef enum {
     P_HOME, P_PROXY, P_DISPLAY, P_TRANSFER, P_POWER, P_ABOUT,
-    P_TIME, P_TZ, P_TSET, P_TURN
+    P_TIME, P_TZ, P_TSET, P_TURN, P_LIGHT
 } page_t;
 
 // 首页各项：设计稿的五项在前，Wi-Fi、代理、内容来源、电源与设备跟在后面。/ Home items: the design's five first,
@@ -99,14 +101,17 @@ typedef struct {
 } row_t;
 
 enum {
-    R_SIZE, R_FONT, R_TAROT, R_TURN, R_FTURN, R_DEPTH,
+    R_LIGHT, R_SIZE, R_FONT, R_TAROT, R_TURN, R_FTURN, R_DEPTH,
     R_SLEEP, R_IDLE, R_PIN, R_TIME, R_CARD, R_FILES, R_ABOUT,
     R_TAUTO, R_TZONE, R_TSET,
     R_PX_ON, R_PX_TYPE, R_PX_ADDR, R_PX_USER, R_PX_PASS,
 };
 
 // 语言和壁纸在设置首页。/ Language and wallpaper are on the settings home.
+// 第一行“前光”只在板子有前光时显示（照 TreaderOS 放在最前）。/ The first row, "Front light", shows only on boards
+// with a frontlight (first, as in TreaderOS).
 static const row_t DISPLAY_ROWS[] = {
+    {R_LIGHT, NULL, N_("前光")},
     {R_SIZE, NULL, N_("显示大小")},
     {R_FONT, NULL, N_("字体")},
     {R_TAROT, NULL, N_("今日塔罗")},
@@ -145,6 +150,11 @@ static const row_t TIME_ROWS[] = {
     {R_TSET, NULL, N_("手动设置时间")},
 };
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
+
+static bool has_light(void) { return (tr_board_caps() & TR_BOARD_CAP_FRONTLIGHT) != 0; }
+// 显示与阅读页实际显示的行。/ The rows the display page actually shows.
+static const row_t* display_rows(void) { return has_light() ? DISPLAY_ROWS : DISPLAY_ROWS + 1; }
+static int display_count(void) { return has_light() ? COUNT(DISPLAY_ROWS) : COUNT(DISPLAY_ROWS) - 1; }
 
 static page_t s_page;
 static bool s_open_transfer;  // 书库的传书按钮要求打开“传书”/ The library's transfer button asked for "Transfer"
@@ -204,6 +214,14 @@ static void card_value(char* out, size_t cap) {
 static void row_value(int id, char* out, size_t cap) {
     char tmp[120];
     switch (id) {
+    case R_LIGHT: {
+        bool on;
+        int brightness, warmth;
+        app_settings_frontlight(&on, &brightness, &warmth);
+        if (on) snprintf(out, cap, "%d%% ›", brightness);
+        else snprintf(out, cap, "%s ›", T("关"));
+        break;
+    }
     case R_SIZE: snprintf(out, cap, "%s ›", app_settings_display_label(app_settings_display_size())); break;
     case R_FONT: font_name(tmp, sizeof(tmp)); snprintf(out, cap, "%s ›", tmp); break;
     case R_TURN: snprintf(out, cap, "%s ›", T(TURN_NAMES[app_settings_turn_zone() % APP_TURN_ZONES])); break;
@@ -772,6 +790,100 @@ static void draw_turn_page(uint8_t* fb) {
     }
 }
 
+/* ---- 前光 / Frontlight ---- */
+
+// 照 TreaderOS 的前光页：开关一行，亮度和冷暖各一行加一排五档；没有 0%，关灯用开关。/ After TreaderOS's frontlight
+// page: a switch row, then brightness and warmth each with a value row and five choices; no 0%, the switch turns the
+// light off.
+static const int LIGHT_LEVELS[5] = {10, 25, 50, 75, 100};
+static const int LIGHT_WARMTH[5] = {0, 25, 50, 75, 100};
+static const char* const WARMTH_NAMES[5] = {N_("冷"), N_("偏冷"), N_("均衡"), N_("偏暖"), N_("暖")};
+// 前光页最后画的状态，前光键在别处改了就重画。/ The state the page last drew; redraw when the frontlight key changed it.
+static int s_light_drawn = -1;
+
+typedef struct {
+    int sw_y, row_h, bri_y, warm_y, note_y;
+    EpdRect bri, warm;
+} light_geo_t;
+
+static light_geo_t light_geo(void) {
+    light_geo_t g;
+    g.row_h = TR_ITEM_PX + TR_ITEM_SUB_PX + TR_S(40);
+    const int seg_h = TR_S(84);
+    g.sw_y = ROWS_TOP;
+    g.bri_y = g.sw_y + g.row_h;
+    g.bri = (EpdRect){TR_MARGIN, g.bri_y + g.row_h, TR_W - 2 * TR_MARGIN, seg_h};
+    g.warm_y = g.bri.y + seg_h + TR_S(12);
+    g.warm = (EpdRect){TR_MARGIN, g.warm_y + g.row_h, TR_W - 2 * TR_MARGIN, seg_h};
+    g.note_y = g.warm.y + seg_h + TR_S(24);
+    return g;
+}
+
+static int nearest(const int* values, int n, int current) {
+    int best = 0;
+    for (int i = 1; i < n; i++)
+        if (abs(values[i] - current) < abs(values[best] - current)) best = i;
+    return best;
+}
+
+static int light_key(void) {
+    bool on;
+    int brightness, warmth;
+    app_settings_frontlight(&on, &brightness, &warmth);
+    return (on ? 1 : 0) | brightness << 1 | warmth << 8;
+}
+
+static void draw_light_page(uint8_t* fb) {
+    draw_back_title(fb, T("前光"));
+    bool on;
+    int brightness, warmth;
+    app_settings_frontlight(&on, &brightness, &warmth);
+    s_light_drawn = light_key();
+    const light_geo_t g = light_geo();
+    tr_item(fb, g.sw_y, g.row_h, T("开启前光"), on ? T("开") : T("关"), TR_W - TR_MARGIN - tr_switch_width() - TR_S(24),
+            false, false);
+    tr_switch(fb, TR_W - TR_MARGIN, g.sw_y + g.row_h / 2, on);
+    char value[40];
+    snprintf(value, sizeof(value), "%d%%", brightness);
+    tr_item(fb, g.bri_y, g.row_h, T("亮度"), value, TR_W - TR_MARGIN, false, false);
+    char level_text[5][8];
+    const char* levels[5];
+    for (int i = 0; i < 5; i++) {
+        snprintf(level_text[i], sizeof(level_text[i]), "%d%%", LIGHT_LEVELS[i]);
+        levels[i] = level_text[i];
+    }
+    tr_segment(fb, g.bri, levels, 5, nearest(LIGHT_LEVELS, 5, brightness));
+    if (warmth == 0) snprintf(value, sizeof(value), "%s", T("冷光"));
+    else if (warmth == 100) snprintf(value, sizeof(value), "%s", T("暖光"));
+    else snprintf(value, sizeof(value), T("%d%% 暖光"), warmth);
+    tr_item(fb, g.warm_y, g.row_h, T("冷暖"), value, TR_W - TR_MARGIN, false, false);
+    const char* names[5];
+    for (int i = 0; i < 5; i++) names[i] = T(WARMTH_NAMES[i]);
+    tr_segment(fb, g.warm, names, 5, nearest(LIGHT_WARMTH, 5, warmth));
+    draw_message(fb);
+    if (!s_message[0]) draw_note(fb, g.note_y, T("锁屏时自动熄灭，唤醒后恢复。"));
+}
+
+static app_redraw_t light_change(bool on, int brightness, int warmth) {
+    s_message[0] = 0;
+    if (!app_frontlight_set(on, brightness, warmth)) snprintf(s_message, sizeof(s_message), "%s", T("前光设置失败"));
+    return APP_REDRAW_PAGE;
+}
+
+static app_redraw_t touch_light(uint16_t x, uint16_t y) {
+    bool on;
+    int brightness, warmth;
+    app_settings_frontlight(&on, &brightness, &warmth);
+    const light_geo_t g = light_geo();
+    if (y >= g.sw_y && y < g.sw_y + g.row_h) return light_change(!on, brightness, warmth);
+    int i = tr_segment_hit(g.bri, 5, x, y);
+    // 选亮度顺带开灯。/ Choosing a brightness also turns the light on.
+    if (i >= 0) return light_change(true, LIGHT_LEVELS[i], warmth);
+    i = tr_segment_hit(g.warm, 5, x, y);
+    if (i >= 0) return light_change(on, brightness, LIGHT_WARMTH[i]);
+    return APP_REDRAW_NONE;
+}
+
 static void draw_tz_page(uint8_t* fb) {
     draw_back_title(fb, T("时区"));
     const int cur = app_settings_tz(), per = tz_per_page(), n = app_settings_tz_count();
@@ -870,7 +982,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
         break;
     case P_DISPLAY:
         draw_back_title(fb, T("显示与阅读"));
-        draw_rows(fb, DISPLAY_ROWS, COUNT(DISPLAY_ROWS), ROWS_TOP, rows_h(COUNT(DISPLAY_ROWS)));
+        draw_rows(fb, display_rows(), display_count(), ROWS_TOP, rows_h(display_count()));
         break;
     case P_TRANSFER: draw_transfer(fb); break;
     case P_POWER:
@@ -884,6 +996,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     case P_TZ: draw_tz_page(fb); break;
     case P_TSET: draw_tset_page(fb); break;
     case P_TURN: draw_turn_page(fb); break;
+    case P_LIGHT: draw_light_page(fb); break;
     }
     tr_tab_bar(fb, TR_TAB_SETTINGS);
     if (s_power_ask) draw_power_ask(fb);
@@ -1017,7 +1130,7 @@ static app_redraw_t open_page(page_t p) {
 static app_redraw_t go_back(void) {
     s_message[0] = 0;
     s_page = s_page == P_ABOUT || s_page == P_TIME ? P_POWER : s_page == P_TZ || s_page == P_TSET ? P_TIME :
-             s_page == P_TURN ? P_DISPLAY : P_HOME;
+             s_page == P_TURN || s_page == P_LIGHT ? P_DISPLAY : P_HOME;
     return APP_REDRAW_PAGE;
 }
 
@@ -1100,6 +1213,7 @@ static app_redraw_t touch_row(app_ctx_t* ctx, int id) {
     switch (id) {
     case R_FONT: ctx->request_app = &app_font_pick; return APP_REDRAW_NONE;
     case R_TURN: return open_page(P_TURN);
+    case R_LIGHT: return open_page(P_LIGHT);
     case R_FTURN: app_settings_set_fast_turn(!app_settings_fast_turn()); return APP_REDRAW_PAGE;
     case R_DEPTH:
         // 标准 → 深 → 更深 → 标准，马上整屏重画。/ Standard → dark → darker → standard, redrawn full-screen at once.
@@ -1189,7 +1303,8 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     switch (s_page) {
     case P_TRANSFER: return touch_transfer(ctx, y);
     case P_PROXY: id = row_hit(PROXY_ROWS, COUNT(PROXY_ROWS), y, ROWS_TOP, rows_h(COUNT(PROXY_ROWS))); break;
-    case P_DISPLAY: id = row_hit(DISPLAY_ROWS, COUNT(DISPLAY_ROWS), y, ROWS_TOP, rows_h(COUNT(DISPLAY_ROWS))); break;
+    case P_DISPLAY: id = row_hit(display_rows(), display_count(), y, ROWS_TOP, rows_h(display_count())); break;
+    case P_LIGHT: return touch_light(x, y);
     case P_POWER: {
         const int b = tr_buttons_hit(POWER_BTN_Y, power_buttons(NULL, NULL), x, y);
         if (b >= 0) {
@@ -1266,6 +1381,8 @@ static EpdRect area_hint(app_ctx_t* ctx) {
 static app_redraw_t on_tick(app_ctx_t* ctx) {
     (void)ctx;
     tr_time_poll();
+    // 前光键在这一页开着时改了开关：重画。/ The frontlight key changed the switch while this page is open: redraw.
+    if (s_page == P_LIGHT && s_edit == E_NONE && !s_power_ask && light_key() != s_light_drawn) return APP_REDRAW_PAGE;
     return APP_REDRAW_NONE;
 }
 

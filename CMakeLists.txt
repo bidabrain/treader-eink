@@ -60,6 +60,11 @@ endif()
 if(DEFINED BOARD_GC16_EVERY)
     idf_build_set_property(COMPILE_DEFINITIONS "BOARD_GC16_EVERY=${BOARD_GC16_EVERY}" APPEND)
 endif()
+# 板子自己的图片色调伽马（board.cmake 的 BOARD_IMAGE_GAMMA，见 main/book/book_image.c）；不设就不调。/ The board's own
+# picture tone gamma (BOARD_IMAGE_GAMMA in board.cmake; see main/book/book_image.c); unset means no change.
+if(DEFINED BOARD_IMAGE_GAMMA)
+    idf_build_set_property(COMPILE_DEFINITIONS "BOARD_IMAGE_GAMMA=${BOARD_IMAGE_GAMMA}" APPEND)
+endif()
 # 项目名和输出文件名（Read_Pico.bin）照旧：发布和在线升级都认这个名字。/ The project and output names (Read_Pico.bin)
 # stay as they were: releases and the online upgrade look for that name.
 project(Read_Pico)

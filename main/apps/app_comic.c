@@ -1924,6 +1924,25 @@ static void on_media_lost(app_ctx_t* ctx) {
 
 // 触摸和按键处理完记一次阅读动作（或离开看漫画页时停止计时）。/ After touch and key handling, note a reading action
 // (or stop timing when the reader was left).
+// 实体翻页键：看漫画时按阅读顺序翻上一页 / 下一页（工具条开着先收起），书架和话列表翻上一屏 / 下一屏。/ Physical page
+// keys: while reading they turn to the previous / next page in reading order (closing the toolbar first), and the
+// shelf and episode list move a screen.
+static app_redraw_t on_page(app_ctx_t* ctx, int dir) {
+    s_auto_ms = ctx->now_ms;
+    s_auto_done = false;
+    if (s_view == V_READ) {
+        s_message[0] = 0;
+        s_toolbar = false;
+        return turn(dir);
+    }
+    if (s_view == V_DETAIL) return APP_REDRAW_NONE;
+    return list_turn(dir);
+}
+static app_redraw_t page_stats(app_ctx_t* ctx, int dir) {
+    const app_redraw_t r = on_page(ctx, dir);
+    stats_note(ctx);
+    return r;
+}
 static app_redraw_t gesture_stats(app_ctx_t* ctx, const ui_gesture_event_t* ev) {
     const app_redraw_t r = on_gesture(ctx, ev);
     stats_note(ctx);
@@ -1948,5 +1967,6 @@ const app_desc_t app_comic = {
     .on_lock = comic_on_lock,
     .on_gesture = gesture_stats,
     .on_key = key_stats,
+    .on_page = page_stats,
     .on_tick = on_tick,
 };

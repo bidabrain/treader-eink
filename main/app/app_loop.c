@@ -114,6 +114,14 @@ void app_loop_hold_awake(bool on) { s_hold_awake = on; }
 
 static int64_t s_lock_ignore_until_ms;
 
+bool app_frontlight_set(bool on, int brightness, int warmth) {
+    if (!(tr_board_caps() & TR_BOARD_CAP_FRONTLIGHT)) return false;
+    const tr_frontlight_t state = {on, brightness, warmth};
+    if (tr_board_frontlight_set(&state) != ESP_OK) return false;
+    app_settings_set_frontlight(on, brightness, warmth);
+    return true;
+}
+
 void app_lock_ignore_for(int64_t ms) {
     s_lock_ignore_until_ms = esp_timer_get_time() / 1000 + ms;
 }
@@ -390,6 +398,13 @@ void app_loop_run(const app_loop_config_t* config) {
     int64_t key2_since_ms = 0;
     int64_t last_lock_poll_ms = 0;
     int64_t last_input_ms = esp_timer_get_time() / 1000;
+    // 开机照设置点亮前光（有的话）。/ Light the frontlight as saved (when there is one).
+    if (tr_board_caps() & TR_BOARD_CAP_FRONTLIGHT) {
+        bool on;
+        int brightness, warmth;
+        app_settings_frontlight(&on, &brightness, &warmth);
+        if (!app_frontlight_set(on, brightness, warmth)) ESP_LOGW(TAG, "frontlight restore failed");
+    }
     int64_t last_font_retry_ms = 0;
     int64_t last_media_poll_ms = 0;
     int64_t last_card_check_ms = 0;
@@ -541,6 +556,25 @@ void app_loop_run(const app_loop_config_t* config) {
         // was active then, so it does not count as idle.
         if (ctx.now_ms - tick_start_ms > 5000) last_input_ms = ctx.now_ms;
         rails_idle_check(ctx.now_ms);
+
+        // 实体翻页键交给有 on_page 的页（看书、看漫画），别的页不理。/ Physical page keys go to pages with on_page
+        // (books, comics); other pages ignore them.
+        const int page_key = tr_board_take_page_key();
+        if (page_key != 0) {
+            last_input_ms = ctx.now_ms;
+            if (current->on_page) present_page(&ctx, current, &gesture, current->on_page(&ctx, page_key));
+        }
+        // 前光键短按只开关前光，亮度和冷暖用设置里的值，开关存进设置（同 TreaderOS）。/ A short press of the
+        // frontlight key only switches it on or off, with brightness and warmth from the settings, and saves the
+        // switch (as in TreaderOS).
+        if (tr_board_take_light_key()) {
+            last_input_ms = ctx.now_ms;
+            bool on;
+            int brightness, warmth;
+            app_settings_frontlight(&on, &brightness, &warmth);
+            if (!app_frontlight_set(!on, brightness, warmth)) ESP_LOGW(TAG, "frontlight toggle failed");
+            else ESP_LOGI(TAG, "frontlight %s by key", on ? "off" : "on");
+        }
 
         // 电源键短按或空闲超时 = 锁屏。自检页要连着占用 PMU，这时不抢它的事件队列。
         // Short power-key press or idle timeout locks. A page that holds the PMU keeps its event queue.

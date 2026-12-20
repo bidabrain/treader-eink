@@ -2938,6 +2938,31 @@ static EpdRect area_hint(app_ctx_t* ctx) { (void)ctx; return s_area; }
 
 // 触摸和按键处理完记一次阅读动作（或离开看书页时停止计时）。/ After touch and key handling, note a reading action
 // (or stop timing when the reader was left).
+// 实体翻页键：阅读时翻上一页 / 下一页（工具条开着先收起），书架、目录、批量页翻上一屏 / 下一屏；弹层和确认框开着时不理。
+// Physical page keys: while reading they turn to the previous / next page (closing the toolbar first), and on the
+// shelf, TOC and bulk pages they move a screen; ignored while an overlay or confirmation is up.
+static app_redraw_t on_page(app_ctx_t* ctx, int dir) {
+    s_auto_ms = ctx->now_ms;
+    s_auto_done = false;
+    s_pressed_control = -1;
+    if (s_image_open || s_note_open || s_resume_path[0] || s_scan_pending || s_clear_confirm || s_batch_confirm)
+        return APP_REDRAW_NONE;
+    if (s_view == READING) {
+        if (s_typeset) return APP_REDRAW_NONE;
+        s_toolbar = false;
+        return turn_page(ctx, dir);
+    }
+    if (s_view != SHELF && s_view != TOC && s_view != BULK) return APP_REDRAW_NONE;
+    const int next = ctx->leaf + dir;
+    if (next < 0 || next >= leaves()) return APP_REDRAW_NONE;
+    ctx->leaf = next;
+    return APP_REDRAW_PAGE;
+}
+static app_redraw_t page_stats(app_ctx_t* ctx, int dir) {
+    const app_redraw_t r = on_page(ctx, dir);
+    stats_note(ctx);
+    return r;
+}
 static app_redraw_t gesture_stats(app_ctx_t* ctx, const ui_gesture_event_t* ev) {
     const app_redraw_t r = gesture_event(ctx, ev);
     stats_note(ctx);
@@ -2953,6 +2978,6 @@ const app_desc_t app_book = {
     .title = N_("书库"), .detail = N_("TF 卡上的 TXT、EPUB 与 MOBI"), .enter_full = true, .owns_keys = true, .tab_nav = true,
     .render = render, .present = present, .on_enter = on_enter, .on_exit = book_on_exit,
     .on_media_lost = book_on_media_lost, .on_lock = book_on_lock,
-    .on_gesture = gesture_stats, .on_key = key_stats,
+    .on_gesture = gesture_stats, .on_key = key_stats, .on_page = page_stats,
     .on_tick = on_tick, .area_hint = area_hint,
 };

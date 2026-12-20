@@ -105,6 +105,12 @@ int64_t app_settings_lock_idle_ms(void);
 /// 档位的文字（“2 分钟”“从不”）。/ The level's label ("2 分钟", "从不").
 const char* app_settings_lock_idle_label(uint8_t level);
 
+/// 前光（板子有前光才用）：开关、亮度 10..100、冷暖 0..100（0 全冷、100 全暖）。默认关、50、50。
+/// The frontlight (only on boards with one): on, brightness 10..100, warmth 0..100 (0 fully cool, 100 fully warm).
+/// Defaults: off, 50, 50.
+void app_settings_frontlight(bool* on, int* brightness, int* warmth);
+void app_settings_set_frontlight(bool on, int brightness, int warmth);
+
 /// 自动校时：开着时联网顺便用 SNTP 对时（默认开）；关着时只用手动设置的时间。
 /// Auto time: when on, SNTP sets the clock whenever the device goes online (on by default); when off, only the
 /// manually set time is used.
