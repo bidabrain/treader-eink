@@ -1,10 +1,10 @@
 # 界面文字，见 tools/i18n/i18n.py。中文<TAB>英文<TAB>韩文；空着是还没翻，“=”和原文一样。
 # UI text, see tools/i18n/i18n.py. Chinese<TAB>English<TAB>Korean; empty is untranslated, "=" is the same as the original.
-# main/app/auto_turn.c:37 main/apps/app_book.c:349 main/apps/app_comic.c:186
+# main/app/auto_turn.c:37 main/apps/app_book.c:349 main/apps/app_comic.c:187
 自动翻页	Auto turn	자동 넘김
-# main/app/auto_turn.c:41 main/apps/app_book.c:353 main/apps/app_comic.c:190
+# main/app/auto_turn.c:41 main/apps/app_book.c:353 main/apps/app_comic.c:191
 %d 秒	%d s	%d초
-# main/app/auto_turn.c:42 main/apps/app_book.c:354 main/apps/app_comic.c:191 …
+# main/app/auto_turn.c:42 main/apps/app_book.c:354 main/apps/app_comic.c:192 …
 关	Off	끔
 # main/apps/app_book.c:418
 行距	Line spacing	줄 간격
@@ -64,9 +64,9 @@ TF 卡	SD card	SD 카드
 删除后文件无法恢复	Deleted files cannot be recovered	삭제하면 파일을 복구할 수 없어요
 # main/apps/app_book.c:855
 仅清阅读进度，保留图书文件	Clears progress only; the book file stays	읽기 기록만 지우고 책 파일은 남겨요
-# main/apps/app_book.c:856 main/apps/app_book.c:896 main/apps/app_comic.c:1362 …
+# main/apps/app_book.c:856 main/apps/app_book.c:896 main/apps/app_comic.c:1388 …
 取消	Cancel	취소
-# main/apps/app_book.c:856 main/apps/app_comic.c:1362 main/apps/app_tr_wall.c:227
+# main/apps/app_book.c:856 main/apps/app_comic.c:1388 main/apps/app_tr_wall.c:227
 确认删除	Delete	삭제 확인
 # main/apps/app_book.c:856
 确认清除	Clear	지우기
@@ -84,7 +84,7 @@ TF 卡	SD card	SD 카드
 要输入汉字就把键盘切到“全拼”	To type Chinese, switch the keyboard to “Pinyin”	한자를 입력하려면 키보드를 “병음”으로 바꿔요
 # main/apps/app_book.c:892
 %s %u 本图书？	%s %u books?	%s: 책 %u권?
-# main/apps/app_book.c:892 main/apps/app_comic.c:1381 main/apps/app_opds.c:518 …
+# main/apps/app_book.c:892 main/apps/app_comic.c:1407 main/apps/app_opds.c:518 …
 删除	Delete	삭제
 # main/apps/app_book.c:892
 清除进度：	Clear progress for	진행 기록 지우기
@@ -154,11 +154,11 @@ TF 卡	SD card	SD 카드
 按书名	By title	제목순
 # main/apps/app_book.c:1298
 全部	All	전체
-# main/apps/app_book.c:1299 main/apps/app_comic.c:726 main/apps/app_comic.c:728
+# main/apps/app_book.c:1299 main/apps/app_comic.c:788 main/apps/app_comic.c:790
 按最近	Recent	최근순
 # main/apps/app_book.c:1299
 管理	Manage	관리
-# main/apps/app_book.c:909 main/apps/app_book.c:1321 main/apps/app_tr_home.c:269
+# main/apps/app_book.c:909 main/apps/app_book.c:1321 main/apps/app_tr_home.c:272
 继续阅读	Continue reading	이어 읽기
 # main/apps/app_book.c:1322
 接着读 →	Resume →	이어 읽기 →
@@ -280,121 +280,121 @@ TF 卡已移除	SD card removed	SD 카드가 빠졌어요
 已停止阅读，正在检查内置图书	Reading stopped; checking built-in books	읽기를 멈추고 내장 책을 확인하는 중이에요
 # main/apps/app_book.c:2899
 字体重排失败，请重新打开图书	Font relayout failed; reopen the book	글꼴 재배치에 실패했어요. 책을 다시 열어요
-# main/apps/app_comic.c:720 main/apps/app_comic.c:901 main/apps/app_comic.c:1291 …
+# main/apps/app_comic.c:782 main/apps/app_comic.c:963 main/apps/app_comic.c:1317 …
 漫画	Comics	만화
-# main/apps/app_comic.c:726
+# main/apps/app_comic.c:788
 %d 部 · %s	%d titles · %s	%d편 · %s
-# main/apps/app_comic.c:726 main/apps/app_comic.c:728
+# main/apps/app_comic.c:788 main/apps/app_comic.c:790
 按名字	By name	이름순
 # main/apps/app_book.c:1298
 本地	Local	로컬
 # main/apps/app_tr_update.c:517 main/apps/app_tr_update.c:518
 检查更新	Check for updates	업데이트 확인
-# main/apps/app_comic.c:734
+# main/apps/app_comic.c:796
 还没有漫画。设置 → Wi-Fi 与传书，用手机网页上传 CBZ；也可以用读卡器把 CBZ 放进 TF 卡的 comics 文件夹，一部漫画的多话放在同一个子文件夹里。	No comics yet. In Settings → Wi-Fi & transfer, upload CBZ files from a phone browser, or use a card reader to put CBZ files in the comics folder on the SD card, keeping all episodes of a series in one subfolder.	아직 만화가 없어요. 설정 → Wi-Fi 및 전송에서 휴대폰 브라우저로 CBZ를 올리거나, 카드 리더로 SD 카드의 comics 폴더에 CBZ를 넣어요. 한 작품의 여러 화는 같은 하위 폴더에 넣어요.
-# main/apps/app_comic.c:745
+# main/apps/app_comic.c:807
 继续看	Continue	이어 보기
-# main/apps/app_comic.c:746
+# main/apps/app_comic.c:808
 接着看 →	Resume →	이어 보기 →
-# main/apps/app_comic.c:772
+# main/apps/app_comic.c:834
 %u 话 · 看完	%u ep. · Finished	%u화 · 다 봄
-# main/apps/app_comic.c:773
+# main/apps/app_comic.c:835
 %u 话 · 看完 %u	%u ep. · Finished %u	%u화 · %u화 봄
-# main/apps/app_comic.c:774
+# main/apps/app_comic.c:836
 %u 话 · %s	%u ep. · %s	%u화 · %s
-# main/apps/app_comic.c:774
+# main/apps/app_comic.c:836
 在看	Reading	보는 중
-# main/apps/app_comic.c:774 main/apps/app_comic.c:939
+# main/apps/app_comic.c:836 main/apps/app_comic.c:1001
 未看	Unread	안 봄
-# main/apps/app_comic.c:776
+# main/apps/app_comic.c:838
 单本 · 看完	Single · Finished	단권 · 다 봄
-# main/apps/app_comic.c:777
+# main/apps/app_comic.c:839
 单本 · %u%%	Single · %u%%	단권 · %u%%
-# main/apps/app_comic.c:778
+# main/apps/app_comic.c:840
 单本 · 未看	Single · Unread	단권 · 안 봄
-# main/apps/app_comic.c:811
+# main/apps/app_comic.c:873
 共 %d 话 · 看完 %d 话	%d episodes · %d finished	총 %d화 · %d화 봄
 # (unused)
 %d 话	%d ep.	%d화
-# main/apps/app_comic.c:913
+# main/apps/app_comic.c:975
  第 %u 页	 page %u	 %u페이지
-# main/apps/app_comic.c:915
+# main/apps/app_comic.c:977
 接着看：	Resume: 	이어 보기: 
-# main/apps/app_comic.c:921
+# main/apps/app_comic.c:983
 翻页：从右往左	Page turn: right to left	넘기기: 오른쪽→왼쪽
-# main/apps/app_comic.c:921
+# main/apps/app_comic.c:983
 翻页：从左往右	Page turn: left to right	넘기기: 왼쪽→오른쪽
-# main/apps/app_comic.c:924
+# main/apps/app_comic.c:986
 继续看 	Continue 	이어 보기 
-# main/apps/app_comic.c:940
+# main/apps/app_comic.c:1002
 看完	Finished	다 봄
-# main/apps/app_comic.c:941
+# main/apps/app_comic.c:1003
 在看 	Reading 	보는 중 
-# main/apps/app_comic.c:1051
-打不开这个 CBZ（文件损坏或不是 ZIP）	Can't open this CBZ (damaged or not a ZIP)	이 CBZ를 열 수 없어요(파일 손상 또는 ZIP 아님)
 # main/apps/app_comic.c:1075
+打不开这个 CBZ（文件损坏或不是 ZIP）	Can't open this CBZ (damaged or not a ZIP)	이 CBZ를 열 수 없어요(파일 손상 또는 ZIP 아님)
+# main/apps/app_comic.c:1099
 这个 CBZ 里没有能显示的图片（支持 JPEG / PNG）	No displayable images in this CBZ (JPEG / PNG supported)	이 CBZ에 표시할 수 있는 이미지가 없어요(JPEG / PNG 지원)
-# main/apps/app_comic.c:1136
+# main/apps/app_comic.c:1160
 找不到上次看的那一话	Can't find the last episode you read	지난번에 보던 화를 찾을 수 없어요
-# main/apps/app_comic.c:1216
+# main/apps/app_comic.c:1242
 已经是最后一页	This is the last page	마지막 페이지예요
-# main/apps/app_comic.c:1220
+# main/apps/app_comic.c:1246
 已经是第一页	This is the first page	첫 페이지예요
-# main/apps/app_comic.c:1237
+# main/apps/app_comic.c:1263
 这一页设备解不了（渐进式 JPEG 太大，或格式不支持）。用传书网页重新上传这部漫画会自动转换。左右翻页继续。	The device can't decode this page (progressive JPEG too large, or unsupported format). Re-upload this comic through the transfer web page to convert it automatically. Turn pages to continue.	이 페이지는 기기에서 디코딩할 수 없어요(프로그레시브 JPEG가 너무 크거나 지원하지 않는 형식). 전송 웹페이지로 이 만화를 다시 올리면 자동 변환돼요. 좌우로 넘겨 계속 봐요.
-# main/apps/app_comic.c:1262
+# main/apps/app_comic.c:1288
 ‹ 漫画	‹ Comics	‹ 만화
-# main/apps/app_comic.c:1270
+# main/apps/app_comic.c:1296
 第 %d / %d 页	Page %d / %d	%d / %d 페이지
-# main/apps/app_comic.c:1273
-第 %d / %d 话	Ep. %d / %d	%d / %d화
-# main/apps/app_comic.c:1285
-话列表	Episodes	회차 목록
-# main/apps/app_comic.c:1285
-详情	Details	상세
-# main/apps/app_comic.c:1288
-右→左	R→L	오→왼
-# main/apps/app_comic.c:1288
-左→右	L→R	왼→오
-# main/apps/app_comic.c:1298
-‹ 上一话	‹ Prev ep.	‹ 이전 화
 # main/apps/app_comic.c:1299
+第 %d / %d 话	Ep. %d / %d	%d / %d화
+# main/apps/app_comic.c:1311
+话列表	Episodes	회차 목록
+# main/apps/app_comic.c:1311
+详情	Details	상세
+# main/apps/app_comic.c:1314
+右→左	R→L	오→왼
+# main/apps/app_comic.c:1314
+左→右	L→R	왼→오
+# main/apps/app_comic.c:1324
+‹ 上一话	‹ Prev ep.	‹ 이전 화
+# main/apps/app_comic.c:1325
 下一话 ›	Next ep. ›	다음 화 ›
-# main/apps/app_comic.c:1321
+# main/apps/app_comic.c:1347
 系列 · %d 话	Series · %d ep.	시리즈 · %d화
-# main/apps/app_comic.c:1327
+# main/apps/app_comic.c:1353
 已看完	Finished	다 봄
-# main/apps/app_comic.c:1328
+# main/apps/app_comic.c:1354
 看到第 %u / %u 页	At page %u / %u	%u / %u페이지까지 봄
-# main/apps/app_comic.c:1374
+# main/apps/app_comic.c:1400
 系列详情	Series details	시리즈 정보
-# main/apps/app_comic.c:1380
+# main/apps/app_comic.c:1406
 清除这部的全部进度	Clear all progress for this title	이 작품의 진행 기록 모두 지우기
-# main/apps/app_comic.c:1374
+# main/apps/app_comic.c:1400
 漫画详情	Comic details	만화 정보
-# main/apps/app_comic.c:1351
+# main/apps/app_comic.c:1377
 删除会删掉这个文件夹里的全部 CBZ。	Delete removes every CBZ in this folder.	삭제하면 이 폴더의 CBZ가 모두 지워져요.
-# main/apps/app_comic.c:1351
+# main/apps/app_comic.c:1377
 删除只删这一个 CBZ 文件。	Delete removes only this CBZ file.	이 CBZ 파일 하나만 삭제해요.
-# main/apps/app_comic.c:1380
+# main/apps/app_comic.c:1406
 清除进度	Clear progress	진행 기록 지우기
 # (unused)
 再点一次确认删除	Tap once more to delete	한 번 더 누르면 삭제해요
-# main/apps/app_comic.c:1410
+# main/apps/app_comic.c:1436
 进度已清除	Progress cleared	진행 기록을 지웠어요
-# main/apps/app_comic.c:1410
+# main/apps/app_comic.c:1436
 保存失败，检查 TF 卡	Save failed; check the SD card	저장 실패. SD 카드를 확인해요
-# main/apps/app_comic.c:1433 main/apps/app_tr_files.c:263 main/apps/app_tr_wall.c:394
+# main/apps/app_comic.c:1459 main/apps/app_tr_files.c:263 main/apps/app_tr_wall.c:394
 已删除	Deleted	삭제됨
-# main/apps/app_comic.c:1433
+# main/apps/app_comic.c:1459
 删除没有完成，检查 TF 卡	Delete didn't finish; check the SD card	삭제를 끝내지 못했어요. SD 카드를 확인해요
-# main/apps/app_comic.c:1569
+# main/apps/app_comic.c:1595
 已经是第一话	This is the first episode	첫 화예요
-# main/apps/app_comic.c:1569
+# main/apps/app_comic.c:1595
 已经是最后一话	This is the last episode	마지막 화예요
-# main/apps/app_comic.c:1714
+# main/apps/app_comic.c:1745
 已到最后一页，自动翻页停了	Last page reached; auto turn stopped	마지막 페이지라 자동 넘김을 멈췄어요
-# main/apps/app_comic.c:1880
+# main/apps/app_comic.c:1911
 TF 卡上的 CBZ	CBZ on the SD card	SD 카드의 CBZ
 # main/apps/app_font_pick.c:39 main/apps/app_font_pick.c:439 main/apps/app_tr_settings.c:111
 字体	Font	글꼴
@@ -2724,17 +2724,17 @@ MATERIALISM · RIGIDITY	=	물질주의 · 경직
 周日	Sun	일
 # (unused)
 阅读.	Reading.	독서.
-# main/apps/app_tr_home.c:218
+# main/apps/app_tr_home.c:221
 时间未设置	Time not set	시간 미설정
-# main/apps/app_tr_home.c:256
+# main/apps/app_tr_home.c:259
 还没有在读的书	Nothing in progress	읽는 중인 책 없음
-# main/apps/app_tr_home.c:258
+# main/apps/app_tr_home.c:261
 去书库挑一本开始读	Pick a book in the library	서재에서 책을 골라 보세요
-# main/apps/app_tr_home.c:299 main/apps/app_tr_stats.c:156 main/apps/app_tr_stats.c:212
+# main/apps/app_tr_home.c:302 main/apps/app_tr_stats.c:156 main/apps/app_tr_stats.c:212
 阅读统计	Reading stats	독서 통계
-# main/apps/app_tr_home.c:300
+# main/apps/app_tr_home.c:303
 详情 ›	Details ›	자세히 ›
-# main/apps/app_tr_home.c:303 main/apps/app_tr_stats.c:89
+# main/apps/app_tr_home.c:306 main/apps/app_tr_stats.c:89
 插上 TF 卡后开始记录阅读时间	Insert a TF card to track reading time	SD 카드를 넣으면 독서 시간을 기록해요
 # main/apps/app_tr_stats.c:170
 连续 · 最长 %u	Streak · best %u	연속 · 최장 %u
@@ -2750,19 +2750,19 @@ MATERIALISM · RIGIDITY	=	물질주의 · 경직
 本	books	권
 # main/apps/app_tr_stats.c:174
 本月读完	Done this month	이번 달 완독
-# main/apps/app_tr_home.c:308 main/apps/app_tr_stats.c:89
+# main/apps/app_tr_home.c:311 main/apps/app_tr_stats.c:89
 时间设好后按天统计	Set the time for daily stats	시간을 설정하면 날짜별로 기록해요
-# main/apps/app_tr_home.c:345
+# main/apps/app_tr_home.c:348
 最近阅读	Recent	최근 읽음
-# main/apps/app_tr_home.c:346
+# main/apps/app_tr_home.c:349
 全部 ›	All ›	전체 ›
-# main/apps/app_tr_home.c:350
+# main/apps/app_tr_home.c:353
 读过的书会出现在这里	Books you read show up here	읽은 책이 여기에 나와요
-# main/apps/app_tr_home.c:391
+# main/apps/app_tr_home.c:394
 在书中，遇见更大的世界	A bigger world, one page at a time	책 속에서 더 넓은 세상을
-# main/apps/app_tr_home.c:473 main/apps/app_tr_stats.c:156 main/ui/tr_ui.c:838
+# main/apps/app_tr_home.c:482 main/apps/app_tr_stats.c:156 main/ui/tr_ui.c:838
 阅读	Reading	독서
-# main/apps/app_tr_home.c:474
+# main/apps/app_tr_home.c:483
 时钟、继续阅读与阅读统计	Clock, continue reading, stats	시계, 이어 읽기, 통계
 # main/apps/app_tr_stats.c:55
 %u 小时 %u 分	%u h %u min	%u시간 %u분
@@ -2846,9 +2846,9 @@ MATERIALISM · RIGIDITY	=	물질주의 · 경직
 改名后这本书的阅读进度会从头算；删除时进度一起删掉。	Renaming restarts this book's reading progress; deleting removes it too.	이름을 바꾸면 읽기 진도가 처음부터 시작되고, 삭제하면 진도도 함께 지워져요.
 # main/apps/app_tr_files.c:429 main/apps/app_tr_files.c:462
 改名	Rename	이름 바꾸기
-# main/apps/app_comic.c:1359 main/apps/app_tr_files.c:450
+# main/apps/app_comic.c:1385 main/apps/app_tr_files.c:450
 删除这个文件夹？	Delete this folder?	이 폴더를 삭제할까요?
-# main/apps/app_comic.c:1359 main/apps/app_tr_files.c:450
+# main/apps/app_comic.c:1385 main/apps/app_tr_files.c:450
 删除这个文件？	Delete this file?	이 파일을 삭제할까요?
 # main/apps/app_tr_files.c:439
 里面的所有文件和文件夹都会一起删除，无法恢复。	Everything inside is deleted too and can't be recovered.	안에 있는 파일과 폴더도 모두 삭제되며 되돌릴 수 없어요.
@@ -2973,7 +2973,7 @@ books　书籍（TXT、EPUB、MOBI、AZW3）	books — TXT, EPUB, MOBI and AZW3 
 # main/apps/app_opds.c:296
 已下载到漫画：%s	Downloaded to comics: %s	만화에 받았어요: %s
 # main/app_main.c:67
-正在唤醒…	Waking up…	깨우는 중…
+正在载入…	Loading…	불러오는 중…
 # main/apps/app_tr_settings.c:961 main/apps/app_tr_settings.c:993
 重启	Restart	재시작
 # main/apps/app_tr_settings.c:990

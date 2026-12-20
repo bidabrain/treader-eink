@@ -49,10 +49,10 @@ static bool images_match_panel(void) {
 }
 
 // 开机页：用内置字体按界面语言画，卡上的字体之后再加载。开机用竖版 logo；软睡后按键唤醒（板子报按键开机、设置是
-// 软睡）用横版，提示“正在唤醒…”。关机后按键开机也报按键，所以设成软睡时偶尔会把开机当成唤醒，只差在画面上。
+// 软睡）用横版，提示“正在载入…”。关机后按键开机也报按键，所以设成软睡时偶尔会把开机当成唤醒，只差在画面上。
 // The boot page: drawn with the built-in font in the UI language; the card font loads afterwards. A boot shows the
 // vertical logo; a key wake after soft sleep (the board reports a key power-on and the setting is soft sleep) shows the
-// horizontal one with "Waking up…". A key power-on after power off reports the same, so with soft sleep set a boot
+// horizontal one with "Loading…". A key power-on after power off reports the same, so with soft sleep set a boot
 // may occasionally look like a wake; only the picture differs.
 static bool booting_from_soft_sleep(void) {
     if (app_settings_sleep_mode() != APP_SLEEP_DEEP) return false;
@@ -64,7 +64,7 @@ static void draw_boot_page(uint8_t* fb, bool wake) {
     tr_logo_size(wake, &w, &h);
     const int top = TR_H / 2 - h / 2 - TR_S(40);
     tr_logo(fb, wake, (TR_W - w) / 2, top);
-    tr_text_dim(fb, TR_W / 2, top + h + TR_S(56), TR_S(30), wake ? T("正在唤醒…") : T("正在启动…"),
+    tr_text_dim(fb, TR_W / 2, top + h + TR_S(56), TR_S(30), wake ? T("正在载入…") : T("正在启动…"),
                 EPD_DRAW_ALIGN_CENTER);
 }
 

@@ -335,6 +335,12 @@ static StaticSemaphore_t s_dec_lock_mem;
 static SemaphoreHandle_t s_dec_lock;
 static TaskHandle_t s_dec_task;
 static volatile bool s_dec_busy;       // 后台正在解一页 / The task is decoding a page
+// 可以预读下一页了：换页刷屏前清掉，刷完后的下一轮 on_tick 再打开。读卡那一段没有闸门，预读只能在两次刷屏之间开始。
+// 要显示的页（目标页）不受它管，因为按键要等刷屏结束才处理，那时不会撞上刷屏。
+// Prefetching the next page is allowed: cleared before a page refresh, set again by the next on_tick once it is over.
+// The card read has no gate, so a prefetch may only start between refreshes. The page to show (the target) ignores it:
+// presses are handled only after a refresh ends, so it never meets one.
+static volatile bool s_prefetch_ok;
 static int s_dec_gen;                  // 关书时加一，旧书解完的页直接丢 / Bumped on close; pages of the old book are dropped
 
 static void dec_lock(void) {
@@ -373,7 +379,8 @@ static bool decode_entry(zip_reader_t* z, int entry, unsigned box_w, unsigned bo
 // breaking the refresh and lowering the pixel clock). Applies to the background task only.
 static void dec_gate(void) {
     if (xTaskGetCurrentTaskHandle() != s_dec_task) return;
-    while (display_refreshing()) vTaskDelay(pdMS_TO_TICKS(5));
+    // 最多等 5 秒，万一没人放行也不会卡死。/ Wait 5 s at most so a missed release cannot hang the task.
+    for (int ms = 0; display_refreshing() && ms < 5000; ms += 5) vTaskDelay(pdMS_TO_TICKS(5));
 }
 
 // 缩放和抖动一步做：按 16 行一段，先双线性缩到一小段内部内存，再抖动画进整屏帧，每段之间过闸门；不再要一整张
@@ -448,6 +455,9 @@ static uint8_t* render_page(int idx) {
 static int dec_pick(void) {
     if (!s_zip || s_target < 0 || s_target >= s_page_count) return -1;
     if (!slot_of(s_target)) return s_target;
+    // 目标页好了但还没显示：马上要刷屏，先不预读。/ The target is ready but not shown yet: a refresh is coming, so no
+    // prefetch now.
+    if (s_target != s_cur || !s_prefetch_ok) return -1;
     const int next = s_target + 1;
     if (next < s_page_count && !slot_of(next)) return next;
     return -1;
@@ -509,6 +519,7 @@ static void dec_kick(void) {
 // for the page in hand.
 static void dec_idle(void) {
     dec_lock();
+    s_prefetch_ok = false;
     s_target = -1;
     s_dec_gen++;
     dec_unlock();
@@ -1114,6 +1125,7 @@ static bool reader_open(const char* path, const char* owner, int vol_index, int 
     s_toolbar = false;
     s_turns = 0;
     s_view = V_READ;
+    s_prefetch_ok = false;
     want_page(s_cur);
     wait_target();
     save_progress(true);
@@ -1199,7 +1211,9 @@ static app_redraw_t show_target(void) {
     s_cur = s_target;
     if (s_cur + 1 >= s_page_count) s_mark_done = true;
     PERF_LOG("comic show page %d", s_cur);
-    dec_kick();   // 接着预读下一页 / Prefetch the next page
+    // 这次刷完由下一轮 on_tick 放行预读下一页。/ The next on_tick allows prefetching the next page once this refresh
+    // is done.
+    s_prefetch_ok = false;
     save_progress(s_turns % FLUSH_EVERY == FLUSH_EVERY - 1);
     return step_redraw();
 }
@@ -1708,6 +1722,11 @@ static void stats_note(const app_ctx_t* ctx) {
 }
 
 static app_redraw_t on_tick(app_ctx_t* ctx) {
+    // 上一次换页的刷屏已经结束：放后台去预读。/ The last page refresh is over: let the background prefetch.
+    if (!s_prefetch_ok && s_view == V_READ && s_zip && s_target >= 0 && s_target == s_cur) {
+        s_prefetch_ok = true;
+        dec_kick();
+    }
     if (s_view != V_READ) reading_stats_pause(ctx->now_ms, reading_stats_wall());
     if (ctx->touch && ctx->touch->touched) { s_auto_ms = ctx->now_ms; return APP_REDRAW_NONE; }
     if (ctx->consumed) return APP_REDRAW_NONE;
