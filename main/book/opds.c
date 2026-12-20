@@ -403,6 +403,38 @@ const char* opds_fmt_ext(uint8_t fmt) {
            fmt == OPDS_FMT_CBZ ? ".cbz" : ".epub";
 }
 
+static bool copy_trimmed(const char* p, size_t n, char* out, size_t cap) {
+    while (n && (*p == ' ' || *p == '\t')) { ++p; --n; }
+    while (n && (p[n - 1] == ' ' || p[n - 1] == '\t' || p[n - 1] == '-' || p[n - 1] == ':')) --n;
+    if (!n || n >= cap) return false;
+    memcpy(out, p, n);
+    out[n] = 0;
+    return true;
+}
+
+bool opds_comic_series(const char* entry, const char* feed, char* out, size_t cap) {
+    if (!entry || !out || !cap) return false;
+    out[0] = 0;
+    // 条目标题以目录标题开头，后面跟着空格或就此结束。/ The entry title starts with the catalog title, followed by a
+    // blank or nothing.
+    const size_t fn = feed ? strlen(feed) : 0;
+    if (fn && !strncmp(entry, feed, fn) && (entry[fn] == ' ' || entry[fn] == '\t' || !entry[fn]))
+        return copy_trimmed(feed, fn, out, cap);
+    // “X 第12话”：找最后一个“第”，后面是数字再接话、話、卷、回、集。/ "X 第12话": the last 第 followed by digits and
+    // then 话, 話, 卷, 回 or 集.
+    static const char di[] = "\xe7\xac\xac";   // 第
+    static const char* const units[] = {"\xe8\xaf\x9d", "\xe8\xa9\xb1", "\xe5\x8d\xb7", "\xe5\x9b\x9e", "\xe9\x9b\x86"};
+    const char* hit = NULL;
+    for (const char* p = strstr(entry, di); p; p = strstr(p + 3, di)) hit = p;
+    if (!hit || hit == entry) return false;
+    const char* q = hit + 3;
+    if (*q < '0' || *q > '9') return false;
+    while (*q >= '0' && *q <= '9') ++q;
+    for (size_t i = 0; i < sizeof(units) / sizeof(units[0]); ++i)
+        if (!strncmp(q, units[i], 3)) return copy_trimmed(entry, (size_t)(hit - entry), out, cap);
+    return false;
+}
+
 // 下载格式的先后：EPUB、AZW3、MOBI、TXT。/ Download format order: EPUB, AZW3, MOBI, TXT.
 static int fmt_rank(uint8_t fmt) {
     return fmt == OPDS_FMT_EPUB ? 0 : fmt == OPDS_FMT_AZW3 ? 1 : fmt == OPDS_FMT_MOBI ? 2 : fmt == OPDS_FMT_TXT ? 3 : 4;

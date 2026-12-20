@@ -195,7 +195,23 @@ static void test_sources(void) {
     assert(opds_sources_decode(junk, strlen(junk), back, 1) == 1);
 }
 
+static void test_series(void) {
+    char s[64];
+    assert(opds_comic_series("海贼王 第001话", "海贼王", s, sizeof(s)) && !strcmp(s, "海贼王"));
+    assert(opds_comic_series("海贼王", "海贼王", s, sizeof(s)) && !strcmp(s, "海贼王"));
+    assert(opds_comic_series("海贼王 第12卷", "最近添加", s, sizeof(s)) && !strcmp(s, "海贼王"));
+    assert(opds_comic_series("One Piece - 第3話", NULL, s, sizeof(s)) && !strcmp(s, "One Piece"));
+    assert(!opds_comic_series("海贼王外传", "海贼王", s, sizeof(s)));
+    assert(!opds_comic_series("第001话", "最近添加", s, sizeof(s)));
+    assert(!opds_comic_series("单行本", "单本", s, sizeof(s)));
+    assert(!opds_comic_series("某书 第一话", "", s, sizeof(s)));
+    assert(!opds_comic_series("某书 第12页", "", s, sizeof(s)));
+    char tiny[4];
+    assert(!opds_comic_series("海贼王 第1话", "海贼王", tiny, sizeof(tiny)));
+}
+
 int main(void) {
+    test_series();
     test_resolve();
     test_nav();
     test_books();

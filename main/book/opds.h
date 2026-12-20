@@ -39,6 +39,12 @@ typedef enum {
 const char* opds_fmt_name(uint8_t fmt);
 /// 存盘扩展名（.epub、.txt、.azw3、.mobi、.cbz）。/ File extension for saving (.epub, .txt, .azw3, .mobi, .cbz).
 const char* opds_fmt_ext(uint8_t fmt);
+/// 一话漫画属于哪个系列：条目标题以所在目录的标题开头（书库工具的系列目录就是“系列名”，条目是“系列名 第001话”），
+/// 或者形如“X 第12话 / 卷 / 回 / 集”时取 X。找得到返回 true，系列名去掉首尾空格写进 out。
+/// Which series a comic episode belongs to: the entry title starts with the title of the catalog it sits in (the
+/// library tool's series catalog is titled "series" with entries "series 第001话"), or it reads "X 第12话 / 卷 / 回 /
+/// 集", giving X. Returns true when found, writing the series name trimmed into out.
+bool opds_comic_series(const char* entry_title, const char* feed_title, char* out, size_t cap);
 
 /// 一个下载链接。/ One download link.
 typedef struct {

@@ -18,6 +18,11 @@
  * chevrons, each source row with a small "edit" box on the right; buttons are a row at the screen bottom with at
  * most one filled per screen.
  *
+ * 漫画（CBZ）存到 comics/；认得出系列的（条目标题以所在目录标题开头，或形如“X 第12话”）存进 comics/<系列名>/，同一
+ * 系列分几次下载也在一起。/ Comics (CBZ) go to comics/; those with a recognizable series (the entry title starts with
+ * its catalog's title, or reads "X 第12话") go into comics/<series>/, so a series downloaded over several visits stays
+ * together.
+ *
  * 冻结：书源列表（含密码）只以加密文件存在 TF 卡上（和保存的 Wi-Fi 同一把钥匙），不进 NVS；下载先写 .part，完整了才
  * 出现在书库；不覆盖同名书，换个名字存；目录不缓存，返回上一层重新读取。
  * Frozen: the source list (passwords included) exists only as an encrypted file on the TF card (the saved Wi-Fi key),
@@ -251,6 +256,17 @@ static void start_save(int acq) {
     if (comic) {
         mkdir(COMIC_ROOT, 0775);
         snprintf(root.path, sizeof(root.path), "%s", COMIC_ROOT);
+        // 同一系列的话放进 comics/<系列名>/，漫画书架上就是一个系列；认不出系列的照旧平铺。
+        // Episodes of one series go into comics/<series>/ so the comics shelf shows one series; unrecognized ones stay
+        // flat as before.
+        char series[160], folder[96];
+        if (opds_comic_series(e->title, s_feed.title, series, sizeof(series))) {
+            safe_name(series, folder, sizeof(folder));
+            const size_t at = strlen(root.path);
+            if (folder[0] != '.' && snprintf(root.path + at, sizeof(root.path) - at, "/%s", folder) < (int)(sizeof(root.path) - at))
+                mkdir(root.path, 0775);
+            else root.path[at] = 0;
+        }
     }
     char base[96], path[BOOK_STORE_PATH_MAX];
     safe_name(e->title, base, sizeof(base));
