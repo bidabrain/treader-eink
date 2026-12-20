@@ -33,6 +33,10 @@ User-visible changes by date and author; Git retains implementation history. See
   The library reads MOBI and AZW3 (also .azw and .prc): both old MOBI and KF8, preferring the KF8 part when a file holds both, with the TOC, illustrations, covers, footnotes and styles as for EPUB. Web upload, USB transfer and online sources all take them; when a source offers several formats, the two download buttons follow the order EPUB, AZW3, MOBI, TXT. Books with DRM or HUFF/CDIC compression do not open.
 - 锁屏壁纸页改成网格：一行三张缩略图，图下写文件名，当前壁纸角上标“当前”；韩文的提示不再被截成乱码。书架、首页和壁纸的缩略图缩好后留在内存里、直接写进屏幕缓冲，翻回来和整页重画更快。
   The wallpaper page is now a grid: three thumbnails per row with the file name below and a "current" badge on the one in use; Korean messages are no longer cut into garbage. Shelf, home and wallpaper thumbnails stay in memory once scaled and are written straight into the screen buffer, so turning back and redrawing a page are faster.
+- 默认字体换成 TF 卡上的源样圆体（Resource Han Rounded SC Medium 完整版，中英韩全字，随 TF 卡文件包发布）：没选过字体的设备第一次开机就用它，主动选过内置或别的字体的不变。没有字重轴的字体（比如它）也能调“文字深浅”和显示粗体：照 TreaderOS 的做法按字重横向加粗。字体页上方说明自己的 TTF 放进 `fonts/` 就能选。
+  The default font is now Resource Han Rounded SC Medium on the TF card (the full font, all Chinese, English and Korean, shipped in the TF card pack): devices that never picked a font use it from first boot; an explicit choice of the built-in or another font is kept. Fonts without a weight axis, like this one, now follow text darkness and show bold, emboldened by weight as in TreaderOS. The font page says your own TTF files go in `fonts/`.
+- 关于 Treader 分三页：2.0 简介、版本和设备入口；项目网站（按界面语言给网址和二维码，手机扫码打开）和源码地址；开源致谢。
+  About Treader has three pages: the 2.0 introduction, version and device entries; the project site (URL and QR code in the UI language, scan with a phone) and the source address; open-source credits.
 - 界面上的长句换行不再把英文单词从中间拆开，逗号句号不放在行首。
   Wrapped UI text no longer splits English words, and commas and full stops never start a line.
 - 设置 › 电源与设备 › 文件管理：按文件夹浏览整张 TF 卡，改名、删除（两次确认）、新建文件夹；系统文件夹只能看，正在读的书和字体不能删。

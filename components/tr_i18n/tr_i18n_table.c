@@ -713,7 +713,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"小心让你上瘾的东西。", {"Watch what has a hold on you.", "중독되기 쉬운 것을 조심해요."}},
     {"小时", {"h", "시간"}},
     {"小纸 Pico", {"Read Pico", "Read Pico"}},
-    {"小纸 Pico 阅读固件 · 书库、漫画、本地阅读", {"Read Pico reading firmware · Library, comics, local reading", "Read Pico 읽기 펌웨어 · 서재, 만화, 로컬 읽기"}},
+    {"小纸 Pico 的开源本地阅读固件。书库读 TXT、EPUB、MOBI、AZW3，也能看 CBZ 漫画；用 Wi-Fi 或 USB 传书，可从 OPDS 书源下载；锁屏壁纸和今日塔罗；界面有中文、English、한국어。", {"Open-source local reading firmware for the Read Pico. The library reads TXT, EPUB, MOBI and AZW3, plus CBZ comics; send books over Wi-Fi or USB or download them from OPDS sources; lock screen wallpapers and a daily tarot; the UI comes in 中文, English and 한국어.", "Read Pico용 오픈 소스 로컬 읽기 펌웨어입니다. 서재에서 TXT, EPUB, MOBI, AZW3와 CBZ 만화를 읽고, Wi-Fi나 USB로 책을 보내거나 OPDS 소스에서 내려받습니다. 잠금 화면 배경과 오늘의 타로, 中文·English·한국어 화면을 지원합니다."}},
     {"少", {"Less", "적음"}},
     {"少买一样东西。", {"Buy one thing less.", "물건 하나를 덜 사요."}},
     {"少看一会手机。", {"Put the phone down a while.", "휴대폰을 조금 덜 봐요."}},
@@ -836,6 +836,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"手机上传", {"From phone", "휴대폰으로 올리기"}},
     {"手机上传壁纸", {"Upload wallpapers", "휴대폰으로 배경 올리기"}},
     {"手机或电脑浏览器上传%s%s", {"Upload from a phone or computer browser%s%s", "휴대폰이나 컴퓨터 브라우저로 올리기%s%s"}},
+    {"手机扫码打开：功能介绍、截图、在浏览器里刷机和升级说明。", {"Scan with a phone: features, screenshots, flashing in the browser and update notes.", "휴대폰으로 스캔: 기능 소개, 스크린샷, 브라우저 설치와 업데이트 안내."}},
     {"手机连上同一个 Wi-Fi（%s），扫码或在浏览器打开：", {"Join the same Wi-Fi (%s) on your phone, then scan or open in a browser:", "휴대폰을 같은 Wi-Fi(%s)에 연결하고 QR을 찍거나 브라우저로 열어요:"}},
     {"打不开固件文件", {"Can't open the firmware file", "펌웨어 파일을 열 수 없어요"}},
     {"打不开网页服务（%s）", {"Could not start web service (%s)", "웹 서비스를 열 수 없어요(%s)"}},
@@ -1133,6 +1134,8 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"温和地坚持。", {"Be gentle but firm.", "부드럽게 버텨요."}},
     {"温暖的回忆让人安心。", {"Warm memories bring comfort.", "따뜻한 추억이 마음을 편하게 해요."}},
     {"温柔的坚持比蛮力更有用。", {"Gentle persistence beats force.", "부드러운 끈기가 힘보다 강해요."}},
+    {"源样圆体 · SIL OFL 1.1", {"Resource Han Rounded · SIL OFL 1.1", "Resource Han Rounded 글꼴 · SIL OFL 1.1"}},
+    {"源码", {"Source code", "소스 코드"}},
     {"滚滚长江东逝水", {"The quick brown fox", "다람쥐 헌 쳇바퀴에 타고파"}},
     {"漫画", {"Comics", "만화"}},
     {"漫画详情", {"Comic details", "만화 정보"}},
@@ -1303,6 +1306,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"自动校时开着时，设备每次联网（传书、在线升级等）都会顺便对一次时，按上面的时区显示。关掉后只用手动设置的时间。时间存在电源芯片的时钟里，断电也继续走。", {"With auto time sync on, the device syncs the time whenever it goes online (transfers, online updates and so on) and shows it in the time zone above. With it off, only the manually set time is used. The time is kept in the power chip's clock and keeps running without power.", "자동 시간 설정이 켜져 있으면 기기가 온라인이 될 때마다(전송, 온라인 업데이트 등) 시간을 맞추고 위 시간대로 표시해요. 끄면 직접 설정한 시간만 써요. 시간은 전원 칩의 시계에 저장돼 전원이 꺼져도 계속 가요."}},
     {"自动翻页", {"Auto turn", "자동 넘김"}},
     {"自动锁屏", {"Auto lock", "자동 잠금"}},
+    {"自己的字体：把 TTF 文件放进 TF 卡的 fonts 文件夹（或用 Wi-Fi 传书上传），回到这页就能选。", {"Your own fonts: put TTF files in the TF card's fonts folder (or upload them over Wi-Fi), then pick them here.", "내 글꼴: TTF 파일을 SD 카드의 fonts 폴더에 넣거나 Wi-Fi로 올린 뒤 여기서 고르세요."}},
     {"节制", {"Temperance", "절제"}},
     {"节奏太乱，需要找回平衡。", {"The pace is off; find your balance.", "리듬이 흐트러졌어요. 균형을 되찾아요."}},
     {"芝加哥", {"Chicago", "시카고"}},
@@ -1481,7 +1485,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"非官方固件，与 MindReset 没有隶属关系。各组件按各自许可使用，详见项目仓库。", {"Unofficial firmware, not affiliated with MindReset. Each component is used under its own license; see the project repository.", "비공식 펌웨어로 MindReset과 관련이 없어요. 각 구성 요소는 각자의 라이선스를 따르며, 자세한 내용은 프로젝트 저장소를 봐요."}},
     {"面对该负的责任。", {"Own your part.", "져야 할 책임을 마주해요."}},
     {"页边距", {"Margins", "여백"}},
-    {"项目主页", {"Project page", "프로젝트 페이지"}},
+    {"项目网站", {"Project site", "프로젝트 사이트"}},
     {"预览", {"Preview", "미리보기"}},
     {"首行缩进", {"Indent", "들여쓰기"}},
     {"香港、台北", {"Hong Kong, Taipei", "홍콩, 타이베이"}},
@@ -1492,4 +1496,4 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"；所选可重试", {"; selected ones can be retried", "; 선택한 항목은 재시도 가능"}},
 };
 
-const int TR_I18N_COUNT = 1480;
+const int TR_I18N_COUNT = 1484;

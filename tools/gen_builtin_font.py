@@ -82,6 +82,20 @@ def scan_sources() -> str:
     return "".join(texts)
 
 
+def scan_ui_table() -> str:
+    """界面对照表的所有译文：上面没扫到的组件里的界面文字也在这里。
+    Every column of the UI table: UI text from components not scanned above is here too."""
+    table = ROOT / "i18n/ui.tsv"
+    if not table.is_file():
+        return ""
+    out = []
+    for line in table.read_text(encoding="utf-8").splitlines():
+        if line.startswith("#") or "\t" not in line:
+            continue
+        out.append(line.replace("\t", ""))
+    return "".join(out)
+
+
 def unique_text(*parts: str) -> str:
     seen: set[str] = set()
     out: list[str] = []
@@ -181,7 +195,7 @@ def main() -> int:
         print(f"missing source font: {args.src}", file=sys.stderr)
         return 1
 
-    text = unique_text(ascii_printable(), load_preset(CHARSET), scan_sources())
+    text = unique_text(ascii_printable(), load_preset(CHARSET), scan_sources(), scan_ui_table())
     cjk = sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff")
     print(f"charset {len(text)} chars ({cjk} CJK)")
 

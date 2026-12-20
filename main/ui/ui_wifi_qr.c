@@ -83,6 +83,12 @@ bool ui_wifi_qr_prepare_url(const char* url) {
     return prepare_payload(url);
 }
 
+bool ui_wifi_qr_prepare_link(const char* url) {
+    ui_wifi_qr_clear();
+    if (!url || strncmp(url, "https://", 8) || strlen(url) > 120) return false;
+    return prepare_payload(url);
+}
+
 void ui_wifi_qr_draw(uint8_t* fb, EpdRect area) {
     epd_fill_rect(area, 0xff, fb);
     if (!s_side) return;

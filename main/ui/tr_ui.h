@@ -87,7 +87,8 @@ int tr_message(uint8_t* fb, int x, int y_one, int y_two, int w, int px, const ch
 size_t tr_line_bytes(const char* text, int px, int w);
 /// 能完整放进 w 的最长尾巴（输入框显示末尾用），按字符边界。/ Longest tail that fits in w, on a character boundary.
 const char* tr_tail_fit(const char* text, int px, int w);
-/// 自动换行，最多 max_lines 行，超出加省略号；返回实际行数。/ Wrap into at most max_lines; returns lines drawn.
+/// 自动换行，最多 max_lines 行，超出加省略号；返回实际行数。fb 为 NULL 时只数行不画。/ Wrap into at most max_lines;
+/// returns lines drawn. With a NULL fb it only counts lines.
 int tr_wrap(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char* text, int max_lines);
 
 /// 细线；soft 用浅灰。/ Hairline; soft uses light gray.

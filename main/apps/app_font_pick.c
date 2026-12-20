@@ -23,6 +23,7 @@
 #include "settings.h"
 #include "ttf_font.h"
 #include "ui_kit.h"
+#include "tr_ui.h"
 #include "ui_menu.h"
 #include "tr_i18n.h"
 
@@ -128,8 +129,13 @@ static int rows_for(int budget) {
     return per < 1 ? 1 : per;
 }
 
+// 列表上方两行说明：自己的字体放哪里。/ Two lines above the list on where to put your own fonts.
+#define FONT_NOTE_LH UI_S(36)
+#define FONT_NOTE_H (2 * FONT_NOTE_LH + UI_GAP)
+
 static font_geom_t font_geom(void) {
-    const int content = UI_CONTENT_BOTTOM - UI_CONTENT_TOP;
+    const int top = UI_CONTENT_TOP + FONT_NOTE_H;
+    const int content = UI_CONTENT_BOTTOM - top;
     // Treader：去掉跑分区，空间留给字体列表和预览。/ Treader: no benchmark section; the space goes to the list and preview.
     const int score_h = 0;
     const int min_list = UI_SEC_HEAD + FONT_MIN_LIST * FONT_ROW_H
@@ -155,14 +161,14 @@ static font_geom_t font_geom(void) {
     }
 
     const int list_h = UI_SEC_HEAD + per * FONT_ROW_H + (per - 1) * UI_GAP;
-    const int nav_y = paged ? UI_CONTENT_TOP + list_h + UI_GAP : 0;
-    const int sample_y = UI_CONTENT_TOP + list_h
+    const int nav_y = paged ? top + list_h + UI_GAP : 0;
+    const int sample_y = top + list_h
         + (paged ? UI_GAP + FONT_NAV_H : 0) + UI_SECTION_GAP;
     char sub[80];
     font_sub(sub, sizeof(sub));
 
     return (font_geom_t){
-        .list_y = UI_CONTENT_TOP,
+        .list_y = top,
         .nav_y = nav_y,
         .sample_y = sample_y,
         .score_y = sample_y + sample_h + UI_SECTION_GAP,
@@ -305,6 +311,8 @@ static void draw_page(uint8_t* fb, int leaf, bool time_samples) {
     ui_clear_page(fb);
     ui_draw_header_skel(fb, &head, FONT_TITLE, sub);
     ui_draw_button(fb, g.wght, wght, false);
+    tr_wrap(fb, UI_MARGIN, UI_CONTENT_TOP, TR_W - 2 * UI_MARGIN, UI_PX_CAPTION, FONT_NOTE_LH,
+            T("自己的字体：把 TTF 文件放进 TF 卡的 fonts 文件夹（或用 Wi-Fi 传书上传），回到这页就能选。"), 2);
     draw_fonts(fb, &g, leaf);
     ui_draw_section(fb, g.sample_y, T("预览"));
     if (time_samples) ttf_bench_begin();

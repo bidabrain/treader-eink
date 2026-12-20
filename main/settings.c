@@ -57,7 +57,12 @@
 #define FONT_PATH_MAX 160
 
 static app_sleep_mode_t s_sleep = APP_SLEEP_DEEP;
-static char s_font[FONT_PATH_MAX];
+// 从没选过字体（NVS 里没有这一项）时用卡上的源样圆体；卡上没有就由字体加载退回内置字体。主动选“内建”存的是空串，
+// 和“没选过”分开。/ With no font ever chosen (no NVS entry) the card's Resource Han Rounded is used; when the card
+// lacks it, font loading falls back to the built-in font. Choosing "built-in" stores an empty string, kept apart
+// from "never chosen".
+#define DEFAULT_FONT "/sdcard/fonts/ResourceHanRoundedSC-Medium.ttf"
+static char s_font[FONT_PATH_MAX] = DEFAULT_FONT;
 static uint8_t s_last_wake;
 static uint8_t s_last_boot;
 static bool s_pickup_wake;
@@ -142,7 +147,7 @@ void app_settings_init(void) {
     }
     size_t font_len = sizeof(s_font);
     if (nvs_get_str(h, NVS_KEY_FONT, s_font, &font_len) != ESP_OK) {
-        s_font[0] = '\0';
+        strlcpy(s_font, DEFAULT_FONT, sizeof(s_font));
     }
     uint8_t wake = 0;
     if (nvs_get_u8(h, NVS_KEY_WAKE, &wake) == ESP_OK) s_last_wake = wake;

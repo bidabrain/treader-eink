@@ -179,6 +179,9 @@ static bool sd_suspended; // 字体传输期间仅允许内置字体。/ Only bu
 static ttf_size_metrics_t size_metrics[2];
 static int raw_ascent_units;
 static int current_weight = TTF_WGHT_DEF;
+// 字体本身的字重（OS/2 usWeightClass），固定字重的字体按它算要加粗多少。/ The face's own weight (OS/2 usWeightClass);
+// fixed-weight faces are emboldened relative to it.
+static int intrinsic_weight = 400;
 static int base_weight = 400;   // 文字深浅那一档的正文字重 / Body weight of the text-darkness level
 static int wght_min = TTF_WGHT_MIN;
 static int wght_def = TTF_WGHT_DEF;
@@ -1813,6 +1816,33 @@ static inline uint8_t glyph_level(const glyph_entry_t* glyph, int gx, int gy) {
     return (gx & 1) ? (b & 15) : (b >> 4);
 }
 
+/* ---- 固定字重加粗 / Emboldening fixed-weight faces ---- */
+
+// 参考 TreaderOS：没有字重轴的字体没有要的字重的轮廓，在伽马和分级之前按行横向补小数像素的覆盖率，保留抗锯齿边。
+// 400 到 700 加宽 1/24 字高；比本身细的字重不会变细。返回 1/64 像素。
+// After TreaderOS: a face without a weight axis has no outlines for the requested weight, so coverage is widened
+// horizontally by a fraction of a pixel before gamma and quantization, keeping antialiased edges. 400 to 700 grows
+// by 1/24 em; lighter requests never thin the face. In 1/64 px.
+static int bitmap_weight_strength(int px) {
+    if (gvar_ready || current_weight <= intrinsic_weight) return 0;
+    return (px * (current_weight - intrinsic_weight) * 64 + 3600) / 7200;
+}
+
+static void embolden_coverage(uint8_t* raw, int width, int height, int strength) {
+    const int whole = strength / 64, fraction = strength % 64;
+    if (!strength) return;
+    for (int y = 0; y < height; y++) {
+        uint8_t* row = raw + (size_t)y * width;
+        // 从右往左，没用到的原像素保持不变。/ Right to left, so each source pixel is unchanged until consumed.
+        for (int x = width - 1; x >= 0; x--) {
+            unsigned ink = row[x];
+            for (int k = 1; k <= whole && k <= x; k++) ink += row[x - k];
+            if (fraction && x > whole) ink += (row[x - whole - 1] * fraction + 32) / 64;
+            row[x] = (uint8_t)(ink > 255 ? 255 : ink);
+        }
+    }
+}
+
 static glyph_entry_t* rasterize_glyph(uint32_t codepoint, int pixel_height) {
     const int ko_gid = ko_glyph(codepoint);
     const stbtt_fontinfo* info = ko_gid ? &ko_info : &font_info;
@@ -1832,6 +1862,9 @@ static glyph_entry_t* rasterize_glyph(uint32_t codepoint, int pixel_height) {
     int height = y1 - y0;
     if (width < 0) width = 0;
     if (height < 0) height = 0;
+    const int raster_width = width - bold;
+    const int strength = !ko_gid && width > 0 && height > 0 ? bitmap_weight_strength(pixel_height) : 0;
+    width += (strength + 63) / 64;
 
     const size_t raw_bytes = (size_t)width * (size_t)height;
     const size_t bitmap_bytes = (size_t)((width + 1) / 2) * (size_t)height;
@@ -1850,7 +1883,9 @@ static glyph_entry_t* rasterize_glyph(uint32_t codepoint, int pixel_height) {
             return NULL;
         }
         PERF_T0(t_raster);
-        stbtt_MakeGlyphBitmap(info, raw, width - bold, height, width, scale, scale, gid);
+        if (strength) memset(raw, 0, raw_bytes);   // 加宽的列里是上一个字的残留 / Widened columns hold leftovers
+        stbtt_MakeGlyphBitmap(info, raw, raster_width, height, width, scale, scale, gid);
+        embolden_coverage(raw, width, height, strength);
         // 加粗：先清掉右边多出的 bold 列（暂存区里是上一个字的残留），再每行从右往左取左边 bold 个像素里最深的。
         // Bold: clear the extra bold columns on the right first (the scratch holds the last glyph's leftovers), then
         // each pixel takes the darkest of the bold pixels to its left, right to left along the row.
@@ -1876,7 +1911,7 @@ static glyph_entry_t* rasterize_glyph(uint32_t codepoint, int pixel_height) {
     entry->height = (int16_t)height;
     entry->left = (int16_t)x0;
     entry->top = (int16_t)(-y0);
-    entry->advance_x = (int16_t)(lroundf(advance * scale) + bold);
+    entry->advance_x = (int16_t)(lroundf(advance * scale + (advance ? (float)strength / 64.0f : 0.0f)) + bold);
     entry->bitmap_bytes = bitmap_bytes;
 
     unsigned bucket = cache_bucket(codepoint, pixel_height);
@@ -1941,6 +1976,7 @@ static int measure_width(int pixel_height, const char* text) {
     // 字宽只依赖已驻留的 cmap/hmtx；分页不读取轮廓、不生成整章位图。
     // Resident cmap/hmtx suffice for advances; pagination never reads outlines or rasterizes a chapter.
     float scale = stbtt_ScaleForPixelHeight(&font_info, (float)pixel_height);
+    const int strength = bitmap_weight_strength(pixel_height);
     int width = 0;
     const char* cursor = text;
     while (*cursor != '\0') {
@@ -1955,7 +1991,9 @@ static int measure_width(int pixel_height, const char* text) {
         }
         int gid = glyph_index(cp);
         stbtt_GetGlyphHMetrics(&font_info, gid, &advance, &lsb);
-        width += (int)lroundf(advance * scale);
+        // 和 rasterize_glyph 一样加上加粗的宽度（组合符号不占宽）。/ Add the emboldening width as rasterize_glyph does
+        // (combining marks take none).
+        width += (int)lroundf(advance * scale + (advance ? (float)strength / 64.0f : 0.0f));
     }
     return width;
 }
@@ -2081,6 +2119,15 @@ static esp_err_t load_opened_font(void) {
     );
 
     load_variation(header, sizeof(header));
+    intrinsic_weight = 400;
+    uint32_t os2_off = 0, os2_len = 0;
+    uint8_t weight_bytes[2];
+    if (find_sfnt_table(header, sizeof(header), "OS/2", &os2_off, &os2_len) && os2_len >= 6
+        && file_read_at(os2_off + 4, weight_bytes, sizeof(weight_bytes))) {
+        const int weight = be16(weight_bytes);
+        if (weight >= 1 && weight <= 1000) intrinsic_weight = weight;
+    }
+    current_weight = clamp_weight(base_weight);
     if (gvar_ready && file_gvar_len > 0) {
         try_map_table(
             file_gvar_off, file_gvar_len,

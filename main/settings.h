@@ -27,7 +27,9 @@ void app_settings_init(void);
 app_sleep_mode_t app_settings_sleep_mode(void);
 void app_settings_set_sleep_mode(app_sleep_mode_t mode);
 const char* app_sleep_mode_name(app_sleep_mode_t mode);
-/// 空路径表示固件内建字体；非空为 SD 上的 TTF。/ Empty path is the built-in font; non-empty is a TTF on the SD card.
+/// 空路径表示固件内建字体；非空为 SD 上的 TTF。没选过时是卡上的源样圆体（fonts/ResourceHanRoundedSC-Medium.ttf）。
+/// Empty path is the built-in font; non-empty is a TTF on the SD card. Never chosen, it is the card's Resource Han
+/// Rounded (fonts/ResourceHanRoundedSC-Medium.ttf).
 const char* app_settings_font_path(void);
 void app_settings_set_font_path(const char* path);
 /// 上次浅睡唤醒源（app_wake_source_t），掉电也保留。/ Last light-sleep wake source (app_wake_source_t); kept across power loss.

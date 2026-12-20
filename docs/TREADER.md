@@ -120,7 +120,7 @@ TF 卡缓存包在 2.0 里都去掉了，联网内容由另一个项目 TreaderO
   - 选择器：标签、`.类`、`#ID`、它们的组合（如 `p.note`），以及后代（空格）和子代（`>`）组合；带伪类、属性、`+`、`~` 的整条规则丢掉。`@media`、`@font-face` 等 @ 规则整块跳过。优先级按 ID > 类 > 标签，同级后写的赢，`style` 属性最高；`!important` 忽略。
   - 属性：`font-size`（em、%、px、pt、关键字）、`font-weight`、`font-style`、`text-align`、`text-indent`、`margin`（上、下、左）和 `padding-left`、`display: none / block / inline`、`page-break-before` / `break-before`、`vertical-align: super / sub`、`white-space: pre`。其余属性不认。
   - 浏览器默认样式：h1～h6 加粗，字号 140% / 125% / 115% / 105% / 100% / 100%；b、strong、th 加粗，i、em、cite 斜体；sup、sub 小一号并抬高或降低；small 85%，big 115%；blockquote 左缩进两字、上下各半字；ul、ol、dd 左缩进两字；pre 保留空白；center 居中；hr 是一条居中的灰线。
-  - 排版怎么用：粗体在有字重轴的字体上用真粗体，没有字重轴时错开一像素再画一遍；斜体画字时倾斜；一行的行高按这行最大的字号算。首行缩进设成“缩进两字”时所有正文段统一两字，设成“按原文”时用样式表的 `text-indent`。上边距和上一段的段距合并取大的，在页首不算；下边距和段距取大的；边距最多三行。居中、靠右的段不缩进不对齐；没写对齐的正文段两端对齐。列表符号（• 或 1.）画在左缩进里。`display:none` 的内容（含图片）不显示。
+  - 排版怎么用：粗体在有字重轴的字体上用真粗体，没有字重轴（比如源样圆体）时按字重横向补覆盖率加粗（照 TreaderOS 的做法，文字深浅也靠它）；斜体画字时倾斜；一行的行高按这行最大的字号算。首行缩进设成“缩进两字”时所有正文段统一两字，设成“按原文”时用样式表的 `text-indent`。上边距和上一段的段距合并取大的，在页首不算；下边距和段距取大的；边距最多三行。居中、靠右的段不缩进不对齐；没写对齐的正文段两端对齐。列表符号（• 或 1.）画在左缩进里。`display:none` 的内容（含图片）不显示。
   - 样式只决定怎么画，正文文字和字节位置不变，阅读进度照旧。
 - **正文里的图**（2.0 起）：EPUB 里和文字在同一段的图、设了 `float: left / right` 的图（或者图外面那层元素设了 float）不再拆成“点击查看图片”，而是排进正文。
   - 章节加载时一起解码，一章最多 48 张、像素合计 1.5 MB，超出的画成灰框；单独成段的图还是原来的占位，点了看大图。
@@ -325,7 +325,7 @@ TF 卡缓存包在 2.0 里都去掉了，联网内容由另一个项目 TreaderO
 ├── books/                 # 系统书架：TXT、EPUB、MOBI、AZW3
 ├── comics/                # 漫画：子文件夹是系列，直接放的 CBZ 是单本
 │   └── .treader/          #   漫画进度 progress.txt 和封面缓存 covers/
-├── fonts/                 # 中文 TTF（官方固件规则，默认寒蝉端黑体）
+├── fonts/                 # TTF 字体；默认源样圆体 ResourceHanRoundedSC-Medium.ttf，没选过字体时用它
 ├── ime/pinyin-v1.bin      # 拼音词库，从仓库 sdcard/ime/ 整个复制
 ├── wallpapers/            # 锁屏壁纸，JPG/PNG
 ├── update/                # TF 卡升级的固件；在线升级的下载（.part）也放这里

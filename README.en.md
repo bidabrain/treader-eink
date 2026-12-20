@@ -100,7 +100,7 @@ Format it as FAT32 and copy **everything** in the repository's [`sdcard/`](sdcar
 
 | Path on the card | Source | Notes |
 | --- | --- | --- |
-| `fonts/` | repo `sdcard/fonts/` | Chinese font (ChillDuanSans, 16 MB), **required**, otherwise book titles and text will have missing characters |
+| `fonts/` | repo `sdcard/fonts/` | The default font Resource Han Rounded (full Chinese, English and Korean, 29 MB), **required**, otherwise book titles and text will have missing characters; ChillDuanSans and Noto Sans CJK come along as options. Your own TTF fonts go here too |
 | `ime/` | repo `sdcard/ime/` | Pinyin dictionary (about 1 MB), required for typing Chinese |
 | `books/` | your own or web upload | TXT, EPUB, MOBI, AZW3 |
 | `comics/` | your own or web upload | CBZ comics; put all episodes of one comic in the same subfolder. Web uploads are converted automatically; files you copy in yourself must contain JPEG / PNG images |
@@ -179,7 +179,7 @@ Writing takes about a minute, then the device restarts; settings, progress and b
 ### 4. First boot
 
 1. Insert the SD card and power on; you land in the Library.
-2. Settings → Display & reading → Font, choose ChillDuanSans.
+2. Text uses the card's Resource Han Rounded by default; to change it, go to Settings → Display & reading → Font.
 3. Settings → Wi-Fi, join a 2.4 GHz network (used for online updates and automatic time sync). The clock is synced the first time the device goes online.
 4. Settings → Transfer → Wi-Fi Transfer, send books to the device from a phone or computer browser; or use USB Transfer and copy files onto the SD card as a USB drive.
 
@@ -279,7 +279,8 @@ Compared with the official firmware, NVS has not moved, so settings can be kept 
 | [vroland/epdiy](https://github.com/vroland/epdiy) | E-ink driver (LGPL-3.0) |
 | [XH View OS For Pico](https://github.com/XHFO/XH-View-OS-For-Pico) | Pinyin input engine and dictionary format (Apache-2.0) |
 | jieba, pypinyin | Pinyin dictionary data (MIT) |
-| ChillDuanSans (寒蝉端黑体) | Chinese font (SIL OFL-1.1) |
+| Resource Han Rounded (源样圆体) | Default font, Chinese, English and Korean (SIL OFL-1.1) |
+| ChillDuanSans (寒蝉端黑体) | Chinese font and built-in UI font (SIL OFL-1.1) |
 | Resource Han Rounded (Cyano Hao, based on Adobe Source Han Sans) | Built-in Hangul subset `main/assets/builtin_ko.ttf` (SIL OFL-1.1, terms in `main/assets/builtin_ko-OFL.txt`) |
 | [JPEGDEC](https://github.com/bitbank2/JPEGDEC) (BitBank Software) | Fast decoding of ordinary baseline JPGs, converting to grayscale and downscaling while decoding (Apache-2.0) |
 | stb_truetype, stb_image, TJpgDec, cJSON | Font rendering, image decoding (other JPGs and PNG), JSON parsing |

@@ -100,7 +100,7 @@ FAT32로 포맷하고 저장소의 [`sdcard/`](sdcard/README.md) 폴더 안 **�
 
 | 카드 경로 | 출처 | 설명 |
 | --- | --- | --- |
-| `fonts/` | 저장소 `sdcard/fonts/` | 중국어 글꼴(ChillDuanSans, 16 MB), **필수**. 없으면 책 제목과 본문에 빠진 글자가 생깁니다 |
+| `fonts/` | 저장소 `sdcard/fonts/` | 기본 글꼴 Resource Han Rounded(중국어·영어·한국어 전체, 29 MB), **필수**. 없으면 책 제목과 본문에 빠진 글자가 생깁니다. ChillDuanSans와 Noto Sans CJK도 골라 쓸 수 있습니다. 내 TTF 글꼴도 여기에 넣습니다 |
 | `ime/` | 저장소 `sdcard/ime/` | 병음 사전(약 1 MB), 중국어를 입력하려면 필수 |
 | `books/` | 직접 넣거나 웹 업로드 | TXT, EPUB, MOBI, AZW3 |
 | `comics/` | 직접 넣거나 웹 업로드 | CBZ 만화. 한 작품의 여러 화는 같은 하위 폴더에 넣습니다. 웹 업로드는 자동 변환되고, 직접 복사하는 파일은 JPEG / PNG 이미지여야 합니다 |
@@ -179,7 +179,7 @@ SD 카드가 꽂혀 있어야 합니다(패키지를 둘 여유 공간 필요).
 ### 4. 첫 부팅
 
 1. SD 카드를 꽂고 전원을 켜면 서재로 들어갑니다.
-2. 설정 → 디스플레이 및 읽기 → 글꼴에서 ChillDuanSans를 고릅니다.
+2. 본문은 기본으로 카드의 Resource Han Rounded를 씁니다. 바꾸려면 설정 → 디스플레이 및 읽기 → 글꼴로 갑니다.
 3. 설정 → Wi-Fi에서 2.4 GHz 네트워크에 연결합니다(온라인 업데이트와 자동 시간 설정에 필요). 처음 온라인이 될 때 시계도 맞춥니다.
 4. 설정 → 책 전송 → Wi-Fi 전송으로 휴대폰이나 컴퓨터 브라우저에서 기기로 책을 보냅니다. 또는 USB 전송으로 SD 카드를 USB 드라이브처럼 바로 복사합니다.
 
@@ -279,7 +279,8 @@ Wi-Fi는 중국 채널 규격(1~13)으로 동작합니다. 기기는 IPv4만 씁
 | [vroland/epdiy](https://github.com/vroland/epdiy) | 전자잉크 드라이버(LGPL-3.0) |
 | [XH View OS For Pico](https://github.com/XHFO/XH-View-OS-For-Pico) | 병음 입력 엔진과 사전 형식(Apache-2.0) |
 | jieba, pypinyin | 병음 사전 데이터(MIT) |
-| ChillDuanSans (寒蝉端黑体) | 중국어 글꼴(SIL OFL-1.1) |
+| Resource Han Rounded (源样圆体) | 기본 글꼴, 중국어·영어·한국어(SIL OFL-1.1) |
+| ChillDuanSans (寒蝉端黑体) | 중국어 글꼴, 내장 화면 글꼴(SIL OFL-1.1) |
 | Resource Han Rounded (Cyano Hao, Adobe Source Han Sans 기반) | 내장 한글 서브셋 `main/assets/builtin_ko.ttf`(SIL OFL-1.1, 조건은 `main/assets/builtin_ko-OFL.txt`) |
 | [JPEGDEC](https://github.com/bitbank2/JPEGDEC) (BitBank Software) | 일반 베이스라인 JPG 빠른 디코딩, 디코딩하면서 그레이스케일 변환과 축소(Apache-2.0) |
 | stb_truetype, stb_image, TJpgDec, cJSON | 글꼴 렌더링, 이미지 디코딩(그 밖의 JPG와 PNG), JSON 파싱 |

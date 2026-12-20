@@ -940,9 +940,8 @@ static void seg_flush(seg_t* s) {
     else if (s->st.flags & HTML_RUN_SUB) y += style_px(s->st) / 6;
     const int px = glyph_px(s->st);
     ttf_draw_text_px(s->fb, s->x, y, px, s->buf, EPD_DRAW_ALIGN_LEFT, 0, 15);
-    // 没有字重轴的字体，粗体靠错开一像素再画一遍。/ Fonts without a weight axis get bold by drawing again 1 px over.
-    if ((s->st.flags & HTML_RUN_BOLD) && !ttf_font_has_weight())
-        ttf_draw_text_px(s->fb, s->x + 1, y, px, s->buf, EPD_DRAW_ALIGN_LEFT, 0, 15);
+    // 没有字重轴的字体由 ttf_font 按字重加粗，这里不再错开重画。/ Fonts without a weight axis are emboldened by
+    // ttf_font from the weight, so no offset redraw here.
     s->x += s->width;
     s->width = 0;
     s->len = 0;

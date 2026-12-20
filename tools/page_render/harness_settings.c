@@ -31,6 +31,7 @@ bool tr_net_proxy_parse(const char* text, tr_net_proxy_t* cfg) { (void)text; (vo
 bool tr_time_valid(void) { return s_mock_time; }
 static const esp_app_desc_t s_desc = {.version = "1.42.0", .date = "Nov 21 2026", .time = "15:43:00"};
 const esp_app_desc_t* esp_app_get_description(void) { return &s_desc; }
+bool ui_wifi_qr_prepare_link(const char* url) { (void)url; return true; }
 void ui_wifi_qr_draw(uint8_t* fb, EpdRect area) {
     epd_fill_rect(area, 0x00, fb);
     epd_fill_rect((EpdRect){area.x + 12, area.y + 12, area.width - 24, area.height - 24}, 0xFF, fb);
@@ -130,13 +131,14 @@ void hr_scenes(void) {
     hr_no_bar_check();
     page(P_ABOUT, "about");
 #ifndef HR_BASELINE
-    // 放大后的第二页（开源致谢、后面的时区）。/ Second pages at larger sizes (credits, later zones).
-    if (about_paged()) {
-        s_about_page = 1;
-        hr_no_bar_check();
-        page(P_ABOUT, "about_credits");
-        s_about_page = 0;
-    }
+    // 关于的网站页和开源致谢页。/ The About site and credits pages.
+    s_about_page = 1;
+    hr_no_bar_check();
+    page(P_ABOUT, "about_site");
+    s_about_page = 2;
+    hr_no_bar_check();
+    page(P_ABOUT, "about_credits");
+    s_about_page = 0;
 #endif
     page(P_TIME, "time");
     page(P_TZ, "tz");

@@ -100,7 +100,7 @@
 
 | 卡上路径 | 来源 | 说明 |
 | --- | --- | --- |
-| `fonts/` | 仓库 `sdcard/fonts/` | 中文字体（寒蝉端黑体，16 MB），**必需**，否则书名和正文会缺字 |
+| `fonts/` | 仓库 `sdcard/fonts/` | 默认字体源样圆体（中、英、韩全字，29 MB），**必需**，否则书名和正文会缺字；另带寒蝉端黑体和 Noto Sans CJK 可选。自己的 TTF 字体也放这里 |
 | `ime/` | 仓库 `sdcard/ime/` | 拼音词库（约 1 MB），要输入中文就必需 |
 | `books/` | 自己放或网页上传 | TXT、EPUB、MOBI、AZW3 |
 | `comics/` | 自己放或网页上传 | CBZ 漫画；一部漫画的多话放进同一个子文件夹。网页上传会自动转换，自己拷进来的要是 JPEG / PNG 图片 |
@@ -179,7 +179,7 @@ python -m esptool --chip esp32s3 merge-bin -o treader-full.bin --flash-mode dio 
 ### 4. 第一次开机
 
 1. 插好 TF 卡开机，进书库。
-2. 设置 → 显示与阅读 → 字体，选寒蝉端黑体。
+2. 正文默认用卡上的源样圆体，不用设置；想换字体到 设置 → 显示与阅读 → 字体。
 3. 设置 → Wi-Fi，连上 2.4 GHz 网络（在线升级和自动校时要用）。第一次联网时会顺便对时。
 4. 设置 → 传书 → Wi-Fi 传书，用手机或电脑浏览器给设备传书；或者 USB 传书，把 TF 卡当 U 盘直接拷。
 
@@ -279,7 +279,8 @@ Wi-Fi 按中国信道（1～13）工作。设备只用 IPv4；电脑能打开而
 | [vroland/epdiy](https://github.com/vroland/epdiy) | 墨水屏驱动（LGPL-3.0） |
 | [XH View OS For Pico](https://github.com/XHFO/XH-View-OS-For-Pico) | 拼音输入引擎与词库格式（Apache-2.0） |
 | jieba、pypinyin | 拼音词库数据（MIT） |
-| 寒蝉端黑体 ChillDuanSans | 中文字体（SIL OFL-1.1） |
+| 源样圆体 Resource Han Rounded | 默认字体，中英韩（SIL OFL-1.1） |
+| 寒蝉端黑体 ChillDuanSans | 中文字体、内置界面字体（SIL OFL-1.1） |
 | 源样圆体 Resource Han Rounded（Cyano Hao，基于 Adobe 思源黑体） | 内置韩文字形子集 `main/assets/builtin_ko.ttf`（SIL OFL-1.1，许可见 `main/assets/builtin_ko-OFL.txt`） |
 | [JPEGDEC](https://github.com/bitbank2/JPEGDEC)（BitBank Software） | 普通基线 JPG 的快速解码，解码时直接转灰度并缩小（Apache-2.0） |
 | stb_truetype、stb_image、TJpgDec、cJSON | 字体渲染、图片解码（其余 JPG 和 PNG）、JSON 解析 |

@@ -45,6 +45,7 @@
 #include "ttf_font.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
+#include "ui_wifi_qr.h"
 #include "tr_i18n.h"
 
 // 长度都随显示大小放大（TR_S）；表里的 y 是正常档的值，用的时候再换算。/ Lengths scale with the display size
@@ -459,16 +460,42 @@ static void draw_edit(uint8_t* fb) {
 
 /* ---- 关于 / About ---- */
 
-// 正常档一页放下；放大后分两页：上页版本和设备入口，下页开源致谢，底部翻页。
-// One page at the normal size; larger sizes split into two pages (version and device entries, then credits) with a
-// pager at the bottom.
+// 三页，底部翻页：简介、版本和设备入口；项目网站和二维码；开源致谢。
+// Three pages with a pager at the bottom: the introduction, version and device entries; the project site with a QR
+// code; open-source credits.
+#define ABOUT_PAGES 3
 static int s_about_page;
-static bool about_paged(void) { return TR_S(1186) > TR_H; }
-// 正常档设备入口固定在 1054，致谢少了几行也不上移，下面留空。/ At the normal size the device entries stay at 1054;
-// with fewer credit lines they do not move up and the gap stays empty.
-static int about_device_y(void) { return about_paged() ? TR_S(558) : TR_S(1054); }
-static int about_test_y(void) { return about_device_y() + TR_S(76); }
 #define ABOUT_PAGER_Y (TR_H - TR_S(110))
+#define ABOUT_INTRO_Y TR_S(256)
+#define ABOUT_INTRO_LH TR_S(38)
+#define ABOUT_INTRO_LINES 6
+#define ABOUT_ROW_H TR_S(70)
+static const char* about_intro(void) {
+    return T("小纸 Pico 的开源本地阅读固件。书库读 TXT、EPUB、MOBI、AZW3，也能看 CBZ 漫画；用 Wi-Fi 或 USB 传书，"
+             "可从 OPDS 书源下载；锁屏壁纸和今日塔罗；界面有中文、English、한국어。");
+}
+#define ABOUT_INTRO about_intro()
+// 各行紧跟简介；绘制和点按都用同一个算法量简介的行数。/ The rows follow the introduction; drawing and touch measure
+// its lines the same way.
+static int about_version_y(void) {
+    const int n = tr_wrap(NULL, TR_MARGIN, ABOUT_INTRO_Y, TR_W - 2 * TR_MARGIN, TR_S(28), ABOUT_INTRO_LH, ABOUT_INTRO,
+                          ABOUT_INTRO_LINES);
+    return ABOUT_INTRO_Y + n * ABOUT_INTRO_LH + TR_S(20);
+}
+#define ABOUT_VERSION_Y about_version_y()
+#define ABOUT_BUILD_Y (ABOUT_VERSION_Y + ABOUT_ROW_H)
+#define ABOUT_DEVICE_Y (ABOUT_BUILD_Y + ABOUT_ROW_H)
+#define ABOUT_TEST_Y (ABOUT_DEVICE_Y + ABOUT_ROW_H)
+#define ABOUT_QR_SIDE TR_S(260)
+
+// 项目网站按界面语言给对应的页面。/ The project site page in the UI language.
+static const char* about_site(void) {
+    switch (tr_lang()) {
+    case TR_LANG_EN: return "https://bidabrain.github.io/treader-eink/en/";
+    case TR_LANG_KO: return "https://bidabrain.github.io/treader-eink/ko/";
+    default: return "https://bidabrain.github.io/treader-eink/";
+    }
+}
 
 static const char* const CREDITS[] = {
     N_("MindReset Read Pico 示例固件 · Apache-2.0"),
@@ -476,58 +503,77 @@ static const char* const CREDITS[] = {
     N_("XH View OS 拼音引擎 · Apache-2.0"),
     N_("jieba、pypinyin 词库数据 · MIT"),
     N_("寒蝉端黑体 · SIL OFL 1.1"),
+    N_("源样圆体 · SIL OFL 1.1"),
     N_("stb_truetype、stb_image、TJpgDec、cJSON"),
 };
 
 static void about_row(uint8_t* fb, int y, const char* label, const char* value) {
-    tr_text(fb, TR_MARGIN, y, TR_S(30), label, EPD_DRAW_ALIGN_LEFT, false);
+    tr_text(fb, TR_MARGIN, y + TR_S(16), TR_S(30), label, EPD_DRAW_ALIGN_LEFT, false);
     char v[96];
     snprintf(v, sizeof(v), "%s", value);
-    tr_fit(v, TR_S(28), TR_W - 2 * TR_MARGIN - TR_S(160));
-    tr_text_dim(fb, TR_W - TR_MARGIN, y + TR_S(2), TR_S(28), v, EPD_DRAW_ALIGN_RIGHT);
+    tr_fit(v, TR_S(28), TR_W - 2 * TR_MARGIN - TR_S(200));
+    tr_text_dim(fb, TR_W - TR_MARGIN, y + TR_S(18), TR_S(28), v, EPD_DRAW_ALIGN_RIGHT);
+    tr_hline(fb, y + ABOUT_ROW_H - 1, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+}
+
+static void draw_about_intro(uint8_t* fb) {
+    const esp_app_desc_t* app = esp_app_get_description();
+    char line[64];
+    tr_text(fb, TR_MARGIN, TR_S(184), TR_S(60), "Treader 2.0", EPD_DRAW_ALIGN_LEFT, true);
+    tr_wrap(fb, TR_MARGIN, ABOUT_INTRO_Y, TR_W - 2 * TR_MARGIN, TR_S(28), ABOUT_INTRO_LH, ABOUT_INTRO,
+            ABOUT_INTRO_LINES);
+    tr_hline(fb, ABOUT_VERSION_Y - 1, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+    snprintf(line, sizeof(line), T("%.20s · TF 卡升级 ›"), app->version);
+    about_row(fb, ABOUT_VERSION_Y, T("版本"), line);
+    snprintf(line, sizeof(line), "%s %s UTC", app->date, app->time);
+    about_row(fb, ABOUT_BUILD_Y, T("构建时间"), line);
+    about_row(fb, ABOUT_DEVICE_Y, T("设备信息"), T("电量、存储、芯片 ›"));
+    about_row(fb, ABOUT_TEST_Y, T("设备自检"), T("屏幕、触摸、电源 ›"));
+}
+
+static void draw_about_site(uint8_t* fb) {
+    tr_text(fb, TR_MARGIN, TR_S(184), TR_S(40), T("项目网站"), EPD_DRAW_ALIGN_LEFT, true);
+    const char* site = about_site() + 8;   // 不写 https:// / Without https://
+    tr_wrap(fb, TR_MARGIN, TR_S(244), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(38), site, 2);
+    const int qy = TR_S(330);
+    ui_wifi_qr_draw(fb, (EpdRect){(TR_W - ABOUT_QR_SIDE) / 2, qy, ABOUT_QR_SIDE, ABOUT_QR_SIDE});
+    int y = qy + ABOUT_QR_SIDE + TR_S(24);
+    y += tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40),
+                 T("手机扫码打开：功能介绍、截图、在浏览器里刷机和升级说明。"), 2) * TR_S(40);
+    y += TR_S(24);
+    tr_hline(fb, y, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+    tr_text(fb, TR_MARGIN, y + TR_S(20), TR_S(30), T("源码"), EPD_DRAW_ALIGN_LEFT, false);
+    char v[64];
+    snprintf(v, sizeof(v), "github.com/bidabrain/treader-eink");
+    tr_fit(v, TR_S(28), TR_W - 2 * TR_MARGIN - TR_S(140));
+    tr_text_dim(fb, TR_W - TR_MARGIN, y + TR_S(22), TR_S(28), v, EPD_DRAW_ALIGN_RIGHT);
 }
 
 static void draw_credits(uint8_t* fb, int y) {
-    tr_text_dim(fb, TR_MARGIN, y, TR_S(26), T("开源致谢"), EPD_DRAW_ALIGN_LEFT);
-    y += TR_S(44);
+    tr_text(fb, TR_MARGIN, y, TR_S(40), T("开源致谢"), EPD_DRAW_ALIGN_LEFT, true);
+    y += TR_S(64);
     // 放大后一条放不下就折成两行，不截断。/ At larger sizes a credit that does not fit wraps instead of being cut.
     for (size_t i = 0; i < sizeof(CREDITS) / sizeof(CREDITS[0]); i++) {
         const int n = tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(36), T(CREDITS[i]), 2);
-        y += TR_S(42) + (n - 1) * TR_S(36);
+        y += TR_S(46) + (n - 1) * TR_S(36);
     }
+    y += TR_S(12);
     tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(26), TR_S(38),
             T("非官方固件，与 MindReset 没有隶属关系。各组件按各自许可使用，详见项目仓库。"), 3);
 }
 
 static void draw_about(uint8_t* fb) {
-    const esp_app_desc_t* app = esp_app_get_description();
-    char line[64];
     draw_back_title(fb, T("关于 Treader"));
-    const bool paged = about_paged();
-    if (paged) tr_pager(fb, ABOUT_PAGER_Y, s_about_page, 2);
-    if (paged && s_about_page == 1) {
-        draw_credits(fb, TR_S(184));
-        return;
-    }
-    tr_text(fb, TR_MARGIN, TR_S(184), TR_S(60), "Treader", EPD_DRAW_ALIGN_LEFT, true);
-    // 一行放不下（约 730 px），折成两行。/ Too wide for one line (~730 px); wrap to two.
-    tr_wrap(fb, TR_MARGIN, TR_S(256), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(34),
-            T("小纸 Pico 阅读固件 · 书库、漫画、本地阅读"), 2);
-    snprintf(line, sizeof(line), T("%.20s · TF 卡升级 ›"), app->version);
-    about_row(fb, TR_S(336), T("版本"), line);
-    tr_hline(fb, TR_S(390), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
-    snprintf(line, sizeof(line), "%s %s UTC", app->date, app->time);
-    about_row(fb, TR_S(410), T("构建时间"), line);
-    tr_hline(fb, TR_S(464), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
-    about_row(fb, TR_S(484), T("项目主页"), "github.com/bidabrain/treader-eink");
-    if (!paged) draw_credits(fb, TR_S(584));
-    const int dev = about_device_y(), test = about_test_y();
-    tr_hline(fb, dev - TR_S(20), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
-    tr_text(fb, TR_MARGIN, dev + TR_S(10), TR_S(32), T("设备信息"), EPD_DRAW_ALIGN_LEFT, false);
-    tr_text_dim(fb, TR_W - TR_MARGIN, dev + TR_S(14), TR_S(28), T("电量、存储、芯片 ›"), EPD_DRAW_ALIGN_RIGHT);
-    tr_hline(fb, test - 2, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
-    tr_text(fb, TR_MARGIN, test + TR_S(10), TR_S(32), T("设备自检"), EPD_DRAW_ALIGN_LEFT, false);
-    tr_text_dim(fb, TR_W - TR_MARGIN, test + TR_S(14), TR_S(28), T("屏幕、触摸、电源 ›"), EPD_DRAW_ALIGN_RIGHT);
+    tr_pager(fb, ABOUT_PAGER_Y, s_about_page, ABOUT_PAGES);
+    if (s_about_page == 1) draw_about_site(fb);
+    else if (s_about_page == 2) draw_credits(fb, TR_S(184));
+    else draw_about_intro(fb);
+}
+
+// 翻到网站页前编好二维码（render 里不编码）。/ Encode the QR before showing the site page (render never encodes).
+static void about_turn(int page) {
+    s_about_page = (page + ABOUT_PAGES) % ABOUT_PAGES;
+    if (s_about_page == 1) ui_wifi_qr_prepare_link(about_site());
 }
 
 /* ---- 时间与时区 / Time and zone ---- */
@@ -943,7 +989,7 @@ static app_redraw_t touch_row(app_ctx_t* ctx, int id) {
         return open_page(P_TSET);
     case R_CARD: ctx->request_app = &app_tr_card; return APP_REDRAW_NONE;
     case R_FILES: ctx->request_app = &app_tr_files; return APP_REDRAW_NONE;
-    case R_ABOUT: s_about_page = 0; return open_page(P_ABOUT);
+    case R_ABOUT: about_turn(0); return open_page(P_ABOUT);
     case R_TAROT:
         app_settings_set_tarot(!app_settings_tarot());
         snprintf(s_message, sizeof(s_message), app_settings_tarot() ? T("锁屏壁纸上显示今日塔罗") : T("已关闭今日塔罗"));
@@ -980,15 +1026,13 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
     if (s_edit != E_NONE) return touch_edit(ctx, x, y);
     if (s_page == P_ABOUT) {
         if (ui_rect_hit(BACK_RECT, x, y)) return go_back();
-        if (about_paged()) {
-            const int turn = tr_pager_hit(ABOUT_PAGER_Y, x, y);
-            if (turn) { s_about_page = (s_about_page + 1) % 2; return APP_REDRAW_PAGE; }
-            if (s_about_page) return APP_REDRAW_NONE;
-        }
-        const int dev = about_device_y(), test = about_test_y();
-        if (y >= TR_S(320) && y < TR_S(392)) { ctx->request_app = &app_tr_update; return APP_REDRAW_NONE; }
-        if (y >= dev - TR_S(20) && y < test) ctx->request_app = &app_home;
-        else if (y >= test && y < test + TR_S(80)) ctx->request_app = &app_selftest;
+        const int turn = tr_pager_hit(ABOUT_PAGER_Y, x, y);
+        if (turn) { about_turn(s_about_page + turn); return APP_REDRAW_PAGE; }
+        if (s_about_page) return APP_REDRAW_NONE;
+        const int vy = ABOUT_VERSION_Y, dy = vy + 2 * ABOUT_ROW_H, ty = dy + ABOUT_ROW_H;
+        if (y >= vy && y < vy + ABOUT_ROW_H) ctx->request_app = &app_tr_update;
+        else if (y >= dy && y < ty) ctx->request_app = &app_home;
+        else if (y >= ty && y < ty + ABOUT_ROW_H) ctx->request_app = &app_selftest;
         return APP_REDRAW_NONE;
     }
     if (tr_nav_touch(ctx, x, y, TR_TAB_SETTINGS)) return APP_REDRAW_NONE;

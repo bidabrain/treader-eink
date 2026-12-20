@@ -8,7 +8,7 @@ Copy **everything inside this folder** (not the `sdcard` folder itself) to the r
 TF 卡根目录/
 ├── books/          放 TXT、EPUB
 ├── comics/         放 CBZ 漫画；一部漫画的多话放进同一个子文件夹
-├── fonts/          中文字体 ChillDuanSansVF.ttf（必需，否则缺字）；NotoSansCJKsc-VF.ttf（可选，中日韩，要看日文、韩文时在设备“字体”页选用）
+├── fonts/          默认字体 ResourceHanRoundedSC-Medium.ttf（源样圆体，中英韩全字，必需，否则缺字）；ChillDuanSansVF.ttf、NotoSansCJKsc-VF.ttf（可选，在设备“字体”页选用）；自己的 TTF 也放这里
 ├── ime/            拼音词库 pinyin-v1.bin（输入中文必需）
 ├── wallpapers/     锁屏壁纸，JPG/PNG，单张不超过 2 MB，建议 684×1216 竖图
 └── update/         TF 卡升级用，放编译出的 Read_Pico.bin 或 treader-full.bin；在线升级下载的升级包也先放这里
@@ -50,6 +50,24 @@ The font is licensed under OFL-1.1, not the repository's Apache-2.0 license. It 
 内置 `main/assets/builtin.ttf` 是此字体的界面子集，生成器将其字体名设为 `Read Pico UI`，保留原版权与许可字段，以区别于未修改的上游字体。
 
 The embedded `main/assets/builtin.ttf` is a UI subset. Its generator uses the font name `Read Pico UI` and preserves original copyright and license fields, distinguishing it from the unmodified upstream font.
+
+## 默认字体 源样圆体 / Default font Resource Han Rounded
+
+- 字体 / Font: Resource Han Rounded SC Medium（源样圆体，固定字重 500），思源黑体的圆角版：汉字 20976 个（另有扩展 A 区 6582 个）、韩文音节 11172 个、拉丁字母和日文假名。没在设备“字体”页选过字体时默认用它；卡上没有就用固件内置字体。
+  Resource Han Rounded SC Medium (fixed weight 500), a rounded Source Han Sans: 20,976 Han characters (plus 6,582 in Extension A), all 11,172 Hangul syllables, Latin and kana. It is the default when no font was ever picked on the device's Fonts page; without it on the card the built-in font is used.
+- 上游发行 / Upstream release: [CyanoHao/Resource-Han-Rounded v0.990](https://github.com/CyanoHao/Resource-Han-Rounded/releases/tag/v0.990)，发行包 / archive `RHR-TTF-0.990.7z`，原文件 / original entry `ResourceHanRoundedSC-Medium.ttf`。
+- 文件大小 / File size: 29,350,000 bytes.
+- SHA-256: `64376d56c4aeb39f345417860b9fee3cac52accf2d64dd7cab63c4528fcdc2f7`.
+- 随附字体逐字节保留上游原文件，未经子集化、重命名或修改；版权 © 2018—2019 Cyano Hao，部分 © 2014, 2015, 2018 Adobe，SIL Open Font License 1.1 原文见 [fonts/OFL-ResourceHanRounded.txt](fonts/OFL-ResourceHanRounded.txt)。
+  The bundled font is byte-identical to the upstream original, without subsetting, renaming or modification. Copyright © 2018—2019 Cyano Hao, portions © 2014, 2015, 2018 Adobe; the SIL Open Font License 1.1 is in [fonts/OFL-ResourceHanRounded.txt](fonts/OFL-ResourceHanRounded.txt).
+- 它没有字重轴：“文字深浅”和粗体由固件按字重横向加粗。
+  It has no weight axis: text darkness and bold are emboldened by the firmware from the weight.
+
+## 自己的字体 / Your own fonts
+
+把 TTF 文件放进 TF 卡的 `fonts/`（或 `assets/fonts/`），或者在 Wi-Fi 传书网页上传，然后到 设置 → 显示与阅读 → 字体 里选。只认 `.ttf`，最多列 24 个。
+
+Put TTF files in the card's `fonts/` (or `assets/fonts/`), or upload them on the Wi-Fi transfer page, then pick one in Settings → Display & reading → Font. Only `.ttf` is listed, up to 24 fonts.
 
 ## 中日韩字体 Noto Sans CJK SC / CJK font Noto Sans CJK SC
 

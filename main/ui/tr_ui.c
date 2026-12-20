@@ -222,7 +222,7 @@ int tr_wrap(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char
             if (n + 4 <= sizeof(line)) { memcpy(line + n, "  ", 3); }
             fit_impl(line, px, w, true);
         }
-        tr_text(fb, x, y_top + lines * line_h, px, line, EPD_DRAW_ALIGN_LEFT, false);
+        if (fb) tr_text(fb, x, y_top + lines * line_h, px, line, EPD_DRAW_ALIGN_LEFT, false);
         lines++;
     }
     return lines;
