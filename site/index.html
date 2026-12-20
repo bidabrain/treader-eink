@@ -17,7 +17,7 @@
   <div class="wrap">
     <a class="logo" href="./"><img src="img/treader-logo-horizontal.svg" alt="Treader 2.0" width="120" height="30"></a>
     <nav class="links">
-      <a href="#highlights">亮点</a><a href="#reading">阅读</a><a href="#comics">漫画</a><a href="#transfer">传书</a><a href="flash.html">刷机</a>
+      <a href="#highlights">亮点</a><a href="#s-reading">阅读</a><a href="#s-comics">漫画</a><a href="#s-transfer">传书</a><a href="flash.html">刷机</a>
       <a href="https://github.com/bidabrain/treader-eink#readme">文档</a>
     </nav>
     <div class="langs"><span class="on">中文</span><a href="en/" hreflang="en">EN</a><a href="ko/" hreflang="ko">한국어</a></div>
@@ -39,14 +39,113 @@
   </div>
   <div class="hero-art wrap reveal"><img src="img/gallery/zh/hero.webp" width="1460" height="1094" alt="小纸 Pico 上的书库、阅读首页和漫画"></div>
 </section>
-<div class="hero-foot">
-  <div class="wrap facts">
-    <div><b>4 种格式</b><span>TXT、EPUB、MOBI、AZW3，封面书架和拼音搜书</span></div>
-    <div><b>一屏一页</b><span>CBZ 漫画按系列整理，看完一话接下一话</span></div>
-    <div><b>3 档大小</b><span>字、图标和按钮一起放大，哪一页都不超屏</span></div>
-    <div><b>0 台服务器</b><span>全部离线可用，在线升级断了接着下</span></div>
+<section class="stack" id="showcase">
+  <div class="row reveal" id="s-home">
+    <div class="art" style="--tint:#e8ecf2">
+      <div class="rail" data-dots="HOME"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">15:43</span>
+      <img class="dev" src="img/gallery/zh/stats.webp" width="640" height="1124" loading="lazy" alt="" style="left:55.2%;top:22%;width:30.5%;transform:rotate(6deg)"><img class="dev front" src="img/gallery/zh/home.webp" width="640" height="1124" loading="lazy" alt="" style="left:26.6%;top:8%;width:37.8%;transform:rotate(-5deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">开机第一眼。</span>
+      <h2>阅读首页</h2>
+      <p>大号时钟、继续阅读、本周统计和最近读过的书。</p><p>按中键，随时回到这里。</p>
+      <a class="pill" href="#highlights">看看全部界面</a>
+    </div>
   </div>
-</div>
+  <div class="row reveal" id="s-reading">
+    <div class="art" style="--tint:#dfe5ee">
+      <div class="rail" data-dots="READING"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">Aa</span>
+      <img class="dev" src="img/gallery/zh/typeset.webp" width="640" height="1124" loading="lazy" alt="" style="left:55.1%;top:24%;width:31.7%;transform:rotate(7deg)"><img class="dev front" src="img/gallery/zh/reader.webp" width="640" height="1124" loading="lazy" alt="" style="left:22.3%;top:9%;width:41.5%;transform:rotate(-4deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">书，就该好好地读。</span>
+      <h2>书库与阅读</h2>
+      <p>TXT、EPUB、MOBI、AZW3 放进 TF 卡就上书架，逐书记住进度。</p><p>行距、段距、页边距、首行缩进，一个面板调完。</p>
+      <a class="pill" href="flash.html">在线刷机</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-comics">
+    <div class="art dark" style="--tint:#1c2029">
+      <div class="rail" data-dots="COMICS"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">CBZ</span>
+      <img class="dev" src="img/gallery/zh/comics.webp" width="640" height="1124" loading="lazy" alt="" style="left:57.2%;top:22%;width:30.5%;transform:rotate(-6deg)"><img class="dev front" src="img/gallery/zh/comic-reader.webp" width="640" height="1124" loading="lazy" alt="" style="left:24.4%;top:7%;width:40.3%;transform:rotate(4deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">一屏一页。</span>
+      <h2>漫画</h2>
+      <p>CBZ 按系列整理成封面网格，每一话记住看到哪一页。</p><p>下一页在后台解码，一话看完直接接下一话。</p>
+      <a class="pill" href="#highlights">看看全部界面</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-size">
+    <div class="art" style="--tint:#c4d4ec">
+      <div class="rail" data-dots="SIZE 145%"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">145%</span>
+      <img class="dev front" src="img/gallery/zh/sizes.webp" width="1100" height="913" loading="lazy" alt="" style="left:16%;top:9%;width:66%;transform:rotate(0deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">字太小？</span>
+      <h2>显示大小</h2>
+      <p>正常、大、特大三档，字号、行高、图标和按钮一起放大。</p><p>每一页都逐档画过，确认不会超出屏幕。</p>
+      <a class="pill" href="flash.html">在线刷机</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-opds">
+    <div class="art" style="--tint:#e4e8ee">
+      <div class="rail" data-dots="OPDS"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">OPDS</span>
+      <img class="dev front" src="img/gallery/zh/opds.webp" width="640" height="1124" loading="lazy" alt="" style="left:32.6%;top:10%;width:37.8%;transform:rotate(-3deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">书源，接上就能逛。</span>
+      <h2>网上书源</h2>
+      <p>接 OPDS 书源（比如 Calibre），浏览、搜索，直接下载 EPUB、AZW3、MOBI、TXT 进书库。</p><p>书源列表加密存在 TF 卡上。</p>
+      <a class="pill" href="#highlights">看看全部界面</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-transfer">
+    <div class="art" style="--tint:#d9e2ef">
+      <div class="rail" data-dots="TRANSFER"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">Wi-Fi</span>
+      <img class="dev" src="img/gallery/zh/usb.webp" width="640" height="1124" loading="lazy" alt="" style="left:55.1%;top:24%;width:31.7%;transform:rotate(5deg)"><img class="dev front" src="img/gallery/zh/transfer.webp" width="640" height="1124" loading="lazy" alt="" style="left:22.5%;top:9%;width:39%;transform:rotate(-6deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">无线，或者一根线。</span>
+      <h2>传书</h2>
+      <p>设备自己开热点，手机扫码就能打开上传网页；也能连家里的 Wi-Fi。</p><p>插上数据线，TF 卡直接变成电脑上的 U 盘。</p>
+      <a class="pill" href="flash.html">在线刷机</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-lock">
+    <div class="art dark" style="--tint:#2a303c">
+      <div class="rail" data-dots="LOCK"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">LOCK</span>
+      <img class="dev" src="img/gallery/zh/update.webp" width="640" height="1124" loading="lazy" alt="" style="left:57.2%;top:24%;width:30.5%;transform:rotate(-5deg)"><img class="dev front" src="img/gallery/zh/lock.webp" width="640" height="1124" loading="lazy" alt="" style="left:25.5%;top:8%;width:39%;transform:rotate(3deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">锁上，也好看。</span>
+      <h2>锁屏与升级</h2>
+      <p>在读的书，或者你的壁纸和今日塔罗；还能设锁屏密码。</p><p>在线升级先下到 TF 卡，断了接着下；新版起不来自动退回。</p>
+      <a class="pill" href="#highlights">看看全部界面</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-open">
+    <div class="art dark" style="--tint:#15181d">
+      <div class="rail" data-dots="TREADER 2.0"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">2.0</span>
+      <img class="dev front" src="img/gallery/zh/settings.webp" width="640" height="1124" loading="lazy" alt="" style="left:30.7%;top:10%;width:36.6%;transform:rotate(-4deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">开源，离线，属于你自己。</span>
+      <h2>Treader <em>2.0</em></h2>
+      <p>固件、网页刷机工具和这页网站的源码都在 GitHub 上，Apache-2.0。</p><p>不要服务器，不要账号；中文、English、한국어一个固件。</p>
+      <a class="pill" href="https://github.com/bidabrain/treader-eink" target="_blank" rel="noreferrer">查看源码</a>
+    </div>
+  </div>
+  <div class="wrap quotes reveal"><div><b>4 种格式</b><span>TXT · EPUB · MOBI · AZW3</span></div><div><b>3 档大小</b><span>字、图标和按钮一起放大</span></div><div><b>0 台服务器</b><span>全部离线可用，断网照样读</span></div></div>
+</section>
 
 <section id="highlights">
   <div class="wrap g-head reveal">
@@ -72,113 +171,6 @@
     <article class="card-g"><span class="mono">Update</span><h3>在线升级</h3><p>先下到 TF 卡，断了接着下，校验通过才写入；起不来自动退回旧版。</p><img src="img/gallery/zh/update.webp" width="640" height="1124" loading="lazy" alt="系统升级"></article>
   </div>
   <p class="wrap mono reveal" style="text-transform:none;letter-spacing:.02em">每张图都由固件里真实的界面代码画出，内容是演示数据。</p>
-</section>
-
-<section id="reading">
-  <div class="wrap chapter">
-    <div class="reveal">
-      <div class="mono">01 — Reading</div>
-      <h2 class="h2">书，<br>就该好好地读。</h2>
-      <p class="lead">TXT、EPUB、MOBI、AZW3 放进 TF 卡就出现在书架上。翻页只刷变了的地方，隔一阵整屏清一次残影，读久了也干净。</p>
-      <ul>
-        <li>逐书记住进度，首页一点继续读</li>
-        <li>行距、段距、页边距、首行缩进随手调</li>
-        <li>目录跳章、定时自动翻页、阅读统计</li>
-        <li>卡上放 TTF 字体，在设置里换</li>
-      </ul>
-    </div>
-    <div class="pics reveal"><img src="img/gallery/zh/shelf.webp" width="640" height="1124" loading="lazy" alt="书库"><img src="img/gallery/zh/reader.webp" width="640" height="1124" loading="lazy" alt="阅读"></div>
-  </div>
-</section>
-
-<section id="comics">
-  <div class="wrap chapter flip">
-    <div class="reveal">
-      <div class="mono">02 — Comics</div>
-      <h2 class="h2">漫画，<br>一屏一页。</h2>
-      <p class="lead">CBZ 按系列整理成封面网格。下一页在后台解码，翻得跟手；一话看完直接接下一话。</p>
-      <ul>
-        <li>每一话记住看到哪一页，封面下标出进度</li>
-        <li>网页上传时先转成灰度，翻页更快</li>
-        <li>和书库分开，只读 TF 卡上的 comics 文件夹</li>
-      </ul>
-    </div>
-    <div class="pics reveal"><img src="img/gallery/zh/comics.webp" width="640" height="1124" loading="lazy" alt="漫画书架"><img src="img/gallery/zh/comic-reader.webp" width="640" height="1124" loading="lazy" alt="漫画阅读"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <div class="panel blue center reveal">
-      <div class="mono" style="color:#3a5f9c">03 — Display size</div>
-      <h2 class="h2">字太小？<br>整个界面一起放大。</h2>
-      <p class="lead">正常、大、特大三档。字号、行高、图标和按钮按同一个比例放大，每一页都在电脑上逐档画过，确认不会超出屏幕。</p>
-      <img class="sizes-img" src="img/gallery/zh/sizes.webp" width="1100" height="913" loading="lazy" alt="正常和特大两档的书库">
-    </div>
-  </div>
-</section>
-
-<section id="transfer">
-  <div class="wrap chapter">
-    <div class="reveal">
-      <div class="mono">04 — Transfer</div>
-      <h2 class="h2">无线，<br>或者一根线。</h2>
-      <p class="lead">设备自己开热点，手机扫码就能打开上传网页；也可以连家里的 Wi-Fi。想快一点，插上数据线，TF 卡直接变成 U 盘。</p>
-      <ul>
-        <li>上传书、TTF 字体和漫画，传完就在书库里</li>
-        <li>保存多个 Wi-Fi，连不上自动换下一个</li>
-        <li>网上书源（OPDS）直接下载进书库</li>
-      </ul>
-    </div>
-    <div class="pics reveal"><img src="img/gallery/zh/transfer.webp" width="640" height="1124" loading="lazy" alt="Wi-Fi 传书"><img src="img/gallery/zh/usb.webp" width="640" height="1124" loading="lazy" alt="USB 传书"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap chapter flip">
-    <div class="reveal">
-      <div class="mono">05 — Lock &amp; update</div>
-      <h2 class="h2">锁上，<br>也好看。</h2>
-      <p class="lead">锁屏显示在读的书，或者你自己的壁纸，上面悬浮今日塔罗。想要隐私，就设一个锁屏密码。</p>
-      <ul>
-        <li>设备上点“检查更新”就能在线升级</li>
-        <li>先下载到 TF 卡，断了接着下，校验通过才写入</li>
-        <li>两个程序槽，新版起不来自动退回旧版</li>
-      </ul>
-    </div>
-    <div class="pics reveal"><img src="img/gallery/zh/lock.webp" width="640" height="1124" loading="lazy" alt="壁纸锁屏"><img src="img/gallery/zh/update.webp" width="640" height="1124" loading="lazy" alt="在线升级"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <div class="panel dark reveal">
-      <div class="mono">06 — Open</div>
-      <h2 class="h2">开源，离线，<br>属于你自己。</h2>
-      <p class="lead">固件、网页刷机工具和这页网站的源码都在 GitHub 上。书在你的 TF 卡里，不经过任何服务器。</p>
-      <div class="tiles">
-        <div class="tile"><small>01 / OPEN SOURCE</small><b>Apache-2.0</b><span>基于 MindReset 的 Read Pico 示例固件，代码全部公开</span></div>
-        <div class="tile"><small>02 / OFFLINE</small><b>不要服务器</b><span>不要账号，书不上云，断网照样读</span></div>
-        <div class="tile"><small>03 / LANGUAGES</small><b>中文 · English · 한국어</b><span>一个固件三种界面，输入法跟着换</span></div>
-        <div class="tile"><small>04 / SAFE</small><b>放心刷</b><span>刷机默认不碰设置区，升级失败自动退回</span></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="photos">
-  <div class="wrap">
-    <div class="center sec-head reveal">
-      <div class="mono">On the device</div>
-      <h2 class="h2">真机上的样子。</h2>
-      <p class="lead">在小纸 Pico 上直接拍的，墨水屏 16 级灰度的真实效果。</p>
-    </div>
-    <div class="photos reveal">
-      <figure><img src="img/device/device-library.jpg" width="723" height="1280" loading="lazy" alt="书库：继续阅读和封面书架"><figcaption>书库</figcaption></figure>
-      <figure><img src="img/device/device-comics.jpg" width="729" height="1280" loading="lazy" alt="我的漫画：系列封面"><figcaption>漫画</figcaption></figure>
-      <figure><img src="img/device/device-lock.jpg" width="717" height="1280" loading="lazy" alt="壁纸锁屏上的今日塔罗"><figcaption>锁屏与今日塔罗</figcaption></figure>
-    </div>
-  </div>
 </section>
 
 <section>

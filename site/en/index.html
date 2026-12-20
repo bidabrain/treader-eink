@@ -17,7 +17,7 @@
   <div class="wrap">
     <a class="logo" href="./"><img src="../img/treader-logo-horizontal.svg" alt="Treader 2.0" width="120" height="30"></a>
     <nav class="links">
-      <a href="#highlights">Highlights</a><a href="#reading">Reading</a><a href="#comics">Comics</a><a href="#transfer">Transfer</a><a href="flash.html">Flash</a>
+      <a href="#highlights">Highlights</a><a href="#s-reading">Reading</a><a href="#s-comics">Comics</a><a href="#s-transfer">Transfer</a><a href="flash.html">Flash</a>
       <a href="https://github.com/bidabrain/treader-eink/blob/main/README.en.md">Docs</a>
     </nav>
     <div class="langs"><a href="../" hreflang="zh-CN">中文</a><span class="on">EN</span><a href="../ko/" hreflang="ko">한국어</a></div>
@@ -39,14 +39,113 @@
   </div>
   <div class="hero-art wrap reveal"><img src="../img/gallery/en/hero.webp" width="1460" height="1094" alt="The library, reading home and comics on Read Pico"></div>
 </section>
-<div class="hero-foot">
-  <div class="wrap facts">
-    <div><b>4 formats</b><span>TXT, EPUB, MOBI and AZW3, with a cover shelf and quick search</span></div>
-    <div><b>One page</b><span>per screen for CBZ comics, grouped by series, one episode into the next</span></div>
-    <div><b>3 sizes</b><span>Text, icons and buttons grow together; nothing runs off the screen</span></div>
-    <div><b>0 servers</b><span>Everything works offline; online updates resume where they stopped</span></div>
+<section class="stack" id="showcase">
+  <div class="row reveal" id="s-home">
+    <div class="art" style="--tint:#e8ecf2">
+      <div class="rail" data-dots="HOME"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">15:43</span>
+      <img class="dev" src="../img/gallery/en/stats.webp" width="640" height="1124" loading="lazy" alt="" style="left:55.2%;top:22%;width:30.5%;transform:rotate(6deg)"><img class="dev front" src="../img/gallery/en/home.webp" width="640" height="1124" loading="lazy" alt="" style="left:26.6%;top:8%;width:37.8%;transform:rotate(-5deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">First thing you see.</span>
+      <h2>Reading home</h2>
+      <p>A big clock, continue reading, this week's stats and recent books.</p><p>Press the middle key to come back any time.</p>
+      <a class="pill" href="#highlights">See every screen</a>
+    </div>
   </div>
-</div>
+  <div class="row reveal" id="s-reading">
+    <div class="art" style="--tint:#dfe5ee">
+      <div class="rail" data-dots="READING"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">Aa</span>
+      <img class="dev" src="../img/gallery/en/typeset.webp" width="640" height="1124" loading="lazy" alt="" style="left:55.1%;top:24%;width:31.7%;transform:rotate(7deg)"><img class="dev front" src="../img/gallery/en/reader.webp" width="640" height="1124" loading="lazy" alt="" style="left:22.3%;top:9%;width:41.5%;transform:rotate(-4deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">Books, read properly.</span>
+      <h2>Library &amp; reading</h2>
+      <p>Put TXT, EPUB, MOBI or AZW3 on the SD card and it's on the shelf, each book keeping its place.</p><p>Line and paragraph spacing, margins and indents in one panel.</p>
+      <a class="pill" href="flash.html">Flash it</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-comics">
+    <div class="art dark" style="--tint:#1c2029">
+      <div class="rail" data-dots="COMICS"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">CBZ</span>
+      <img class="dev" src="../img/gallery/en/comics.webp" width="640" height="1124" loading="lazy" alt="" style="left:57.2%;top:22%;width:30.5%;transform:rotate(-6deg)"><img class="dev front" src="../img/gallery/en/comic-reader.webp" width="640" height="1124" loading="lazy" alt="" style="left:24.4%;top:7%;width:40.3%;transform:rotate(4deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">One page a screen.</span>
+      <h2>Comics</h2>
+      <p>CBZ files gather into series in a cover grid, every episode remembering its page.</p><p>The next page decodes in the background; episodes run into each other.</p>
+      <a class="pill" href="#highlights">See every screen</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-size">
+    <div class="art" style="--tint:#c4d4ec">
+      <div class="rail" data-dots="SIZE 145%"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">145%</span>
+      <img class="dev front" src="../img/gallery/en/sizes.webp" width="1100" height="913" loading="lazy" alt="" style="left:16%;top:9%;width:66%;transform:rotate(0deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">Text too small?</span>
+      <h2>Display size</h2>
+      <p>Normal, large and largest: font sizes, row heights, icons and buttons grow together.</p><p>Every page is drawn at each size to make sure nothing runs off the screen.</p>
+      <a class="pill" href="flash.html">Flash it</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-opds">
+    <div class="art" style="--tint:#e4e8ee">
+      <div class="rail" data-dots="OPDS"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">OPDS</span>
+      <img class="dev front" src="../img/gallery/en/opds.webp" width="640" height="1124" loading="lazy" alt="" style="left:32.6%;top:10%;width:37.8%;transform:rotate(-3deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">Plug in a catalog.</span>
+      <h2>Online sources</h2>
+      <p>Connect an OPDS catalog such as Calibre, browse and search, and download EPUB, AZW3, MOBI or TXT into the library.</p><p>The source list is stored encrypted on the SD card.</p>
+      <a class="pill" href="#highlights">See every screen</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-transfer">
+    <div class="art" style="--tint:#d9e2ef">
+      <div class="rail" data-dots="TRANSFER"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">Wi-Fi</span>
+      <img class="dev" src="../img/gallery/en/usb.webp" width="640" height="1124" loading="lazy" alt="" style="left:55.1%;top:24%;width:31.7%;transform:rotate(5deg)"><img class="dev front" src="../img/gallery/en/transfer.webp" width="640" height="1124" loading="lazy" alt="" style="left:22.5%;top:9%;width:39%;transform:rotate(-6deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">Wireless, or one cable.</span>
+      <h2>Transfer</h2>
+      <p>The device runs its own hotspot: scan the code and the upload page opens. It joins your home Wi-Fi too.</p><p>Plug in a cable and the SD card becomes a USB drive.</p>
+      <a class="pill" href="flash.html">Flash it</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-lock">
+    <div class="art dark" style="--tint:#2a303c">
+      <div class="rail" data-dots="LOCK"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">LOCK</span>
+      <img class="dev" src="../img/gallery/en/update.webp" width="640" height="1124" loading="lazy" alt="" style="left:57.2%;top:24%;width:30.5%;transform:rotate(-5deg)"><img class="dev front" src="../img/gallery/en/lock.webp" width="640" height="1124" loading="lazy" alt="" style="left:25.5%;top:8%;width:39%;transform:rotate(3deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">Locked, still lovely.</span>
+      <h2>Lock &amp; update</h2>
+      <p>The book you're reading, or your wallpaper with a daily tarot card; add a PIN if you like.</p><p>Updates download to the SD card and resume if cut off; a version that won't boot rolls back.</p>
+      <a class="pill" href="#highlights">See every screen</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-open">
+    <div class="art dark" style="--tint:#15181d">
+      <div class="rail" data-dots="TREADER 2.0"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">2.0</span>
+      <img class="dev front" src="../img/gallery/en/settings.webp" width="640" height="1124" loading="lazy" alt="" style="left:30.7%;top:10%;width:36.6%;transform:rotate(-4deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">Open, offline, yours.</span>
+      <h2>Treader <em>2.0</em></h2>
+      <p>The firmware, the web flasher and this site are on GitHub under Apache-2.0.</p><p>No server, no account; Chinese, English and Korean in one firmware.</p>
+      <a class="pill" href="https://github.com/bidabrain/treader-eink" target="_blank" rel="noreferrer">View the source</a>
+    </div>
+  </div>
+  <div class="wrap quotes reveal"><div><b>4 formats</b><span>TXT · EPUB · MOBI · AZW3</span></div><div><b>3 sizes</b><span>Text, icons and buttons grow together</span></div><div><b>0 servers</b><span>Everything works offline</span></div></div>
+</section>
 
 <section id="highlights">
   <div class="wrap g-head reveal">
@@ -72,113 +171,6 @@
     <article class="card-g"><span class="mono">Update</span><h3>Online update</h3><p>Downloads to the SD card, resumes if cut off, writes only after a check, and rolls back if needed.</p><img src="../img/gallery/en/update.webp" width="640" height="1124" loading="lazy" alt="System update"></article>
   </div>
   <p class="wrap mono reveal" style="text-transform:none;letter-spacing:.02em">Every picture is drawn by the firmware's real UI code, with demo content.</p>
-</section>
-
-<section id="reading">
-  <div class="wrap chapter">
-    <div class="reveal">
-      <div class="mono">01 — Reading</div>
-      <h2 class="h2">Books,<br>read properly.</h2>
-      <p class="lead">Put TXT, EPUB, MOBI or AZW3 files on the SD card and they're on the shelf. Page turns redraw only what changed, and the whole screen gets a clean every so often, so long sessions stay crisp.</p>
-      <ul>
-        <li>Progress kept per book; continue from home in one tap</li>
-        <li>Line and paragraph spacing, margins and indents</li>
-        <li>Contents, timed auto page turns and reading stats</li>
-        <li>Put a TTF font on the card and switch to it in Settings</li>
-      </ul>
-    </div>
-    <div class="pics reveal"><img src="../img/gallery/en/shelf.webp" width="640" height="1124" loading="lazy" alt="Library"><img src="../img/gallery/en/reader.webp" width="640" height="1124" loading="lazy" alt="Reading"></div>
-  </div>
-</section>
-
-<section id="comics">
-  <div class="wrap chapter flip">
-    <div class="reveal">
-      <div class="mono">02 — Comics</div>
-      <h2 class="h2">Comics,<br>a page at a time.</h2>
-      <p class="lead">CBZ files gather into series in a cover grid. The next page decodes in the background so turns keep up, and one episode runs straight into the next.</p>
-      <ul>
-        <li>Each episode remembers its page, with progress under every cover</li>
-        <li>Web uploads convert to gray first for faster turns</li>
-        <li>Kept apart from books; reads only the comics folder on the card</li>
-      </ul>
-    </div>
-    <div class="pics reveal"><img src="../img/gallery/en/comics.webp" width="640" height="1124" loading="lazy" alt="Comics shelf"><img src="../img/gallery/en/comic-reader.webp" width="640" height="1124" loading="lazy" alt="Comic reader"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <div class="panel blue center reveal">
-      <div class="mono" style="color:#3a5f9c">03 — Display size</div>
-      <h2 class="h2">Text too small?<br>Everything grows.</h2>
-      <p class="lead">Normal, large and largest. Font sizes, row heights, icons and buttons scale together, and every page is drawn at each size on a computer to make sure nothing runs off the screen.</p>
-      <img class="sizes-img" src="../img/gallery/en/sizes.webp" width="1100" height="913" loading="lazy" alt="The library at the normal and largest sizes">
-    </div>
-  </div>
-</section>
-
-<section id="transfer">
-  <div class="wrap chapter">
-    <div class="reveal">
-      <div class="mono">04 — Transfer</div>
-      <h2 class="h2">Wireless,<br>or one cable.</h2>
-      <p class="lead">The device runs its own hotspot: scan the code and the upload page opens. It can join your home Wi-Fi too. For speed, plug in a cable and the SD card turns into a USB drive.</p>
-      <ul>
-        <li>Upload books, TTF fonts and comics, straight into the library</li>
-        <li>Save several Wi-Fi networks; it moves on when one fails</li>
-        <li>Download from OPDS catalogs right into the library</li>
-      </ul>
-    </div>
-    <div class="pics reveal"><img src="../img/gallery/en/transfer.webp" width="640" height="1124" loading="lazy" alt="Wi-Fi transfer"><img src="../img/gallery/en/usb.webp" width="640" height="1124" loading="lazy" alt="USB transfer"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap chapter flip">
-    <div class="reveal">
-      <div class="mono">05 — Lock &amp; update</div>
-      <h2 class="h2">Locked,<br>and still lovely.</h2>
-      <p class="lead">The lock screen shows the book you're reading, or your own wallpaper with a daily tarot card on top. For privacy, set a PIN.</p>
-      <ul>
-        <li>Tap "Check for updates" on the device to update online</li>
-        <li>Downloads to the SD card first, resumes if cut off, writes only after a check</li>
-        <li>Two app slots: a version that won't boot rolls back</li>
-      </ul>
-    </div>
-    <div class="pics reveal"><img src="../img/gallery/en/lock.webp" width="640" height="1124" loading="lazy" alt="Wallpaper lock screen"><img src="../img/gallery/en/update.webp" width="640" height="1124" loading="lazy" alt="Online update"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <div class="panel dark reveal">
-      <div class="mono">06 — Open</div>
-      <h2 class="h2">Open, offline,<br>and yours.</h2>
-      <p class="lead">The firmware, the web flasher and this site are all on GitHub. Your books stay on your SD card and never pass through a server.</p>
-      <div class="tiles">
-        <div class="tile"><small>01 / OPEN SOURCE</small><b>Apache-2.0</b><span>Built on MindReset's Read Pico example firmware, every line public</span></div>
-        <div class="tile"><small>02 / OFFLINE</small><b>No server</b><span>No account, no cloud for your books, reads fine offline</span></div>
-        <div class="tile"><small>03 / LANGUAGES</small><b>中文 · English · 한국어</b><span>One firmware, three interfaces, keyboards to match</span></div>
-        <div class="tile"><small>04 / SAFE</small><b>Safe to flash</b><span>Settings are left alone by default; failed updates roll back</span></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="photos">
-  <div class="wrap">
-    <div class="center sec-head reveal">
-      <div class="mono">On the device</div>
-      <h2 class="h2">On the real thing.</h2>
-      <p class="lead">Photographed on Read Pico: the real look of 16-level gray e-ink (Chinese UI).</p>
-    </div>
-    <div class="photos reveal">
-      <figure><img src="../img/device/device-library.jpg" width="723" height="1280" loading="lazy" alt="Library: continue reading and the cover shelf"><figcaption>Library</figcaption></figure>
-      <figure><img src="../img/device/device-comics.jpg" width="729" height="1280" loading="lazy" alt="My comics: series covers"><figcaption>Comics</figcaption></figure>
-      <figure><img src="../img/device/device-lock.jpg" width="717" height="1280" loading="lazy" alt="A daily tarot card on the wallpaper lock screen"><figcaption>Lock screen and daily tarot</figcaption></figure>
-    </div>
-  </div>
 </section>
 
 <section>

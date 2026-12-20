@@ -17,7 +17,7 @@
   <div class="wrap">
     <a class="logo" href="./"><img src="../img/treader-logo-horizontal.svg" alt="Treader 2.0" width="120" height="30"></a>
     <nav class="links">
-      <a href="#highlights">하이라이트</a><a href="#reading">독서</a><a href="#comics">만화</a><a href="#transfer">책 전송</a><a href="flash.html">설치</a>
+      <a href="#highlights">하이라이트</a><a href="#s-reading">독서</a><a href="#s-comics">만화</a><a href="#s-transfer">책 전송</a><a href="flash.html">설치</a>
       <a href="https://github.com/bidabrain/treader-eink/blob/main/README.ko.md">문서</a>
     </nav>
     <div class="langs"><a href="../" hreflang="zh-CN">中文</a><a href="../en/" hreflang="en">EN</a><span class="on">한국어</span></div>
@@ -39,14 +39,113 @@
   </div>
   <div class="hero-art wrap reveal"><img src="../img/gallery/ko/hero.webp" width="1460" height="1094" alt="Read Pico의 서재, 독서 홈, 만화 화면"></div>
 </section>
-<div class="hero-foot">
-  <div class="wrap facts">
-    <div><b>4가지 형식</b><span>TXT, EPUB, MOBI, AZW3, 표지 책장과 초성 검색</span></div>
-    <div><b>한 화면 한 장</b><span>CBZ 만화를 시리즈별로, 한 화가 끝나면 다음 화로</span></div>
-    <div><b>3단계 크기</b><span>글자, 아이콘, 버튼이 함께 커지고 화면 밖으로 넘치지 않습니다</span></div>
-    <div><b>서버 0대</b><span>오프라인으로 다 되고, 온라인 업데이트는 끊겨도 이어 받습니다</span></div>
+<section class="stack" id="showcase">
+  <div class="row reveal" id="s-home">
+    <div class="art" style="--tint:#e8ecf2">
+      <div class="rail" data-dots="HOME"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">15:43</span>
+      <img class="dev" src="../img/gallery/ko/stats.webp" width="640" height="1124" loading="lazy" alt="" style="left:55.2%;top:22%;width:30.5%;transform:rotate(6deg)"><img class="dev front" src="../img/gallery/ko/home.webp" width="640" height="1124" loading="lazy" alt="" style="left:26.6%;top:8%;width:37.8%;transform:rotate(-5deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">켜면 가장 먼저.</span>
+      <h2>독서 홈</h2>
+      <p>큰 시계, 이어 읽기, 이번 주 통계와 최근 읽은 책.</p><p>가운데 키를 누르면 언제든 여기로 돌아옵니다.</p>
+      <a class="pill" href="#highlights">모든 화면 보기</a>
+    </div>
   </div>
-</div>
+  <div class="row reveal" id="s-reading">
+    <div class="art" style="--tint:#dfe5ee">
+      <div class="rail" data-dots="READING"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">Aa</span>
+      <img class="dev" src="../img/gallery/ko/typeset.webp" width="640" height="1124" loading="lazy" alt="" style="left:55.1%;top:24%;width:31.7%;transform:rotate(7deg)"><img class="dev front" src="../img/gallery/ko/reader.webp" width="640" height="1124" loading="lazy" alt="" style="left:22.3%;top:9%;width:41.5%;transform:rotate(-4deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">책은, 제대로 읽어야죠.</span>
+      <h2>서재와 독서</h2>
+      <p>TXT, EPUB, MOBI, AZW3를 SD 카드에 넣으면 책장에 나타나고, 책마다 위치를 기억합니다.</p><p>줄 간격, 문단 간격, 여백, 들여쓰기를 한 패널에서.</p>
+      <a class="pill" href="flash.html">설치하기</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-comics">
+    <div class="art dark" style="--tint:#1c2029">
+      <div class="rail" data-dots="COMICS"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">CBZ</span>
+      <img class="dev" src="../img/gallery/ko/comics.webp" width="640" height="1124" loading="lazy" alt="" style="left:57.2%;top:22%;width:30.5%;transform:rotate(-6deg)"><img class="dev front" src="../img/gallery/ko/comic-reader.webp" width="640" height="1124" loading="lazy" alt="" style="left:24.4%;top:7%;width:40.3%;transform:rotate(4deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">한 화면에 한 장.</span>
+      <h2>만화</h2>
+      <p>CBZ를 시리즈별 표지 격자로 정리하고, 화마다 본 페이지를 기억합니다.</p><p>다음 장은 뒤에서 미리 풀고, 한 화가 끝나면 다음 화로.</p>
+      <a class="pill" href="#highlights">모든 화면 보기</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-size">
+    <div class="art" style="--tint:#c4d4ec">
+      <div class="rail" data-dots="SIZE 145%"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">145%</span>
+      <img class="dev front" src="../img/gallery/ko/sizes.webp" width="1100" height="913" loading="lazy" alt="" style="left:16%;top:9%;width:66%;transform:rotate(0deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">글자가 작나요?</span>
+      <h2>화면 크기</h2>
+      <p>보통, 크게, 아주 크게. 글자, 줄 높이, 아이콘, 버튼이 함께 커집니다.</p><p>모든 페이지를 단계마다 그려 화면 밖으로 넘치지 않는지 확인했습니다.</p>
+      <a class="pill" href="flash.html">설치하기</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-opds">
+    <div class="art" style="--tint:#e4e8ee">
+      <div class="rail" data-dots="OPDS"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">OPDS</span>
+      <img class="dev front" src="../img/gallery/ko/opds.webp" width="640" height="1124" loading="lazy" alt="" style="left:32.6%;top:10%;width:37.8%;transform:rotate(-3deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">카탈로그를 연결하세요.</span>
+      <h2>온라인 서재</h2>
+      <p>Calibre 같은 OPDS 카탈로그를 둘러보고 검색해 EPUB, AZW3, MOBI, TXT를 서재로 바로 내려받습니다.</p><p>카탈로그 목록은 SD 카드에 암호화해 저장합니다.</p>
+      <a class="pill" href="#highlights">모든 화면 보기</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-transfer">
+    <div class="art" style="--tint:#d9e2ef">
+      <div class="rail" data-dots="TRANSFER"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">Wi-Fi</span>
+      <img class="dev" src="../img/gallery/ko/usb.webp" width="640" height="1124" loading="lazy" alt="" style="left:55.1%;top:24%;width:31.7%;transform:rotate(5deg)"><img class="dev front" src="../img/gallery/ko/transfer.webp" width="640" height="1124" loading="lazy" alt="" style="left:22.5%;top:9%;width:39%;transform:rotate(-6deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">무선으로, 아니면 케이블 하나로.</span>
+      <h2>책 전송</h2>
+      <p>기기가 직접 핫스폿을 열어, 코드를 찍으면 업로드 페이지가 열립니다. 집 Wi-Fi에도 연결됩니다.</p><p>케이블을 꽂으면 SD 카드가 USB 드라이브가 됩니다.</p>
+      <a class="pill" href="flash.html">설치하기</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-lock">
+    <div class="art dark" style="--tint:#2a303c">
+      <div class="rail" data-dots="LOCK"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">LOCK</span>
+      <img class="dev" src="../img/gallery/ko/update.webp" width="640" height="1124" loading="lazy" alt="" style="left:57.2%;top:24%;width:30.5%;transform:rotate(-5deg)"><img class="dev front" src="../img/gallery/ko/lock.webp" width="640" height="1124" loading="lazy" alt="" style="left:25.5%;top:8%;width:39%;transform:rotate(3deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">잠가도, 보기 좋게.</span>
+      <h2>잠금 화면과 업데이트</h2>
+      <p>읽고 있는 책, 또는 배경화면과 오늘의 타로. 잠금 비밀번호도 걸 수 있습니다.</p><p>업데이트는 SD 카드에 먼저 받고 끊겨도 이어 받으며, 부팅에 실패하면 되돌립니다.</p>
+      <a class="pill" href="#highlights">모든 화면 보기</a>
+    </div>
+  </div>
+  <div class="row reveal" id="s-open">
+    <div class="art dark" style="--tint:#15181d">
+      <div class="rail" data-dots="TREADER 2.0"></div>
+      <span class="ghost" style="right:3%;bottom:-2%">2.0</span>
+      <img class="dev front" src="../img/gallery/ko/settings.webp" width="640" height="1124" loading="lazy" alt="" style="left:30.7%;top:10%;width:36.6%;transform:rotate(-4deg)">
+    </div>
+    <div class="row-text">
+      <span class="mono">오픈 소스, 오프라인, 내 것.</span>
+      <h2>Treader <em>2.0</em></h2>
+      <p>펌웨어, 웹 설치 도구, 이 사이트의 소스가 GitHub에 있습니다(Apache-2.0).</p><p>서버도 계정도 필요 없고, 펌웨어 하나에 중국어·영어·한국어.</p>
+      <a class="pill" href="https://github.com/bidabrain/treader-eink" target="_blank" rel="noreferrer">소스 보기</a>
+    </div>
+  </div>
+  <div class="wrap quotes reveal"><div><b>4가지 형식</b><span>TXT · EPUB · MOBI · AZW3</span></div><div><b>3단계 크기</b><span>글자, 아이콘, 버튼이 함께 커집니다</span></div><div><b>서버 0대</b><span>모두 오프라인으로 됩니다</span></div></div>
+</section>
 
 <section id="highlights">
   <div class="wrap g-head reveal">
@@ -72,113 +171,6 @@
     <article class="card-g"><span class="mono">Update</span><h3>온라인 업데이트</h3><p>SD 카드에 먼저 받고, 끊겨도 이어 받고, 검증을 통과해야 기록합니다. 안 되면 이전 버전으로.</p><img src="../img/gallery/ko/update.webp" width="640" height="1124" loading="lazy" alt="시스템 업데이트"></article>
   </div>
   <p class="wrap mono reveal" style="text-transform:none;letter-spacing:.02em">모든 그림은 펌웨어의 실제 화면 코드로 그렸고, 내용은 데모 데이터입니다.</p>
-</section>
-
-<section id="reading">
-  <div class="wrap chapter">
-    <div class="reveal">
-      <div class="mono">01 — Reading</div>
-      <h2 class="h2">책은,<br>제대로 읽어야죠.</h2>
-      <p class="lead">TXT, EPUB, MOBI, AZW3를 SD 카드에 넣으면 책장에 나타납니다. 넘길 때는 바뀐 곳만 새로 그리고, 가끔 화면 전체를 깨끗이 지워 오래 읽어도 선명합니다.</p>
-      <ul>
-        <li>책마다 진도를 기억하고, 홈에서 한 번에 이어 읽기</li>
-        <li>줄 간격, 문단 간격, 여백, 들여쓰기 조절</li>
-        <li>목차 이동, 자동 넘김, 독서 통계</li>
-        <li>SD 카드에 TTF 글꼴을 넣고 설정에서 바꾸기</li>
-      </ul>
-    </div>
-    <div class="pics reveal"><img src="../img/gallery/ko/shelf.webp" width="640" height="1124" loading="lazy" alt="서재"><img src="../img/gallery/ko/reader.webp" width="640" height="1124" loading="lazy" alt="독서"></div>
-  </div>
-</section>
-
-<section id="comics">
-  <div class="wrap chapter flip">
-    <div class="reveal">
-      <div class="mono">02 — Comics</div>
-      <h2 class="h2">만화는,<br>한 화면에 한 장.</h2>
-      <p class="lead">CBZ 파일이 시리즈별 표지 격자로 모입니다. 다음 장은 뒤에서 미리 풀어 두어 넘김이 빠르고, 한 화가 끝나면 다음 화로 이어집니다.</p>
-      <ul>
-        <li>화마다 본 페이지를 기억하고 표지 아래에 진도 표시</li>
-        <li>웹으로 올릴 때 미리 회색조로 바꿔 넘김이 더 빠르게</li>
-        <li>서재와 따로, SD 카드의 comics 폴더만 읽습니다</li>
-      </ul>
-    </div>
-    <div class="pics reveal"><img src="../img/gallery/ko/comics.webp" width="640" height="1124" loading="lazy" alt="만화 책장"><img src="../img/gallery/ko/comic-reader.webp" width="640" height="1124" loading="lazy" alt="만화 보기"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <div class="panel blue center reveal">
-      <div class="mono" style="color:#3a5f9c">03 — Display size</div>
-      <h2 class="h2">글자가 작나요?<br>화면 전체가 함께 커집니다.</h2>
-      <p class="lead">보통, 크게, 아주 크게 세 단계. 글자 크기, 줄 높이, 아이콘, 버튼이 같은 비율로 커지고, 모든 페이지를 단계마다 컴퓨터에서 그려 화면 밖으로 넘치지 않는지 확인했습니다.</p>
-      <img class="sizes-img" src="../img/gallery/ko/sizes.webp" width="1100" height="913" loading="lazy" alt="보통과 아주 크게 단계의 서재">
-    </div>
-  </div>
-</section>
-
-<section id="transfer">
-  <div class="wrap chapter">
-    <div class="reveal">
-      <div class="mono">04 — Transfer</div>
-      <h2 class="h2">무선으로,<br>아니면 케이블 하나로.</h2>
-      <p class="lead">기기가 직접 핫스폿을 열어, 휴대폰으로 코드를 찍으면 업로드 페이지가 열립니다. 집 Wi-Fi에 연결해도 됩니다. 더 빠르게는 케이블을 꽂아 SD 카드를 USB 드라이브로 쓰세요.</p>
-      <ul>
-        <li>책, TTF 글꼴, 만화를 올리면 바로 서재에</li>
-        <li>Wi-Fi를 여러 개 저장하고, 안 되면 다음 것으로</li>
-        <li>OPDS 카탈로그에서 서재로 바로 내려받기</li>
-      </ul>
-    </div>
-    <div class="pics reveal"><img src="../img/gallery/ko/transfer.webp" width="640" height="1124" loading="lazy" alt="Wi-Fi 책 전송"><img src="../img/gallery/ko/usb.webp" width="640" height="1124" loading="lazy" alt="USB 책 전송"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap chapter flip">
-    <div class="reveal">
-      <div class="mono">05 — Lock &amp; update</div>
-      <h2 class="h2">잠가도,<br>보기 좋게.</h2>
-      <p class="lead">잠금 화면에는 읽고 있는 책, 또는 내 배경화면 위에 오늘의 타로가 나옵니다. 사생활이 필요하면 잠금 비밀번호를 거세요.</p>
-      <ul>
-        <li>기기에서 "업데이트 확인"을 누르면 온라인 업데이트</li>
-        <li>SD 카드에 먼저 받고, 끊겨도 이어 받고, 검증 뒤에만 기록</li>
-        <li>앱 슬롯 두 개: 새 버전이 부팅하지 못하면 이전 버전으로</li>
-      </ul>
-    </div>
-    <div class="pics reveal"><img src="../img/gallery/ko/lock.webp" width="640" height="1124" loading="lazy" alt="배경화면 잠금 화면"><img src="../img/gallery/ko/update.webp" width="640" height="1124" loading="lazy" alt="온라인 업데이트"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <div class="panel dark reveal">
-      <div class="mono">06 — Open</div>
-      <h2 class="h2">오픈 소스, 오프라인,<br>그리고 내 것.</h2>
-      <p class="lead">펌웨어, 웹 설치 도구, 이 사이트의 소스가 모두 GitHub에 있습니다. 책은 내 SD 카드에 있고 어떤 서버도 거치지 않습니다.</p>
-      <div class="tiles">
-        <div class="tile"><small>01 / OPEN SOURCE</small><b>Apache-2.0</b><span>MindReset의 Read Pico 예제 펌웨어 기반, 코드 전부 공개</span></div>
-        <div class="tile"><small>02 / OFFLINE</small><b>서버 불필요</b><span>계정 없이, 책은 클라우드로 가지 않고, 오프라인에서도 읽습니다</span></div>
-        <div class="tile"><small>03 / LANGUAGES</small><b>中文 · English · 한국어</b><span>펌웨어 하나에 화면 세 가지, 자판도 함께 바뀝니다</span></div>
-        <div class="tile"><small>04 / SAFE</small><b>안심 설치</b><span>기본적으로 설정 영역은 그대로, 업데이트에 실패하면 되돌립니다</span></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="photos">
-  <div class="wrap">
-    <div class="center sec-head reveal">
-      <div class="mono">On the device</div>
-      <h2 class="h2">실제 기기에서.</h2>
-      <p class="lead">Read Pico에서 바로 찍은 사진으로, 16단계 회색 전자잉크 화면의 실제 모습입니다(중국어 화면).</p>
-    </div>
-    <div class="photos reveal">
-      <figure><img src="../img/device/device-library.jpg" width="723" height="1280" loading="lazy" alt="서재: 이어 읽기와 표지 책장"><figcaption>서재</figcaption></figure>
-      <figure><img src="../img/device/device-comics.jpg" width="729" height="1280" loading="lazy" alt="내 만화: 시리즈 표지"><figcaption>만화</figcaption></figure>
-      <figure><img src="../img/device/device-lock.jpg" width="717" height="1280" loading="lazy" alt="배경화면 잠금 화면 위의 오늘의 타로"><figcaption>잠금 화면과 오늘의 타로</figcaption></figure>
-    </div>
-  </div>
 </section>
 
 <section>
