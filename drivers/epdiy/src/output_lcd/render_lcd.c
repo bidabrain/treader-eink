@@ -6,6 +6,7 @@
 #ifdef RENDER_METHOD_LCD
 
 #include <esp_idf_version.h>
+#include <esp_heap_caps.h>
 #include <esp_log.h>
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
 #if __has_include(<rom/cache.h>)
@@ -65,7 +66,7 @@ static void IRAM_ATTR handle_lcd_frame_done(RenderContext_t* ctx) {
 
     // 扫描先于供数结束时解除生产者等待，禁止残留行进入下一相位。
     // Release producers if scan ends before consumption; never carry stale lines into the next phase.
-    if (ctx->lines_consumed < ctx->lines_total) {
+    if (epd_lcd_scan_failed() || ctx->lines_consumed < ctx->lines_total) {
         ctx->error |= EPD_DRAW_EMPTY_LINE_QUEUE;
     }
 
@@ -73,6 +74,27 @@ static void IRAM_ATTR handle_lcd_frame_done(RenderContext_t* ctx) {
     xSemaphoreGiveFromISR(ctx->frame_done, &task_awoken);
 
     portYIELD_FROM_ISR();
+}
+
+// 一帧（一相）正常几十毫秒；等这么久还没结束就当面板接口卡住了。/ One frame (phase) normally takes tens of ms; this
+// long without an end means the panel interface is stuck.
+#define FRAME_TIMEOUT_MS 2000
+
+// 帧结束信号没来：中止这一帧，标成欠载让上层清屏重画，放出还在空转的生产者，再收掉迟到的信号。返回 false 表示
+// 超时。/ No end-of-frame: abort this frame, flag an underrun so the caller clears and redraws, release producers
+// still spinning, then drain any late signal. Returns false on timeout.
+// 小纸 Pico（S3）照旧一直等，只有 S31 用超时。/ Read Pico (S3) waits forever as before; only the S31 uses the timeout.
+static bool wait_frame_done(RenderContext_t* ctx) {
+#if !defined(CONFIG_IDF_TARGET_ESP32S31)
+    xSemaphoreTake(ctx->frame_done, portMAX_DELAY);
+    return true;
+#endif
+    if (xSemaphoreTake(ctx->frame_done, pdMS_TO_TICKS(FRAME_TIMEOUT_MS)) == pdTRUE) return true;
+    ESP_LOGE("epdiy", "frame did not finish in %d ms; aborting", FRAME_TIMEOUT_MS);
+    ctx->error |= EPD_DRAW_EMPTY_LINE_QUEUE;
+    epd_lcd_abort_frame();
+    xSemaphoreTake(ctx->frame_done, 0);
+    return false;
 }
 
 void lcd_do_update(RenderContext_t* ctx) {
@@ -87,10 +109,19 @@ void lcd_do_update(RenderContext_t* ctx) {
         xTaskNotifyGive(ctx->feed_tasks[xPortGetCoreID()]);
 
         // transmission is started in renderer threads, now wait util it's done
-        xSemaphoreTake(ctx->frame_done, portMAX_DELAY);
+        wait_frame_done(ctx);
 
+        // 生产者看到 error 就退出，所以这里一定等得到；超时只是兜底。/ Producers exit once error is set, so this
+        // always returns; the timeout is a last resort.
         for (int i = 0; i < NUM_RENDER_THREADS; i++) {
+#if defined(CONFIG_IDF_TARGET_ESP32S31)
+            if (xSemaphoreTake(ctx->feed_done_smphr[i], pdMS_TO_TICKS(FRAME_TIMEOUT_MS)) != pdTRUE) {
+                ESP_LOGE("epdiy", "feeder %d did not finish", i);
+                ctx->error |= EPD_DRAW_EMPTY_LINE_QUEUE;
+            }
+#else
             xSemaphoreTake(ctx->feed_done_smphr[i], portMAX_DELAY);
+#endif
         }
 
         // DMA 回调和生产者均已停止后再清队列，由调用方执行欠载恢复。
@@ -128,6 +159,11 @@ push_pixels_isr(RenderContext_t* ctx, uint8_t* buf) {
     return pdFALSE;
 }
 
+#if defined(CONFIG_IDF_TARGET_ESP32S31)
+static uint8_t* s_push_dirty;
+static uint8_t* s_push_line;
+#endif
+
 /**
  * Populate the line mask for use in epd_push_pixels.
  */
@@ -146,8 +182,12 @@ static void push_pixels_populate_line(RenderContext_t* ctx, int color) {
     }
 
     // Compute a line mask based on the drawn area
+#if defined(CONFIG_IDF_TARGET_ESP32S31)
+    uint8_t* dirtyness = s_push_dirty;
+#else
     uint8_t* dirtyness = malloc(ctx->display_width / 2);
     assert(dirtyness != NULL);
+#endif
 
     memset(dirtyness, 0, ctx->display_width / 2);
 
@@ -161,16 +201,35 @@ static void push_pixels_populate_line(RenderContext_t* ctx, int color) {
     // mask the line pattern with the populated mask
     memset(ctx->static_line_buffer, fill_byte, ctx->display_width / 4);
     epd_apply_line_mask(ctx->static_line_buffer, ctx->line_mask, ctx->display_width / 4);
-
+#if !defined(CONFIG_IDF_TARGET_ESP32S31)
     free(dirtyness);
+#endif
 }
 
 void epd_push_pixels_lcd(RenderContext_t* ctx, short time, int color) {
+    // 两块缓冲第一次用时分配、之后一直留着：清屏一次要调几十次，内部内存紧张时（联网、蓝牙）不能每次现申请、失败就
+    // assert 重启。/ Both buffers are allocated on first use and kept: a clear calls this dozens of times, and under
+    // internal-memory pressure (Wi-Fi, Bluetooth) allocating each time and asserting on failure would reboot.
+#if defined(CONFIG_IDF_TARGET_ESP32S31)
+    if (s_push_dirty == NULL) s_push_dirty = heap_caps_malloc(ctx->display_width / 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (s_push_line == NULL) s_push_line = heap_caps_malloc(ctx->display_width / 4, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (s_push_dirty == NULL || s_push_line == NULL) {
+        ESP_LOGE("epdiy", "push_pixels: no internal memory, skipped");
+        ctx->error |= EPD_DRAW_FAILED_ALLOC;
+        return;
+    }
+    ctx->current_frame = 0;
+    ctx->lines_total = ctx->display_height;
+    ctx->lines_consumed = 0;
+    // 行中断里读，要在内部内存。/ Read in the line interrupt, so it must be internal.
+    ctx->static_line_buffer = s_push_line;
+#else
     ctx->current_frame = 0;
     ctx->lines_total = ctx->display_height;
     ctx->lines_consumed = 0;
     ctx->static_line_buffer = malloc(ctx->display_width / 4);
     assert(ctx->static_line_buffer != NULL);
+#endif
 
     push_pixels_populate_line(ctx, color);
     epd_lcd_frame_done_cb((frame_done_func_t)handle_lcd_frame_done, ctx);
@@ -178,10 +237,12 @@ void epd_push_pixels_lcd(RenderContext_t* ctx, short time, int color) {
 
     epd_set_mode(1);
     epd_lcd_start_frame();
-    xSemaphoreTake(ctx->frame_done, portMAX_DELAY);
+    wait_frame_done(ctx);
     epd_set_mode(0);
 
+#if !defined(CONFIG_IDF_TARGET_ESP32S31)
     free(ctx->static_line_buffer);
+#endif
     ctx->static_line_buffer = NULL;
 }
 
@@ -255,7 +316,7 @@ lcd_calculate_frame(RenderContext_t* ctx, int thread_id) {
         uint32_t* lp = (uint32_t*)input_line;
         const uint8_t* ptr = ptr_start + bytes_per_line * (l - min_y);
 
-        Cache_Start_DCache_Preload((uint32_t)ptr, ctx->display_width, 0);
+        EPD_DCACHE_PRELOAD(ptr, ctx->display_width);
 
         lp = (uint32_t*)ptr;
 

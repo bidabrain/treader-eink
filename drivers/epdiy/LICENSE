@@ -6,9 +6,9 @@ License: LGPL-3.0-or-later (see idf_component.yml)
 裁剪而来，只保留 ESP32-S3 的 LCD 外设输出路径与本板需要的显示定义，本地改动包括：
 
 - 删除 ESP32 的 I2S 输出路径（src/output_i2s/）、社区波形表与示例图片
-- src/board/ 换成本板定义（引脚在 components/read_pico/read_pico_board.c 里注册）
+- src/board/ 换成本板定义（引脚在 boards/read-pico/components/read_pico/read_pico_board.c 里注册）
 - src/displays.c 只保留 4.7" 1216x684 单色面板（E0470_DISPLAY）
-- 波形表改为从 components/e0470_epaper_waveform 取
+- 波形表改为从 drivers/e0470_epaper_waveform 取
 - src/render.c / highlevel.c：差分按列裁剪、按 (from,to) 直方图无损跳过前导空相位、
   统计各阶段耗时；output_lcd/render_lcd.c：可配置的帧前预填行数
 
@@ -18,6 +18,19 @@ listed above.
 
 - output_lcd/render_lcd.c：扫描未消费完即结束时中止相位，汇合生产者后清理行队列，防止下一相位死锁。
   Abort incomplete scan phases and clear queues after joining producers to prevent next-phase deadlock.
+- ESP32-S31 支持（Metalio E-Ink4-Plus），照搬 TreaderOS 的版本：新增 output_lcd/lcd_driver_s31.c 和
+  output_common/riscv_ve.c（只在 S31 上编译），lut.c / render_context.c 的 S31 像素位序和 64K 像素对查找表，
+  rmt_compat.c、render.c、highlevel.c、epd_board.h、render_method.h 里的 S31 条件分支，EpdBoardDefinition 末尾可选的
+  power_ready。render_lcd.c 的帧超时和常驻推屏缓冲、line_queue.c 的指针表、highlevel.c 的内部内存 dirty_lines 和
+  出错不回写 back_fb 只在 S31 上生效，S3（小纸 Pico）行为不变。参照 Free-Ink epdiy（esp32s31 分支 edc78157，
+  LGPL-3.0）和 Metalio E-Ink4-Plus 官方固件。
+  ESP32-S31 support (Metalio E-Ink4-Plus), taken from TreaderOS: new output_lcd/lcd_driver_s31.c and
+  output_common/riscv_ve.c (S31 only), the S31 pixel order and 64K pixel-pair LUT in lut.c / render_context.c, S31
+  branches in rmt_compat.c, render.c, highlevel.c, epd_board.h and render_method.h, and an optional power_ready at the
+  end of EpdBoardDefinition. The frame timeout and persistent push buffers in render_lcd.c, the line-queue pointer
+  table in line_queue.c, and the internal dirty_lines and no back_fb write-back on error in highlevel.c apply to the
+  S31 only; the S3 (Read Pico) behaves as before. Based on Free-Ink epdiy (esp32s31 branch, edc78157, LGPL-3.0) and
+  the Metalio E-Ink4-Plus stock firmware.
 
 The full text of the GNU Lesser General Public License version 3 is available at
 https://www.gnu.org/licenses/lgpl-3.0.txt and applies to all files in this

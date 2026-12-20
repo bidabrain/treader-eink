@@ -788,6 +788,19 @@ void epd_lcd_set_pixel_clock_MHz(int frequency) {
     );
 }
 
+bool IRAM_ATTR epd_lcd_scan_failed(void) {
+    return false;
+}
+
+void epd_lcd_abort_frame(void) {
+    taskENTER_CRITICAL(&frame_start_spinlock);
+    lcd.frame_done_cb = NULL;
+    lcd.line_source_cb = NULL;
+    lcd_ll_stop(lcd.hal.dev);
+    taskEXIT_CRITICAL(&frame_start_spinlock);
+    gdma_stop(lcd.dma_chan);
+}
+
 void IRAM_ATTR epd_lcd_start_frame() {
     int initial_lines = min(LINE_BATCH, lcd.display_lines);
 

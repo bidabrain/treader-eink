@@ -36,7 +36,13 @@ void display_set_bulk_io(bool active) {
 // How long HV rails stay up when idle. Power-off waits 500 ms to discharge,
 // and power-on takes tens of ms, so keep them on during a burst of work and
 // drop them — and VCOM — only when nothing is happening.
+// 板子可以在 board.cmake 里改（BOARD_RAILS_IDLE_MS，0 = 刷完马上断）。/ A board may override it in board.cmake
+// (BOARD_RAILS_IDLE_MS; 0 = off right after each update).
+#ifdef BOARD_RAILS_IDLE_MS
+#define RAILS_IDLE_TIMEOUT_MS BOARD_RAILS_IDLE_MS
+#else
 #define RAILS_IDLE_TIMEOUT_MS 8000
+#endif
 
 // 0 表示轨道已断电；否则是到期时间（ms），到点后主循环断电。
 // 0 means the rails are off; otherwise a deadline (ms) after which the loop powers them down.

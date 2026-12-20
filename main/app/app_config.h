@@ -41,4 +41,9 @@
 // 跟随 DU（tr_board_follow_waveform()）不计数也不升级。0 = 关闭。
 // After this many DU/GL16 updates, the next one is a full-pixel GC16.
 // FOLLOW DU does not count. 0 disables the upgrade.
+// 板子可以在 board.cmake 里改（BOARD_GC16_EVERY）。/ A board may override it in board.cmake (BOARD_GC16_EVERY).
+#ifdef BOARD_GC16_EVERY
+#define APP_GC16_EVERY BOARD_GC16_EVERY
+#else
 #define APP_GC16_EVERY 14
+#endif

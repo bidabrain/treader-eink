@@ -36,14 +36,19 @@ def board_target(board):
 
 
 def prepare_idf(board):
-    # 编之前给 IDF 打的补丁按芯片放这里。ESP32-S31 的板子要补写 Flash 时另一个核的分支预测保护和浅睡醒来的时钟校准
-    # （TreaderOS 的 tools/idf_s31_*.py），等第一块 S31 板子进来时一起搬过来；现在的板子都不用补。
-    # IDF patches needed before a build go here, by chip. ESP32-S31 boards need the parked-core branch predictor guard
-    # for flash writes and the light-sleep wake clock fix (TreaderOS tools/idf_s31_*.py), to be brought over with the
-    # first S31 board; the current boards need none.
-    target = board_target(board)
-    if target == "esp32s31":
-        sys.exit("board %r targets esp32s31: bring over the S31 IDF patches first (see prepare_idf)" % board)
+    # 编之前给 IDF 打的补丁按芯片放这里。ESP32-S31 的板子补上写 Flash 时另一个核的分支预测保护
+    # （idf_s31_flash_guard.py）和浅睡醒来的 PSRAM 时钟、MPLL 校准（idf_s31_sleep_clock.py），都照搬 TreaderOS。补丁只
+    # 在 S31 上生效，重复运行不会重复改。
+    # IDF patches needed before a build go here, by chip. ESP32-S31 boards get the parked-core branch predictor guard
+    # for flash writes (idf_s31_flash_guard.py) and the light-sleep wake PSRAM clock and MPLL calibration fix
+    # (idf_s31_sleep_clock.py), both taken from TreaderOS. The patches apply to the S31 only, and running them again
+    # changes nothing.
+    if board_target(board) == "esp32s31":
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import idf_s31_flash_guard
+        import idf_s31_sleep_clock
+        print("S31 flash guard:", idf_s31_flash_guard.apply(os.environ["IDF_PATH"]))
+        print("S31 sleep clock:", idf_s31_sleep_clock.apply(os.environ["IDF_PATH"]))
 
 
 def main():

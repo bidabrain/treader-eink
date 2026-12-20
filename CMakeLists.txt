@@ -50,6 +50,16 @@ idf_build_set_property(MINIMAL_BUILD ON)
 # Components cannot see the plain variables above while their requirements expand early, so the board reaches main as
 # a build property (main/CMakeLists.txt uses it to decide whether main/pico/ is built).
 idf_build_set_property(TREADER_BOARD ${BOARD})
+# 板子自己的高压轨空闲保持时间（board.cmake 的 BOARD_RAILS_IDLE_MS，见 main/display.c）。/ The board's own rail idle
+# hold time (BOARD_RAILS_IDLE_MS in board.cmake; see main/display.c).
+if(DEFINED BOARD_RAILS_IDLE_MS)
+    idf_build_set_property(COMPILE_DEFINITIONS "BOARD_RAILS_IDLE_MS=${BOARD_RAILS_IDLE_MS}" APPEND)
+endif()
+# 板子自己的 GC16 升级间隔（board.cmake 的 BOARD_GC16_EVERY，见 main/app/app_config.h）。/ The board's own GC16
+# promotion interval (BOARD_GC16_EVERY in board.cmake; see main/app/app_config.h).
+if(DEFINED BOARD_GC16_EVERY)
+    idf_build_set_property(COMPILE_DEFINITIONS "BOARD_GC16_EVERY=${BOARD_GC16_EVERY}" APPEND)
+endif()
 # 项目名和输出文件名（Read_Pico.bin）照旧：发布和在线升级都认这个名字。/ The project and output names (Read_Pico.bin)
 # stay as they were: releases and the online upgrade look for that name.
 project(Read_Pico)

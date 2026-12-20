@@ -116,7 +116,7 @@ static void load_items(void) {
     for (int i = 0; i < nl && s_recent_n < RECENT_MAX + 1; i++) {
         if (stat(list[i].path, &st) != 0 || item_listed(list[i].path)) continue;
         home_item_t* it = &s_recent[s_recent_n++];
-        snprintf(it->path, sizeof(it->path), "%s", list[i].path);
+        strlcpy(it->path, list[i].path, sizeof(it->path));
         it->comic = list[i].comic;
         comics |= it->comic;
         it->pct = it->comic ? comic_pct(it->path) : book_pct(books, nb, it->path);
@@ -125,11 +125,11 @@ static void load_items(void) {
     for (int i = 0; i < nb && s_recent_n < RECENT_MAX + 1; i++) {
         if (stat(books[i].path, &st) != 0 || item_listed(books[i].path)) continue;
         home_item_t* it = &s_recent[s_recent_n++];
-        snprintf(it->path, sizeof(it->path), "%s", books[i].path);
+        strlcpy(it->path, books[i].path, sizeof(it->path));
         it->comic = false;
         it->pct = books[i].pct;
     }
-    // 漫画进度表约 600 KB，查完就放掉。/ The comic progress table is about 600 KB; free it once looked up.
+    // 漫画进度表查完就放掉。/ Free the comic progress table once looked up.
     if (comics) comic_progress_release();
 }
 

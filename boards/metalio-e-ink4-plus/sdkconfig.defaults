@@ -1,0 +1,36 @@
+# Metalio E-Ink4-Plus 的配置，叠在仓库根的 sdkconfig.defaults（所有板共用）之后：芯片、flash 和 PSRAM、CPU、控制台、
+# S31 上 Wi-Fi 的几项要求。照搬 TreaderOS（数值照 Metalio 官方固件和 CrossMux 的实机记录）；分区表用 Treader
+# 的两个程序槽，深睡醒来照常校验程序（有 TF 卡升级，不能跳过）。
+# Metalio E-Ink4-Plus configuration, applied after the shared sdkconfig.defaults at the repository root: chip, flash
+# and PSRAM, CPU, console and a few S31 Wi-Fi requirements. Taken from TreaderOS (values follow the Metalio stock firmware and CrossMux's hardware
+# notes); the partition table is Treader's two app slots, and deep-sleep wakes still validate the app (TF-card
+# upgrades exist, so it cannot be skipped).
+CONFIG_IDF_TARGET="esp32s31"
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_16M.csv"
+# 16 MB 八线 PSRAM，200 MHz。/ 16 MB octal PSRAM at 200 MHz.
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_SPIRAM_BOOT_INIT=y
+# CPU 320 MHz：低了 EPDiy 的行队列喂不满。/ 320 MHz CPU: any lower and the EPDiy line queues run dry.
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_320=y
+# 日志走 USB 串口，和小纸 Pico 一样插线就能看。/ Logs on the USB serial port, as on Read Pico.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# S31 上网络缓冲放 PSRAM 时 SDK 要求静态发送缓冲。/ With network buffers in PSRAM the S31 SDK requires static TX
+# buffers.
+CONFIG_ESP_WIFI_STATIC_TX_BUFFER=y
+CONFIG_ESP_WIFI_STATIC_TX_BUFFER_NUM=6
+CONFIG_ESP_WIFI_CACHE_TX_BUFFER_NUM=4
+# Wi-Fi 固定接收缓冲（片内内存，第一次联网时拿、不还）和小纸一样收到 8 个；接收聚合窗口不大于它。原来没写，用的是
+# 默认 16 个，多占约 13 KB。/ Fixed Wi-Fi RX buffers (internal RAM, taken when first online and kept) at 8 as on Read
+# Pico; the RX aggregation window no larger. Unset before, so the default 16 took about 13 KB more.
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=8
+CONFIG_ESP_WIFI_RX_BA_WIN=8
+# 开机不做 PSRAM 读写自检（16 MB 每次开机和唤醒都要过一遍）。代价：PSRAM 真坏了开机不会马上报，只会在用到时出错。
+# No PSRAM read/write self-test at boot (all 16 MB on every boot and wake). Cost: a faulty PSRAM is not reported at boot,
+# only when the bad memory is used.
+# CONFIG_SPIRAM_MEMTEST is not set

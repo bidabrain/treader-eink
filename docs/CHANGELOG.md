@@ -5,6 +5,10 @@ User-visible changes by date and author; Git retains implementation history. See
 
 ## Treader 2.0.0（开发中，未发布 / in development, not released）
 
+- 支持第二块板子 Metalio E-Ink4-Plus（ESP32-S31，1216×684 屏）：开机、刷屏、触摸和边框三键、电源键、电量、时钟、TF 卡、浅睡、深睡和关机，板级代码来自 TreaderOS 的真机版本；目前只编译通过，还没在真机上跑过。音量键、晃动翻页和 USB 传书还没接。/ A second board, the Metalio E-Ink4-Plus (ESP32-S31, 1216x684 panel): boot, refreshes, touch and the three bezel keys, the power key, battery, clock, TF card, light sleep, deep sleep and power-off, with board code from TreaderOS's hardware-tested version; it compiles but has not run on hardware yet. The volume keys, shake page turns and USB transfer are not wired yet.
+
+- 漫画进度表按需变大，不再一次要一大块连续内存；以前要不到时漫画页没有“继续看”、封面下全是“未看”。/ The comic progress table grows as needed instead of taking one large contiguous block; when that block was unavailable the comics page lost “continue” and every cover read “unread”.
+
 - 漫画翻页更跟手：下一页在后台解码，按键不再排队被丢，连按会直接跳过去；后台解码避开刷屏，不再打断刷屏。开机按这块板子的屏幕划出整屏帧区和图片解码区，用久了也不会因为内存碎片要不到大块。/ Comic page turns follow the keys: the next page decodes in the background, presses are no longer queued and dropped, and repeated presses jump ahead; background decoding stays clear of refreshes so they are no longer interrupted. At boot a frame area and an image decode area are set aside to fit the board's panel, so long uptime cannot fragment away the big blocks.
 
 - 三个按键统一：左键只管返回（阅读时退出到书架），中键短按回阅读首页、长按整屏刷新，右键在阅读首页、书库、漫画、设置四个标签之间循环切换，阅读时翻下一页。阅读工具条改由点屏幕中间打开。修好书库里按右键切不到漫画。/ The three keys are uniform: left only goes back (leaving the reader for the shelf), the middle key goes to the Reading home on a short press and refreshes the screen on a hold, and right cycles the Reading, Library, Comics and Settings tabs and turns to the next page while reading. The reading toolbar opens by tapping the middle of the screen. Right in the library now reaches Comics.

@@ -1,11 +1,11 @@
 # 板型 / Boards
 
 Treader 的界面和功能代码与硬件分开：`main/`（`main/pico/` 除外）只经板级接口 `tr_board.h` 碰硬件，每块板在
-`boards/<板型>/` 里实现一份。现在只有小纸 Pico（`read-pico`）一块板。
+`boards/<板型>/` 里实现一份。现在有小纸 Pico（`read-pico`，默认）和 Metalio E-Ink4-Plus（`metalio-e-ink4-plus`）两块板。
 
 Treader keeps the UI and feature code apart from the hardware: `main/` (except `main/pico/`) reaches hardware only
-through the board interface `tr_board.h`, implemented once per board under `boards/<board>/`. Read Pico (`read-pico`)
-is the only board today.
+through the board interface `tr_board.h`, implemented once per board under `boards/<board>/`. There are two boards
+today: Read Pico (`read-pico`, the default) and the Metalio E-Ink4-Plus (`metalio-e-ink4-plus`).
 
 ## 目录 / Layout
 
@@ -13,7 +13,7 @@ is the only board today.
 | --- | --- |
 | `components/` | 系统组件，和硬件无关；`tr_board/` 是板级接口（只有头文件）/ System components, hardware-independent; `tr_board/` is the board interface (a header only) |
 | `drivers/` | 芯片驱动，一颗芯片一个，不知道自己在哪块板上 / Chip drivers, one per chip, unaware of the board they sit on |
-| `boards/<板型>/board.cmake` | 目标芯片 `BOARD_TARGET` 和显示用的板名 `BOARD_DISPLAY_NAME` / The target chip `BOARD_TARGET` and the display name `BOARD_DISPLAY_NAME` |
+| `boards/<板型>/board.cmake` | 目标芯片 `BOARD_TARGET` 和显示用的板名 `BOARD_DISPLAY_NAME`；可选 `BOARD_RAILS_IDLE_MS`（高压轨空闲多久断电，默认 8000）和 `BOARD_GC16_EVERY`（几次差分刷升一次 GC16，默认 14）/ The target chip `BOARD_TARGET` and the display name `BOARD_DISPLAY_NAME`; optional `BOARD_RAILS_IDLE_MS` (how long idle rails stay up, default 8000) and `BOARD_GC16_EVERY` (soft updates per GC16, default 14) |
 | `boards/<板型>/sdkconfig.defaults` | 这块板的配置（芯片、flash 和 PSRAM 时序、缓存、CPU、控制台、USB），叠在仓库根的共用配置之后 / The board's configuration (chip, flash and PSRAM timing, cache, CPU, console, USB), applied after the shared one at the root |
 | `boards/<板型>/components/board/` | 板级接口的实现；在 `PRIV_REQUIRES` 里列出用到的驱动 / The interface implementation; lists the drivers it uses in `PRIV_REQUIRES` |
 | `boards/<板型>/components/…` | 只有这块板有的东西（BSP、板上单片机的协议、USB 传书）/ What only this board has (BSP, the on-board MCU protocol, USB transfer) |
@@ -33,12 +33,14 @@ python tools/build_board.py <板型 / board>
 ```
 
 板型按 `-DBOARD=<板型>`、环境变量 `TREADER_BOARD`、默认 `read-pico` 的顺序定。`build_board.py` 每块板一个构建目录
-`build-<板型>/`，配置文件也在里面，换板子编不用 `set-target`；ESP32-S31 的板子编之前要给 IDF 打的补丁在它的
-`prepare_idf()` 里接。
+`build-<板型>/`，配置文件也在里面，换板子编不用 `set-target`。ESP32-S31 的板子编之前由 `prepare_idf()` 给 IDF 打两个补丁
+（`tools/idf_s31_flash_guard.py`、`tools/idf_s31_sleep_clock.py`，照搬 TreaderOS），所以 S31 板子要用 `build_board.py` 编。
 
 The board comes from `-DBOARD=<board>`, then the `TREADER_BOARD` environment variable, then the default `read-pico`.
 `build_board.py` gives each board its own build directory `build-<board>/` with its sdkconfig inside, so switching
-boards needs no `set-target`; the IDF patches ESP32-S31 boards will need before a build hook into its `prepare_idf()`.
+boards needs no `set-target`. Before an ESP32-S31 board builds, `prepare_idf()` applies two IDF patches
+(`tools/idf_s31_flash_guard.py`, `tools/idf_s31_sleep_clock.py`, taken from TreaderOS), so S31 boards build through
+`build_board.py`.
 
 ## 板级接口 / The board interface
 
@@ -69,6 +71,30 @@ See the header for details. It covers:
 A missing capability is not an error; it answers none: no key strip means always -1, no RTC means
 `tr_board_rtc_get()` returns false, no accelerometer means no shake turns and key-only wake, no USB transfer hides
 that row on the transfer page, and no board pages hide the device and self-test rows in Settings › About.
+
+## Metalio E-Ink4-Plus
+
+ESP32-S31，1216×684 墨水屏（8 位总线，20 MHz，供数不足退 16 MHz），TPS65185 屏幕电源，TCA9555 扩展口（屏幕电源控制、
+电源键、音量键、触摸复位、关机脉冲），FT6336U 触摸（屏下边框三个虚拟键：主页、返回、下一个），BQ27220 电量计，
+CX25601N 充电芯片（只读），PCF8563 时钟，SC7A20H 加速度计。板级代码照搬 TreaderOS 的同名板子，那边在真机上验过。
+
+ESP32-S31, a 1216x684 panel (8-bit bus at 20 MHz, 16 MHz after an underrun), the TPS65185 panel PMIC, a TCA9555
+expander (panel power control, power key, volume keys, touch reset, power-off pulses), FT6336U touch (three virtual
+keys on the bezel below the panel: home, back, next), the BQ27220 gauge, the CX25601N charger (read only), the PCF8563
+clock and the SC7A20H accelerometer. The board code is taken from TreaderOS's board of the same name, tested on
+hardware there.
+
+- VCOM：出厂值在主板的一颗小单片机里，开机后台走串口读（`metalio_vcom.c`），读到就缓存在 RTC 内存和 NVS，下次冷上电
+  换上；没读到用缓存或默认 1.20 V。这块板没有 PMU，是 AGENTS.md 里“VCOM 只在 PMU、不写 NVS”的例外。/ VCOM: the factory
+  value sits in a small MCU on the board and is read over UART in the background at boot (`metalio_vcom.c`), cached in
+  RTC memory and NVS and adopted at the next cold power-up; without it the cache or the 1.20 V default is used. The
+  board has no PMU and is the exception to AGENTS.md's "VCOM only in the PMU, never in NVS".
+- 软睡是深睡：电源键经扩展口中断叫醒后重新开机。关机给电源芯片发两串脉冲，没关掉就退到深睡。/ Soft sleep is deep
+  sleep: the power key wakes it through the expander interrupt and it boots again. Power-off pulses the power IC twice
+  and falls back to deep sleep if power stays.
+- 还没接：音量键和 BOOT 键（`tr_board.h` 没有对应的键）、晃动翻页（加速度计和扩展口共用中断线，要在真机上核对）、USB
+  传书、图片伽马。/ Not wired yet: the volume and BOOT keys (`tr_board.h` has no keys for them), shake page turns (the
+  accelerometer shares the expander's interrupt line and needs checking on hardware), USB transfer and image gamma.
 
 ## 检查 / Checks
 

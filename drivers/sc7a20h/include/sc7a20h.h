@@ -180,6 +180,14 @@ esp_err_t sc7a20h_config_ext1_wakeup(sc7a20h_handle_t h);
 /// 读锁存的 INT 源，好让 INT1 落下。
 /// / Read latched INT sources so INT1 can fall.
 esp_err_t sc7a20h_ack_int(sc7a20h_handle_t h);
+/// INT 脚的电气方式（开漏、低有效），重配晃动路由后仍保留；默认推挽、高有效。
+/// / INT pin electrical mode (open drain, active low), kept across motion-route changes; default push-pull, high.
+esp_err_t sc7a20h_set_interrupt_mode(sc7a20h_handle_t h, bool open_drain, bool active_low);
+/// 读并清 AOI1 锁存，判断唤醒来源时先于 sc7a20h_ack_int 调。
+/// / Read and clear the AOI1 latch; call before sc7a20h_ack_int when classifying a wake.
+esp_err_t sc7a20h_motion_pending(sc7a20h_handle_t h, bool* pending);
+/// 关掉晃动中断路由并清锁存。/ Turn off the motion interrupt route and clear the latch.
+esp_err_t sc7a20h_disable_motion(sc7a20h_handle_t h);
 
 esp_err_t sc7a20h_soft_reset(sc7a20h_handle_t h);
 esp_err_t sc7a20h_version(sc7a20h_handle_t h, uint8_t* whoami, uint8_t* version);
