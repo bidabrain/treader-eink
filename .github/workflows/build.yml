@@ -11,6 +11,11 @@
 # 一个固件带中文、英文、韩文三种界面（i18n/ui.tsv），设备上随时切换；编译前查翻译（格式符、内置字体缺字、表过期）。
 # One firmware carries the Chinese, English and Korean UI (i18n/ui.tsv), switched on the device; translations are
 # checked before the build (format specifiers, glyphs missing from the built-in fonts, a stale table).
+# 两块板一起编、用同一个版本号一起发布：小纸 Pico 的文件叫 treader-<版本>-…，Metalio E-Ink4-Plus（ESP32-S31，测试版）
+# 的叫 treader-metalio-<版本>-…（在线升级按这个前缀认自己的包），TF 卡文件包两块板通用。
+# Both boards are built and published together under one version: Read Pico's files are treader-<version>-…, the
+# Metalio E-Ink4-Plus's (ESP32-S31, beta) treader-metalio-<version>-… (the online upgrade picks its own package by that
+# prefix); the TF card pack is shared.
 name: build
 
 on:
@@ -54,6 +59,16 @@ jobs:
           . $IDF_PATH/export.sh
           idf.py size
 
+      # Metalio E-Ink4-Plus：tools/build_board.py 先给 IDF 打 S31 补丁，构建目录 build-metalio-e-ink4-plus/。
+      # Metalio E-Ink4-Plus: tools/build_board.py patches IDF for the S31 first; the build directory is
+      # build-metalio-e-ink4-plus/.
+      - name: build metalio
+        shell: bash
+        run: |
+          . $IDF_PATH/export.sh
+          python tools/build_board.py metalio-e-ink4-plus build
+          python tools/build_board.py metalio-e-ink4-plus size
+
       # 合并成一个完整镜像，给网页刷机“完整安装”用；Read_Pico.bin 用来升级。
       # Merge one full image for the web flasher's full install; Read_Pico.bin is for upgrades.
       - name: package
@@ -69,6 +84,15 @@ jobs:
           mkdir -p ../out
           cp treader-full.bin "../out/treader-${ver}-full.bin"
           cp Read_Pico.bin "../out/treader-${ver}-upgrade.bin"
+          # Metalio 的完整镜像从 0x0 开始：前 8 KB 是 0xFF，S31 的引导程序在 0x2000（照 TreaderOS）；网页刷机不碰前 8 KB。
+          # Metalio's full image starts at 0x0: 8 KB of 0xFF, then the S31 bootloader at 0x2000 (as in TreaderOS); the
+          # web flasher never writes those first 8 KB.
+          cd ../build-metalio-e-ink4-plus
+          python -m esptool --chip esp32s31 merge-bin -o "../out/treader-metalio-${ver}-full.bin" --flash-mode keep \
+            --flash-freq keep --flash-size 16MB 0x2000 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin \
+            0x10000 Read_Pico.bin
+          cp Read_Pico.bin "../out/treader-metalio-${ver}-upgrade.bin"
+          cd ../build
           # TF 卡文件包：仓库 sdcard/ 里的全部内容（字体、拼音词库、空文件夹），第一次刷机解压到 TF 卡根目录。
           # The TF card pack: everything in the repo's sdcard/ (font, pinyin lexicon, empty folders), unzipped to the
           # card root after the first flash.
@@ -84,6 +108,9 @@ jobs:
                       if f != ".gitkeep":
                           z.write(os.path.join(root, f), os.path.normpath(os.path.join(rel, f)))
           PY
+          # 两块板的文件都在才往下走。/ Go on only when both boards' files are there.
+          for f in "treader-${ver}-full.bin" "treader-${ver}-upgrade.bin" "treader-metalio-${ver}-full.bin" \
+            "treader-metalio-${ver}-upgrade.bin" "treader-${ver}-sdcard.zip"; do test -s "../out/$f"; done
           echo "version=$ver" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
@@ -131,17 +158,23 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Treader ${{ steps.pkg.outputs.version }} · 最新构建
           body: |
-            main 上最新的 Treader 固件（${{ steps.pkg.outputs.version }}，提交 ${{ github.sha }}），固件一有改动就自动替换。用真机的产品配置编译，可以直接刷进小纸 Pico。
+            main 上最新的 Treader 固件（${{ steps.pkg.outputs.version }}，提交 ${{ github.sha }}），固件一有改动就自动替换。用真机的产品配置编译。
 
+            小纸 Pico：
             - `treader-${{ steps.pkg.outputs.version }}-full.bin`：完整镜像。第一次刷 Treader、或者分区表有变化时，用网页刷机的“完整安装”。
             - `treader-${{ steps.pkg.outputs.version }}-upgrade.bin`：只有主程序。网页刷机选“升级”，或者放进 TF 卡 `update/` 在设备上升级。
+
+            Metalio E-Ink4-Plus（**测试版**，还没在真机上全面验证）：
+            - `treader-metalio-${{ steps.pkg.outputs.version }}-full.bin`、`treader-metalio-${{ steps.pkg.outputs.version }}-upgrade.bin`：同上。第一次刷之前先用网页刷机备份整片 flash（只有它能恢复原厂固件）；不要整片擦除。
+
+            两块板通用：
             - `treader-${{ steps.pkg.outputs.version }}-sdcard.zip`：TF 卡文件（中文字体、拼音词库和文件夹）。**第一次刷机必须**：解压后把里面的全部内容复制到 FAT32 TF 卡根目录，否则会缺字、不能输入中文。
 
             界面有中文、English、한국어，第一次开机选，之后在 设置 › 显示与阅读 › 语言 里改。
 
-            One firmware with a Chinese, English and Korean UI: pick one on first boot, change it later in Settings › Display & reading › Language. `-full.bin` is the first flash, `-upgrade.bin` the upgrade, and `-sdcard.zip` goes to the root of a FAT32 SD card on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/ · Changes: docs/CHANGELOG.md.
+            One firmware with a Chinese, English and Korean UI: pick one on first boot, change it later in Settings › Display & reading › Language. Read Pico: `treader-*-full.bin` is the first flash and `treader-*-upgrade.bin` the upgrade. Metalio E-Ink4-Plus (**beta**, not fully tested on hardware): `treader-metalio-*`; back up the whole flash with the web flasher before the first flash and never erase the whole chip. `-sdcard.zip` (both boards) goes to the root of a FAT32 SD card on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/flash.html · Changes: docs/CHANGELOG.md.
 
-            网页刷机：https://bidabrain.github.io/treader-eink/ 。改了什么见 docs/CHANGELOG.md。
+            网页刷机：https://bidabrain.github.io/treader-eink/flash.html 。改了什么见 docs/CHANGELOG.md。
           files: out/*
           make_latest: true
 
@@ -154,7 +187,7 @@ jobs:
           name: Treader ${{ steps.pkg.outputs.version }}
           body: |
             Treader ${{ steps.pkg.outputs.version }} 第一次构建。之后同一版本号上的修改只更新“最新构建”（treader2-latest）。
-            第一次刷机还要把 `-sdcard.zip` 解压到 TF 卡根目录。刷机见 https://bidabrain.github.io/treader-eink/ 。界面有中文、English、한국어。
-            First build of Treader ${{ steps.pkg.outputs.version }}, with a Chinese, English and Korean UI. Unzip `-sdcard.zip` to the SD card root on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/
+            小纸 Pico 用 `treader-*`，Metalio E-Ink4-Plus（测试版）用 `treader-metalio-*`。第一次刷机还要把 `-sdcard.zip` 解压到 TF 卡根目录。刷机见 https://bidabrain.github.io/treader-eink/flash.html 。界面有中文、English、한국어。
+            First build of Treader ${{ steps.pkg.outputs.version }}, with a Chinese, English and Korean UI. Read Pico uses `treader-*`, the Metalio E-Ink4-Plus (beta) `treader-metalio-*`. Unzip `-sdcard.zip` to the SD card root on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/flash.html
           files: out/*
           make_latest: false

@@ -99,6 +99,8 @@ Every screen and what each page does: [docs/design/ui.html](docs/design/ui.html)
 
 For the full hardware table, pinout and low-level components, see the original README of the official firmware: [docs/official/README.zh-CN.md](docs/official/README.zh-CN.md).
 
+**Metalio E-Ink4-Plus (beta)**: Treader also has firmware for the Metalio E-Ink4-Plus (ESP32-S31, the same 4.7" 684x1216 panel), with the same interface as the Read Pico plus a frontlight and volume-key page turns. Its board code is taken from TreaderOS, where it was tested on Metalio hardware, but Treader itself has not been fully tested on this board, so it is a beta. Its release files are `treader-metalio-<version>-full.bin` / `-upgrade.bin` (the SD card pack is shared), and the online upgrade only takes its own board's package. Pick the device on the flasher page before flashing; **before the first flash, use Back up flash on that page**, the only way back to the stock firmware, and never erase the whole chip (that wipes the stock calibration). To build it yourself: `python tools/build_board.py metalio-e-ink4-plus`; see [docs/BOARDS.md](docs/BOARDS.md).
+
 ## Quick start
 
 ### 1. Prepare the SD card

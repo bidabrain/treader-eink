@@ -29,21 +29,31 @@
 <main class="wrap">
   <div class="page-head">
     <div>
-      <div class="mono">Install · Read Pico</div>
+      <div class="mono">Install · Read Pico · Metalio</div>
       <h1 class="h2">브라우저에서<br>설치하기.</h1>
     </div>
-    <p class="lead">컴퓨터의 Chrome이나 Edge에서 USB-C 데이터 케이블로 Read Pico를 연결하면 세 단계로 끝납니다. Read Pico에는 BOOT 버튼이 없어 페이지가 알아서 다운로드 모드로 전환합니다.</p>
+    <p class="lead">컴퓨터의 Chrome이나 Edge에서 USB-C 데이터 케이블로 기기를 연결하면 세 단계로 끝납니다. 페이지가 알아서 다운로드 모드로 전환하므로 버튼을 누를 필요가 없습니다.</p>
+  </div>
+
+  <div class="box device-pick" id="device">
+    <span class="mono">Step 0 — Device</span>
+    <h3>기기 선택</h3>
+    <div class="devices">
+      <label class="dev-opt"><input type="radio" name="device" value="pico" checked><b>Read Pico</b><small>ESP32-S3 · 정식</small></label>
+      <label class="dev-opt"><input type="radio" name="device" value="metalio"><b>Metalio E-Ink4-Plus <i class="beta">베타</i></b><small>ESP32-S31 · 베타</small></label>
+    </div>
+    <p class="beta-note only-metalio"><b>Metalio는 베타입니다:</b> Read Pico와 같은 화면으로 동작하고, 보드 코드는 Metalio 실기기에서 검증된 TreaderOS에서 가져왔지만 Treader 자체는 이 보드에서 아직 충분히 시험하지 않아 문제가 있을 수 있습니다. <b>처음 설치하기 전에 3단계의 “플래시 백업”으로</b> 순정 펌웨어를 남겨 두세요(순정으로 돌아가는 유일한 방법입니다).</p>
   </div>
 
   <div class="dl-band" id="download">
     <div class="box">
       <span class="mono">Step 0 — Download</span> <span class="dl-ver" id="dlVer"></span>
       <h3>최신 펌웨어 다운로드</h3>
-      <p>펌웨어가 바뀔 때마다 GitHub Actions가 실제 기기와 같은 설정으로 자동 빌드해 배포하므로 Read Pico에 바로 설치할 수 있습니다. 내려받은 뒤 아래 1단계로 끌어 놓으세요.</p>
+      <p>펌웨어가 바뀔 때마다 GitHub Actions가 실제 기기와 같은 설정으로 자동 빌드해 배포하므로 고른 기기에 바로 설치할 수 있습니다. 내려받은 뒤 아래 1단계로 끌어 놓으세요.</p>
       <div class="dl">
-        <a class="main" id="dlFull" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">전체 이미지(첫 설치)<small>-full.bin</small></a>
-        <a id="dlUp" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">업데이트 패키지<small>-upgrade.bin</small></a>
-        <a id="dlSd" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">SD 카드 파일<small>-sdcard.zip</small></a>
+        <a class="main" id="dlFull" data-end="-full.bin" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">전체 이미지(첫 설치)<small>-full.bin</small></a>
+        <a id="dlUp" data-end="-upgrade.bin" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">업데이트 패키지<small>-upgrade.bin</small></a>
+        <a id="dlSd" data-end="-sdcard.zip" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">SD 카드 파일<small>-sdcard.zip</small></a>
       </div>
       <p><a class="link" href="https://github.com/bidabrain/treader-eink/releases">모든 버전 ↗</a></p>
       <p><b>첫 설치에는 SD 카드도 필요합니다.</b> "SD 카드 파일"(<code>treader-&lt;버전&gt;-sdcard.zip</code>, 글꼴과 병음 사전 포함)을 내려받아 압축을 풀고, <b>안의 내용 전체</b>를 FAT32 SD 카드의 루트에 복사하세요(압축을 푼 폴더 자체가 아닙니다). 없으면 화면에 글자가 빠지고 중국어를 입력할 수 없습니다. 이후 업데이트 때는 다시 복사하지 않아도 됩니다.</p>
@@ -78,14 +88,16 @@
             <div><b>전체 설치</b><span>부트로더, 파티션 테이블, 앱을 기록하고 설정 영역은 건너뛰므로 설정이 유지됩니다. Treader를 처음 설치하거나 파티션 테이블이 바뀌었을 때 쓰세요.</span></div></label>
         </div>
         <label class="erase"><input type="checkbox" id="erase">
-          <span><b>기기 지우기</b>: 전체 기록 전에 플래시 전체를 비웁니다. Wi-Fi와 읽기 진도를 포함한 모든 설정이 지워집니다(SD 카드는 영향 없음). 다른 서드파티 펌웨어에서 바꿀 때나 시스템에 문제가 있을 때만 체크하세요.</span></label>
+          <span><b>기기 지우기</b>: 전체 기록 전에 플래시 전체를 비웁니다. Wi-Fi와 읽기 진도를 포함한 모든 설정이 지워집니다(SD 카드는 영향 없음). 다른 서드파티 펌웨어에서 바꿀 때나 시스템에 문제가 있을 때만 체크하세요.<span class="only-metalio"> Metalio는 플래시 전체를 지우지 않고(순정 보정 데이터가 지워지므로) 0x0부터 전체 이미지를 기록하며, 설정은 똑같이 지워집니다.</span></span></label>
       </div>
       <div class="box dark wide">
         <span class="mono">Step 3 — Flash</span>
         <h3>연결하고 설치</h3>
+        <p class="only-metalio"><b>Metalio 첫 설치:</b> 시작하기 전에 “플래시 백업”으로 순정 펌웨어를 저장하세요.</p>
         <p>기기는 켜져 있어야 합니다(잠금 화면에서 "전원 끄기"를 고른 뒤에는 USB가 동작하지 않습니다). 버튼을 누르고 팝업에서 기기의 시리얼 포트를 고르세요(보통 USB JTAG/serial debug unit이라는 이름입니다).</p>
         <div class="go-row">
           <button id="go" type="button" disabled>기기 연결 후 시작</button>
+          <button id="backup" class="backup" type="button" disabled>플래시 백업</button>
           <span class="status" id="status"></span>
         </div>
         <div class="bar"><i id="bar"></i></div>
@@ -97,14 +109,15 @@
       <div class="box">
         <span class="mono">Privacy</span>
         <h3>펌웨어는 업로드되지 않습니다</h3>
-        <p>파일은 내 컴퓨터에서만 읽고 USB로 기기에 바로 기록합니다. 페이지가 파일 헤더를 확인해 ESP32-S3용 Treader 펌웨어일 때만 기록을 허용합니다. 기본적으로 설정 영역은 건드리지 않아 Wi-Fi와 읽기 진도가 유지됩니다.</p>
+        <p>파일은 내 컴퓨터에서만 읽고 USB로 기기에 바로 기록합니다. 페이지가 파일 헤더를 확인해 고른 기기의 칩에 맞는 Treader 펌웨어일 때만 기록을 허용합니다. 기본적으로 설정 영역은 건드리지 않아 Wi-Fi와 읽기 진도가 유지됩니다.</p>
       </div>
       <div class="box notes">
         <span class="mono">Tips</span>
         <h3>설치 안내</h3>
         <ul>
           <li>기록에는 1~2분쯤 걸립니다. <b>끝나기 전에 케이블을 뽑지 마세요</b>. 끝나면 기기가 스스로 다시 시작합니다.</li>
-          <li>Read Pico에는 <b>BOOT 버튼이 없으므로</b> 아무것도 누를 필요가 없습니다.</li>
+          <li class="only-pico">Read Pico에는 <b>BOOT 버튼이 없으므로</b> 아무것도 누를 필요가 없습니다.</li>
+          <li class="only-metalio">Metalio: Treader를 처음 설치하기 전에 <b>플래시 전체를 백업</b>하고(몇 분, .bin 파일로 저장) 전체 이미지로 “전체 설치”를 고르세요. 백업은 esptool로 0x0부터 다시 기록해 되돌립니다.</li>
           <li>연결이 안 되면: 데이터 전송이 되는 케이블로 바꾸고(공식 권장은 USB-A to C), 시리얼 포트를 쓰는 프로그램을 닫고, USB를 뽑았다 다시 꽂고, 기기를 한 번 절전했다 깨우거나 껐다 켜 보세요.</li>
           <li><b>첫 설치 후에는</b> "SD 카드 파일"의 압축을 풀어 안의 내용 전체를 SD 카드 루트에 복사하세요. <code>fonts/</code>와 <code>ime/</code>(병음 사전)는 꼭 필요합니다.</li>
         </ul>

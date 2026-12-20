@@ -99,6 +99,8 @@
 
 完整的硬件表、引脚和底层组件说明见官方固件的原版说明：[docs/official/README.zh-CN.md](docs/official/README.zh-CN.md)。
 
+**Metalio E-Ink4-Plus（测试版）**：Treader 也有给 Metalio E-Ink4-Plus（ESP32-S31，同样是 4.7 寸 684×1216 屏）的固件，界面和小纸 Pico 一样，另有前光、音量键翻页。板级代码照搬 TreaderOS 在 Metalio 真机上验过的部分，但 Treader 在这块板上还没全面实测，所以是测试版。发布文件叫 `treader-metalio-版本号-full.bin` / `-upgrade.bin`（TF 卡文件两块板通用），在线升级只认自己板子的包。刷机页先选设备再刷；**第一次刷之前先在刷机页“备份整片”**，那是恢复原厂固件的唯一办法，也不要整片擦除（会擦掉原厂校准）。自己编译用 `python tools/build_board.py metalio-e-ink4-plus`，见 [docs/BOARDS.md](docs/BOARDS.md)。
+
 ## 快速开始
 
 ### 1. 准备 TF 卡

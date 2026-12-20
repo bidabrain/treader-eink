@@ -29,21 +29,31 @@
 <main class="wrap">
   <div class="page-head">
     <div>
-      <div class="mono">Install · Read Pico</div>
+      <div class="mono">Install · Read Pico · Metalio</div>
       <h1 class="h2">Flash it<br>in your browser.</h1>
     </div>
-    <p class="lead">Use Chrome or Edge on a computer and connect Read Pico with a USB-C data cable; three steps and you're done. Read Pico has no BOOT button, so the page puts it into download mode by itself.</p>
+    <p class="lead">Use Chrome or Edge on a computer and connect the device with a USB-C data cable; three steps and you're done. The page puts the device into download mode by itself, with no buttons to press.</p>
+  </div>
+
+  <div class="box device-pick" id="device">
+    <span class="mono">Step 0 — Device</span>
+    <h3>Choose your device</h3>
+    <div class="devices">
+      <label class="dev-opt"><input type="radio" name="device" value="pico" checked><b>Read Pico</b><small>ESP32-S3 · stable</small></label>
+      <label class="dev-opt"><input type="radio" name="device" value="metalio"><b>Metalio E-Ink4-Plus <i class="beta">Beta</i></b><small>ESP32-S31 · beta</small></label>
+    </div>
+    <p class="beta-note only-metalio"><b>Metalio is a beta:</b> it runs the same interface as Read Pico, and its board code is taken from TreaderOS, where it was tested on Metalio hardware, but Treader itself has not been fully tested on this board yet and may have problems. <b>Before the first flash, use Back up flash in step 3</b> to keep the stock firmware (the only way back to it).</p>
   </div>
 
   <div class="dl-band" id="download">
     <div class="box">
       <span class="mono">Step 0 — Download</span> <span class="dl-ver" id="dlVer"></span>
       <h3>Download the latest firmware</h3>
-      <p>GitHub Actions builds and publishes the firmware after every change, with the same configuration as the real device, so it flashes straight onto Read Pico. After downloading, drag the file into step 1 below.</p>
+      <p>GitHub Actions builds and publishes the firmware after every change, with the same configuration as the real device, so it flashes straight onto the chosen device. After downloading, drag the file into step 1 below.</p>
       <div class="dl">
-        <a class="main" id="dlFull" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">Full image (first flash)<small>-full.bin</small></a>
-        <a id="dlUp" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">Upgrade<small>-upgrade.bin</small></a>
-        <a id="dlSd" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">SD card files<small>-sdcard.zip</small></a>
+        <a class="main" id="dlFull" data-end="-full.bin" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">Full image (first flash)<small>-full.bin</small></a>
+        <a id="dlUp" data-end="-upgrade.bin" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">Upgrade<small>-upgrade.bin</small></a>
+        <a id="dlSd" data-end="-sdcard.zip" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">SD card files<small>-sdcard.zip</small></a>
       </div>
       <p><a class="link" href="https://github.com/bidabrain/treader-eink/releases">All versions ↗</a></p>
       <p><b>The first flash also needs an SD card:</b> download the "SD card files" (<code>treader-&lt;version&gt;-sdcard.zip</code>, with the fonts and the pinyin dictionary), unzip it and copy <b>everything inside</b> to the root of a FAT32 SD card (not the unzipped folder itself). Without it the UI is missing characters and you can't type Chinese. Later upgrades don't need it copied again.</p>
@@ -78,14 +88,16 @@
             <div><b>Full install</b><span>Writes the bootloader, partition table and app, skipping the settings area, so settings are kept. Use it the first time you flash Treader or when the partition table changes.</span></div></label>
         </div>
         <label class="erase"><input type="checkbox" id="erase">
-          <span><b>Erase device</b>: wipes the whole flash before a full write, deleting every setting including Wi-Fi and reading progress (the SD card is not affected). Only tick it when coming from other third-party firmware or when the system misbehaves.</span></label>
+          <span><b>Erase device</b>: wipes the whole flash before a full write, deleting every setting including Wi-Fi and reading progress (the SD card is not affected). Only tick it when coming from other third-party firmware or when the system misbehaves.<span class="only-metalio"> Metalio is never chip-erased (that would wipe its stock calibration); the whole full image is written from 0x0 instead, which clears the settings just the same.</span></span></label>
       </div>
       <div class="box dark wide">
         <span class="mono">Step 3 — Flash</span>
         <h3>Connect and flash</h3>
+        <p class="only-metalio"><b>First flash on a Metalio:</b> press Back up flash to save the stock firmware before you start.</p>
         <p>The device must be on (USB stops working after choosing Power off on the lock screen). Click the button and pick the device's serial port in the popup (usually called USB JTAG/serial debug unit).</p>
         <div class="go-row">
           <button id="go" type="button" disabled>Connect device and start</button>
+          <button id="backup" class="backup" type="button" disabled>Back up flash</button>
           <span class="status" id="status"></span>
         </div>
         <div class="bar"><i id="bar"></i></div>
@@ -97,14 +109,15 @@
       <div class="box">
         <span class="mono">Privacy</span>
         <h3>Firmware is never uploaded</h3>
-        <p>The file is read only on your computer and written straight to the device over USB. The page checks the file header and only writes once it confirms Treader firmware for the ESP32-S3. By default it leaves the settings area alone, so Wi-Fi and reading progress are kept.</p>
+        <p>The file is read only on your computer and written straight to the device over USB. The page checks the file header and only writes once it confirms Treader firmware for the chosen device's chip. By default it leaves the settings area alone, so Wi-Fi and reading progress are kept.</p>
       </div>
       <div class="box notes">
         <span class="mono">Tips</span>
         <h3>Flashing notes</h3>
         <ul>
           <li>Writing takes about 1 to 2 minutes; <b>don't unplug the cable until it finishes</b>. The device restarts by itself.</li>
-          <li>Read Pico <b>has no BOOT button</b>, so there is nothing to press.</li>
+          <li class="only-pico">Read Pico <b>has no BOOT button</b>, so there is nothing to press.</li>
+          <li class="only-metalio">Metalio: before the first Treader flash, <b>back up the whole flash</b> (a few minutes, saved as a .bin file), then choose Full install with the full image. To restore the backup, write it from 0x0 with esptool.</li>
           <li>Can't connect: try a cable that carries data (USB-A to C is officially recommended); close programs using the serial port (serial monitors, other flasher pages); unplug and replug USB; put the device to sleep and wake it, or power it off and on.</li>
           <li><b>After the first flash</b>, unzip the "SD card files" and copy everything inside to the root of the SD card: <code>fonts/</code> and <code>ime/</code> (the pinyin dictionary) are required.</li>
         </ul>

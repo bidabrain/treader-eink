@@ -99,6 +99,8 @@ MindReset 공식 [Read Pico 예제 펌웨어](https://github.com/MindReset/read_
 
 전체 하드웨어 표, 핀 배치, 하위 구성 요소는 공식 펌웨어의 원본 설명서를 보세요: [docs/official/README.zh-CN.md](docs/official/README.zh-CN.md).
 
+**Metalio E-Ink4-Plus(베타)**: Treader에는 Metalio E-Ink4-Plus(ESP32-S31, 같은 4.7인치 684×1216 화면)용 펌웨어도 있습니다. 화면은 Read Pico와 같고 프런트라이트와 볼륨 키 넘김이 더해집니다. 보드 코드는 Metalio 실기기에서 검증된 TreaderOS에서 가져왔지만 Treader 자체는 이 보드에서 아직 충분히 시험하지 않아 베타입니다. 배포 파일은 `treader-metalio-<버전>-full.bin` / `-upgrade.bin`(SD 카드 파일은 공통)이고, 온라인 업데이트는 자기 보드의 패키지만 받습니다. 설치 페이지에서 기기를 고른 뒤 설치하세요. **처음 설치하기 전에 그 페이지의 “플래시 백업”을 먼저** 하세요. 순정 펌웨어로 돌아가는 유일한 방법이며, 플래시 전체 지우기는 하지 마세요(순정 보정 데이터가 지워집니다). 직접 빌드: `python tools/build_board.py metalio-e-ink4-plus`, [docs/BOARDS.md](docs/BOARDS.md) 참고.
+
 ## 빠른 시작
 
 ### 1. SD 카드 준비

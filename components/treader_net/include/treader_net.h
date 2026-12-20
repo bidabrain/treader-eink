@@ -69,11 +69,22 @@ esp_err_t tr_net_start_time(void);
 /// 在线升级包文件名的结尾。2.0 起一个固件带三种界面语言，只有这一种包。/ The online package name's ending. From 2.0
 /// one firmware carries all three UI languages, so there is only this one package.
 #define TR_NET_OTA_SUFFIX "-upgrade.bin"
+#define TR_NET_STR_(x) #x
+#define TR_NET_STR(x) TR_NET_STR_(x)
+/// 在线升级包文件名的开头：小纸 Pico 是 treader-，别的板子带上 board.cmake 的 BOARD_OTA_TAG（Metalio 是
+/// treader-metalio-）；版本号一律以数字开头，所以 treader- 不会认成别的板子的包。/ The online package name's start:
+/// treader- on Read Pico, with board.cmake's BOARD_OTA_TAG on other boards (treader-metalio- on Metalio); versions always
+/// start with a digit, so treader- never takes another board's package.
+#ifdef BOARD_OTA_TAG
+#define TR_NET_OTA_PREFIX "treader-" TR_NET_STR(BOARD_OTA_TAG) "-"
+#else
+#define TR_NET_OTA_PREFIX "treader-"
+#endif
 
 /// GitHub 上 treader2-latest 发布里的升级包。/ The upgrade package in the treader2-latest GitHub release.
 typedef struct {
     char version[24];      ///< 文件名里的版本号 / Version from the file name
-    char name[64];         ///< treader-<版本>-upgrade.bin
+    char name[64];         ///< <TR_NET_OTA_PREFIX><版本>-upgrade.bin
     char url[200];         ///< 下载地址（会跳转）/ Download URL (redirects)
     uint32_t size;         ///< 字节数 / Bytes
     uint8_t sha256[32];

@@ -65,6 +65,11 @@ endif()
 if(DEFINED BOARD_IMAGE_GAMMA)
     idf_build_set_property(COMPILE_DEFINITIONS "BOARD_IMAGE_GAMMA=${BOARD_IMAGE_GAMMA}" APPEND)
 endif()
+# 板子在发布文件名里的标记（board.cmake 的 BOARD_OTA_TAG，见 components/treader_net/include/treader_net.h）。/ The
+# board's tag in release file names (BOARD_OTA_TAG in board.cmake; see components/treader_net/include/treader_net.h).
+if(DEFINED BOARD_OTA_TAG)
+    idf_build_set_property(COMPILE_DEFINITIONS "BOARD_OTA_TAG=${BOARD_OTA_TAG}" APPEND)
+endif()
 # 项目名和输出文件名（Read_Pico.bin）照旧：发布和在线升级都认这个名字。/ The project and output names (Read_Pico.bin)
 # stay as they were: releases and the online upgrade look for that name.
 project(Read_Pico)

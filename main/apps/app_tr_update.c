@@ -328,7 +328,9 @@ static void drop_stale_parts(void) {
         const size_t len = strlen(e->d_name);
         static const char part[] = TR_NET_OTA_SUFFIX ".part";
         const size_t plen = sizeof(part) - 1;
-        if (len <= 8 + plen || strncmp(e->d_name, "treader-", 8) || strcmp(e->d_name + len - plen, part) ||
+        static const char pre[] = TR_NET_OTA_PREFIX;
+        const size_t pn = sizeof(pre) - 1;
+        if (len <= pn + plen || strncmp(e->d_name, pre, pn) || strcmp(e->d_name + len - plen, part) ||
             !strcmp(e->d_name, keep)) continue;
         char path[sizeof(TR_NET_OTA_DIR) + 280];
         snprintf(path, sizeof(path), "%s/%s", TR_NET_OTA_DIR, e->d_name);
@@ -467,7 +469,7 @@ void tr_update_boot_cleanup(void) {
         const bool booted = have_sha && !memcmp(esp_app_get_description()->app_elf_sha256, sha, SHA_KEEP);
         // 只删在线升级自己起的名字，不碰别的文件。/ Delete only names the online upgrade made, nothing else.
         bool done = true;
-        if (booted && !strchr(name, '/') && !strncmp(name, "treader-", 8)) {
+        if (booted && !strchr(name, '/') && !strncmp(name, TR_NET_OTA_PREFIX, sizeof(TR_NET_OTA_PREFIX) - 1)) {
             char path[sizeof(TR_NET_OTA_DIR) + NAME_LEN + 2];
             snprintf(path, sizeof(path), "%s/%s", TR_NET_OTA_DIR, name);
             struct stat st;

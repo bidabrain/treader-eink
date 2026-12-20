@@ -11,13 +11,15 @@
  * retries per run, and across runs), renaming it into place only when size and SHA-256 match. Writing the app slot,
  * switching boot and restarting stay with the system upgrade page and its TF card flow.
  *
- * 冻结：只从这个仓库的 treader2-latest 取；文件名只收 treader-<版本><TR_NET_OTA_SUFFIX>（-upgrade.bin；
- * 2.0 起一个固件带中英韩三种界面，不再有 -upgrade-en.bin 英文版）；校验不对的文件删掉，绝不改名到位；
+ * 冻结：只从这个仓库的 treader2-latest 取；文件名只收 <TR_NET_OTA_PREFIX><版本><TR_NET_OTA_SUFFIX>（-upgrade.bin；
+ * 2.0 起一个固件带中英韩三种界面，不再有 -upgrade-en.bin 英文版）；同一个发布里放着几块板子的包，前缀带板子标记、
+ * 版本必须以数字开头，绝不能拿别的板子的包；校验不对的文件删掉，绝不改名到位；
  * 不在这里写 flash。2.0 起通道从 treader-latest 换成 treader2-latest：1.x 设备仍读 treader-latest（停在 1.2.21），
  * 不会被在线升级静默换成删了联网内容的 2.0。
- * Frozen: fetch only this repo's treader2-latest; accept only treader-<version><TR_NET_OTA_SUFFIX> names (-upgrade.bin;
- * from 2.0 one firmware carries the Chinese, English and Korean UI, so there is no -upgrade-en.bin English build any
- * more); delete a file that fails verification and never rename it into place; never write flash here. From 2.0
+ * Frozen: fetch only this repo's treader2-latest; accept only <TR_NET_OTA_PREFIX><version><TR_NET_OTA_SUFFIX> names
+ * (-upgrade.bin; from 2.0 one firmware carries the Chinese, English and Korean UI, so there is no -upgrade-en.bin English
+ * build any more); one release holds several boards' packages, so the prefix carries the board tag and the version must
+ * start with a digit, never taking another board's package; delete a file that fails verification and never rename it into place; never write flash here. From 2.0
  * the channel moved from treader-latest to treader2-latest: 1.x devices still read treader-latest (held at 1.2.21) and
  * are never silently upgraded to a 2.0 without the online content.
  */
@@ -42,7 +44,7 @@
 #define TAG "tr_ota"
 #define RELEASE_URL "https://api.github.com/repos/bidabrain/treader-eink/releases/tags/treader2-latest"
 #define RELEASE_MAX (256 * 1024)
-#define NAME_PREFIX "treader-"
+#define NAME_PREFIX TR_NET_OTA_PREFIX
 #define NAME_SUFFIX TR_NET_OTA_SUFFIX
 #define IO_CHUNK 4096
 #define TX_BUF 2048
@@ -54,14 +56,17 @@
 
 /* ---- 检查 / Check ---- */
 
-// 文件名必须是 treader-<版本>-upgrade.bin，版本只含数字、字母、点、横线、下划线；版本写进 out。
-// The name must be treader-<version>-upgrade.bin with a version of digits, letters, dots, dashes or underscores.
+// 文件名必须是 <前缀><版本>-upgrade.bin，版本以数字开头，只含数字、字母、点、横线、下划线；版本写进 out。数字开头
+// 挡住别的板子的包：小纸 Pico 的前缀 treader- 碰上 treader-metalio-2.0.0-upgrade.bin，版本会是 metalio-2.0.0。
+// The name must be <prefix><version>-upgrade.bin with a version starting with a digit and made of digits, letters,
+// dots, dashes or underscores. The leading digit keeps other boards out: Read Pico's treader- prefix on
+// treader-metalio-2.0.0-upgrade.bin would read the version as metalio-2.0.0.
 static bool parse_name(const char* name, char* version, size_t cap) {
     const size_t len = strlen(name), pre = strlen(NAME_PREFIX), suf = strlen(NAME_SUFFIX);
     if (len >= sizeof(((tr_net_ota_info_t*)0)->name) || len <= pre + suf) return false;
     if (strncmp(name, NAME_PREFIX, pre) || strcmp(name + len - suf, NAME_SUFFIX)) return false;
     const size_t vlen = len - pre - suf;
-    if (vlen >= cap) return false;
+    if (vlen >= cap || !isdigit((unsigned char)name[pre])) return false;
     for (size_t i = 0; i < vlen; i++) {
         const char ch = name[pre + i];
         if (!isalnum((unsigned char)ch) && ch != '.' && ch != '-' && ch != '_') return false;

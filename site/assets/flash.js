@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Treader contributors
 // SPDX-License-Identifier: Apache-2.0
-// 刷机页（flash.html，三种语言共用）：最新构建的下载链接、更新记录、核对固件文件，再用 Espressif 的 esptool-js 经
-// Web Serial 写进小纸 Pico。写入逻辑和以前首页上的刷机工具一样（已在真机上验证），只把文字挪进 STR 按语言取。
-// The flasher page (flash.html, shared by all three languages): latest build links, the changelog, checking the
-// firmware file, then writing it to Read Pico over Web Serial with Espressif's esptool-js. The write logic is the
-// same as the flasher that used to sit on the home page (tested on devices); only the text moved into STR by language.
+// 刷机页（flash.html，三种语言共用）：先选设备（小纸 Pico，或测试版的 Metalio E-Ink4-Plus），给出这块板的最新构建下载
+// 链接和更新记录，核对固件文件，再用 Espressif 的 esptool-js 经 Web Serial 写进去。小纸 Pico 的写入逻辑和以前首页上的
+// 刷机工具一样（已在真机上验证）；Metalio 的写入位置和备份照 TreaderOS 的刷机页（那边在 Metalio 真机上用过）。
+// The flasher page (flash.html, shared by all three languages): pick the device first (Read Pico, or the beta Metalio
+// E-Ink4-Plus), get that board's latest build links and the changelog, check the firmware file, then write it over
+// Web Serial with Espressif's esptool-js. Read Pico's write logic is the flasher that used to sit on the home page
+// (tested on devices); Metalio's offsets and backup follow TreaderOS's flasher (used on Metalio hardware there).
 import { ESPLoader, Transport } from "https://cdn.jsdelivr.net/npm/esptool-js@0.7.0/bundle.js";
 
 const LANG = (document.documentElement.lang || "zh").slice(0, 2);
@@ -18,11 +20,14 @@ const STR = {
     noApp: "0x10000 处不是有效的主程序。",
     file: "文件", type: "类型", version: "版本", project: "工程", built: "编译时间", chip: "芯片", hint: "提示",
     merged: "合并镜像（引导程序 + 分区表 + 主程序）", appOnly: "只有主程序（只能升级）",
-    notS3: "⚠️ 镜像不是给 ESP32-S3 的", notPico: "⚠️ 工程名不是 Read_Pico，可能不是 Treader",
-    fileOk: "文件没问题，可以开始", fileBad: "这个镜像不是给 ESP32-S3 的，不能刷",
+    wrongImg: (img, chip) => "⚠️ 镜像是给 " + img + " 的，所选设备是 " + chip, notPico: "⚠️ 工程名不是 Read_Pico，可能不是 Treader",
+    fileOk: "文件没问题，可以开始", fileBad: (chip) => "这个镜像不是给所选设备（" + chip + "）的，不能刷",
+    otherBoard: (n) => "⚠️ 文件名看起来是 " + n + " 的固件",
+    wipeAll: "从 0x0 写入整个镜像（清空设置区）", confirmWipe: "会清空设备上的所有设置（Wi-Fi、阅读进度等），确定继续？",
+    backingUp: "正在备份整片 Flash（16 MB，约几分钟），请勿拔线…", backedUp: (n) => "备份好了：" + n + "。要恢复原厂固件时用 esptool 从 0x0 写回。",
     upgrading: "升级主程序", erasing: "擦除后完整写入", fullKeep: "完整安装（保留设置）",
     confirmErase: "会清空设备上的所有设置（Wi-Fi、阅读进度等），确定继续？",
-    connecting: "正在连接…", chipIs: "芯片：", wrongChip: (c) => "连接的不是 ESP32-S3（" + c + "），已停止。",
+    connecting: "正在连接…", chipIs: "芯片：", wrongChip: (c, d, want) => "连接的芯片是 " + c + "，所选设备“" + d + "”应该是 " + want + "，已停止，什么都没写。请确认设备选对了。",
     writing: (l) => l + "，请勿拔线…", written: "写入完成，正在重启设备…",
     done: "完成。已让设备重启，屏幕出现 Treader 界面后就可以拔线。",
     error: "错误：", noPort: "没有选择设备",
@@ -38,11 +43,14 @@ const STR = {
     noApp: "There is no valid app at 0x10000.",
     file: "File", type: "Type", version: "Version", project: "Project", built: "Build time", chip: "Chip", hint: "Note",
     merged: "Merged image (bootloader + partition table + app)", appOnly: "App only (upgrade only)",
-    notS3: "⚠️ This image is not for the ESP32-S3", notPico: "⚠️ The project name is not Read_Pico; this may not be Treader",
-    fileOk: "File looks good, ready to start", fileBad: "This image is not for the ESP32-S3 and can't be flashed",
+    wrongImg: (img, chip) => "⚠️ The image is for the " + img + "; the chosen device is " + chip, notPico: "⚠️ The project name is not Read_Pico; this may not be Treader",
+    fileOk: "File looks good, ready to start", fileBad: (chip) => "This image is not for the chosen device (" + chip + ") and can't be flashed",
+    otherBoard: (n) => "⚠️ The file name looks like firmware for " + n,
+    wipeAll: "Writing the whole image from 0x0 (settings area cleared)", confirmWipe: "This erases all settings on the device (Wi-Fi, reading progress and more). Continue?",
+    backingUp: "Backing up the whole flash (16 MB, a few minutes); don't unplug the cable…", backedUp: (n) => "Saved " + n + ". To restore the stock firmware, write it back from 0x0 with esptool.",
     upgrading: "Upgrading the app", erasing: "Erasing, then writing everything", fullKeep: "Full install (keeping settings)",
     confirmErase: "This erases all settings on the device (Wi-Fi, reading progress and more). Continue?",
-    connecting: "Connecting…", chipIs: "Chip: ", wrongChip: (c) => "The connected chip is not an ESP32-S3 (" + c + "); stopped.",
+    connecting: "Connecting…", chipIs: "Chip: ", wrongChip: (c, d, want) => "The connected chip is " + c + ", but " + d + " should be " + want + "; stopped without writing anything. Check the device choice.",
     writing: (l) => l + ", don't unplug the cable…", written: "Write complete, restarting the device…",
     done: "Done. The device is restarting; you can unplug the cable once the Treader screen appears.",
     error: "Error: ", noPort: "No device selected",
@@ -58,11 +66,14 @@ const STR = {
     noApp: "0x10000에 올바른 앱이 없습니다.",
     file: "파일", type: "종류", version: "버전", project: "프로젝트", built: "빌드 시각", chip: "칩", hint: "참고",
     merged: "합친 이미지(부트로더 + 파티션 테이블 + 앱)", appOnly: "앱만(업데이트 전용)",
-    notS3: "⚠️ ESP32-S3용 이미지가 아닙니다", notPico: "⚠️ 프로젝트 이름이 Read_Pico가 아니어서 Treader가 아닐 수 있습니다",
-    fileOk: "파일 확인 완료, 시작할 수 있습니다", fileBad: "ESP32-S3용 이미지가 아니어서 설치할 수 없습니다",
+    wrongImg: (img, chip) => "⚠️ " + img + "용 이미지인데 고른 기기는 " + chip + "입니다", notPico: "⚠️ 프로젝트 이름이 Read_Pico가 아니어서 Treader가 아닐 수 있습니다",
+    fileOk: "파일 확인 완료, 시작할 수 있습니다", fileBad: (chip) => "고른 기기(" + chip + ")용 이미지가 아니어서 설치할 수 없습니다",
+    otherBoard: (n) => "⚠️ 파일 이름이 " + n + "용 펌웨어로 보입니다",
+    wipeAll: "0x0부터 이미지 전체 기록 중(설정 영역 지움)", confirmWipe: "기기의 모든 설정(Wi-Fi, 읽기 진도 등)이 지워집니다. 계속할까요?",
+    backingUp: "플래시 전체 백업 중(16MB, 몇 분 걸림), 케이블을 뽑지 마세요…", backedUp: (n) => n + " 저장 완료. 순정 펌웨어로 되돌릴 때 esptool로 0x0부터 다시 기록하세요.",
     upgrading: "앱 업데이트 중", erasing: "지운 뒤 전체 기록 중", fullKeep: "전체 설치 중(설정 유지)",
     confirmErase: "기기의 모든 설정(Wi-Fi, 읽기 진도 등)이 지워집니다. 계속할까요?",
-    connecting: "연결 중…", chipIs: "칩: ", wrongChip: (c) => "연결된 칩이 ESP32-S3가 아닙니다(" + c + "). 중단했습니다.",
+    connecting: "연결 중…", chipIs: "칩: ", wrongChip: (c, d, want) => "연결된 칩은 " + c + "인데 고른 기기 " + d + "는 " + want + "여야 합니다. 아무것도 쓰지 않고 중단했습니다. 기기를 맞게 골랐는지 확인하세요.",
     writing: (l) => l + ", 케이블을 뽑지 마세요…", written: "기록 완료, 기기를 다시 시작합니다…",
     done: "완료. 기기가 다시 시작합니다. Treader 화면이 나오면 케이블을 뽑아도 됩니다.",
     error: "오류: ", noPort: "기기를 선택하지 않았습니다",
@@ -75,27 +86,59 @@ const S = STR || {};
 const $ = (id) => document.getElementById(id);
 const RELEASE = "https://api.github.com/repos/bidabrain/treader-eink/releases/tags/treader2-latest";
 
+/* ---- 设备 / Devices ---- */
+// 每种设备：名字、芯片名（esptool-js 报的 CHIP_NAME）、镜像头里的芯片 ID、完整镜像里引导程序的位置、发布文件名、
+// “擦除设备”是不是整片擦除、备份文件名。Metalio（ESP32-S31）的引导程序在 0x2000，完整镜像前 8 KB 是 0xFF；不整片擦除
+// （会擦掉原厂校准），改为从 0x0 写入整个完整镜像。
+// Per device: the name, the chip name (esptool-js CHIP_NAME), the chip ID in image headers, the bootloader offset in
+// the full image, the release file names, whether Erase wipes the whole chip, and the backup file name. Metalio
+// (ESP32-S31) has its bootloader at 0x2000 after 8 KB of 0xFF; it is never chip-erased (that would wipe the stock
+// calibration): the whole full image is written from 0x0 instead.
+const DEVICES = {
+  pico: { name: { zh: "小纸 Pico", en: "Read Pico", ko: "Read Pico" }, chip: "ESP32-S3", chipId: 9, boot: 0x0, eraseChip: true,
+    files: /^treader-(\d[\w.-]*)-(full|upgrade)\.bin$/, backup: "read-pico-backup-" },
+  metalio: { name: { zh: "Metalio E-Ink4-Plus", en: "Metalio E-Ink4-Plus", ko: "Metalio E-Ink4-Plus" }, chip: "ESP32-S31", chipId: 32,
+    boot: 0x2000, eraseChip: false, files: /^treader-metalio-(\d[\w.-]*)-(full|upgrade)\.bin$/, backup: "metalio-e-ink4-plus-backup-" },
+};
+const CHIPS = { 9: "ESP32-S3", 32: "ESP32-S31" };
+const radios = () => document.querySelectorAll("input[name=device]");
+const devKey = () => ([...radios()].find((r) => r.checked) || {}).value || "pico";
+const dev = () => DEVICES[devKey()];
+const devName = (d = dev()) => d.name[LANG] || d.name.en;
+
 /* ---- 最新构建 / Latest build ---- */
-// 三个文件直接给下载链接，并写上版本和日期。/ Link the latest build's three files directly, with version and date.
+// 所选设备的三个文件直接给下载链接，并写上版本和日期；TF 卡文件两块板通用。/ Link the chosen device's three files
+// directly, with version and date; the TF card pack is shared by both boards.
 let release = null;
+function showRelease() {
+  if (!release) return;
+  const d = dev();
+  const pick = (kind) => release.assets.find((a) => (d.files.exec(a.name) || [])[2] === kind);
+  const links = [["dlFull", pick("full")], ["dlUp", pick("upgrade")], ["dlSd", release.assets.find((a) => a.name.endsWith("-sdcard.zip"))]];
+  for (const [id, a] of links) {
+    $(id).href = a ? a.browser_download_url : "https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest";
+    $(id).querySelector("small").textContent = a ? a.name : $(id).dataset.end;
+  }
+  const f = pick("full") || pick("upgrade");
+  const day = (release.published_at || "").slice(0, 10);
+  $("dlVer").textContent = "LATEST " + (f ? d.files.exec(f.name)[1] : "") + (day ? " · " + day : "");
+}
 fetch(RELEASE)
   .then((r) => (r.ok ? r.json() : null))
-  .then((rel) => {
-    if (!rel) return;
-    release = rel;
-    const pick = (end) => rel.assets.find((a) => a.name.endsWith(end));
-    for (const [id, end] of [["dlFull", "-full.bin"], ["dlUp", "-upgrade.bin"], ["dlSd", "-sdcard.zip"]]) {
-      const a = pick(end);
-      if (!a) continue;
-      $(id).href = a.browser_download_url;
-      $(id).querySelector("small").textContent = a.name;
-    }
-    const f = pick("-full.bin") || pick("-upgrade.bin");
-    const ver = f && f.name.match(/treader-(.+?)-(full|upgrade)\.bin/);
-    const day = (rel.published_at || "").slice(0, 10);
-    $("dlVer").textContent = "LATEST " + (ver ? ver[1] : "") + (day ? " · " + day : "");
-  })
+  .then((rel) => { release = rel; showRelease(); })
   .catch(() => {});
+
+// 换设备：页面上只给这块板的说明（html 的 data-dev），重新核对已选的文件。也可以用 #metalio 直接打开。
+// Switching devices: the page shows only this board's notes (html data-dev) and rechecks a chosen file. #metalio opens
+// the page with Metalio chosen.
+function setDevice() {
+  document.documentElement.dataset.dev = devKey();
+  showRelease();
+  if (image) { showInfo(image.file, image); setStatus(...fileState()); }
+  refreshModes();
+}
+if (location.hash === "#metalio") radios().forEach((r) => { r.checked = r.value === "metalio"; });
+radios().forEach((r) => r.addEventListener("change", setDevice));
 
 /* ---- 更新记录 / Changelog ---- */
 // 读同站的 changelog.md（Pages 发布时从 docs/CHANGELOG.md 拷来）。每条是“中文。/ English.”，中文页取前半，英文、
@@ -186,11 +229,19 @@ function readPartitions(b) {
   return out;
 }
 
+// 完整镜像里引导程序的位置：ESP32-S3 在 0x0；ESP32-S31 在 0x2000，前面 8 KB 是 0xFF。/ Where a full image keeps the
+// bootloader: 0x0 on the ESP32-S3; 0x2000 on the ESP32-S31, after 8 KB of 0xFF.
+function bootOffset(b) {
+  if (b[0] === 0xe9) return 0;
+  if (b.length > 0x2000 && b[0x2000] === 0xe9 && b.subarray(0, 0x2000).every((x) => x === 0xff)) return 0x2000;
+  return -1;
+}
+
 function analyse(bytes) {
   // 单独的主程序。/ App-only image.
   const appOnly = readApp(bytes, 0);
   if (appOnly) return { kind: "app", app: appOnly };
-  if (bytes[0] !== 0xe9) throw new Error(S.notImage);
+  if (bootOffset(bytes) < 0) throw new Error(S.notImage);
   if (bytes.length <= APP_OFFSET) throw new Error(S.bootOnly);
   const parts = readPartitions(bytes);
   if (!parts.length) throw new Error(S.noTable);
@@ -201,7 +252,7 @@ function analyse(bytes) {
   const desc = readApp(bytes, APP_OFFSET);
   if (!desc) throw new Error(S.noApp);
   const ota = parts.find((p) => p.type === 1 && p.subtype === 0);
-  return { kind: "merged", app: desc, parts, otadata: ota ? { offset: ota.offset, size: ota.size } : null };
+  return { kind: "merged", app: desc, boot: bootOffset(bytes), parts, otadata: ota ? { offset: ota.offset, size: ota.size } : null };
 }
 
 function showInfo(file, res) {
@@ -212,8 +263,13 @@ function showInfo(file, res) {
     [S.project, res.app.project || "—"],
     [S.built, `${res.app.date} ${res.app.time}`],
   ];
-  if (res.app.chipId !== 9) rows.push([S.chip, S.notS3]);
+  const d = dev();
+  if (res.app.chipId !== d.chipId) rows.push([S.chip, S.wrongImg(CHIPS[res.app.chipId] || "#" + res.app.chipId, d.chip)]);
   if (res.app.project && res.app.project !== "Read_Pico") rows.push([S.hint, S.notPico]);
+  // 文件名是另一块板的发布名（芯片一样时只能靠名字看出来）。/ The file name is another board's release name (the only
+  // clue when the chips match).
+  const other = Object.values(DEVICES).find((x) => x !== d && x.files.test(file.name));
+  if (other) rows.push([S.hint, S.otherBoard(devName(other))]);
   $("infoTable").innerHTML = rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("");
   $("info").style.display = "block";
 }
@@ -227,8 +283,11 @@ function refreshModes() {
     $("modeUpgrade").querySelector("input").checked = true;
     $("erase").checked = false;
   }
-  $("go").disabled = !image || !("serial" in navigator) || image.app.chipId !== 9;
+  $("go").disabled = !image || !("serial" in navigator) || image.app.chipId !== dev().chipId;
+  $("backup").disabled = !("serial" in navigator);
 }
+
+const fileState = () => (image.app.chipId === dev().chipId ? [S.fileOk, "ok"] : [S.fileBad(dev().chip), "bad"]);
 
 async function loadFile(file) {
   $("info").style.display = "none";
@@ -236,9 +295,9 @@ async function loadFile(file) {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const res = analyse(bytes);
-    image = { bytes, ...res };
+    image = { bytes, file, ...res };
     showInfo(file, res);
-    setStatus(res.app.chipId === 9 ? S.fileOk : S.fileBad, res.app.chipId === 9 ? "ok" : "bad");
+    setStatus(...fileState());
   } catch (e) {
     setStatus(e.message, "bad");
   }
@@ -268,11 +327,17 @@ function plan() {
   const b = image.bytes;
   const mode = document.querySelector("input[name=mode]:checked").value;
   const erase = $("erase").checked;
+  const d = dev();
   if (image.kind === "app") return { erase: false, files: [{ data: b, address: APP_OFFSET }], label: S.upgrading };
-  if (erase) return { erase: true, files: [{ data: b, address: 0 }], label: S.erasing };
+  // Metalio 不整片擦除：从 0x0 写入整个完整镜像，设置区那一段是 0xFF，等于清空。/ Metalio is never chip-erased: the
+  // whole full image goes from 0x0, and its 0xFF stretch over the settings area clears them.
+  if (erase) return d.eraseChip ? { erase: true, files: [{ data: b, address: 0 }], label: S.erasing }
+    : { erase: false, wipe: true, files: [{ data: b, address: 0 }], label: S.wipeAll };
+  // 完整安装从引导程序的位置写起（Metalio 不碰前 8 KB）。/ A full install starts at the bootloader (Metalio's first
+  // 8 KB stay untouched).
   if (mode === "full") return {
     erase: false,
-    files: [{ data: b.slice(0, NVS_OFFSET), address: 0 }, { data: b.slice(APP_OFFSET), address: APP_OFFSET }],
+    files: [{ data: b.slice(image.boot, NVS_OFFSET), address: image.boot }, { data: b.slice(APP_OFFSET), address: APP_OFFSET }],
     label: S.fullKeep,
   };
   return { erase: false, files: [{ data: b.slice(APP_OFFSET), address: APP_OFFSET }], label: S.upgrading };
@@ -287,22 +352,48 @@ function withOtadata(p) {
   return p;
 }
 
+// 连上设备，按芯片名精确比对（“ESP32-S3” 不能把 “ESP32-S31” 当成自己）。/ Connect and compare the exact chip name
+// ("ESP32-S3" must not accept "ESP32-S31").
+async function connect() {
+  const port = await navigator.serial.requestPort();
+  const transport = new Transport(port, true);
+  const terminal = { clean() {}, writeLine: (s) => log(s), write: (s) => log(s) };
+  setStatus(S.connecting);
+  const loader = new ESPLoader({ transport, baudrate: 921600, terminal });
+  const chip = await loader.main();
+  log(S.chipIs + chip);
+  const name = (loader.chip && loader.chip.CHIP_NAME) || String(chip).split(" ")[0];
+  if (name !== dev().chip) {
+    try { await transport.disconnect(); } catch (_) {}
+    throw new Error(S.wrongChip(name, devName(), dev().chip));
+  }
+  return { transport, loader };
+}
+
+// esptool-js 0.7.0 的 hard_reset 只把 RTS 拉低、不先拉高；连接时 RTS 已经是低的，芯片收不到复位脉冲，
+// 设备停在下载模式。这里自己给一个完整脉冲：DTR 低（不进下载模式），RTS 高 200 ms 再放开。
+// esptool-js 0.7.0's hard_reset only drops RTS without raising it first; RTS is already low after connecting, so
+// the chip gets no reset pulse and stays in download mode. Send a full pulse: DTR low (no download mode), RTS high
+// for 200 ms, then released.
+const reboot = (loader) => loader.after("custom_reset", undefined, "D0|R1|W200|R0|W200");
+
+function failed(e) {
+  const msg = e && e.message ? e.message : String(e);
+  log(S.error + msg);
+  if (/No port selected|requestPort/i.test(msg)) setStatus(S.noPort, "warn");
+  else setStatus(S.failed(msg), "bad");
+}
+
 $("go").addEventListener("click", async () => {
   const p = withOtadata(plan());
-  if (p.erase && !confirm(S.confirmErase)) return;
+  if ((p.erase && !confirm(S.confirmErase)) || (p.wipe && !confirm(S.confirmWipe))) return;
   $("go").disabled = true;
   $("log").textContent = "";
   $("bar").style.width = "0";
   let transport = null;
   try {
-    const port = await navigator.serial.requestPort();
-    transport = new Transport(port, true);
-    const terminal = { clean() {}, writeLine: (s) => log(s), write: (s) => log(s) };
-    setStatus(S.connecting);
-    const loader = new ESPLoader({ transport, baudrate: 921600, terminal });
-    const chip = await loader.main();
-    log(S.chipIs + chip);
-    if (!/ESP32-S3/i.test(chip)) throw new Error(S.wrongChip(chip));
+    let loader;
+    ({ transport, loader } = await connect());
     const total = p.files.reduce((n, f) => n + f.data.length, 0);
     setStatus(S.writing(p.label), "warn");
     await loader.writeFlash({
@@ -319,20 +410,47 @@ $("go").addEventListener("click", async () => {
     });
     $("bar").style.width = "100%";
     log(S.written);
-    // esptool-js 0.7.0 的 hard_reset 只把 RTS 拉低、不先拉高；连接时 RTS 已经是低的，芯片收不到复位脉冲，
-    // 设备停在下载模式。这里自己给一个完整脉冲：DTR 低（不进下载模式），RTS 高 200 ms 再放开。
-    // esptool-js 0.7.0's hard_reset only drops RTS without raising it first; RTS is already low after connecting, so
-    // the chip gets no reset pulse and stays in download mode. Send a full pulse: DTR low (no download mode), RTS high
-    // for 200 ms, then released.
-    await loader.after("custom_reset", undefined, "D0|R1|W200|R0|W200");
+    await reboot(loader);
     setStatus(S.done, "ok");
   } catch (e) {
-    const msg = e && e.message ? e.message : String(e);
-    log(S.error + msg);
-    if (/No port selected|requestPort/i.test(msg)) setStatus(S.noPort, "warn");
-    else setStatus(S.failed(msg), "bad");
+    failed(e);
   } finally {
     try { if (transport) await transport.disconnect(); } catch (_) {}
     refreshModes();
   }
 });
+
+// 整片备份：16 MB 分段读（一次读太大 esptool-js 会越拷越慢），存成文件。第一次给 Metalio 刷 Treader 前先做，只有它能
+// 恢复原厂固件。/ Whole-flash backup: read 16 MB in pieces (one huge read gets slower and slower inside esptool-js) and
+// save it as a file. Do it before the first Treader flash on a Metalio: it is the only way back to the stock firmware.
+$("backup").addEventListener("click", async () => {
+  $("go").disabled = $("backup").disabled = true;
+  $("log").textContent = "";
+  $("bar").style.width = "0";
+  let transport = null;
+  try {
+    let loader;
+    ({ transport, loader } = await connect());
+    const SIZE = 0x1000000, STEP = 0x40000, out = new Uint8Array(SIZE);
+    setStatus(S.backingUp, "warn");
+    for (let at = 0; at < SIZE; at += STEP) {
+      const part = await loader.readFlash(at, STEP);
+      out.set(part.subarray(0, STEP), at);
+      $("bar").style.width = (((at + STEP) / SIZE) * 100).toFixed(1) + "%";
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([out], { type: "application/octet-stream" }));
+    a.download = dev().backup + new Date().toISOString().slice(0, 10) + ".bin";
+    a.click();
+    log(S.backedUp(a.download));
+    setStatus(S.backedUp(a.download), "ok");
+    await reboot(loader);
+  } catch (e) {
+    failed(e);
+  } finally {
+    try { if (transport) await transport.disconnect(); } catch (_) {}
+    refreshModes();
+  }
+});
+
+setDevice();
