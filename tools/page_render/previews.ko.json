@@ -1,0 +1,31 @@
+{
+  "screens-reading": [
+    ["demo_book/shelf_100.png", "서재"],
+    ["demo_book/reader_100.png", "읽기"],
+    ["demo_book/toolbar_100.png", "읽기 도구 모음"],
+    ["demo_lock/card_100.png", "잠금 화면 · 책 카드"]
+  ],
+  "screens-comics": [
+    ["demo_comic/shelf_100.png", "만화"],
+    ["demo_comic/reader_100.png", "만화 읽기"],
+    ["demo_transfer/home_100.png", "Wi-Fi 책 전송"],
+    ["demo_usb/running_100.png", "USB 책 전송"]
+  ],
+  "screens-settings": [
+    ["demo_settings/home_100.png", "설정"],
+    ["demo_settings/new_display_100.png", "설정 · 디스플레이 및 읽기"],
+    ["demo_wall/ui58_100.png", "잠금 화면 배경"],
+    ["demo_settings/new_display_large_130.png", "설정 · 아주 크게"]
+  ],
+  "screens-lock": [
+    ["demo_settings/power_100.png", "설정 · 전원 및 기기"],
+    ["demo_pin/set_100.png", "잠금 비밀번호 설정"],
+    ["demo_pin/gate_100.png", "비밀번호로 잠금 해제"],
+    ["demo_pin/locked_100.png", "시도 횟수 초과"]
+  ],
+  "site-hero": [
+    ["demo_book/shelf_100.png", "서재"],
+    ["demo_book/reader_100.png", "읽기"],
+    ["demo_comic/shelf_100.png", "만화"]
+  ]
+}

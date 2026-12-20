@@ -1,4 +1,4 @@
-**中文** | [English](README.en.md)
+**中文** | [English](README.en.md) | [한국어](README.ko.md)
 
 # Treader
 
@@ -158,7 +158,7 @@ python -m esptool --chip esp32s3 merge-bin -o treader-full.bin --flash-mode dio 
 
 ### 以后升级：在线或 TF 卡
 
-有了 Treader 之后，不用再连电脑。两种方式都在 设置 → 电源与设备 → 关于 Treader → 点“版本”那一行（系统升级页）。
+有了 Treader 之后，不用再连电脑。两种方式都在系统升级页：设置首页的“在线升级”，或者 设置 → 电源与设备 → 关于 Treader → 点“版本”那一行。
 
 **在线升级**（用 GitHub 上的公开版）：
 

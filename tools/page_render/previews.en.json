@@ -14,8 +14,8 @@
   "screens-settings": [
     ["demo_settings/home_100.png", "Settings"],
     ["demo_settings/new_display_100.png", "Settings · display & reading"],
-    ["demo_settings/new_display_large_130.png", "Settings · extra large"],
-    ["demo_book/shelf_large_130.png", "Display size · extra large"]
+    ["demo_wall/ui58_100.png", "Lock screen wallpaper"],
+    ["demo_settings/new_display_large_130.png", "Settings · extra large"]
   ],
   "screens-lock": [
     ["demo_settings/power_100.png", "Settings · power & device"],

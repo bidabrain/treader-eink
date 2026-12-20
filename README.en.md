@@ -1,4 +1,4 @@
-[中文](README.md) | **English**
+[中文](README.md) | **English** | [한국어](README.ko.md)
 
 # Treader
 
@@ -10,7 +10,7 @@
 
 It is based on MindReset's official [Read Pico demo firmware](https://github.com/MindReset/read_pico_firmware). The demo pages were replaced with a complete reading system.
 
-> The device UI comes in two builds, Chinese and English.
+> One firmware carries a Chinese, English and Korean UI.
 
 > **Treader 2.0 is about local reading only.** The 1.x features Tomato novels, the Store, WeRead, RedNote, Weibo, X, Hupu, WEBTOON, the Authenticator and WebDAV sync are gone in 2.0; online content is covered by the separate TreaderOS project. 1.x is archived on the [`treader-1.x`](https://github.com/bidabrain/treader-eink/tree/treader-1.x) branch (last release 1.2.21); online updates on 1.x devices stay at 1.2.21 and never move to 2.0 on their own. 2.0.0 is still in development and not released yet.
 
@@ -122,7 +122,7 @@ idf.py build
 
 **Don't want to build it yourself**: GitHub Actions builds the firmware after every change and publishes it to [Releases](https://github.com/bidabrain/treader-eink/releases): the "latest build" (`treader2-latest`) is always current, and each new version number also gets its own `treader-v<version>`. It uses the same configuration as the real device and can be flashed directly. Use `treader-<version>-full.bin` for a first flash or when the partition table changes and `treader-<version>-upgrade.bin` to upgrade; `treader-<version>-sdcard.zip` holds the font and pinyin dictionary to put on the SD card on first flash. From 2.0 one firmware has a Chinese, English and Korean UI: pick one on first boot and change it later in Settings › Language. The flashing web page also has download buttons.
 
-The English firmware's online update only installs English packages, and the Chinese firmware only Chinese ones. To switch language, flash the other build; an upgrade package keeps your settings and progress.
+**UI language**: from 2.0 one firmware has a Chinese, English and Korean UI, chosen on first boot and changed later in Settings › Language; the transfer and wallpaper upload pages follow it. The UI strings are in `i18n/ui.tsv`; Hangul comes from the built-in Korean font (`main/assets/builtin_ko.ttf`, Resource Han Rounded, SIL OFL 1.1). The separate 1.x `-en` English build is no longer published.
 
 ### 3. Flash
 
@@ -158,13 +158,13 @@ python -m esptool --chip esp32s3 merge-bin -o treader-full.bin --flash-mode dio 
 
 ### Later upgrades: online or SD card
 
-Once Treader is installed, you no longer need a computer. Both methods are under Settings → Power & device → About Treader → tap the "Version" row (the System update page).
+Once Treader is installed, you no longer need a computer. Both methods are on the System update page: "Online update" on the settings home, or Settings → Power & device → About Treader → tap the "Version" row.
 
 **Online update** (the public releases on GitHub):
 
 1. Tap "Check for updates". The device joins a saved Wi-Fi network and reads the version number of the "latest build" (`treader2-latest`) on GitHub.
 2. If the online version is newer, it shows "Found x.y.z"; tap "Download and update". The same version shows "Up to date", with "Reinstall" available if needed; if the current version is newer (your own build), nothing is offered.
-3. The package is first downloaded to `update/` on the SD card with a progress bar; if the network drops it resumes automatically, and if you leave the page and come back the button becomes "Resume download". It is written only after both the size and SHA-256 check out, then the device restarts; once the new version is up, the downloaded package is deleted automatically. The English build fetches the `-en` package and the Chinese build the Chinese one.
+3. The package is first downloaded to `update/` on the SD card with a progress bar; if the network drops it resumes automatically, and if you leave the page and come back the button becomes "Resume download". It is written only after both the size and SHA-256 check out, then the device restarts; once the new version is up, the downloaded package is deleted automatically.
 
 An SD card must be inserted (with enough free space for the package).
 

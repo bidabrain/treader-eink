@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treader · Read Pico 독서 펌웨어</title>
+<meta name="description" content="Treader는 Read Pico용 오픈 소스 전자잉크 로컬 독서 펌웨어입니다. TXT/EPUB/MOBI/AZW3 읽기, CBZ 만화, Wi-Fi·USB 책 전송, 잠금 화면 배경화면과 오늘의 타로를 지원합니다. 브라우저에서 바로 설치하며, 펌웨어 파일은 내 컴퓨터에서만 읽고 업로드하지 않습니다.">
+<link rel="alternate" hreflang="zh-CN" href="../">
+<link rel="alternate" hreflang="en" href="../en/">
+<link rel="alternate" hreflang="ko" href="./">
+<style>
+  :root {
+    --bg: #f5f4ef; --paper: #fbfaf6; --card: #ffffff; --ink: #141414; --mid: #67665f; --soft: #8d8b83;
+    --line: #dddad1; --chip: #ecebe4; --accent: #141414; --on-accent: #fbfaf6;
+    --ok: #1d7a3a; --warn: #a3470e; --bad: #b3261e; --stage: #e9e7df;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141413; --paper: #1a1a19; --card: #1f1f1e; --ink: #ecebe6; --mid: #a7a59e; --soft: #85837c;
+      --line: #34332f; --chip: #2a2a28; --accent: #ecebe6; --on-accent: #141413;
+      --ok: #6ccf8b; --warn: #f0a46c; --bad: #f28b82; --stage: #23231f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  img { max-width: 100%; display: block; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  .serif { font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif; }
+
+  /* 导航 / Nav */
+  nav { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: .3px; text-decoration: none; }
+  .logo i { width: 26px; height: 32px; border: 2.5px solid var(--ink); border-radius: 6px; position: relative; }
+  .logo i::after { content: ""; position: absolute; left: 4px; right: 4px; top: 6px; height: 2px; background: var(--ink); box-shadow: 0 6px 0 var(--ink), 0 12px 0 var(--ink); }
+  nav .links { display: flex; gap: 22px; flex: 1; }
+  nav .links a { text-decoration: none; color: var(--mid); font-size: 15px; }
+  nav .links a:hover { color: var(--ink); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 22px; text-decoration: none; cursor: pointer; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); }
+  .btn.solid { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .btn.small { padding: 6px 16px; font-size: 14px; }
+  .btn svg { width: 18px; height: 18px; }
+
+  /* 首屏 / Hero */
+  .hero { text-align: center; padding: 76px 0 0; }
+  .eyebrow { display: inline-block; font-size: 14px; color: var(--mid); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; background: var(--paper); }
+  .hero h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.15; margin: 22px 0 18px; letter-spacing: 1px; font-weight: 800; }
+  .hero p.sub { font-size: clamp(16px, 2vw, 19px); color: var(--mid); max-width: 640px; margin: 0 auto 30px; }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .stage { margin: 56px auto 0; background: var(--stage); border-radius: 28px 28px 0 0; padding: 40px 24px 0; max-width: 1080px; overflow: hidden; }
+  .stage img { width: 100%; max-width: 1000px; margin: 0 auto -6px; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--paper); }
+  .facts div { padding: 22px 18px; text-align: center; border-right: 1px solid var(--line); }
+  .facts div:last-child { border-right: 0; }
+  .facts b { display: block; font-size: 22px; }
+  .facts span { color: var(--mid); font-size: 14px; }
+
+  /* 区块 / Sections */
+  section { padding: 96px 0 0; }
+  .head { max-width: 680px; margin-bottom: 40px; }
+  .head small { color: var(--soft); font-size: 13px; letter-spacing: 2px; }
+  .head h2 { font-size: clamp(28px, 4vw, 40px); line-height: 1.25; margin: 8px 0 12px; }
+  .head p { color: var(--mid); margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .feat { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+  .feat .ic { width: 46px; height: 46px; border: 2px solid var(--ink); border-radius: 13px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+  .feat .ic svg { width: 26px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .feat h3 { margin: 0 0 6px; font-size: 18px; }
+  .feat p { margin: 0; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
+  .feat.wide { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 32px; }
+  .feat.wide ul { margin: 0; padding-left: 18px; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
+  .feat.wide .row { margin-top: 14px; }
+  .feat .tag { display: inline-block; margin-top: 12px; font-size: 12px; color: var(--mid); background: var(--chip); border-radius: 6px; padding: 1px 8px; }
+
+  /* 截图 / Screens */
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+  .tabs button { font: inherit; font-size: 15px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 7px 18px; cursor: pointer; }
+  .tabs button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+  .shot { background: #ecebe6; border: 1px solid var(--line); border-radius: 22px; overflow-x: auto; }
+  .shot img { min-width: 900px; width: 100%; }
+  .shot-note { color: var(--mid); font-size: 14px; margin-top: 12px; }
+  .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 auto; max-width: 780px; }
+  .photos figure { margin: 0; }
+  .photos img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); background: #ecebe6; }
+  .photos figcaption { text-align: center; color: var(--mid); font-size: 14px; margin-top: 8px; }
+  @media (max-width: 760px) {
+    .photos { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 58%; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+    .photos figure { scroll-snap-align: start; }
+  }
+
+  /* 生态 / Ecosystem */
+  .eco { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .eco .feat { padding: 26px; }
+  .secret { margin-top: 16px; border: 1.5px dashed var(--line); border-radius: 18px; background: var(--paper); }
+  .secret summary { list-style: none; cursor: pointer; padding: 18px 22px; display: flex; align-items: center; gap: 14px; }
+  .secret summary::-webkit-details-marker { display: none; }
+  .secret summary .ic { width: 46px; height: 46px; border: 2px dashed var(--ink); border-radius: 13px; display: flex; align-items: center; justify-content: center; flex: none; font-weight: 800; font-size: 20px; }
+  .secret summary b { display: block; font-size: 18px; }
+  .secret summary span { color: var(--mid); font-size: 14.5px; }
+  .secret summary .more { margin-left: auto; color: var(--mid); font-size: 14px; white-space: nowrap; }
+  .secret[open] summary .more { visibility: hidden; }
+  .secret[open] summary .ic { border-style: solid; }
+  .secret .inner { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 0 22px 22px; }
+  .secret .inner ul { margin: 10px 0 16px; padding-left: 18px; color: var(--mid); font-size: 14.5px; }
+  .secret .note { grid-column: 1 / -1; color: var(--soft); font-size: 13px; margin: 0; }
+  .eco ul { margin: 10px 0 16px; padding-left: 18px; color: var(--mid); font-size: 14.5px; }
+  .eco .row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* 刷机 / Flasher */
+  .flash { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin-bottom: 16px; }
+  .card h3 { font-size: 18px; margin: 0 0 14px; display: flex; align-items: center; }
+  .step { display: inline-flex; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 800; align-items: center; justify-content: center; margin-right: 10px; flex: none; }
+  .drop { display: block; border: 2px dashed var(--line); border-radius: 14px; padding: 30px 16px; text-align: center; cursor: pointer; color: var(--mid); background: var(--paper); transition: border-color .15s; }
+  .drop.over, .drop:hover { border-color: var(--ink); color: var(--ink); }
+  .drop b { color: var(--ink); }
+  input[type=file] { display: none; }
+  .info { margin-top: 14px; display: none; }
+  .info table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  .info td { padding: 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .info td:first-child { color: var(--mid); width: 6.5em; }
+  .modes { display: grid; gap: 10px; }
+  .mode { display: flex; gap: 12px; align-items: flex-start; border: 1.5px solid var(--line); border-radius: 14px; padding: 13px 15px; cursor: pointer; }
+  .mode:has(input:checked) { border-color: var(--ink); }
+  .mode input { margin-top: 6px; accent-color: var(--ink); }
+  .mode small { display: block; color: var(--mid); font-size: 14px; line-height: 1.6; }
+  .mode.disabled { opacity: .45; cursor: not-allowed; }
+  .erase { margin-top: 12px; display: flex; gap: 10px; align-items: flex-start; color: var(--bad); font-size: 14.5px; }
+  .erase input { margin-top: 6px; accent-color: var(--bad); }
+  #go { font: inherit; font-weight: 800; border: 0; border-radius: 999px; padding: 13px 28px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+  #go:disabled { opacity: .3; cursor: not-allowed; }
+  .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .bar { height: 8px; border-radius: 4px; background: var(--chip); overflow: hidden; margin: 18px 0 6px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .status { font-size: 14.5px; min-height: 1.6em; }
+  .status.ok { color: var(--ok); } .status.bad { color: var(--bad); } .status.warn { color: var(--warn); }
+  pre { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; height: 170px; overflow: auto; font-size: 12.5px; line-height: 1.5; margin: 12px 0 0; white-space: pre-wrap; word-break: break-all; }
+  .notes ul { padding-left: 18px; margin: 0; }
+  .notes li { margin: 8px 0; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
+  .notes li b { color: var(--ink); }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9em; background: var(--chip); border-radius: 5px; padding: 1px 5px; }
+  .dl { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 22px; margin-bottom: 20px; }
+  .dl h3 { margin-bottom: 8px; }
+  .dl p { margin: 0 0 14px; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
+  .dl-ic { width: 22px; height: 22px; margin-right: 8px; color: var(--ink); }
+  .dl-ver { font-weight: 500; color: var(--mid); font-size: 14px; margin-left: 8px; }
+  .dl-more { color: var(--mid); font-size: 14px; }
+  .tip { border: 2px solid var(--ink); border-radius: 18px; background: var(--card); padding: 20px 22px; margin-bottom: 20px; }
+  .tip h3 { margin: 0 0 8px; font-size: 18px; }
+  .tip p { margin: 0 0 10px; color: var(--mid); font-size: 14.5px; line-height: 1.65; }
+  .tip p:last-child { margin-bottom: 0; }
+  .tip .url { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .tip p code { overflow-wrap: anywhere; }
+  .tip .url code { font-size: 14px; background: var(--chip); border-radius: 8px; padding: 6px 10px; overflow-wrap: anywhere; color: var(--ink); }
+  .dl-note { border-left: 3px solid var(--ink); padding-left: 16px; }
+  .dl-note b { display: block; margin-bottom: 4px; }
+  .dl-note p { margin: 0; }
+  a.tag { text-decoration: none; }
+  .unsupported { display: none; border-color: var(--bad); color: var(--bad); }
+  .safe { display: flex; gap: 12px; align-items: flex-start; background: var(--paper); }
+  .safe svg { width: 24px; height: 24px; flex: none; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-top: 2px; }
+
+  footer { margin-top: 110px; border-top: 1px solid var(--line); padding: 34px 0 48px; color: var(--mid); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+    .secret .inner { grid-template-columns: 1fr; }
+    .flash, .eco, .dl, .feat.wide { grid-template-columns: 1fr; }
+    .facts { grid-template-columns: repeat(2, 1fr); }
+    .facts div:nth-child(2) { border-right: 0; }
+    .facts div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+  }
+  @media (max-width: 620px) {
+    nav .links { display: none; }
+    nav .wrap { justify-content: space-between; }
+    .grid { grid-template-columns: 1fr; }
+    .hero { padding-top: 48px; }
+    .stage { border-radius: 20px 20px 0 0; padding: 24px 8px 0; }
+    section { padding-top: 72px; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></symbol>
+    <symbol id="i-comic" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M4 11h16M13 11l-2 10"/></symbol>
+    <symbol id="i-tomato" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7"/><path d="M8.5 6.5L12 8.5l3.5-2M12 8.5V4"/></symbol>
+    <symbol id="i-xhs" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M12 16.5l-3.3-3.3a2.1 2.1 0 0 1 3.3-2.5 2.1 2.1 0 0 1 3.3 2.5z"/></symbol>
+    <symbol id="i-weibo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="4"/><path d="M7 17l-1 4 5-4M10.5 7l-1 7M14.5 7l-1 7M8 9.5h8M7.5 12.5h8"/></symbol>
+    <symbol id="i-bird" viewBox="0 0 24 24"><circle cx="10" cy="14" r="5.5"/><circle cx="15.5" cy="8" r="3"/><path d="M18.4 7.2l3 .6-3 1.6M7.5 12.5L3 7.5l6.5 2.6M5.5 17.5L2.5 20l4.5-.5"/></symbol>
+    <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4v16M7 6.5c3 3 3 8 0 11M17 6.5c-3 3-3 8 0 11"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.5a4 4 0 0 1 6 0"/><circle cx="12" cy="19.5" r=".8"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24"><path d="M19 8a7.5 7.5 0 0 0-13.4-1.6M5 16a7.5 7.5 0 0 0 13.4 1.6"/><path d="M19 3v5h-5M5 21v-5h5"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 24 24"><path d="M12 2.5a9.5 9.5 0 0 0-3 18.5c.5.1.6-.2.6-.5v-1.7c-2.6.6-3.2-1.2-3.2-1.2-.4-1.1-1-1.4-1-1.4-.9-.6 0-.6 0-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1 2.8.8.1-.6.3-1 .6-1.3-2.1-.2-4.3-1-4.3-4.6 0-1 .4-1.9 1-2.6-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a9 9 0 0 1 4.8 0c1.8-1.3 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.7 1 1.6 1 2.6 0 3.6-2.2 4.4-4.3 4.6.3.3.6.9.6 1.7v2.6c0 .3.2.6.7.5A9.5 9.5 0 0 0 12 2.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8L20 3M16.5 6.5l2.5 2.5M14 9l2 2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  </defs>
+</svg>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#top"><i></i>Treader</a>
+    <div class="links">
+      <a href="#features">기능</a><a href="#screens">화면</a><a href="#flash">웹 설치</a>
+      <a href="https://github.com/bidabrain/treader-eink/blob/main/README.ko.md">문서</a>
+    </div>
+    <span style="margin-left:auto;display:flex;gap:14px"><a href="../" lang="zh-CN" hreflang="zh-CN" style="text-decoration:none;color:var(--mid);font-size:15px">中文</a><a href="../en/" lang="en" hreflang="en" style="text-decoration:none;color:var(--mid);font-size:15px">English</a></span>
+    <a class="btn small" href="https://github.com/bidabrain/treader-eink"><svg><use href="#i-gh"/></svg>GitHub</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <span class="eyebrow">Read Pico · 오픈 소스 독서 펌웨어</span>
+    <h1>전자잉크를 위해<br>새로 설계한 독서 시스템</h1>
+    <p class="sub">로컬 TXT / EPUB / MOBI / AZW3 서재, CBZ 만화, Wi-Fi·USB 책 전송, 잠금 화면 배경화면과 오늘의 타로까지, 모두 4.7인치 16단계 그레이스케일 화면과 ESP32-S3에 맞춰 새로 짰습니다. 브라우저에서 바로 설치할 수 있고, 펌웨어 파일은 내 컴퓨터 밖으로 나가지 않습니다.</p>
+    <p class="sub">Treader 2.0은 로컬 독서에만 집중합니다. 1.x에 있던 토마토 소설, WeRead, RedNote, Weibo, Hupu, WEBTOON, 인증기, WebDAV 동기화는 빠졌고, 온라인 콘텐츠는 별도 프로젝트인 TreaderOS가 맡습니다. 1.x는 <a href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x 브랜치</a>에 보관되어 있으며, 1.x 기기의 온라인 업데이트는 1.2.21에서 멈춥니다.</p>
+    <div class="cta">
+      <a class="btn solid" href="#flash">브라우저에서 설치</a>
+      <a class="btn" href="#download"><svg><use href="#i-down"/></svg>펌웨어 다운로드</a>
+      <a class="btn" href="https://github.com/bidabrain/treader-eink"><svg><use href="#i-gh"/></svg>소스 보기</a>
+    </div>
+  </div>
+  <div class="stage"><img src="../img/ko/site-hero.png" width="1200" height="700" alt="Treader의 서재, 독서, 만화 화면"></div>
+</header>
+<div class="facts">
+  <div><b>3단계</b><span>화면 크기에 따라 글자와 아이콘이 함께 커집니다</span></div>
+  <div><b>16단계 회색</b><span>부분 빠른 새로 고침으로 넘기고, 주기적 전체 새로 고침으로 잔상 제거</span></div>
+  <div><b>오프라인 입력</b><span>화면 언어에 맞춘 한글 두벌식·중국어 병음·영문 자판</span></div>
+  <div><b>이중 앱 슬롯</b><span>온라인이나 SD 카드로 업데이트, 부팅 실패 시 자동 복귀</span></div>
+</div>
+
+<main class="wrap">
+  <section id="features">
+    <div class="head">
+      <small>FEATURES</small>
+      <h2>전자책 리더에 필요한 것은 다 있습니다</h2>
+      <p>모든 목록은 스크롤 없이 페이지 단위로 넘깁니다. 하단 탭은 독서, 서재, 만화, 설정 네 칸이고 오른쪽 키로 다음 탭으로 갑니다. 글자가 작게 느껴지면 화면 크기를 크게나 아주 크게로 바꾸세요.</p>
+    </div>
+    <div class="grid">
+      <div class="feat"><div class="ic"><svg><use href="#i-book"/></svg></div><h3>서재와 독서</h3><p>TXT, EPUB, MOBI, AZW3 책장과 표지, 한글 초성·병음 첫 글자 검색. 줄 간격, 문단 간격, 여백을 조절할 수 있고, 책마다 진도를 기억하며 자동 넘김도 됩니다.</p></div>
+      <div class="feat"><div class="ic"><svg><use href="#i-comic"/></svg></div><h3>만화</h3><p>CBZ를 시리즈별로 정리하고 한 화면에 한 페이지씩 보여 줍니다. 한 화를 다 보면 다음 화로 이어지고, 웹으로 올릴 때 미리 회색조로 바꿔 넘김이 빠릅니다.</p></div>
+      <div class="feat"><div class="ic"><svg><use href="#i-wifi"/></svg></div><h3>책 전송</h3><p>Wi-Fi로 웹 페이지에서 책, 글꼴, 만화를 올리거나, USB 케이블을 연결해 SD 카드를 USB 드라이브처럼 쓰며 바로 복사합니다.</p></div>
+      <div class="feat"><div class="ic"><svg><use href="#i-shield"/></svg></div><h3>잠금 화면과 업데이트</h3><p>잠금 화면에는 읽고 있는 책이나 배경화면과 오늘의 타로가 나오고, 잠금 비밀번호도 걸 수 있습니다. 기기에서 "업데이트 확인"을 누르면 온라인 업데이트가 됩니다(먼저 SD 카드에 받고, 끊겨도 이어 받으며, 검증을 통과해야 기록). 부팅에 실패하면 이전 버전으로 자동 복귀합니다.</p></div>
+    </div>
+  </section>
+
+  <section id="screens">
+    <div class="head">
+      <small>SCREENS</small>
+      <h2>기기의 실제 픽셀에 맞춰 설계한 화면</h2>
+      <p>모든 화면은 실제 684×1216 좌표로 그립니다. 여기서는 이미지를 회색 그러데이션으로 대신했고, 실제 기기에서는 16단계 회색으로 디더링한 진짜 그림이 나옵니다.</p>
+    </div>
+    <div class="tabs" id="shotTabs">
+      <button class="on" data-img="screens-reading">서재와 독서</button>
+      <button data-img="screens-comics">만화와 책 전송</button>
+      <button data-img="screens-settings">설정</button>
+      <button data-img="screens-lock">잠금 비밀번호</button>
+    </div>
+    <div class="shot"><img id="shotImg" src="../img/ko/screens-reading.png" width="1508" height="708" alt="Treader 화면 캡처"></div>
+    <p class="shot-note">캡처는 펌웨어의 실제 화면 코드로 그렸고, 내용은 데모 데이터입니다. 페이지별 기능 설명은 <a href="https://github.com/bidabrain/treader-eink/blob/main/docs/design/ui.html">디자인 시안</a>을 보세요(내려받아 브라우저로 여세요).</p>
+  </section>
+
+  <section id="photos">
+    <div class="head">
+      <small>ON THE DEVICE</small>
+      <h2>실제 기기 사진</h2>
+      <p>Read Pico에서 바로 찍은 사진으로, 16단계 회색 전자잉크 화면의 실제 모습입니다(중국어 화면).</p>
+    </div>
+    <div class="photos">
+      <figure><img src="../img/device/device-library.jpg" width="723" height="1280" loading="lazy" alt="서재: 이어 읽기와 표지 책장"><figcaption>서재</figcaption></figure>
+      <figure><img src="../img/device/device-comics.jpg" width="729" height="1280" loading="lazy" alt="내 만화: 시리즈 표지"><figcaption>만화</figcaption></figure>
+      <figure><img src="../img/device/device-lock.jpg" width="717" height="1280" loading="lazy" alt="배경화면 잠금 화면 위의 오늘의 타로"><figcaption>잠금 화면과 오늘의 타로</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="flash">
+    <div class="head">
+      <small>INSTALL</small>
+      <h2>브라우저에서 설치하기</h2>
+      <p>컴퓨터의 Chrome이나 Edge에서 USB-C 데이터 케이블로 Read Pico를 연결하면 세 단계로 끝납니다. Read Pico에는 BOOT 버튼이 없어 페이지가 자동으로 다운로드 모드로 전환합니다.</p>
+    </div>
+
+    <div class="card dl" id="download">
+      <div class="dl-main">
+        <h3><svg class="dl-ic"><use href="#i-down"/></svg>최신 펌웨어 다운로드 <span class="dl-ver" id="dlVer"></span></h3>
+        <p>펌웨어가 바뀔 때마다 GitHub Actions가 실제 기기와 같은 설정으로 자동 빌드해 배포하므로 Read Pico에 바로 설치할 수 있습니다. 내려받은 뒤 아래 1단계로 끌어 놓으세요.</p>
+        <div class="row">
+          <a class="btn solid small" id="dlFull" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">전체 이미지(첫 설치)</a>
+          <a class="btn small" id="dlUp" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">업데이트 패키지</a>
+          <a class="btn small" id="dlSd" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">SD 카드 파일</a>
+          <a class="dl-more" href="https://github.com/bidabrain/treader-eink/releases">모든 버전 ›</a>
+        </div>
+        <p><b>첫 설치에는 SD 카드도 필요합니다.</b> "SD 카드 파일"(<code>treader-&lt;버전&gt;-sdcard.zip</code>, 글꼴과 병음 사전 포함)을 내려받아 압축을 풀고, <b>안의 내용 전체</b>를 FAT32 SD 카드의 루트에 복사하세요(압축을 푼 폴더 자체가 아닙니다). 없으면 화면에 글자가 빠지고 중국어를 입력할 수 없습니다. 이후 펌웨어 업데이트 때는 다시 복사하지 않아도 됩니다.</p>
+        <p><b>언어:</b> 펌웨어 하나에 중국어, 영어, 한국어 화면이 모두 들어 있습니다. 처음 켤 때 고르고, 나중에 설정 › 언어에서 바꿀 수 있습니다. 온라인 업데이트는 어떤 언어든 같은 패키지입니다.</p>
+      </div>
+      <div class="dl-note">
+        <b>2.0은 로컬 독서 전용</b>
+        <p>이것은 Treader 2.0(<code>treader2-latest</code>)입니다. 서재, 만화, 책 전송, 잠금 화면, 온라인 업데이트 모두 서버 없이 바로 쓸 수 있습니다. 1.x의 온라인 기능은 여기에 없으며, 1.x 마지막 버전 1.2.21은 <a href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x 브랜치</a>에 있습니다.</p>
+      </div>
+    </div>
+
+    <div class="card unsupported" id="unsupported">
+      이 브라우저는 Web Serial을 지원하지 않습니다. 컴퓨터의 <b>Chrome</b>이나 <b>Edge</b>로 이 페이지를 여세요. 휴대폰, Safari, Firefox에서는 안 됩니다.
+    </div>
+
+    <div class="flash">
+      <div>
+        <div class="card">
+          <h3><span class="step">1</span>펌웨어 선택</h3>
+          <label class="drop" id="drop" for="file">
+            <b>treader-&lt;버전&gt;-full.bin</b>을 여기로 끌어 놓거나 <b>클릭해서 선택</b>하세요<br>
+            <small>직접 빌드했다면 <code>build/treader-full.bin</code>을 쓰세요. 앱만 있는 <code>Read_Pico.bin</code>도 받습니다(업데이트 전용)</small>
+          </label>
+          <input type="file" id="file" accept=".bin">
+          <div class="info" id="info"><table id="infoTable"></table></div>
+        </div>
+
+        <div class="card">
+          <h3><span class="step">2</span>방식 선택</h3>
+          <div class="modes">
+            <label class="mode" id="modeUpgrade"><input type="radio" name="mode" value="upgrade" checked>
+              <span><b>업데이트</b>(권장)<small>앱만 기록해 가장 빠릅니다. Wi-Fi, 읽기 진도, 배경화면 등 설정이 모두 유지됩니다. 기기가 예전 파티션 테이블(2026-11-17 이전 버전)이면 "전체 설치"를 고르세요.</small></span></label>
+            <label class="mode" id="modeFull"><input type="radio" name="mode" value="full">
+              <span><b>전체 설치</b><small>부트로더, 파티션 테이블, 앱을 기록하고 설정 영역은 건너뛰므로 설정이 유지됩니다. Treader를 처음 설치하거나 파티션 테이블이 바뀌었을 때 쓰세요.</small></span></label>
+          </div>
+          <label class="erase"><input type="checkbox" id="erase">
+            <span><b>기기 지우기</b>: 전체 기록 전에 플래시 전체를 비웁니다. Wi-Fi와 읽기 진도를 포함한 모든 설정이 지워집니다(SD 카드는 영향 없음). 다른 서드파티 펌웨어에서 바꿀 때나 시스템에 문제가 있을 때만 체크하세요.</span></label>
+        </div>
+
+        <div class="card">
+          <h3><span class="step">3</span>연결하고 설치</h3>
+          <div class="row">
+            <button id="go" disabled>기기 연결 후 시작</button>
+            <span class="status" id="status">먼저 펌웨어 파일을 고르세요</span>
+          </div>
+          <div class="bar"><i id="bar"></i></div>
+          <pre id="log"></pre>
+        </div>
+      </div>
+
+      <div>
+        <div class="card safe">
+          <svg><use href="#i-shield"/></svg>
+          <div><b>펌웨어는 업로드되지 않습니다</b><br><span style="color:var(--mid);font-size:14.5px">파일은 내 컴퓨터에서만 읽고 USB로 기기에 바로 기록합니다. 페이지가 파일 헤더를 확인해 ESP32-S3용 Treader 펌웨어일 때만 기록을 허용합니다. 기본적으로 설정 영역은 건드리지 않아 Wi-Fi와 읽기 진도가 유지됩니다.</span></div>
+        </div>
+        <div class="card notes">
+          <h3>설치 안내</h3>
+          <ul>
+            <li>"기기 연결 후 시작"을 누르고 팝업에서 기기의 시리얼 포트를 고르세요(보통 USB JTAG/serial debug unit이라는 이름입니다).</li>
+            <li>기록에는 1~2분쯤 걸립니다. <b>끝나기 전에 케이블을 뽑지 마세요</b>. 끝나면 기기가 스스로 다시 시작합니다.</li>
+            <li>Read Pico에는 <b>BOOT 버튼이 없으므로</b> 아무것도 누를 필요가 없습니다. 기기는 켜져 있어야 합니다(잠금 화면에서 "전원 끄기"를 고른 뒤에는 USB가 동작하지 않습니다).</li>
+            <li>연결이 안 되면: 데이터 전송이 되는 케이블로 바꾸고(공식 권장은 USB-A to C), 시리얼 포트를 쓰는 프로그램(시리얼 모니터, 다른 설치 페이지)을 닫고, USB를 뽑았다 다시 꽂고, 기기를 한 번 절전했다 깨우거나 껐다 켜 보세요.</li>
+            <li>위에서 내려받은 <code>treader-&lt;버전&gt;-full.bin</code>을 쓰거나, 직접 빌드했다면 <code>build/treader-full.bin</code>(<code>build/Read_Pico.bin</code>)을 쓰세요.</li>
+            <li><b>첫 설치 후에는</b> 위에서 내려받은 "SD 카드 파일"의 압축을 풀어 안의 내용 전체를 SD 카드 루트에 복사하세요. <code>fonts/</code>(글꼴)와 <code>ime/</code>(병음 사전)는 꼭 필요하며, 없으면 글자가 빠지고 중국어를 입력할 수 없습니다.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Treader · 오픈 소스 독서 펌웨어 · MindReset Read Pico 예제 펌웨어 기반 · 설치는 Espressif의 <a href="https://github.com/espressif/esptool-js">esptool-js</a>로 진행</span>
+    <span>비공식 펌웨어이며 MindReset과 관계가 없습니다. 설치에는 위험이 따르니 먼저 백업하세요.</span>
+  </div>
+</footer>
+
+<script>
+// 截图切换。/ Screenshot tabs.
+document.querySelectorAll("#shotTabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("#shotTabs button").forEach((x) => x.classList.toggle("on", x === b));
+  document.getElementById("shotImg").src = "../img/ko/" + b.dataset.img + ".png";
+}));
+// 最新构建的三个文件直接给下载链接，并写上版本和日期。/ Link the latest build's three files directly, with version and date.
+fetch("https://api.github.com/repos/bidabrain/treader-eink/releases/tags/treader2-latest")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((rel) => {
+    if (!rel) return;
+    const full = rel.assets.find((a) => a.name.endsWith("-full.bin"));
+    const up = rel.assets.find((a) => a.name.endsWith("-upgrade.bin"));
+    const sd = rel.assets.find((a) => a.name.endsWith("-sdcard.zip"));
+    if (full) document.getElementById("dlFull").href = full.browser_download_url;
+    if (up) document.getElementById("dlUp").href = up.browser_download_url;
+    if (sd) document.getElementById("dlSd").href = sd.browser_download_url;
+    const ver = (full || up || {}).name?.match(/treader-(.+?)-(full|upgrade)\.bin/);
+    const day = (rel.published_at || "").slice(0, 10);
+    document.getElementById("dlVer").textContent = (ver ? ver[1] : "") + (day ? " · " + day : "");
+  })
+  .catch(() => {});
+</script>
+
+<script type="module">
+import { ESPLoader, Transport } from "https://cdn.jsdelivr.net/npm/esptool-js@0.7.0/bundle.js";
+
+// 和 Treader 的分区表一致。/ Matches Treader's partition table.
+const NVS_OFFSET = 0x9000;
+const APP_OFFSET = 0x10000;
+const PT_OFFSET = 0x8000;
+// 启动选择区：写完程序把它擦成全 FF，设备才会从刚写的第一个程序槽启动。
+// otadata: blank it after writing so the device boots the slot just written.
+const OTADATA_OFFSET = 0xe10000;
+const OTADATA_SIZE = 0x2000;
+
+const $ = (id) => document.getElementById(id);
+let image = null;   // { bytes, kind: "merged" | "app", app }
+
+if (!("serial" in navigator)) {
+  $("unsupported").style.display = "block";
+}
+
+function log(line) {
+  const el = $("log");
+  el.textContent += line + "\n";
+  el.scrollTop = el.scrollHeight;
+}
+function setStatus(text, cls = "") {
+  const el = $("status");
+  el.textContent = text;
+  el.className = "status " + cls;
+}
+
+const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+const cstr = (b, o, n) => {
+  let end = o;
+  while (end < o + n && b[end]) end++;
+  return new TextDecoder().decode(b.subarray(o, end));
+};
+
+// 读 ESP-IDF 应用描述（镜像头 24 字节 + 段头 8 字节之后）。/ Read the ESP-IDF app description after the image and segment headers.
+function readApp(b, base) {
+  if (b.length < base + 0x100 || b[base] !== 0xe9) return null;
+  const d = base + 0x20;
+  if (u32(b, d) !== 0xabcd5432) return null;
+  return {
+    chipId: b[base + 12] | (b[base + 13] << 8),
+    version: cstr(b, d + 16, 32),
+    project: cstr(b, d + 48, 32),
+    time: cstr(b, d + 80, 16),
+    date: cstr(b, d + 96, 16),
+  };
+}
+
+function readPartitions(b) {
+  const out = [];
+  for (let o = PT_OFFSET; o + 32 <= Math.min(b.length, PT_OFFSET + 0xc00); o += 32) {
+    if (b[o] !== 0xaa || b[o + 1] !== 0x50) break;
+    out.push({ type: b[o + 2], subtype: b[o + 3], offset: u32(b, o + 4), size: u32(b, o + 8), label: cstr(b, o + 12, 16) });
+  }
+  return out;
+}
+
+function analyse(bytes) {
+  // 单独的主程序。/ App-only image.
+  const appOnly = readApp(bytes, 0);
+  if (appOnly) return { kind: "app", app: appOnly };
+  if (bytes[0] !== 0xe9) throw new Error("ESP32 펌웨어 이미지가 아닙니다.");
+  if (bytes.length <= APP_OFFSET) throw new Error("부트로더만 있는 파일입니다. 내려받은 treader-<버전>-full.bin(직접 빌드했다면 build/treader-full.bin)을 고르세요.");
+  const parts = readPartitions(bytes);
+  if (!parts.length) throw new Error("파티션 테이블이 없습니다. 합쳐진 treader-<버전>-full.bin(직접 빌드했다면 build/treader-full.bin)을 고르세요.");
+  const nvs = parts.find((p) => p.type === 1 && p.subtype === 2);
+  const app = parts.find((p) => p.type === 0);
+  if (!nvs || nvs.offset !== NVS_OFFSET || !app || app.offset !== APP_OFFSET)
+    throw new Error("파티션 구성이 Treader와 달라 안전을 위해 기록하지 않습니다.");
+  if (bytes.length - APP_OFFSET > app.size) throw new Error("앱이 파티션보다 큽니다.");
+  const desc = readApp(bytes, APP_OFFSET);
+  if (!desc) throw new Error("0x10000에 올바른 앱이 없습니다.");
+  const ota = parts.find((p) => p.type === 1 && p.subtype === 0);
+  return { kind: "merged", app: desc, parts, otadata: ota ? { offset: ota.offset, size: ota.size } : null };
+}
+
+function showInfo(file, res) {
+  const rows = [
+    ["파일", `${file.name} (${(file.size / 1048576).toFixed(2)} MB)`],
+    ["종류", res.kind === "merged" ? "합친 이미지(부트로더 + 파티션 테이블 + 앱)" : "앱만(업데이트 전용)"],
+    ["버전", res.app.version || "—"],
+    ["프로젝트", res.app.project || "—"],
+    ["빌드 시각", `${res.app.date} ${res.app.time}`],
+  ];
+  if (res.app.chipId !== 9) rows.push(["칩", "⚠️ ESP32-S3용 이미지가 아닙니다"]);
+  if (res.app.project && res.app.project !== "Read_Pico") rows.push(["참고", "⚠️ 프로젝트 이름이 Read_Pico가 아니어서 Treader가 아닐 수 있습니다"]);
+  $("infoTable").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v.replace(/</g, "&lt;")}</td></tr>`).join("");
+  $("info").style.display = "block";
+}
+
+function refreshModes() {
+  const merged = image && image.kind === "merged";
+  $("modeFull").classList.toggle("disabled", !merged);
+  $("modeFull").querySelector("input").disabled = !merged;
+  $("erase").disabled = !merged;
+  if (!merged) {
+    $("modeUpgrade").querySelector("input").checked = true;
+    $("erase").checked = false;
+  }
+  $("go").disabled = !image || !("serial" in navigator) || image.app.chipId !== 9;
+}
+
+async function loadFile(file) {
+  $("info").style.display = "none";
+  image = null;
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const res = analyse(bytes);
+    image = { bytes, ...res };
+    showInfo(file, res);
+    setStatus(res.app.chipId === 9 ? "파일 확인 완료, 시작할 수 있습니다" : "ESP32-S3용 이미지가 아니어서 설치할 수 없습니다", res.app.chipId === 9 ? "ok" : "bad");
+  } catch (e) {
+    setStatus(e.message, "bad");
+  }
+  refreshModes();
+}
+
+$("file").addEventListener("change", (e) => e.target.files[0] && loadFile(e.target.files[0]));
+const drop = $("drop");
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => {
+  e.preventDefault();
+  drop.classList.remove("over");
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+$("erase").addEventListener("change", (e) => {
+  if (e.target.checked) $("modeFull").querySelector("input").checked = true;
+});
+document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener("change", () => {
+  if (r.value === "upgrade" && r.checked) $("erase").checked = false;
+}));
+
+// 按方式切出要写的段；默认绝不碰 0x9000～0x10000 的设置区。
+// Slice the regions to write; by default never touch the settings area at 0x9000-0x10000.
+function plan() {
+  const b = image.bytes;
+  const mode = document.querySelector('input[name=mode]:checked').value;
+  const erase = $("erase").checked;
+  if (image.kind === "app") return { erase: false, files: [{ data: b, address: APP_OFFSET }], label: "앱 업데이트 중" };
+  if (erase) return { erase: true, files: [{ data: b, address: 0 }], label: "지운 뒤 전체 기록 중" };
+  if (mode === "full") return {
+    erase: false,
+    files: [{ data: b.slice(0, NVS_OFFSET), address: 0 }, { data: b.slice(APP_OFFSET), address: APP_OFFSET }],
+    label: "전체 설치 중(설정 유지)",
+  };
+  return { erase: false, files: [{ data: b.slice(APP_OFFSET), address: APP_OFFSET }], label: "앱 업데이트 중" };
+}
+
+// 不擦整片时补一段全 FF 的启动选择区。旧分区表没有它，那片地址也没被使用，写 FF 无害。
+// Without a full erase, blank otadata too. Old layouts have none there and the area is unused, so FF is harmless.
+function withOtadata(p) {
+  if (p.erase) return p;
+  const ota = (image.kind === "merged" && image.otadata) || { offset: OTADATA_OFFSET, size: OTADATA_SIZE };
+  p.files.push({ data: new Uint8Array(ota.size).fill(0xff), address: ota.offset });
+  return p;
+}
+
+$("go").addEventListener("click", async () => {
+  const p = withOtadata(plan());
+  if (p.erase && !confirm("기기의 모든 설정(Wi-Fi, 읽기 진도 등)이 지워집니다. 계속할까요?")) return;
+  $("go").disabled = true;
+  $("log").textContent = "";
+  $("bar").style.width = "0";
+  let transport = null;
+  try {
+    const port = await navigator.serial.requestPort();
+    transport = new Transport(port, true);
+    const terminal = { clean() {}, writeLine: (s) => log(s), write: (s) => log(s) };
+    setStatus("연결 중…");
+    const loader = new ESPLoader({ transport, baudrate: 921600, terminal });
+    const chip = await loader.main();
+    log("칩: " + chip);
+    if (!/ESP32-S3/i.test(chip)) throw new Error("연결된 칩이 ESP32-S3가 아닙니다(" + chip + "). 중단했습니다.");
+    const total = p.files.reduce((n, f) => n + f.data.length, 0);
+    let done = 0;
+    setStatus(p.label + ", 케이블을 뽑지 마세요…", "warn");
+    await loader.writeFlash({
+      fileArray: p.files,
+      flashSize: "keep",
+      flashMode: "keep",
+      flashFreq: "keep",
+      eraseAll: p.erase,
+      compress: true,
+      reportProgress: (i, written, size) => {
+        const before = p.files.slice(0, i).reduce((n, f) => n + f.data.length, 0);
+        done = before + written;
+        $("bar").style.width = Math.min(100, (done / total) * 100).toFixed(1) + "%";
+      },
+    });
+    $("bar").style.width = "100%";
+    log("기록 완료, 기기를 다시 시작합니다…");
+    // esptool-js 0.7.0 的 hard_reset 只把 RTS 拉低、不先拉高；连接时 RTS 已经是低的，芯片收不到复位脉冲，
+    // 设备停在下载模式。这里自己给一个完整脉冲：DTR 低（不进下载模式），RTS 高 200 ms 再放开。
+    // esptool-js 0.7.0's hard_reset only drops RTS without raising it first; RTS is already low after connecting, so
+    // the chip gets no reset pulse and stays in download mode. Send a full pulse: DTR low (no download mode), RTS high
+    // for 200 ms, then released.
+    await loader.after("custom_reset", undefined, "D0|R1|W200|R0|W200");
+    setStatus("완료. 기기가 다시 시작합니다. Treader 화면이 나오면 케이블을 뽑아도 됩니다.", "ok");
+  } catch (e) {
+    const msg = e && e.message ? e.message : String(e);
+    log("오류: " + msg);
+    if (/No port selected|requestPort/i.test(msg)) setStatus("기기를 선택하지 않았습니다", "warn");
+    else setStatus("실패: " + msg + ". 다른 데이터 케이블을 쓰거나, 시리얼 포트를 쓰는 다른 프로그램을 닫거나, USB를 뽑았다 다시 꽂은 뒤 다시 시도하세요.", "bad");
+  } finally {
+    try { if (transport) await transport.disconnect(); } catch (_) {}
+    refreshModes();
+  }
+});
+</script>
+</body>
+</html>

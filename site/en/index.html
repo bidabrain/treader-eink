@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Treader · Reading firmware for Read Pico</title>
-<meta name="description" content="Treader is open-source local e-ink reading firmware for Read Pico: TXT/EPUB reading, CBZ comics, Wi-Fi and USB transfer, lock screen wallpapers and a daily tarot. Flash it right in your browser; the firmware is read locally and never uploaded.">
+<meta name="description" content="Treader is open-source local e-ink reading firmware for Read Pico: TXT/EPUB/MOBI/AZW3 reading, CBZ comics, Wi-Fi and USB transfer, lock screen wallpapers and a daily tarot. Flash it right in your browser; the firmware is read locally and never uploaded.">
 <link rel="alternate" hreflang="zh-CN" href="../">
 <link rel="alternate" hreflang="en" href="./">
+<link rel="alternate" hreflang="ko" href="../ko/">
 <style>
   :root {
     --bg: #f5f4ef; --paper: #fbfaf6; --card: #ffffff; --ink: #141414; --mid: #67665f; --soft: #8d8b83;
@@ -208,7 +209,7 @@
       <a href="#features">Features</a><a href="#screens">Screens</a><a href="#flash">Web flasher</a>
       <a href="https://github.com/bidabrain/treader-eink/blob/main/README.en.md">Docs</a>
     </div>
-    <a href="../" lang="zh-CN" hreflang="zh-CN" style="margin-left:auto;text-decoration:none;color:var(--mid);font-size:15px">中文</a>
+    <span style="margin-left:auto;display:flex;gap:14px"><a href="../" lang="zh-CN" hreflang="zh-CN" style="text-decoration:none;color:var(--mid);font-size:15px">中文</a><a href="../ko/" lang="ko" hreflang="ko" style="text-decoration:none;color:var(--mid);font-size:15px">한국어</a></span>
     <a class="btn small" href="https://github.com/bidabrain/treader-eink"><svg><use href="#i-gh"/></svg>GitHub</a>
   </div>
 </nav>
@@ -217,7 +218,7 @@
   <div class="wrap">
     <span class="eyebrow">Read Pico · open-source reading firmware</span>
     <h1>A reading system<br>redesigned for e-ink</h1>
-    <p class="sub">A local TXT / EPUB library, CBZ comics, Wi-Fi and USB transfer, lock screen wallpapers and a daily tarot, all laid out anew for a 4.7-inch 16-level grayscale screen and the ESP32-S3. Flash it right in your browser; the firmware file never leaves your computer.</p>
+    <p class="sub">A local TXT / EPUB / MOBI / AZW3 library, CBZ comics, Wi-Fi and USB transfer, lock screen wallpapers and a daily tarot, all laid out anew for a 4.7-inch 16-level grayscale screen and the ESP32-S3. Flash it right in your browser; the firmware file never leaves your computer.</p>
     <p class="sub">Treader 2.0 is about local reading only: the 1.x features Tomato novels, WeRead, RedNote, Weibo, Hupu, WEBTOON, the Authenticator and WebDAV sync are gone, and online content is covered by the separate TreaderOS project. 1.x is archived on the <a href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x branch</a>; online updates on 1.x devices stay at 1.2.21.</p>
     <div class="cta">
       <a class="btn solid" href="#flash">Flash in browser</a>
@@ -225,12 +226,12 @@
       <a class="btn" href="https://github.com/bidabrain/treader-eink"><svg><use href="#i-gh"/></svg>View source</a>
     </div>
   </div>
-  <div class="stage"><img src="../img/en/site-hero.png" width="1200" height="700" alt="Treader's Library, reading and Weibo screens"></div>
+  <div class="stage"><img src="../img/en/site-hero.png" width="1200" height="700" alt="Treader's Library, reading and Comics screens"></div>
 </header>
 <div class="facts">
   <div><b>3 sizes</b><span>Display size scales text and icons together</span></div>
   <div><b>16-level gray</b><span>Fast partial page turns, timed full refresh clears ghosting</span></div>
-  <div><b>Offline pinyin</b><span>Full pinyin and T9, dictionary on the SD card</span></div>
+  <div><b>Offline input</b><span>Pinyin, Korean and English keyboards that follow the UI language</span></div>
   <div><b>Dual app slots</b><span>Online or SD card upgrades, automatic rollback if it fails to boot</span></div>
 </div>
 
@@ -239,10 +240,10 @@
     <div class="head">
       <small>FEATURES</small>
       <h2>One reader with everything it should have</h2>
-      <p>Every list turns by the page, no scrolling. The bottom bar holds Library, Comics and Settings, and the right key moves between them; if text feels small, set the display size to Large or Extra large.</p>
+      <p>Every list turns by the page, no scrolling. The bottom bar holds Reading, Library, Comics and Settings, and the right key moves to the next one; if text feels small, set the display size to Large or Extra large.</p>
     </div>
     <div class="grid">
-      <div class="feat"><div class="ic"><svg><use href="#i-book"/></svg></div><h3>Library &amp; reading</h3><p>TXT and EPUB shelf with covers and pinyin-initial search; adjustable line spacing, paragraph spacing and margins, per-book progress, and timed auto page turning.</p></div>
+      <div class="feat"><div class="ic"><svg><use href="#i-book"/></svg></div><h3>Library &amp; reading</h3><p>TXT, EPUB, MOBI and AZW3 shelf with covers and pinyin-initial search; adjustable line spacing, paragraph spacing and margins, per-book progress, and timed auto page turning.</p></div>
       <div class="feat"><div class="ic"><svg><use href="#i-comic"/></svg></div><h3>Comics</h3><p>CBZ organized by series, one page per screen, and the next chapter starts when you finish one; web uploads are converted to grayscale first so pages turn faster.</p></div>
       <div class="feat"><div class="ic"><svg><use href="#i-wifi"/></svg></div><h3>Transfer</h3><p>Upload books, fonts and comics from a web page over Wi-Fi, or connect a USB cable and copy straight to the SD card as a USB drive.</p></div>
       <div class="feat"><div class="ic"><svg><use href="#i-shield"/></svg></div><h3>Lock screen &amp; updates</h3><p>The lock screen shows the book you are reading or a wallpaper with today's tarot card, with an optional passcode; tap "Check for updates" on the device to upgrade online (downloaded to the SD card first, resumes after interruptions, written only after verification), with automatic rollback if it fails to boot.</p></div>
@@ -288,7 +289,7 @@
     <div class="card dl" id="download">
       <div class="dl-main">
         <h3><svg class="dl-ic"><use href="#i-down"/></svg>Download the latest firmware <span class="dl-ver" id="dlVer"></span></h3>
-        <p>GitHub Actions builds and publishes the firmware automatically after every change, with the same configuration as the real device, so it can be flashed straight onto Read Pico. These are the English builds; after downloading, drag the file into step 1 below.</p>
+        <p>GitHub Actions builds and publishes the firmware automatically after every change, with the same configuration as the real device, so it can be flashed straight onto Read Pico. After downloading, drag the file into step 1 below.</p>
         <div class="row">
           <a class="btn solid small" id="dlFull" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">Full image (first flash)</a>
           <a class="btn small" id="dlUp" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">Upgrade package</a>
@@ -296,7 +297,7 @@
           <a class="dl-more" href="https://github.com/bidabrain/treader-eink/releases">All versions ›</a>
         </div>
         <p><b>The first flash also needs an SD card:</b> download the "SD card files" (<code>treader-&lt;version&gt;-sdcard.zip</code>, with the fonts and the pinyin dictionary), unzip it and copy <b>everything inside</b> to the root of a FAT32 SD card (not the unzipped folder itself). Without it the UI is missing characters and you can't type Chinese. Later firmware upgrades don't need it copied again.</p>
-        <p><b>Language:</b> online updates on the English firmware install only English packages, and the Chinese firmware only Chinese ones. To switch language, flash the other build; an upgrade keeps your settings and reading progress.</p>
+        <p><b>Language:</b> one firmware carries a Chinese, English and Korean UI. Pick one on first boot and change it later in Settings › Language; online updates are the same package for every language.</p>
       </div>
       <div class="dl-note">
         <b>2.0 is about local reading</b>
@@ -313,7 +314,7 @@
         <div class="card">
           <h3><span class="step">1</span>Choose firmware</h3>
           <label class="drop" id="drop" for="file">
-            Drag <b>treader-&lt;version&gt;-full-en.bin</b> here, or <b>click to choose</b><br>
+            Drag <b>treader-&lt;version&gt;-full.bin</b> here, or <b>click to choose</b><br>
             <small>Building it yourself? Use <code>build/treader-full.bin</code>. An app-only <code>Read_Pico.bin</code> is also accepted (upgrade only)</small>
           </label>
           <input type="file" id="file" accept=".bin">
@@ -355,7 +356,7 @@
             <li>Writing takes about 1 to 2 minutes; <b>don't unplug the cable until it finishes</b>. The device restarts by itself when done.</li>
             <li>Read Pico <b>has no BOOT button</b>, so you don't need to press anything. The device must be powered on (USB doesn't work after choosing "Power off" on the lock screen).</li>
             <li>Can't connect: try a cable that carries data (USB-A to C is officially recommended); close programs using the serial port (serial monitors, other flasher pages); unplug and replug USB; put the device to sleep and wake it once, or power it off and on again.</li>
-            <li>Use the <code>treader-&lt;version&gt;-full-en.bin</code> downloaded above, or <code>build/treader-full.bin</code> (<code>build/Read_Pico.bin</code>) if you build it yourself.</li>
+            <li>Use the <code>treader-&lt;version&gt;-full.bin</code> downloaded above, or <code>build/treader-full.bin</code> (<code>build/Read_Pico.bin</code>) if you build it yourself.</li>
             <li><b>After the first flash</b>, unzip the "SD card files" downloaded above and copy everything inside to the root of the SD card: <code>fonts/</code> (fonts) and <code>ime/</code> (pinyin dictionary) are required; without them characters are missing and you can't type Chinese.</li>
           </ul>
         </div>
@@ -377,18 +378,18 @@ document.querySelectorAll("#shotTabs button").forEach((b) => b.addEventListener(
   document.querySelectorAll("#shotTabs button").forEach((x) => x.classList.toggle("on", x === b));
   document.getElementById("shotImg").src = "../img/en/" + b.dataset.img + ".png";
 }));
-// 最新构建的三个文件直接给下载链接（英文版），并写上版本和日期。/ Link the latest build's three files directly (English build), with version and date.
+// 最新构建的三个文件直接给下载链接，并写上版本和日期。/ Link the latest build's three files directly, with version and date.
 fetch("https://api.github.com/repos/bidabrain/treader-eink/releases/tags/treader2-latest")
   .then((r) => (r.ok ? r.json() : null))
   .then((rel) => {
     if (!rel) return;
-    const full = rel.assets.find((a) => a.name.endsWith("-full-en.bin"));
-    const up = rel.assets.find((a) => a.name.endsWith("-upgrade-en.bin"));
+    const full = rel.assets.find((a) => a.name.endsWith("-full.bin"));
+    const up = rel.assets.find((a) => a.name.endsWith("-upgrade.bin"));
     const sd = rel.assets.find((a) => a.name.endsWith("-sdcard.zip"));
     if (full) document.getElementById("dlFull").href = full.browser_download_url;
     if (up) document.getElementById("dlUp").href = up.browser_download_url;
     if (sd) document.getElementById("dlSd").href = sd.browser_download_url;
-    const ver = (full || up || {}).name?.match(/treader-(.+?)-(full|upgrade)-en\.bin/);
+    const ver = (full || up || {}).name?.match(/treader-(.+?)-(full|upgrade)\.bin/);
     const day = (rel.published_at || "").slice(0, 10);
     document.getElementById("dlVer").textContent = (ver ? ver[1] : "") + (day ? " · " + day : "");
   })
@@ -460,9 +461,9 @@ function analyse(bytes) {
   const appOnly = readApp(bytes, 0);
   if (appOnly) return { kind: "app", app: appOnly };
   if (bytes[0] !== 0xe9) throw new Error("This is not an ESP32 firmware image.");
-  if (bytes.length <= APP_OFFSET) throw new Error("This is only the bootloader. Choose the downloaded treader-<version>-full-en.bin (or build/treader-full.bin if you build it yourself).");
+  if (bytes.length <= APP_OFFSET) throw new Error("This is only the bootloader. Choose the downloaded treader-<version>-full.bin (or build/treader-full.bin if you build it yourself).");
   const parts = readPartitions(bytes);
-  if (!parts.length) throw new Error("No partition table found. Choose the merged treader-<version>-full-en.bin (or build/treader-full.bin if you build it yourself).");
+  if (!parts.length) throw new Error("No partition table found. Choose the merged treader-<version>-full.bin (or build/treader-full.bin if you build it yourself).");
   const nvs = parts.find((p) => p.type === 1 && p.subtype === 2);
   const app = parts.find((p) => p.type === 0);
   if (!nvs || nvs.offset !== NVS_OFFSET || !app || app.offset !== APP_OFFSET)

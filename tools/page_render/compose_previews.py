@@ -16,14 +16,18 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 # English: PREVIEW_SRC points at the English tree's demo renders and PREVIEW_SPEC at previews.en.json (English captions).
 SRC = os.environ.get("PREVIEW_SRC", "build/page-render-demo")
 FONT = "sdcard/fonts/ChillDuanSansVF.ttf"
+# 韩文版：PREVIEW_KO_FONT 给出带韩文的字体（main/assets/builtin_ko.ttf），说明里的韩文字用它画，空格、标点照旧用主字体
+# （韩文子集里没有）。/ Korean: PREVIEW_KO_FONT names a font with Hangul (main/assets/builtin_ko.ttf); Hangul in
+# captions uses it, spaces and punctuation stay with the main font (the Korean subset lacks them).
+KO_FONT = os.environ.get("PREVIEW_KO_FONT")
 BG = (234, 232, 227)
 FRAME = (248, 247, 244)
 EDGE = (212, 209, 202)
 
 
-def font(px):
+def font(px, path=FONT):
     try:
-        f = ImageFont.truetype(FONT, px)
+        f = ImageFont.truetype(path, px)
         try:
             f.set_variation_by_axes([700])
         except Exception:
@@ -60,6 +64,18 @@ def shadowed(canvas, img, xy, strength=60):
     canvas.alpha_composite(img, xy)
 
 
+def caption_runs(text, main, ko):
+    """按字分段：韩文用韩文字体，其余用主字体。/ Split into runs: Hangul in the Korean font, the rest in the main one."""
+    runs = []
+    for ch in text:
+        f = ko if ko and ("\uac00" <= ch <= "\ud7a3" or "\u3130" <= ch <= "\u318f") else main
+        if runs and runs[-1][1] is f:
+            runs[-1][0] += ch
+        else:
+            runs.append([ch, f])
+    return runs
+
+
 def strip(items, out):
     """1508×708：四台一排，下面写说明。/ 1508x708: four in a row with captions below."""
     W, H, n = 1508, 708, len(items)
@@ -67,13 +83,19 @@ def strip(items, out):
     pw, top = 334, 50
     gap = (W - 2 * 44 - n * pw) // max(1, n - 1)
     cap = font(20)
+    ko = font(20, KO_FONT) if KO_FONT else None
     d = ImageDraw.Draw(canvas)
     for i, (path, caption) in enumerate(items):
         p = phone(Image.open(os.path.join(SRC, path)), pw)
         x = 44 + i * (pw + gap)
         shadowed(canvas, p, (x, top), 40)
-        tw = d.textlength(caption, font=cap)
-        d.text((x + (pw - tw) / 2, top + p.height + 14), caption, fill=(58, 56, 52), font=cap)
+        runs = caption_runs(caption, cap, ko)
+        tw = sum(d.textlength(t, font=f) for t, f in runs)
+        cx, base = x + (pw - tw) / 2, top + p.height + 14 + cap.getmetrics()[0]
+        for t, f in runs:
+            # 两种字体按基线对齐。/ Both fonts align on the baseline.
+            d.text((cx, base), t, fill=(58, 56, 52), font=f, anchor="ls")
+            cx += d.textlength(t, font=f)
     canvas.convert("RGB").save(out, optimize=True)
 
 

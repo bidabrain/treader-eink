@@ -14,8 +14,8 @@
   "screens-settings": [
     ["demo_settings/home_100.png", "设置首页"],
     ["demo_settings/new_display_100.png", "设置 · 显示与阅读"],
-    ["demo_settings/new_display_large_130.png", "设置 · 特大"],
-    ["demo_book/shelf_large_130.png", "显示大小 · 特大"]
+    ["demo_wall/ui58_100.png", "锁屏壁纸"],
+    ["demo_settings/new_display_large_130.png", "设置 · 特大"]
   ],
   "screens-lock": [
     ["demo_settings/power_100.png", "设置 · 电源与设备"],

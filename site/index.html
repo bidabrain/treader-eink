@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Treader · 小纸 Pico 阅读固件</title>
-<meta name="description" content="Treader 是给小纸 Pico 用的开源墨水屏本地阅读固件：TXT/EPUB 阅读、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗。在浏览器里直接刷机，固件只在本机读取，不会上传。">
+<meta name="description" content="Treader 是给小纸 Pico 用的开源墨水屏本地阅读固件：TXT/EPUB/MOBI/AZW3 阅读、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗。在浏览器里直接刷机，固件只在本机读取，不会上传。">
+<link rel="alternate" hreflang="zh-CN" href="./">
+<link rel="alternate" hreflang="en" href="en/">
+<link rel="alternate" hreflang="ko" href="ko/">
 <style>
   :root {
     --bg: #f5f4ef; --paper: #fbfaf6; --card: #ffffff; --ink: #141414; --mid: #67665f; --soft: #8d8b83;
@@ -206,7 +209,7 @@
       <a href="#features">功能</a><a href="#screens">界面</a><a href="#flash">在线刷机</a>
       <a href="https://github.com/bidabrain/treader-eink#readme">文档</a>
     </div>
-    <a href="en/" lang="en" hreflang="en" style="margin-left:auto;text-decoration:none;color:var(--mid);font-size:15px">English</a>
+    <span style="margin-left:auto;display:flex;gap:14px"><a href="en/" lang="en" hreflang="en" style="text-decoration:none;color:var(--mid);font-size:15px">English</a><a href="ko/" lang="ko" hreflang="ko" style="text-decoration:none;color:var(--mid);font-size:15px">한국어</a></span>
     <a class="btn small" href="https://github.com/bidabrain/treader-eink"><svg><use href="#i-gh"/></svg>GitHub</a>
   </div>
 </nav>
@@ -215,7 +218,7 @@
   <div class="wrap">
     <span class="eyebrow">小纸 Pico · Read Pico 开源阅读固件</span>
     <h1>为墨水屏<br>重新设计的阅读系统</h1>
-    <p class="sub">本地 TXT / EPUB 书库、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗——全部为 4.7 寸 16 级灰度屏和 ESP32-S3 重新排版。浏览器里就能刷机，固件文件不会离开你的电脑。</p>
+    <p class="sub">本地 TXT / EPUB / MOBI / AZW3 书库、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗——全部为 4.7 寸 16 级灰度屏和 ESP32-S3 重新排版。浏览器里就能刷机，固件文件不会离开你的电脑。</p>
     <p class="sub">Treader 2.0 只做本地阅读：1.x 里的番茄小说、微信读书、小红书、微博、虎扑、WEBTOON、验证器和 WebDAV 同步都去掉了，联网内容由另一个项目 TreaderOS 承担。1.x 归档在 <a href="https://github.com/bidabrain/treader-eink/tree/treader-1.x">treader-1.x 分支</a>，1.x 设备的在线升级停在 1.2.21。</p>
     <div class="cta">
       <a class="btn solid" href="#flash">在线刷机</a>
@@ -223,12 +226,12 @@
       <a class="btn" href="https://github.com/bidabrain/treader-eink"><svg><use href="#i-gh"/></svg>查看源码</a>
     </div>
   </div>
-  <div class="stage"><img src="img/site-hero.png" width="1200" height="700" alt="Treader 的书库、阅读和微博界面"></div>
+  <div class="stage"><img src="img/site-hero.png" width="1200" height="700" alt="Treader 的书库、阅读和漫画界面"></div>
 </header>
 <div class="facts">
   <div><b>3 档</b><span>显示大小，字和图标一起放大</span></div>
   <div><b>16 级灰度</b><span>局部快刷翻页，定时整屏清残影</span></div>
-  <div><b>离线拼音</b><span>全拼、九键，词库在 TF 卡上</span></div>
+  <div><b>离线输入</b><span>全拼、韩文和英文键盘，跟界面语言走</span></div>
   <div><b>双程序槽</b><span>在线或 TF 卡升级，起不来自动退回</span></div>
 </div>
 
@@ -237,10 +240,10 @@
     <div class="head">
       <small>FEATURES</small>
       <h2>一台阅读器，该有的都在</h2>
-      <p>所有列表都按页翻，不做滚动；底部固定书库、漫画、设置三格，右键在三者之间切换；字嫌小可以把显示大小调到大或特大。</p>
+      <p>所有列表都按页翻，不做滚动；底部固定阅读、书库、漫画、设置四格，右键切到下一格；字嫌小可以把显示大小调到大或特大。</p>
     </div>
     <div class="grid">
-      <div class="feat"><div class="ic"><svg><use href="#i-book"/></svg></div><h3>书库与阅读</h3><p>TXT、EPUB 书架和封面，拼音首字母搜索；行距、段距、页边距都能调，逐书记住进度，定时自动翻页。</p></div>
+      <div class="feat"><div class="ic"><svg><use href="#i-book"/></svg></div><h3>书库与阅读</h3><p>TXT、EPUB、MOBI、AZW3 书架和封面，拼音首字母搜索；行距、段距、页边距都能调，逐书记住进度，定时自动翻页。</p></div>
       <div class="feat"><div class="ic"><svg><use href="#i-comic"/></svg></div><h3>漫画</h3><p>CBZ 按系列整理，一屏一页，一话看完自动接下一话；网页上传时先转成灰度，翻页更快。</p></div>
       <div class="feat"><div class="ic"><svg><use href="#i-wifi"/></svg></div><h3>传书</h3><p>Wi-Fi 网页上传书、字体和漫画；或者用数据线把 TF 卡当 U 盘直接拷。</p></div>
       <div class="feat"><div class="ic"><svg><use href="#i-shield"/></svg></div><h3>锁屏与升级</h3><p>锁屏显示在读的书或壁纸，壁纸上悬浮今日塔罗，可设锁屏密码；设备上点“检查更新”就能在线升级（先下到 TF 卡，断了接着下，校验通过才写入），起不来自动退回旧版。</p></div>
@@ -287,6 +290,7 @@
       <div class="dl-main">
         <h3><svg class="dl-ic"><use href="#i-down"/></svg>下载最新固件 <span class="dl-ver" id="dlVer"></span></h3>
         <p>GitHub Actions 在固件每次改动后自动编译发布，用和真机一样的配置，可以直接刷进小纸 Pico。下载后拖到下面第 1 步。</p>
+        <p><b>界面语言：</b>一个固件带中文、English、한국어三种界面，第一次开机时选，之后在 设置 › 语言 里改；在线升级对哪种语言都是同一个包。</p>
         <div class="row">
           <a class="btn solid small" id="dlFull" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">完整镜像（第一次刷）</a>
           <a class="btn small" id="dlUp" href="https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest">升级包</a>
