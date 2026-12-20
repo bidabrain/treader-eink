@@ -29,6 +29,13 @@ on:
 permissions:
   contents: write
 
+# main 上连着推两次时，旧的那次让位给新的，免得晚跑完的旧构建把“最新构建”盖回旧版本。
+# Two quick pushes to main: the older run yields to the newer, so a late older build cannot put an old version back
+# into the "latest build".
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
