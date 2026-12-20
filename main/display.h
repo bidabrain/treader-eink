@@ -23,6 +23,9 @@ void rails_idle_check(int64_t now_ms);
 
 /// 大量文件I/O期间增加扫描预填，调用方离开时恢复。/ Increase scan prefill during bulk file I/O; caller restores on exit.
 void display_set_bulk_io(bool active);
+/// 正在刷屏（喂行在读 PSRAM）。后台解图在这期间停下，免得抢带宽把喂行饿断。/ A refresh is in progress (line
+/// feeding reads PSRAM). Background image work pauses meanwhile so it does not starve line feeding.
+bool display_refreshing(void);
 
 enum EpdDrawError update_display_mode(EpdiyHighlevelState* hl, enum EpdDrawMode mode);
 enum EpdDrawError update_display_from_white(EpdiyHighlevelState* hl);

@@ -19,6 +19,7 @@
  * run past the buffer on a broken stream.
  */
 #include "book_jpegdec.h"
+#include "book_image.h"
 #include "esp_heap_caps.h"
 #include <string.h>
 #include "vendor/jpegdec/JPEGDEC.h"
@@ -113,6 +114,10 @@ bool book_jpegdec_eligible(const uint8_t* d, size_t n, unsigned* width, unsigned
 
 /* ---- 解码 / Decoding ---- */
 
+static void (*s_gate)(void);
+
+void book_image_set_gate(void (*gate)(void)) { s_gate = gate; }
+
 typedef struct {
     JPEGIMAGE* jpg;
     uint8_t* out;
@@ -154,6 +159,9 @@ static int draw_block(JPEGDRAW* dr) {
     // One callback per MCU; yield every 256 so idle watchdog tasks can run.
     if (!(++c->blocks % 256)) vTaskDelay(1);
 #endif
+    // 每 8 块过一次闸门：刷屏时后台解图在这里停下。/ Pass the gate every 8 blocks: background decoding pauses here
+    // during a refresh.
+    if (s_gate && !(c->blocks % 8)) s_gate();
     return 1;
 }
 

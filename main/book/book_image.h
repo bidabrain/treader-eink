@@ -29,5 +29,8 @@ bool book_image_decode(const uint8_t* data, size_t len, size_t budget,
 /// source file is larger than this is not decoded before layout; it keeps a placeholder that opens on a tap.
 #define BOOK_BLOCK_IMAGE_MAX (1024u * 1024u)
 
+/// 解图途中定期调用的闸门（可为 NULL）：调用方在里面判断是不是自己的任务、要不要停一下。/ A gate called
+/// periodically while decoding (may be NULL): the caller decides inside whether it is its own task and should pause.
+void book_image_set_gate(void (*gate)(void));
 bool book_image_decode_fit(const uint8_t* data, size_t len, unsigned box_w, unsigned box_h, bool cover,
                            uint8_t** pixels, uint16_t* width, uint16_t* height);

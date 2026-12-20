@@ -47,6 +47,7 @@
 #include "recent_reads.h"
 #include "book_image.h"
 #include "comic_store.h"
+#include "display.h"
 #include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -220,12 +221,6 @@ static int s_ser_done, s_ser_resume, s_ser_dir;
 static uint16_t s_ser_page;
 
 // 阅读器。/ Reader.
-typedef struct {
-    int idx;
-    int w, h;
-    uint8_t* px;
-    bool failed;
-} pagebuf_t;
 
 static zip_reader_t* s_zip;
 static int* s_pages;
@@ -333,7 +328,6 @@ static void covers_release(void) {
     s_cover_scaled = NULL;
 }
 
-static void page_free(pagebuf_t* b);
 
 /* ---- 后台解码 / Background decoding ---- */
 
@@ -371,22 +365,81 @@ static void comic_reclaim(void) {
     dec_unlock();
 }
 
-static bool decode_page_once(pagebuf_t* b, int idx);
+static bool decode_entry(zip_reader_t* z, int entry, unsigned box_w, unsigned box_h, uint8_t** gray, uint16_t* w,
+                         uint16_t* h);
 
-// 后台：解一页并画成整屏帧。/ Background: decode one page and draw it into a whole frame.
-static uint8_t* render_page(int idx) {
-    pagebuf_t b = {.idx = idx};
-    uint8_t* frame = NULL;
-    if (decode_page_once(&b, idx)) {
-        frame = heap_caps_malloc((size_t)epd_width() * epd_height() / 2, PSRAM_CAPS);
-        if (frame) {
-            ui_clear_page(frame);
-            ui_draw_gray(frame, (AREA_W - b.w) / 2, (AREA_H - b.h) / 2, b.w, b.h, b.px, false);
-        } else {
-            ESP_LOGW(TAG, "page %d: no memory for the frame", idx);
+// 后台解图的闸门：刷屏期间停下，让喂行独占 PSRAM（同时跑会欠载，刷屏被打断、像素时钟降档）。只管后台任务自己。
+// The background decoder's gate: pause during a refresh so line feeding has PSRAM to itself (running both underruns,
+// breaking the refresh and lowering the pixel clock). Applies to the background task only.
+static void dec_gate(void) {
+    if (xTaskGetCurrentTaskHandle() != s_dec_task) return;
+    while (display_refreshing()) vTaskDelay(pdMS_TO_TICKS(5));
+}
+
+// 缩放和抖动一步做：按 16 行一段，先双线性缩到一小段内部内存，再抖动画进整屏帧，每段之间过闸门；不再要一整张
+// 缩好的灰度图。/ Scale and dither in one pass: 16 rows at a time, bilinear into a small internal buffer, then dithered
+// into the whole frame, passing the gate between bands; no whole scaled gray image anymore.
+#define BAND_ROWS 16
+
+static void draw_scaled(uint8_t* frame, const uint8_t* src, int sw, int sh, int dw, int dh) {
+    uint8_t* band = heap_caps_malloc((size_t)dw * BAND_ROWS, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (!band) band = heap_caps_malloc((size_t)dw * BAND_ROWS, PSRAM_CAPS);
+    if (!band) return;
+    const int x0 = (AREA_W - dw) / 2, y0 = (AREA_H - dh) / 2;
+    // 16.16 定点：目标像素中心对应的源坐标。/ 16.16 fixed point: the source position of each target pixel's centre.
+    const int32_t fx = (int32_t)(((int64_t)sw << 16) / dw), fy = (int32_t)(((int64_t)sh << 16) / dh);
+    for (int r0 = 0; r0 < dh; r0 += BAND_ROWS) {
+        const int rows = dh - r0 < BAND_ROWS ? dh - r0 : BAND_ROWS;
+        for (int r = 0; r < rows; r++) {
+            int32_t sy = (int32_t)((r0 + r) * fy + fy / 2 - 32768);
+            if (sy < 0) sy = 0;
+            int y1 = sy >> 16, y2 = y1 + 1 < sh ? y1 + 1 : sh - 1;
+            const int wy = (sy >> 8) & 0xFF;
+            const uint8_t* a = src + (size_t)y1 * sw;
+            const uint8_t* b = src + (size_t)y2 * sw;
+            uint8_t* out = band + (size_t)r * dw;
+            int32_t sx = fx / 2 - 32768;
+            for (int x = 0; x < dw; x++, sx += fx) {
+                const int32_t cx = sx < 0 ? 0 : sx;
+                const int x1 = cx >> 16, x2 = x1 + 1 < sw ? x1 + 1 : sw - 1;
+                const int wx = (cx >> 8) & 0xFF;
+                const int top = a[x1] * (256 - wx) + a[x2] * wx;
+                const int bot = b[x1] * (256 - wx) + b[x2] * wx;
+                out[x] = (uint8_t)((top * (256 - wy) + bot * wy + 32768) >> 16);
+            }
         }
+        ui_draw_gray(frame, x0, y0 + r0, dw, rows, band, false);
+        dec_gate();
     }
-    page_free(&b);
+    heap_caps_free(band);
+}
+
+// 后台：解一页并画成整屏帧，保持比例缩到屏幕里。失败原因都写日志。/ Background: decode one page and draw it into a
+// whole frame, fitted to the screen keeping the aspect ratio. Every failure reason is logged.
+static uint8_t* render_page(int idx) {
+    uint8_t* gray = NULL;
+    uint16_t gw = 0, gh = 0;
+    if (!s_zip || idx < 0 || idx >= s_page_count || !decode_entry(s_zip, s_pages[idx], AREA_W, AREA_H, &gray, &gw, &gh))
+        return NULL;
+    int w = gw, h = gh;
+    if (!((gw == AREA_W && gh <= AREA_H) || (gh == AREA_H && gw <= AREA_W))) {
+        float sc = (float)AREA_W / gw;
+        if ((float)AREA_H / gh < sc) sc = (float)AREA_H / gh;
+        w = (int)(gw * sc);
+        h = (int)(gh * sc);
+        if (w < 1) w = 1;
+        if (h < 1) h = 1;
+    }
+    uint8_t* frame = heap_caps_malloc((size_t)epd_width() * epd_height() / 2, PSRAM_CAPS);
+    if (frame) {
+        dec_gate();
+        ui_clear_page(frame);
+        draw_scaled(frame, gray, gw, gh, w, h);
+    } else {
+        ESP_LOGW(TAG, "page %d: no memory for the frame, largest block %u", idx,
+                 (unsigned)heap_caps_get_largest_free_block(PSRAM_CAPS));
+    }
+    free(gray);
     return frame;
 }
 
@@ -414,6 +467,7 @@ static void dec_install(int idx, uint8_t* frame) {
 
 static void dec_task(void* arg) {
     (void)arg;
+    book_image_set_gate(dec_gate);
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         for (;;) {
@@ -423,6 +477,7 @@ static void dec_task(void* arg) {
             s_dec_busy = idx >= 0;
             dec_unlock();
             if (idx < 0) break;
+            dec_gate();
             PERF_T0(t_page);
             uint8_t* frame = render_page(idx);
             PERF_LOG("comic background page %d: %ld ms%s", idx, PERF_US(t_page) / 1000, frame ? "" : " FAILED");
@@ -952,12 +1007,6 @@ static void draw_series(uint8_t* fb) {
 
 /* ---- 阅读器 / Reader ---- */
 
-static void page_free(pagebuf_t* b) {
-    heap_caps_free(b->px);
-    memset(b, 0, sizeof(*b));
-    b->idx = -1;
-}
-
 static void reader_close(void) {
     dec_idle();
     zip_close(s_zip);
@@ -979,38 +1028,6 @@ static void save_progress(bool flush) {
     if (flush) comic_progress_flush();
 }
 
-// 把一页解码并缩到屏幕里（保持比例）。/ Decode one page and fit it to the screen, keeping the aspect ratio.
-// 解一页并缩成显示缓冲，成功返回真（b->px 有了）。失败原因都写日志。/ Decode one page and scale it into the display
-// buffer; true on success (b->px is set). Every failure reason is logged.
-static bool decode_page_once(pagebuf_t* b, int idx) {
-    uint8_t* gray = NULL;
-    uint16_t gw = 0, gh = 0;
-    if (!s_zip || idx < 0 || idx >= s_page_count || !decode_entry(s_zip, s_pages[idx], AREA_W, AREA_H, &gray, &gw, &gh))
-        return false;
-    // 原图不比屏幕小时解出来就是显示大小，直接用，不再要第二块缓冲。/ A source no smaller than the screen decodes at the
-    // display size; use it as is without a second buffer.
-    if ((gw == AREA_W && gh <= AREA_H) || (gh == AREA_H && gw <= AREA_W)) {
-        b->px = gray;
-        b->w = gw;
-        b->h = gh;
-        return true;
-    }
-    float s = (float)AREA_W / gw;
-    if ((float)AREA_H / gh < s) s = (float)AREA_H / gh;
-    b->w = (int)(gw * s);
-    b->h = (int)(gh * s);
-    if (b->w < 1) b->w = 1;
-    if (b->h < 1) b->h = 1;
-    b->px = heap_caps_malloc((size_t)b->w * b->h, PSRAM_CAPS);
-    if (b->px) {
-        book_image_fill(gray, gw, gh, b->px, b->w, b->h);
-    } else {
-        ESP_LOGW(TAG, "page %d: no memory for the %dx%d page buffer, largest block %u", idx, b->w, b->h,
-                 (unsigned)heap_caps_get_largest_free_block(PSRAM_CAPS));
-    }
-    free(gray);
-    return b->px != NULL;
-}
 
 static const char* const* s_sort_names;
 static int cmp_page(const void* a, const void* b) {

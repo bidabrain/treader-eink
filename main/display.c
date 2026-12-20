@@ -22,6 +22,9 @@
 
 static const char* TAG = "read_pico";
 static bool s_bulk_io;
+static volatile int s_refreshing;
+
+bool display_refreshing(void) { return s_refreshing > 0; }
 
 void display_set_bulk_io(bool active) {
     s_bulk_io = active;
@@ -108,12 +111,14 @@ static enum EpdDrawError hl_update(
     PERF_T0(t_update);
 #endif
     enum EpdDrawError err;
+    s_refreshing++;
     if (area != NULL) {
         err = full ? epd_hl_update_area_full(hl, mode, 25, *area)
                    : epd_hl_update_area(hl, mode, 25, *area);
     } else {
         err = full ? epd_hl_update_screen_full(hl, mode, 25) : epd_hl_update_screen(hl, mode, 25);
     }
+    s_refreshing--;
     PERF_LOG("refresh mode %d%s %dx%d: %ld ms; glyphs since last %ld in %ld ms", mode & 0xF, full ? " full" : "",
              area ? area->width : 0, area ? area->height : 0, PERF_US(t_update) / 1000, glyphs, glyph_us / 1000);
     return err;
@@ -135,7 +140,9 @@ enum EpdDrawError update_display_from_white_with(
     use_scan_for(waveform, mode);
     epd_poweron();
     epd_hl_waveform(hl, waveform);
+    s_refreshing++;
     enum EpdDrawError result = epd_hl_update_screen_from_white(hl, mode, 25);
+    s_refreshing--;
     epd_hl_waveform(hl, tr_board_waveform());
     s_soft_refreshes = 0;
     rails_keepalive();
@@ -208,10 +215,12 @@ void guard_draw_result(EpdiyHighlevelState* hl, enum EpdDrawError result) {
     const int pclk_mhz = tr_board_epd_underrun();
     use_scan_for(tr_board_waveform(), MODE_GC16);
     epd_poweron();
+    s_refreshing++;
     epd_clear();
     // 清物理屏后仅重置旧帧基准，保留目标页；否则局部刷新会留下整页白屏。
     // Reset only the old-frame baseline after clearing; preserving the target prevents blank pages after partial updates.
     epd_hl_update_screen_from_white(hl, MODE_GC16, 25);
+    s_refreshing--;
     s_soft_refreshes = 0;
     rails_keepalive();
     ESP_LOGW(TAG, "line queue underrun, pclk back to %d MHz", pclk_mhz);
