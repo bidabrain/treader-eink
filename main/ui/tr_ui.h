@@ -76,6 +76,10 @@ void tr_text_dim(uint8_t* fb, int x, int y_top, int px, const char* text, enum E
 void tr_text_inv(uint8_t* fb, int x, int y_top, int px, const char* text, enum EpdFontFlags align, bool bold);
 /// 截断到 max_w 像素并加省略号，按 UTF-8 边界。/ Fit into max_w with an ellipsis on UTF-8 boundaries.
 void tr_fit(char* text, int px, int max_w);
+/// 放不下先缩小字号（最多缩到 80%），还放不下再像 tr_fit 一样截断；返回用的字号。界面固定文字用它，书名这类数据仍用
+/// tr_fit。/ Shrink first (to 80% at most), then cut like tr_fit; returns the size used. For fixed UI text; data
+/// such as book titles keep tr_fit.
+int tr_fit_shrink(char* text, int px, int max_w);
 /// 提示文字：一行放得下就在 y_one 用 px 画一行；放不下就从 y_two 起用小 4 号的字画两行（还不够就省略号）。
 /// 返回画了几行。调用方给两行留好位置，原因（括号里的部分）就不会被截掉。
 /// Message text: one line at y_one in px when it fits; otherwise two lines 4 px smaller from y_two (ellipsis if still
@@ -104,6 +108,9 @@ void tr_logo(uint8_t* fb, bool horizontal, int x, int y);
 void tr_status_bar(uint8_t* fb);
 /// 页标题（大号粗体）。/ Page title (large bold).
 void tr_title(uint8_t* fb, const char* title);
+/// 同 tr_title，但到 right 放不下时缩小字号（最小 30）。/ Like tr_title, but shrinks (down to 30) when it does not
+/// fit before right.
+void tr_title_fit(uint8_t* fb, const char* title, int right);
 /// 远山一样的两道淡弧线（右半屏），y 是外面那道的底。/ Two faint far-hill arcs on the right half; y is the base of
 /// the outer one.
 void tr_hill_arcs(uint8_t* fb, int y);

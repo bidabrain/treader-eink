@@ -20,6 +20,10 @@
 #include "ui_kit.h"
 #include "tr_i18n.h"
 
+// 键盘里的长度最多按 130% 放大，见 tr_kbd_s。/ Keyboard lengths scale up to 130% at most; see tr_kbd_s.
+#undef TR_S
+#define TR_S(v) tr_kbd_s(v)
+
 // 高度和字号随显示大小放大；横向受屏宽限制，见 key_w() 和 layout()。/ Heights and font sizes scale with the
 // display size; widths are capped by the screen, see key_w() and layout().
 #define COMP_Y (TR_KBD_TOP + TR_S(18))

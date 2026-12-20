@@ -1105,8 +1105,14 @@ static void open_detail(const char* path, const char* name, bool series, view_t 
     }
 }
 
-#define DETAIL_CLEAR (EpdRect){TR_MARGIN, TR_S(640), TR_W - 2 * TR_MARGIN, TR_S(84)}
-#define DETAIL_DELETE (EpdRect){TR_MARGIN, TR_S(748), TR_W - 2 * TR_MARGIN, TR_S(84)}
+// 两个按钮从 640 起排；放大后连下面的提示一起放不下屏幕时整体上移。/ The two buttons start at 640; scaled up,
+// when they and the message below no longer fit the screen they move up together.
+static int detail_top(void) {
+    const int fit = TR_H - TR_S(16) - TR_S(28) - TR_S(38) - TR_S(84) - TR_S(24) - TR_S(84);
+    return TR_S(640) < fit ? TR_S(640) : fit;
+}
+#define DETAIL_CLEAR (EpdRect){TR_MARGIN, detail_top(), TR_W - 2 * TR_MARGIN, TR_S(84)}
+#define DETAIL_DELETE (EpdRect){TR_MARGIN, detail_top() + TR_S(108), TR_W - 2 * TR_MARGIN, TR_S(84)}
 
 static void draw_detail(uint8_t* fb) {
     tr_text(fb, TR_MARGIN, TR_S(92), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
@@ -1118,7 +1124,8 @@ static void draw_detail(uint8_t* fb) {
                 s_detail_series ? T("删除会删掉这个文件夹里的全部 CBZ。") : T("删除只删这一个 CBZ 文件。"), EPD_DRAW_ALIGN_LEFT);
     tr_pill(fb, DETAIL_CLEAR, s_detail_series ? T("清除这部的全部进度") : T("清除进度"), false, TR_S(32));
     tr_pill(fb, DETAIL_DELETE, s_confirm_delete ? T("再点一次确认删除") : T("删除"), s_confirm_delete, TR_S(32));
-    if (s_message[0]) tr_text(fb, TR_W / 2, TR_S(870), TR_S(28), s_message, EPD_DRAW_ALIGN_CENTER, false);
+    if (s_message[0])
+        tr_text(fb, TR_W / 2, DETAIL_DELETE.y + TR_S(84) + TR_S(38), TR_S(28), s_message, EPD_DRAW_ALIGN_CENTER, false);
 }
 
 static app_redraw_t detail_back(void) {

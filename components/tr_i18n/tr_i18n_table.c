@@ -487,7 +487,6 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"分", {"Min", "분"}},
     {"分清想要和需要。", {"Tell wants from needs.", "원하는 것과 필요한 것을 구분해요."}},
     {"分词", {"Split", "분리"}},
-    {"分钟", {"min", "분"}},
     {"切换为 WiFi 码", {"Show Wi-Fi code", "Wi-Fi 코드 보기"}},
     {"切换为网页码", {"Show web code", "웹 코드 보기"}},
     {"列一张清单。", {"Make a list.", "목록을 만들어요."}},
@@ -647,7 +646,6 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"大方一点。", {"Be a little generous.", "조금 너그러워져요."}},
     {"大方展示自己。", {"Show yourself freely.", "당당하게 자신을 보여 줘요."}},
     {"大方接受称赞。", {"Accept praise gracefully.", "칭찬을 기꺼이 받아들여요."}},
-    {"天", {"days", "일"}},
     {"太按部就班，缺少变化。", {"Too routine; nothing changes.", "너무 틀에 박혀 변화가 없어요."}},
     {"太累了，允许自己休息。", {"Too tired; let yourself rest.", "너무 지쳤어요. 쉬어도 괜찮아요."}},
     {"太阳", {"The Sun", "태양"}},
@@ -1019,7 +1017,6 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"未读到", {"Not read", "읽지 못함"}},
     {"未连上", {"Not connected", "연결 안 됨"}},
     {"未选", {"Not selected", "선택 안 함"}},
-    {"本", {"books", "권"}},
     {"本地", {"Local", "로컬"}},
     {"本月", {"This month", "이번 달"}},
     {"本月读完", {"Done this month", "이번 달 완독"}},
@@ -1330,7 +1327,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"设为壁纸", {"Set as wallpaper", "배경으로 설정"}},
     {"设备信息", {"Device info", "기기 정보"}},
     {"设备功能自检", {"Device self-test", "기기 자가 점검"}},
-    {"设备已连接；手机需同网", {"Device connected; phone must be on the same network", "기기 연결됨. 휴대폰도 같은 네트워크에 연결해요"}},
+    {"设备已连接；手机需同网", {"Connected; phone on same network", "연결됨. 휴대폰도 같은 네트워크로"}},
     {"设备热点", {"Device hotspot", "기기 핫스폿"}},
     {"设备自检", {"Self-test", "자가 점검"}},
     {"设备识别码与状态", {"Device ID and status", "기기 ID 및 상태"}},
@@ -1499,4 +1496,4 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"；所选可重试", {"; selected ones can be retried", "; 선택한 항목은 재시도 가능"}},
 };
 
-const int TR_I18N_COUNT = 1487;
+const int TR_I18N_COUNT = 1484;

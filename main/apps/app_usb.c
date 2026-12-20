@@ -45,8 +45,9 @@
 #define DIALOG_RECT dialog_geom(NULL, NULL, NULL)
 #define BACK_BTN back_btn()
 #define FORCE_BTN force_btn()
-#define METER_TOP (BIG ? TR_S(420) : 520)
-#define METER_H TR_S(80)
+#define METER_TOP run_geo().meter_top
+#define METER_H run_geo().meter_h
+#define RUN_TIP_LH TR_S(40)
 #define DIALOG_TEXT T("现在结束，电脑上还没写完的文件可能会坏掉。建议先在电脑上弹出。")
 #define RESTART_SUB T("重启后检查 TF 卡、重新扫描书库和漫画")
 #define GONE_END_MS 3000
@@ -82,14 +83,21 @@ static int count_lines(const char* text, int px, int w) {
 
 // 确认框：放大后说明可能多一行，框跟着长高、保持上下居中。/ Confirm dialog: scaled up the text may take another
 // line, so the box grows and stays centred.
+// 一行文字放进 width 的字号，最小 20。/ The font size that fits one line into width, down to 20.
+static int fit_px(const char* text, int px, int width) {
+    while (px > 20 && ttf_text_width_px(px, text) > width) px -= 2;
+    return px;
+}
+
 static EpdRect dialog_geom(int* text_lines, EpdRect* back, EpdRect* force) {
-    const int w = TR_W - 140, pad = TR_S(36);
+    // 放大后对话框用满内容宽度。/ Scaled up, the dialog takes the full content width.
+    const int w = BIG ? CW : TR_W - 140, pad = TR_S(36);
     int lines = count_lines(DIALOG_TEXT, TR_S(28), w - 2 * pad);
     if (lines < 3) lines = 3;
     if (lines > 4) lines = 4;
     const int btn_off = TR_S(108) + lines * TR_S(42) + TR_S(44);
     const int h = btn_off + TR_S(84) + TR_S(38);
-    const EpdRect d = {70, 420 - (h - 400) / 2, w, h};
+    const EpdRect d = {(TR_W - w) / 2, 420 - (h - 400) / 2, w, h};
     const int bw = (w - 2 * pad - TR_S(12)) / 2;
     if (text_lines) *text_lines = lines;
     if (back) *back = (EpdRect){d.x + pad, d.y + btn_off, bw, TR_S(84)};
@@ -178,36 +186,53 @@ static void draw_usb_icon(uint8_t* fb, int cx, int top, int size) {
 
 /* ---- 绘制 / Drawing ---- */
 
-static void draw_intro(uint8_t* fb) {
-    tr_status_bar(fb);
-    tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_S(96), TR_S(100), TR_S(36), T("USB 传书"), EPD_DRAW_ALIGN_LEFT, true);
-    // 放大后去掉装饰图标，给文字让地方。/ Larger sizes drop the decorative icon to make room for text.
-    if (!BIG) draw_usb_icon(fb, TR_W / 2, 190, 120);
+// 说明页的字号比例：一般跟显示大小；放大后一屏放不下时每次退 5%，最低 100%。只影响这一页的文字和间距。
+// Text scale for the intro: normally the display size; when a larger size does not fit one screen it steps down 5% at
+// a time, to 100% at least. Only this page's text and gaps use it.
+static int s_ipct = 100;
+static int is_(int v) { return s_ipct == 100 ? v : (v * s_ipct + 50) / 100; }
+#define IS(v) is_(v)
+
+// 画说明页正文（fb 为 NULL 时只量），返回最后一行文字的下沿。/ Draw the intro body (measure only when fb is NULL);
+// returns the bottom of the last text line.
+static int intro_body(uint8_t* fb, const char* tail) {
     static const char* const STEPS[4] = {N_("用数据线连上电脑"), N_("点“开始”，电脑上出现 U 盘"), N_("拷完在电脑上“弹出”这个 U 盘"),
                                          N_("回到设备点“结束传输”")};
-    int y = BIG ? TR_S(158) : 350;
+    int y = BIG ? TR_S(158) : 350;   // 起点跟标题走，不随页内比例缩 / The start follows the title, not the page scale
     for (int i = 0; i < 4; i++) {
-        epd_fill_circle(TR_MARGIN + TR_S(21), y + TR_S(21), TR_S(21), UI_GRAY_BLACK, fb);
-        char n[4];
-        snprintf(n, sizeof(n), "%d", i + 1);
-        tr_text_inv(fb, TR_MARGIN + TR_S(21), y + TR_S(6), TR_S(24), n, EPD_DRAW_ALIGN_CENTER, true);
-        const int lines =
-            tr_wrap(fb, TR_MARGIN + TR_S(58), y + TR_S(2), CW - TR_S(58), TR_S(28), TR_S(36), T(STEPS[i]), 2);
-        y += TR_S(46) + (lines - 1) * TR_S(36);
+        if (fb) {
+            epd_fill_circle(TR_MARGIN + IS(21), y + IS(21), IS(21), UI_GRAY_BLACK, fb);
+            char n[4];
+            snprintf(n, sizeof(n), "%d", i + 1);
+            tr_text_inv(fb, TR_MARGIN + IS(21), y + IS(6), IS(24), n, EPD_DRAW_ALIGN_CENTER, true);
+        }
+        const int lines = tr_wrap(fb, TR_MARGIN + IS(58), y + IS(2), CW - IS(58), IS(28), IS(36), T(STEPS[i]), 2);
+        y += IS(46) + (lines - 1) * IS(36);
     }
     // 注意事项放在浅灰填充卡片里（说明页整页刷新）；放大后一条可能折两行，卡片跟着长高。
     // The notes sit on a light gray filled card (the intro refreshes as a whole page); scaled up a note may take two
     // lines and the card grows with it.
     static const char* const NOTES[4] = {N_("开始后："), N_("· 设备其他功能全部暂停，只显示传输页"), N_("· 换成内置字体，结束后自动换回"),
                                          N_("· Wi-Fi 和后台联网都会停掉")};
-    const int pad = TR_S(26), inner = CW - 2 * pad, lh = TR_S(42);
+    const int pad = IS(26), inner = CW - 2 * pad, lh = IS(42);
     int note_lines = 0;
-    for (int i = 0; i < 4; i++) note_lines += wrap_on(NULL, 0, 0, inner, TR_S(28), lh, T(NOTES[i]), i == 0, 0);
-    const EpdRect w = {TR_MARGIN, y + (BIG ? TR_S(16) : 46), CW, TR_S(20) + note_lines * lh + TR_S(22)};
-    ui_fill_round_rect(fb, w, TR_S(24), TR_GRAY_SURFACE);
-    for (int i = 0, ny = w.y + TR_S(20); i < 4; i++)
-        ny += lh * wrap_on(fb, w.x + pad, ny, inner, TR_S(28), lh, T(NOTES[i]), i == 0, TR_GRAY_SURFACE);
+    for (int i = 0; i < 4; i++) note_lines += wrap_on(NULL, 0, 0, inner, IS(28), lh, T(NOTES[i]), i == 0, 0);
+    const EpdRect w = {TR_MARGIN, y + (BIG ? IS(16) : 46), CW, IS(20) + note_lines * lh + IS(22)};
+    if (fb) {
+        ui_fill_round_rect(fb, w, IS(24), TR_GRAY_SURFACE);
+        for (int i = 0, ny = w.y + IS(20); i < 4; i++)
+            ny += lh * wrap_on(fb, w.x + pad, ny, inner, IS(28), lh, T(NOTES[i]), i == 0, TR_GRAY_SURFACE);
+    }
+    const int ty = w.y + w.height + (BIG ? IS(16) : 46);
+    return ty + tr_wrap(fb, TR_MARGIN, ty, CW, IS(24), IS(36), tail, BIG ? 4 : 3) * IS(36);
+}
+
+static void draw_intro(uint8_t* fb) {
+    tr_status_bar(fb);
+    tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
+    tr_text(fb, TR_S(96), TR_S(100), TR_S(36), T("USB 传书"), EPD_DRAW_ALIGN_LEFT, true);
+    // 放大后去掉装饰图标，给文字让地方。/ Larger sizes drop the decorative icon to make room for text.
+    if (!BIG) draw_usb_icon(fb, TR_W / 2, 190, 120);
     uint64_t free_bytes = 0;
     const bool card = card_ready(&free_bytes);
     char line[200], size[24];
@@ -216,15 +241,51 @@ static void draw_intro(uint8_t* fb) {
         snprintf(line, sizeof(line), T("TF 卡可用 %s。书放 books/，漫画放 comics/（一部一个文件夹），字体放 fonts/，壁纸放 wallpapers/。"), size);
     else
         snprintf(line, sizeof(line), T("没有可用的 TF 卡，插好卡再来。"));
-    tr_wrap(fb, TR_MARGIN, w.y + w.height + (BIG ? TR_S(16) : 46), CW, TR_S(24), TR_S(36), s_msg[0] ? s_msg : line,
-            BIG ? 4 : 3);
+    const char* tail = s_msg[0] ? s_msg : line;
     const EpdRect b = BUTTON_RECT;
+    s_ipct = ui_scale_pct;
+    while (s_ipct > 100 && intro_body(NULL, tail) > b.y - TR_S(12)) s_ipct -= 5;
+    intro_body(fb, tail);
+    s_ipct = 100;
     if (card) {
         tr_pill(fb, b, T("开始"), true, TR_S(34));
     } else {
         ui_draw_round_rect(fb, b, b.height / 2, TR_GRAY_LINE);
-        tr_text(fb, TR_W / 2, b.y + TR_S(30), TR_S(34), T("没有 TF 卡"), EPD_DRAW_ALIGN_CENTER, false);
+        const char* none = T("没有 TF 卡");
+        const int px = fit_px(none, TR_S(34), b.width - TR_S(48));
+        tr_text(fb, TR_W / 2, b.y + TR_S(30) + (TR_S(34) - px) / 2, px, none, EPD_DRAW_ALIGN_CENTER, false);
     }
+}
+
+static const char* run_tip(void) {
+    return s_failed ? T("TF 卡已经从设备上卸下，点“结束传输”重启恢复。") :
+           T("拷完先在电脑上“弹出”U 盘（Windows 右下角“安全删除硬件”，Mac 拖到废纸篓或点“推出”），再点下面的按钮。");
+}
+
+// 传输页的竖向排布。正常档用原坐标；放大后底部说明贴着按钮往上排，放不下就去掉图标、读数行变矮。
+// Vertical layout of the transfer view. Normal size keeps the original coordinates; scaled up, the bottom note
+// stacks up from the button, and when that does not fit the icon goes and the meter rows get shorter.
+typedef struct {
+    bool icon;
+    int big_y, meter_top, meter_h, tip_y;
+} run_geo_t;
+
+static run_geo_t run_geo(void) {
+    if (!BIG) return (run_geo_t){true, 370, 520, TR_S(80), 800};
+    run_geo_t g = {true, TR_S(296), TR_S(420), TR_S(80), 0};
+    const int lines = tr_wrap(NULL, TR_MARGIN, 0, CW, TR_S(26), RUN_TIP_LH, run_tip(), 4);
+    g.tip_y = BUTTON_RECT.y - TR_S(16) - lines * RUN_TIP_LH;
+    const int natural = g.meter_top + 3 * g.meter_h + TR_S(24);
+    if (natural <= g.tip_y) {
+        g.tip_y = natural;
+        return g;
+    }
+    g.icon = false;
+    g.big_y = TR_S(150);
+    g.meter_top = g.big_y + TR_S(140);
+    const int fit = (g.tip_y - TR_S(12) - g.meter_top) / 3;
+    if (fit < g.meter_h) g.meter_h = fit;
+    return g;
 }
 
 static void draw_meters(uint8_t* fb) {
@@ -239,8 +300,9 @@ static void draw_meters(uint8_t* fb) {
     for (int i = 0; i < 3; i++) {
         const int y = METER_TOP + i * METER_H;
         epd_fill_rect((EpdRect){0, y, TR_W, METER_H}, UI_GRAY_WHITE, fb);
-        tr_text(fb, TR_MARGIN, y + TR_S(20), TR_S(30), labels[i], EPD_DRAW_ALIGN_LEFT, false);
-        tr_text(fb, TR_W - TR_MARGIN, y + TR_S(20), TR_S(30), values[i], EPD_DRAW_ALIGN_RIGHT, true);
+        const int ty = y + (METER_H - TR_S(40)) / 2;   // 100% 时是 20 / 20 at 100%
+        tr_text(fb, TR_MARGIN, ty, TR_S(30), labels[i], EPD_DRAW_ALIGN_LEFT, false);
+        tr_text(fb, TR_W - TR_MARGIN, ty, TR_S(30), values[i], EPD_DRAW_ALIGN_RIGHT, true);
         tr_hline(fb, y + METER_H - 2, TR_MARGIN, CW, true);
     }
 }
@@ -249,15 +311,18 @@ static void draw_run(uint8_t* fb) {
     tr_status_bar(fb);
     tr_title(fb, T("USB 传书中"));
     // 放大后图标、状态和读数靠得紧一些。/ Scaled up, the icon, status and meters sit closer together.
-    draw_usb_icon(fb, TR_W / 2, BIG ? TR_S(150) : 200, 140);
-    const int big_y = BIG ? TR_S(296) : 370;
+    const run_geo_t g = run_geo();
+    if (g.icon) draw_usb_icon(fb, TR_W / 2, BIG ? TR_S(150) : 200, 140);
+    const int big_y = g.big_y;
     const bool gone = s_st.state == READ_PICO_USB_GONE;
     const char* big = s_failed ? T("USB 没能启动") :
                       s_st.ejected ? T("电脑已弹出，可以结束") :
                       s_st.state == READ_PICO_USB_WAITING ? T("等待连接电脑…") :
                       s_st.state == READ_PICO_USB_CONNECTED ? T("已连接电脑") :
                       s_power ? T("电脑暂停了 U 盘") : T("数据线已拔下");
-    center_text(fb, big_y, TR_S(40), TR_S(48), big, false);
+    // 大字一行放不下就缩小字号，不折行。/ The large line shrinks instead of wrapping.
+    const int big_px = fit_px(big, TR_S(40), CW);
+    center_text(fb, big_y + (TR_S(40) - big_px) / 2, big_px, TR_S(48), big, false);
     const char* sub = s_failed ? s_msg :
                       s_st.ejected ? T("点下面的按钮恢复设备") :
                       s_st.state == READ_PICO_USB_WAITING ? T("用数据线连上电脑，电脑上会出现 U 盘") :
@@ -266,10 +331,7 @@ static void draw_run(uint8_t* fb) {
     center_text(fb, big_y + TR_S(60), TR_S(28), TR_S(36), sub, true);
     (void)gone;
     if (!s_failed) draw_meters(fb);
-    tr_wrap(fb, TR_MARGIN, BIG ? METER_TOP + 3 * METER_H + TR_S(24) : 800, CW, TR_S(26), TR_S(40),
-            s_failed ? T("TF 卡已经从设备上卸下，点“结束传输”重启恢复。") :
-            T("拷完先在电脑上“弹出”U 盘（Windows 右下角“安全删除硬件”，Mac 拖到废纸篓或点“推出”），再点下面的按钮。"),
-            BIG ? 4 : 3);
+    tr_wrap(fb, TR_MARGIN, g.tip_y, CW, TR_S(26), RUN_TIP_LH, run_tip(), BIG ? 4 : 3);
     tr_pill(fb, BUTTON_RECT, T("结束传输"), s_failed || s_st.ejected || s_st.state == READ_PICO_USB_WAITING, TR_S(34));
 }
 
@@ -282,10 +344,16 @@ static void draw_confirm(uint8_t* fb) {
     epd_fill_rect(d, UI_GRAY_WHITE, fb);
     ui_draw_round_rect(fb, d, TR_S(28), TR_GRAY_OUTLINE);
     ui_draw_round_rect(fb, ui_inset_rect(d, 1), TR_S(28) - 1, TR_GRAY_OUTLINE);
-    tr_text(fb, TR_W / 2, d.y + TR_S(40), TR_S(36), T("电脑还没弹出 U 盘"), EPD_DRAW_ALIGN_CENTER, true);
+    // 标题和按钮字放不下时缩小字号。/ The title and button labels shrink when they do not fit.
+    const char* title = T("电脑还没弹出 U 盘");
+    const int title_px = fit_px(title, TR_S(36), d.width - 2 * TR_S(36));
+    tr_text(fb, TR_W / 2, d.y + TR_S(40) + (TR_S(36) - title_px) / 2, title_px, title, EPD_DRAW_ALIGN_CENTER, true);
     tr_wrap(fb, d.x + TR_S(36), d.y + TR_S(108), d.width - 2 * TR_S(36), TR_S(28), TR_S(42), DIALOG_TEXT, lines);
-    tr_pill(fb, back, T("返回"), false, TR_S(30));
-    tr_pill(fb, force, T("仍然结束"), true, TR_S(30));
+    const int a = fit_px(T("返回"), TR_S(30), back.width - TR_S(32));
+    const int b = fit_px(T("仍然结束"), TR_S(30), force.width - TR_S(32));
+    const int px = a < b ? a : b;
+    tr_pill(fb, back, T("返回"), false, px);
+    tr_pill(fb, force, T("仍然结束"), true, px);
 }
 
 static void draw_restart(uint8_t* fb) {

@@ -130,22 +130,37 @@ static void draw_info(uint8_t* fb) {
         tr_text_on(fb, TR_MARGIN, card_y + TR_S(12) + i * step, TR_S(28), T(LINES[i]), EPD_DRAW_ALIGN_LEFT, false,
                    UI_GRAY_BLACK, TR_GRAY_SURFACE);
     const int note = card_y + card_h + TR_S(6);
-    tr_text_dim(fb, TR_MARGIN, note, TR_S(26), T("书、图片和缓存只存在 TF 卡上，不占系统存储。"), EPD_DRAW_ALIGN_LEFT);
-    if (s_msg[0]) tr_wrap(fb, TR_MARGIN, note + TR_S(46), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40), s_msg, 2);
+    // 提示在说明下面放不下（碰到按钮）时，顶替说明那一行。/ When the message does not fit below the note (it would
+    // reach the buttons), it takes the note's line instead.
+    const int msg_lines = s_msg[0] ? tr_wrap(NULL, TR_MARGIN, 0, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40), s_msg, 2) : 0;
+    const bool replace = s_info.present && msg_lines && note + TR_S(46) + msg_lines * TR_S(40) > BTN_Y - TR_S(8);
+    if (!replace)
+        tr_text_dim(fb, TR_MARGIN, note, TR_S(26), T("书、图片和缓存只存在 TF 卡上，不占系统存储。"), EPD_DRAW_ALIGN_LEFT);
+    if (s_msg[0])
+        tr_wrap(fb, TR_MARGIN, replace ? note : note + TR_S(46), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40), s_msg, 2);
     if (s_info.present) draw_buttons(fb, T("重新挂载"), false, TR_S(30), T("格式化 TF 卡"), true, TR_S(30));
 }
 
 static void draw_ask(uint8_t* fb) {
     tr_text(fb, TR_MARGIN, TR_S(200), TR_S(44), T("格式化 TF 卡？"), EPD_DRAW_ALIGN_LEFT, true);
-    tr_wrap(fb, TR_MARGIN, TR_S(290), TR_W - 2 * TR_MARGIN, TR_S(32), TR_S(48),
-            T("TF 卡上的所有文件都会被删除，无法恢复：书籍和阅读用的文件、字体、拼音词库、壁纸。"), 5);
-    tr_wrap(fb, TR_MARGIN, TR_S(560), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42),
-            T("格式化后会建好 Treader 需要的文件夹。字体和拼音词库要从电脑重新复制到 fonts 和 ime。"), 3);
-    draw_buttons(fb, T("取消"), true, TR_S(32), s_armed ? T("再点一次确认") : T("清空并格式化"), false, TR_S(30));
-    if (!s_armed) return;
-    // 按钮下面放不下这行提醒时放到按钮上面。/ When the warning does not fit below the buttons it goes above them.
+    const char* after = T("格式化后会建好 Treader 需要的文件夹。字体和拼音词库要从电脑重新复制到 fonts 和 ime。");
+    const int first = tr_wrap(fb, TR_MARGIN, TR_S(290), TR_W - 2 * TR_MARGIN, TR_S(32), TR_S(48),
+                              T("TF 卡上的所有文件都会被删除，无法恢复：书籍和阅读用的文件、字体、拼音词库、壁纸。"), 5);
+    // 按钮下面放不下这行提醒时放到按钮上面；那样第二段碰到提醒的话，第二段紧跟第一段往上排。
+    // When the warning does not fit below the buttons it goes above them; if the second paragraph would then touch
+    // it, the second paragraph moves up right after the first.
     int y = BTN_Y + BTN_H + TR_S(30);
     if (y + TR_S(28) > TR_H - TR_S(8)) y = BTN_Y - TR_S(30) - TR_S(28);
+    int second = TR_S(560);
+    const int second_lines = tr_wrap(NULL, TR_MARGIN, 0, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42), after, 3);
+    const int warn_top = s_armed ? y : BTN_Y;
+    if (second + second_lines * TR_S(42) > warn_top - TR_S(8)) {
+        const int up = TR_S(290) + first * TR_S(48) + TR_S(16);
+        if (up < second) second = up;
+    }
+    tr_wrap(fb, TR_MARGIN, second, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42), after, 3);
+    draw_buttons(fb, T("取消"), true, TR_S(32), s_armed ? T("再点一次确认") : T("清空并格式化"), false, TR_S(30));
+    if (!s_armed) return;
     tr_text(fb, TR_W / 2, y, TR_S(28), T("这一步不能撤销"), EPD_DRAW_ALIGN_CENTER, true);
 }
 

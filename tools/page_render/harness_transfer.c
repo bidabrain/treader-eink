@@ -136,7 +136,7 @@ void hr_scenes(void) {
     snprintf(s_password, sizeof(s_password), "correct-horse-battery-staple-1234567890");
     s_password_visible = true;
     s_keyboard_mode = 0;
-    snprintf(s_network_message, sizeof(s_network_message), "密码须 8–63 字符或 64 位十六进制");
+    snprintf(s_network_message, sizeof(s_network_message), T("密码须 8～63 字符或 64 位十六进制"));
     s_pressed = 42;
     hr_allow_fit();
     shot("password");

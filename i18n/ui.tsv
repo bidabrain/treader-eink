@@ -522,7 +522,7 @@ PMU 版本	PMU version	PMU 버전
 短按电源键，回到当前页。	Short-press the power key to return to this page.	전원 버튼을 짧게 누르면 보던 페이지로 돌아와요.
 # main/apps/app_sleep.c:178
 已深度睡眠	In deep sleep	깊은 절전 중
-# main/apps/app_sleep.c:182
+# main/apps/app_sleep.c:182 main/sleep.c:429
 已关机	Powered off	전원 꺼짐
 # main/apps/app_sleep.c:187
 已浅度睡眠	In light sleep	얕은 절전 중
@@ -999,7 +999,7 @@ WiFi 密码	Wi-Fi password	Wi-Fi 비밀번호
 # main/apps/app_transfer.c:746 main/apps/app_transfer.c:873
 口令：	Password: 	비밀번호: 
 # main/apps/app_transfer.c:746 main/apps/app_transfer.c:876
-设备已连接；手机需同网	Device connected; phone must be on the same network	기기 연결됨. 휴대폰도 같은 네트워크에 연결해요
+设备已连接；手机需同网	Connected; phone on same network	연결됨. 휴대폰도 같은 네트워크로
 # main/apps/app_transfer.c:747 main/apps/app_transfer.c:877
 正在连接已保存网络…	Connecting to saved network…	저장된 네트워크에 연결 중…
 # main/apps/app_transfer.c:747 main/apps/app_transfer.c:878

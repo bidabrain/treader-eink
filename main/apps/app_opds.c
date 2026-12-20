@@ -438,9 +438,9 @@ static void header(uint8_t* fb, const char* title) {
 static void sub_line(uint8_t* fb, const char* dim) {
     char line[200];
     copy(line, sizeof(line), s_msg[0] ? s_msg : dim);
-    tr_fit(line, TR_S(26), TR_W - 2 * TR_MARGIN);
-    if (s_msg[0]) tr_text(fb, TR_MARGIN, TR_S(150), TR_S(26), line, EPD_DRAW_ALIGN_LEFT, false);
-    else tr_text_dim(fb, TR_MARGIN, TR_S(150), TR_S(26), line, EPD_DRAW_ALIGN_LEFT);
+    const int px = tr_fit_shrink(line, TR_S(26), TR_W - 2 * TR_MARGIN), y = TR_S(150) + (TR_S(26) - px) / 2;
+    if (s_msg[0]) tr_text(fb, TR_MARGIN, y, px, line, EPD_DRAW_ALIGN_LEFT, false);
+    else tr_text_dim(fb, TR_MARGIN, y, px, line, EPD_DRAW_ALIGN_LEFT);
 }
 
 static int btn_w(void) { return (TR_W - 2 * TR_MARGIN - TR_S(24)) / 2; }

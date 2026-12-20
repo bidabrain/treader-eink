@@ -169,7 +169,13 @@ static void free_preview(void) {
 static void draw_list(uint8_t* fb) {
     tr_status_bar(fb);
     tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T("锁屏壁纸"), EPD_DRAW_ALIGN_LEFT, true);
+    // 标题在“手机上传”左边放不下时缩小字号（最小 26）。/ The title shrinks (down to 26) when it does not fit left
+    // of "Upload from phone".
+    const char* title = T("锁屏壁纸");
+    const int title_room = (s_no_card ? TR_W - TR_MARGIN : UPLOAD_RECT.x - TR_S(12)) - (TR_MARGIN + TR_S(56));
+    int title_px = TR_S(36);
+    while (title_px > TR_S(26) && ttf_text_width_px(title_px, title) > title_room) title_px -= 2;
+    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100) + (TR_S(36) - title_px) / 2, title_px, title, EPD_DRAW_ALIGN_LEFT, true);
     tr_hline(fb, TR_S(158), 0, TR_W, true);
     if (!s_no_card) tr_pill(fb, UPLOAD_RECT, T("手机上传"), false, TR_S(28));
     char line[160];
@@ -182,7 +188,7 @@ static void draw_list(uint8_t* fb) {
     if (s_msg[0]) {
         // 长提示（英文、韩文）截到一行。/ Long messages (English, Korean) are cut to one line.
         snprintf(line, sizeof(line), "%s", s_msg);
-        tr_fit(line, TR_S(26), TR_W - 2 * TR_MARGIN);
+        tr_fit(line, TR_S(26), TR_W - 2 * TR_MARGIN - TR_S(12));   // 粗体比量的宽一点 / Bold runs a little wider
         tr_text(fb, TR_MARGIN, TR_S(228), TR_S(26), line, EPD_DRAW_ALIGN_LEFT, true);
     }
 

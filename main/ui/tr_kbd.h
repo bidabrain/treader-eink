@@ -29,10 +29,19 @@
 extern "C" {
 #endif
 
+/// 键盘的长度换算：跟显示大小放大，但最多到 130%。145% 时键盘要占七成屏幕，上面放不下输入框和提示。
+/// Keyboard lengths: they follow the display size but stop at 130%. At 145% the keyboard would take 70% of the
+/// screen and leave no room for the field and hint above it.
+static inline int tr_kbd_s(int v) {
+    const int pct = ui_scale_pct > 130 ? 130 : ui_scale_pct;
+    if (pct == 100) return v;
+    return (v * pct + (v < 0 ? -50 : 50)) / 100;
+}
+
 /// 键盘顶边：按键随显示大小变高，键盘往上长；底下 60 像素留白不放大（100% 时 580）。
 /// Keyboard top edge: keys grow taller with the display size, so the keyboard grows upward; the 60 px bottom margin
 /// does not scale (580 at 100%).
-static inline int tr_kbd_top(void) { return 1216 - 60 - UI_S(576); }
+static inline int tr_kbd_top(void) { return 1216 - 60 - tr_kbd_s(576); }
 #define TR_KBD_TOP tr_kbd_top()
 #define TR_KBD_TEXT_MAX 128
 #define TR_KBD_CANDS 24

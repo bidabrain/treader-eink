@@ -45,6 +45,7 @@
 #include "tr_time.h"
 #include "tr_ui.h"
 #include "tr_update.h"
+#include "ttf_font.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
 #include "tr_i18n.h"
@@ -503,8 +504,11 @@ static void info_row(uint8_t* fb, int y, const char* label, const char* value) {
     tr_text(fb, TR_MARGIN, y, TR_S(30), label, EPD_DRAW_ALIGN_LEFT, false);
     char v[96];
     snprintf(v, sizeof(v), "%s", value);
-    tr_fit(v, TR_S(28), TR_W - 2 * TR_MARGIN - TR_S(170));
-    tr_text(fb, TR_W - TR_MARGIN, y + TR_S(2), TR_S(28), v, EPD_DRAW_ALIGN_RIGHT, false);
+    // 右边的值用名字剩下的宽度。/ The value takes the width the label leaves.
+    const int room = TR_W - 2 * TR_MARGIN - (ttf_text_width_px(TR_S(30), label) + TR_S(24) > TR_S(170)
+                                                   ? ttf_text_width_px(TR_S(30), label) + TR_S(24) : TR_S(170));
+    const int px = tr_fit_shrink(v, TR_S(28), room);
+    tr_text(fb, TR_W - TR_MARGIN, y + TR_S(2) + (TR_S(28) - px) / 2, px, v, EPD_DRAW_ALIGN_RIGHT, false);
     tr_hline(fb, y + TR_S(54), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
 }
 
@@ -554,8 +558,8 @@ static void draw_online(uint8_t* fb) {
     }
     case O_FAILED: snprintf(line, sizeof(line), "%s", s_on_msg); break;
     }
-    tr_fit(line, TR_S(26), TR_W - 2 * TR_MARGIN);
-    tr_text(fb, TR_MARGIN, ONLINE_Y + TR_S(62), TR_S(26), line, EPD_DRAW_ALIGN_LEFT, false);
+    const int line_px = tr_fit_shrink(line, TR_S(26), TR_W - 2 * TR_MARGIN);
+    tr_text(fb, TR_MARGIN, ONLINE_Y + TR_S(62) + (TR_S(26) - line_px) / 2, line_px, line, EPD_DRAW_ALIGN_LEFT, false);
     if (note) {
         char n[128];
         snprintf(n, sizeof(n), "%s", note);

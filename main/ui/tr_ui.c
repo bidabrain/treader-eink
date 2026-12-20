@@ -114,6 +114,13 @@ static void fit_impl(char* text, int px, int max_w, bool force) {
 
 void tr_fit(char* text, int px, int max_w) { fit_impl(text, px, max_w, false); }
 
+int tr_fit_shrink(char* text, int px, int max_w) {
+    int p = px;
+    while (p > px * 4 / 5 && ttf_text_width_px(p, text) > max_w) p--;
+    fit_impl(text, p, max_w, false);
+    return p;
+}
+
 // 能放下多少字节。/ How many bytes fit within w.
 static size_t fit_bytes(const char* p, int px, int w, bool stop_at_newline) {
     size_t len = 0;
@@ -319,6 +326,13 @@ void tr_status_bar(uint8_t* fb) {
 
 void tr_title(uint8_t* fb, const char* title) {
     tr_text(fb, TR_MARGIN, TR_TITLE_Y, TR_S(52), title, EPD_DRAW_ALIGN_LEFT, true);
+}
+
+void tr_title_fit(uint8_t* fb, const char* title, int right) {
+    int px = TR_S(52);
+    while (px > TR_S(30) && ttf_text_width_px(px, title) > right - TR_MARGIN) px -= 2;
+    // 缩小后按大标题的中线对齐。/ A smaller title stays centered on the large title's middle.
+    tr_text(fb, TR_MARGIN, TR_TITLE_Y + (TR_S(52) - px) / 2, px, title, EPD_DRAW_ALIGN_LEFT, true);
 }
 
 // 首页、设置、语言页共用，呼应设计稿。/ Shared by the home, settings and language pages, echoing the design.

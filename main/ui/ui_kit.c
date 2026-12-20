@@ -10,6 +10,7 @@
 
 #include "ui_kit.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "datamatrix.h"
@@ -396,15 +397,35 @@ int ui_draw_header_skel(
     const char* title, const char* subtitle
 ) {
     if (framebuffer == NULL) return UI_CONTENT_TOP;
+    // 标题超出屏宽时缩小字号（最小 30），底边对齐不变。/ A title wider than the content shrinks (down to 30), keeping
+    // its bottom where it was.
+    const char* t = title != NULL ? title : "";
+    int title_px = UI_PX_TITLE;
+    while (title_px > UI_S(30) && ttf_text_width_px(title_px, t) > ui_content_width()) title_px -= 2;
     ui_text(
-        framebuffer, UI_MARGIN, UI_HEADER_TITLE_Y, UI_PX_TITLE,
-        title != NULL ? title : "",
+        framebuffer, UI_MARGIN, UI_HEADER_TITLE_Y + UI_PX_TITLE - title_px, title_px, t,
         EPD_DRAW_ALIGN_LEFT, false
     );
     if (subtitle != NULL && subtitle[0] != '\0') {
-        // 副标题用深灰，和 Material 3 的次要文字一致。/ The subtitle is dark gray, as Material 3 secondary text.
+        // 副标题用深灰，和 Material 3 的次要文字一致。超出屏宽时先缩小字号（最小 20），再截断加“…”。
+        // The subtitle is dark gray, as Material 3 secondary text. Wider than the content, it first shrinks (down to
+        // 20), then is cut with "…".
+        int px = UI_PX_SUB;
+        while (px > 20 && ttf_text_width_px(px, subtitle) > ui_content_width()) --px;
+        char cut[160];
+        snprintf(cut, sizeof(cut), "%s", subtitle);
+        if (ttf_text_width_px(px, cut) > ui_content_width()) {
+            const int room = ui_content_width() - ttf_text_width_px(px, "…");
+            size_t n = strlen(cut);
+            while (n && ttf_text_width_px(px, cut) > room) {
+                --n;
+                while (n && ((unsigned char)cut[n] & 0xc0) == 0x80) --n;
+                cut[n] = 0;
+            }
+            snprintf(cut + n, sizeof(cut) - n, "…");
+        }
         ttf_draw_text_px(
-            framebuffer, UI_MARGIN, UI_HEADER_SUB_Y + ttf_ascender_px(UI_PX_SUB), UI_PX_SUB, subtitle,
+            framebuffer, UI_MARGIN, UI_HEADER_SUB_Y + ttf_ascender_px(UI_PX_SUB), px, cut,
             EPD_DRAW_ALIGN_LEFT, UI_GRAY_OUTLINE >> 4, UI_INK_WHITE
         );
     }

@@ -27,6 +27,7 @@
 #include "read_pico_pmu_protocol.h"
 #include "sc7a20h_lab.h"
 #include "settings.h"
+#include "tr_i18n.h"
 #include "tr_ui.h"
 #include "ui_kit.h"
 
@@ -423,7 +424,9 @@ static void lock_face_show(EpdiyHighlevelState* hl, bool power_off) {
         ui_clear_page(framebuffer);
         int w, h;
         tr_logo_size(false, &w, &h);
-        tr_logo(framebuffer, false, (TR_W - w) / 2, (TR_H - h) / 2 - 40);
+        const int top = TR_H / 2 - h / 2 - TR_S(40);
+        tr_logo(framebuffer, false, (TR_W - w) / 2, top);
+        tr_text_dim(framebuffer, TR_W / 2, top + h + TR_S(56), TR_S(30), T("已关机"), EPD_DRAW_ALIGN_CENTER);
     } else if (!tr_lock_draw(framebuffer)) {
         ui_draw_full_image(framebuffer, lock_4bpp_bin_start);
     }

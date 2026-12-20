@@ -745,7 +745,13 @@ static void draw_manage(uint8_t* fb) {
     snprintf(info, sizeof(info), s_managed.has_progress ? T("阅读进度 %u%%") : T("尚无阅读进度"), s_managed.pct);
     tr_text_dim(fb, UI_MARGIN, y + TR_S(44), UI_PX_CAPTION, info, EPD_DRAW_ALIGN_LEFT);
     tr_text_dim(fb, UI_MARGIN, y + TR_S(88), UI_PX_CAPTION, s_managed.is_flash ? "/flash/books" : "/sdcard/books", EPD_DRAW_ALIGN_LEFT);
-    if (s_manage_message[0]) ui_text(fb, UI_MARGIN, panel.y + panel.height - TR_S(198), UI_PX_CAPTION, s_manage_message, EPD_DRAW_ALIGN_LEFT, false);
+    if (s_manage_message[0]) {
+        // 长提示截到弹窗宽度。/ A long message is cut to the dialog width.
+        char msg[sizeof(s_manage_message)];
+        snprintf(msg, sizeof(msg), "%s", s_manage_message);
+        tr_fit(msg, UI_PX_CAPTION, panel.x + panel.width - TR_S(24) - UI_MARGIN);
+        ui_text(fb, UI_MARGIN, panel.y + panel.height - TR_S(198), UI_PX_CAPTION, msg, EPD_DRAW_ALIGN_LEFT, false);
+    }
     if (s_clear_confirm) {
         ui_text(fb, UI_MARGIN, panel.y + panel.height - TR_S(142), UI_PX_CAPTION, s_delete_confirm ? T("删除后文件无法恢复") : T("仅清阅读进度，保留图书文件"), EPD_DRAW_ALIGN_LEFT, false);
         tr_pill(fb, manage_rect(0, 2), T("取消"), false, TR_S(30));
@@ -1142,8 +1148,8 @@ static void draw_grid_cell(uint8_t* fb, const shelf_entry_t* e, EpdRect r, int r
 static void draw_shelf(app_ctx_t* ctx, uint8_t* fb) {
     ui_clear_page(fb);
     tr_status_bar(fb);
-    tr_title(fb, s_view == BULK ? T("管理书库") : T("书库"));
     EpdRect si = search_icon_rect(), ii = import_icon_rect(), vi = view_icon_rect(), oi = opds_icon_rect();
+    tr_title_fit(fb, s_view == BULK ? T("管理书库") : T("书库"), oi.x - TR_S(8));
     tr_icon(fb, TR_ICON_SOURCE, oi.x + oi.width / 2, oi.y + oi.height / 2, false);
     tr_icon(fb, app_settings_shelf_grid() ? TR_ICON_TOC : TR_ICON_MENU, vi.x + vi.width / 2, vi.y + vi.height / 2,
             false);

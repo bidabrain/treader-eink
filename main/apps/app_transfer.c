@@ -191,6 +191,14 @@ static void fit_label(char* text, int px, int width) {
     }
 }
 
+// 放大档：先缩小字号（最小 22），还放不下再截断；返回用的字号。/ Scaled up: shrink first (down to 22), then cut;
+// returns the size used.
+static int shrink_label(char* text, int px, int width) {
+    while (px > UI_S(22) && ttf_text_width_px(px, text) > width) --px;
+    fit_label(text, px, width);
+    return px;
+}
+
 static void clear_password(void) {
     volatile char* p = s_password;
     for (size_t i = 0; i < sizeof(s_password); ++i) p[i] = 0;
@@ -241,10 +249,13 @@ static pw_geo_t pw_geo(void) {
     g.caption = g.name + UI_S(56);
     g.field = (EpdRect){UI_MARGIN, g.caption + UI_S(44), ui_content_width(), UI_S(72)};
     g.keys = g.field.y + g.field.height + UI_S(16);
-    g.key_h = UI_S(70);
-    g.key_pitch = UI_S(78);
+    // 四行字符键和一行模式键等高；到底栏放不下时一起变矮。/ The four character rows and the mode row share one
+    // height; they all get shorter when the bottom bar leaves too little room.
+    const int fit = (UI_BAR_TOP - UI_S(10) - g.keys - UI_S(24) - UI_S(26) - UI_PX_CAPTION) / 5;
+    g.key_h = UI_S(70) < fit ? UI_S(70) : fit;
+    g.key_pitch = g.key_h + UI_S(8);
     g.mode = g.keys + 3 * g.key_pitch + g.key_h + UI_S(14);
-    g.mode_h = UI_S(70);
+    g.mode_h = g.key_h;
     g.msg = g.mode + g.mode_h + UI_S(12);
     return g;
 }
@@ -432,8 +443,10 @@ static void draw_password(uint8_t* fb) {
     provisioning_button(fb, password_control_rect(41), s_keyboard_mode == 2 ? T("字母") : "#+=", 41);
     provisioning_button(fb, password_control_rect(42), T("空格"), 42);
     provisioning_button(fb, password_control_rect(43), T("退格"), 43);
-    ui_text(fb, UI_MARGIN, g.msg, UI_PX_CAPTION,
-            s_network_message[0] ? s_network_message : T("支持字母、数字、符号和空格"), EPD_DRAW_ALIGN_LEFT, false);
+    char msg[sizeof(s_network_message)];
+    snprintf(msg, sizeof(msg), "%s", s_network_message[0] ? s_network_message : T("支持字母、数字、符号和空格"));
+    if (BIG) fit_label(msg, UI_PX_CAPTION, ui_content_width());
+    ui_text(fb, UI_MARGIN, g.msg, UI_PX_CAPTION, msg, EPD_DRAW_ALIGN_LEFT, false);
     provisioning_button(fb, password_control_rect(44), T("取消"), 44);
     provisioning_button(fb, password_control_rect(45), s_password_visible ? T("隐藏") : T("显示"), 45);
     provisioning_button(fb, password_control_rect(46), T("连接"), 46);
@@ -757,6 +770,10 @@ static home_geo_t home_geo(void) {
     }
     const int toggle_w = ttf_text_width_px(UI_PX_BTN, T("切换为 WiFi 码")) + 2 * UI_PAD;
     if (toggle_w > col) col = toggle_w;
+    // 二维码至少留 160 见方，左栏的长文字缩小字号去适应。/ The QR keeps at least 160 square; long left-column
+    // text shrinks to fit.
+    const int col_max = ui_content_width() - UI_S(16) - UI_S(160);
+    if (col > col_max) col = col_max;
     home_geo_t g;
     const int pitch = UI_PX_CAPTION + UI_S(10);
     g.name = UI_CONTENT_TOP + UI_BTN_H + UI_S(14);
@@ -797,7 +814,8 @@ static void draw_capacity(uint8_t* fb) {
     else if (s_root.is_flash) snprintf(capacity, sizeof(capacity), T("内置 · 剩余 %.1f MB · 单文件 ≤ 1 MB"), s_free / 1048576.0);
     else snprintf(capacity, sizeof(capacity), T("TF 卡 · 可上传 %.1f MB（预留 %.0f MB）"), s_free / 1048576.0,
                   s_reserve / 1048576.0);
-    ui_text(fb, UI_MARGIN, y, UI_PX_CAPTION, capacity, EPD_DRAW_ALIGN_LEFT, false);
+    const int px = BIG ? shrink_label(capacity, UI_PX_CAPTION, ui_content_width()) : UI_PX_CAPTION;
+    ui_text(fb, UI_MARGIN, y + (UI_PX_CAPTION - px) / 2, px, capacity, EPD_DRAW_ALIGN_LEFT, false);
 }
 
 static void draw_status(uint8_t* fb) {
@@ -817,9 +835,22 @@ static void draw_status(uint8_t* fb) {
     else snprintf(line, sizeof(line), T("同网浏览器上传 · 已完成 %u 个文件"), s_status.done_count);
     // 放大后文件名和字节数并成一行（文件名在左、可截断），各行间距收紧。
     // Scaled up, the file name and byte count share one line (name on the left, truncatable) and rows sit closer.
-    const int y_line = BIG ? UI_S(46) : 64, y_name = BIG ? UI_S(84) : 116, y_track = BIG ? UI_S(130) : 224;
-    const int y_err = BIG ? UI_S(150) : 260, y_tip1 = BIG ? UI_S(188) : 328, y_tip2 = BIG ? UI_S(226) : 370;
-    ui_text(fb, area.x, area.y + y_line, UI_PX_CAPTION, line, EPD_DRAW_ALIGN_LEFT, false);
+    int y_line = BIG ? UI_S(46) : 64, y_name = BIG ? UI_S(84) : 116, y_track = BIG ? UI_S(130) : 224;
+    int y_err = BIG ? UI_S(150) : 260, y_tip1 = BIG ? UI_S(188) : 328, y_tip2 = BIG ? UI_S(226) : 370;
+    // 区域矮到放不下错误行时，各行间距按比例收紧（提示行之后再按需省掉）。/ When the area is too short for the
+    // error line, every row offset shrinks in proportion (tip lines are dropped afterwards as needed).
+    const int need = y_err + UI_PX_CAPTION + UI_S(4);
+    if (BIG && need > area.height) {
+        const int room = area.height - UI_PX_CAPTION - UI_S(4);
+        y_line = y_line * room / y_err;
+        y_name = y_name * room / y_err;
+        y_track = y_track * room / y_err;
+        y_tip1 = y_tip1 * room / y_err;
+        y_tip2 = y_tip2 * room / y_err;
+        y_err = room;
+    }
+    const int line_px = BIG ? shrink_label(line, UI_PX_CAPTION, area.width) : UI_PX_CAPTION;
+    ui_text(fb, area.x, area.y + y_line + (UI_PX_CAPTION - line_px) / 2, line_px, line, EPD_DRAW_ALIGN_LEFT, false);
     char bytes[48];
     snprintf(bytes, sizeof(bytes), "%.1f / %.1f MB", s_status.cur_bytes / 1048576.0, s_status.cur_total / 1048576.0);
     const int name_w = BIG ? area.width - ttf_text_width_px(UI_PX_BODY, bytes) - UI_S(16) : area.width;
@@ -839,10 +870,25 @@ static void draw_status(uint8_t* fb) {
         track.width = width > (uint64_t)track.width ? track.width : (int)width;
         epd_fill_rect(track, UI_GRAY_BLACK, fb);
     }
-    if (s_status.last_error != ESP_OK)
-        ui_text(fb, area.x, area.y + y_err, UI_PX_CAPTION, s_status.network_ready ? T("上传未完成，请在浏览器查看原因") : T("检查WiFi配置后重新选择接入方式"), EPD_DRAW_ALIGN_LEFT, false);
-    ui_text(fb, area.x, area.y + y_tip1, UI_PX_CAPTION, s_status.state == READ_PICO_TRANSFER_UPLOADING ? T("上传完成后可切换接入方式") : T("离开本页会断开网络"), EPD_DRAW_ALIGN_LEFT, false);
-    ui_text(fb, area.x, area.y + y_tip2, UI_PX_CAPTION, T("同名文件上传后将覆盖"), EPD_DRAW_ALIGN_LEFT, false);
+    // 放大后区域放不下的提示行从最后一行起省掉，不压到底部按钮；错误行在前，优先保留；没有错误时提示上移补位。
+    // Scaled up, tip lines that no longer fit are dropped from the last one so nothing reaches the bottom button;
+    // the error line comes first and is kept first; without an error the tips move up into its place.
+    const int shift = s_status.last_error != ESP_OK || !BIG ? 0 : y_tip1 - y_err;
+    char tip[160];
+    if (s_status.last_error != ESP_OK) {
+        snprintf(tip, sizeof(tip), "%s", s_status.network_ready ? T("上传未完成，请在浏览器查看原因") : T("检查WiFi配置后重新选择接入方式"));
+        fit_label(tip, UI_PX_CAPTION, area.width);
+        ui_text(fb, area.x, area.y + y_err, UI_PX_CAPTION, tip, EPD_DRAW_ALIGN_LEFT, false);
+    }
+    const char* tips[2] = {s_status.state == READ_PICO_TRANSFER_UPLOADING ? T("上传完成后可切换接入方式") : T("离开本页会断开网络"),
+                           T("同名文件上传后将覆盖")};
+    const int tip_y[2] = {y_tip1 - shift, y_tip2 - shift};
+    for (int i = 0; i < 2; i++) {
+        if (BIG && tip_y[i] + UI_PX_CAPTION + UI_S(4) > area.height) break;
+        snprintf(tip, sizeof(tip), "%s", tips[i]);
+        if (BIG) fit_label(tip, UI_PX_CAPTION, area.width);
+        ui_text(fb, area.x, area.y + tip_y[i], UI_PX_CAPTION, tip, EPD_DRAW_ALIGN_LEFT, false);
+    }
 }
 
 static EpdRect control_rect(int id) {
@@ -871,20 +917,22 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     ui_text(fb, UI_MARGIN, g.name, name_px, name, EPD_DRAW_ALIGN_LEFT, false);
     char pass_line[64];
     snprintf(pass_line, sizeof(pass_line), "%s" READ_PICO_TRANSFER_PASSWORD, T("口令："));
-    ui_text(fb, UI_MARGIN, g.pass, UI_PX_CAPTION,
-            s_mode == READ_PICO_TRANSFER_MODE_AP ? pass_line :
-            s_status.network_ready ? T("设备已连接；手机需同网") :
-            s_start_pending || s_status.state == READ_PICO_TRANSFER_STARTING ? T("正在连接已保存网络…") :
-            s_status.wifi_configured ? T("已保存，尚未连接") : T("点已有 WiFi 扫描选网"),
-            EPD_DRAW_ALIGN_LEFT, false);
+    const char* pass = s_mode == READ_PICO_TRANSFER_MODE_AP ? pass_line :
+                       s_status.network_ready ? T("设备已连接；手机需同网") :
+                       s_start_pending || s_status.state == READ_PICO_TRANSFER_STARTING ? T("正在连接已保存网络…") :
+                       s_status.wifi_configured ? T("已保存，尚未连接") : T("点已有 WiFi 扫描选网");
+    int pass_px = UI_PX_CAPTION;
+    while (pass_px > 18 && ttf_text_width_px(pass_px, pass) > g.col) --pass_px;
+    ui_text(fb, UI_MARGIN, g.pass + (UI_PX_CAPTION - pass_px) / 2, pass_px, pass, EPD_DRAW_ALIGN_LEFT, false);
     int url_px = UI_PX_CAPTION;
     while (url_px > 12 && ttf_text_width_px(url_px, s_status.url) > g.col) --url_px;
     ui_text(fb, UI_MARGIN, g.url, url_px,
             s_status.network_ready ? s_status.url : T("等待网络地址…"), EPD_DRAW_ALIGN_LEFT, false);
-    ui_text(fb, UI_MARGIN, g.hint, UI_S(24),
-            !s_status.network_ready ? T("等待网络连接…") : !s_qr_ready ? T("二维码失败，请手输网址") :
-            s_qr_url || s_mode == READ_PICO_TRANSFER_MODE_STA ? T("扫码打开网页") : T("扫码连接 WiFi"),
-            EPD_DRAW_ALIGN_LEFT, false);
+    const char* hint = !s_status.network_ready ? T("等待网络连接…") : !s_qr_ready ? T("二维码失败，请手输网址") :
+                       s_qr_url || s_mode == READ_PICO_TRANSFER_MODE_STA ? T("扫码打开网页") : T("扫码连接 WiFi");
+    int hint_px = UI_S(24);
+    while (hint_px > 18 && ttf_text_width_px(hint_px, hint) > g.col) --hint_px;
+    ui_text(fb, UI_MARGIN, g.hint, hint_px, hint, EPD_DRAW_ALIGN_LEFT, false);
     if (s_mode == READ_PICO_TRANSFER_MODE_AP && s_status.network_ready) {
         EpdRect toggle = control_rect(3);
         if (s_pressed == 3) ui_draw_pressed_round_rect(fb, toggle, UI_BTN_RADIUS);

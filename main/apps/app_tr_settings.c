@@ -422,13 +422,20 @@ static void draw_edit(uint8_t* fb) {
     // 键盘随显示大小往上长；两行提示放不下时，输入框变矮、提示行距收紧，整体贴着键盘往上排。
     // The keyboard grows upward with the display size; when two hint lines no longer fit, the field gets shorter and
     // the hint tighter, stacked up from the keyboard.
-    int fy = TR_S(176), fh = TR_S(84), hy = TR_S(286), lh = TR_S(36);
+    // 还放不下（键盘不再跟着放大，标题却变大）就只留一行提示。/ When that still does not fit (the keyboard stops
+    // growing while the title keeps growing), the hint keeps one line.
+    int fy = TR_S(176), fh = TR_S(84), hy = TR_S(286), lh = TR_S(36), hint_lines = 2;
     const int room = TR_KBD_TOP - TR_S(6);
     if (hy + 2 * lh > room) {
         lh = TR_S(26) + TR_S(6);
         hy = room - 2 * lh;
         fh = TR_S(76);
         fy = hy - TR_S(16) - fh;
+        if (fy < TR_S(100) + TR_S(52)) {
+            hint_lines = 1;
+            hy = room - lh;
+            fy = hy - TR_S(16) - fh;
+        }
     }
     const int inset = (TR_S(84) - fh) / 2;   // 矮框里的字和光标往上提 / Text and caret move up in a shorter field
     // 输入框保持白底（打字时按 DU 局部刷新），框线用深灰。/ The field stays white (typing refreshes by DU); its
@@ -454,7 +461,7 @@ static void draw_edit(uint8_t* fb) {
                   UI_GRAY_BLACK, fb);
     const char* hint = EDIT[s_edit].hint ? T(EDIT[s_edit].hint) : NULL;
     if (s_message[0]) hint = s_message;   // 输入不对时的提示 / Why the input was refused
-    tr_wrap(fb, TR_MARGIN, hy, TR_W - 2 * TR_MARGIN, TR_S(26), lh, hint, 2);
+    tr_wrap(fb, TR_MARGIN, hy, TR_W - 2 * TR_MARGIN, TR_S(26), lh, hint, hint_lines);
     tr_kbd_draw(fb, &s_kbd);
 }
 
@@ -469,7 +476,7 @@ static int s_about_page;
 #define ABOUT_INTRO_Y TR_S(256)
 #define ABOUT_INTRO_LH TR_S(38)
 #define ABOUT_INTRO_LINES 6
-#define ABOUT_ROW_H TR_S(70)
+#define ABOUT_ROW_H about_row_h()
 static const char* about_intro(void) {
     return T("小纸 Pico 的开源本地阅读固件。书库读 TXT、EPUB、MOBI、AZW3，也能看 CBZ 漫画；用 Wi-Fi 或 USB 传书，"
              "可从 OPDS 书源下载；锁屏壁纸和今日塔罗；界面有中文、English、한국어。");
@@ -483,6 +490,12 @@ static int about_version_y(void) {
     return ABOUT_INTRO_Y + n * ABOUT_INTRO_LH + TR_S(20);
 }
 #define ABOUT_VERSION_Y about_version_y()
+// 四行按 70 的行高排；放大后到翻页按钮前放不下就压低行高，最低 54。/ The four rows use a 70 row height; when a
+// larger size does not fit above the pager, the rows get shorter, down to 54.
+static int about_row_h(void) {
+    const int fit = (ABOUT_PAGER_Y - TR_S(16) - ABOUT_VERSION_Y) / 4;
+    return fit >= TR_S(70) ? TR_S(70) : fit > TR_S(54) ? fit : TR_S(54);
+}
 #define ABOUT_BUILD_Y (ABOUT_VERSION_Y + ABOUT_ROW_H)
 #define ABOUT_DEVICE_Y (ABOUT_BUILD_Y + ABOUT_ROW_H)
 #define ABOUT_TEST_Y (ABOUT_DEVICE_Y + ABOUT_ROW_H)
@@ -508,7 +521,8 @@ static const char* const CREDITS[] = {
 };
 
 static void about_row(uint8_t* fb, int y, const char* label, const char* value) {
-    tr_text(fb, TR_MARGIN, y + TR_S(16), TR_S(30), label, EPD_DRAW_ALIGN_LEFT, false);
+    const int off = (ABOUT_ROW_H - TR_S(38)) / 2;   // 100% 时是 16 / 16 at 100%
+    tr_text(fb, TR_MARGIN, y + off, TR_S(30), label, EPD_DRAW_ALIGN_LEFT, false);
     // 右边的值用名字剩下的宽度；放不下先缩小字号（最小 22），再截断。/ The value takes the width the label leaves;
     // when it does not fit, shrink the size first (down to 22), then cut.
     const int room = TR_W - 2 * TR_MARGIN - ttf_text_width_px(TR_S(30), label) - TR_S(24);
@@ -517,7 +531,7 @@ static void about_row(uint8_t* fb, int y, const char* label, const char* value) 
     char v[96];
     snprintf(v, sizeof(v), "%s", value);
     tr_fit(v, px, room);
-    tr_text_dim(fb, TR_W - TR_MARGIN, y + TR_S(18) + (TR_S(28) - px) / 2, px, v, EPD_DRAW_ALIGN_RIGHT);
+    tr_text_dim(fb, TR_W - TR_MARGIN, y + off + TR_S(2) + (TR_S(28) - px) / 2, px, v, EPD_DRAW_ALIGN_RIGHT);
     tr_hline(fb, y + ABOUT_ROW_H - 1, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
 }
 
@@ -545,30 +559,53 @@ static void draw_about_site(uint8_t* fb) {
     const char* site = about_site() + 8;   // 不写 https:// / Without https://
     tr_wrap(fb, TR_MARGIN, TR_S(244), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(38), site, 2);
     const int qy = TR_S(330);
-    ui_wifi_qr_draw(fb, (EpdRect){(TR_W - ABOUT_QR_SIDE) / 2, qy, ABOUT_QR_SIDE, ABOUT_QR_SIDE});
-    int y = qy + ABOUT_QR_SIDE + TR_S(24);
-    y += tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40),
-                 T("手机扫码打开：功能介绍、截图、在浏览器里刷机和升级说明。"), 2) * TR_S(40);
+    const char* scan = T("手机扫码打开：功能介绍、截图、在浏览器里刷机和升级说明。");
+    const char* repo = "github.com/bidabrain/treader-eink";
+    const int scan_lines = tr_wrap(NULL, TR_MARGIN, 0, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40), scan, 2);
+    // 源码地址和“源码”放一行放不下时，地址另起一行；二维码在放不下时缩小，下面的内容不碰翻页按钮。
+    // When the repository address does not fit beside "Source code" it takes its own line; the QR shrinks when
+    // needed so nothing below it reaches the pager.
+    const bool stacked = ttf_text_width_px(TR_S(28), repo) > TR_W - 2 * TR_MARGIN - TR_S(140);
+    const int below = TR_S(24) + scan_lines * TR_S(40) + TR_S(24) + (stacked ? TR_S(110) : TR_S(70));
+    int side = ABOUT_QR_SIDE;
+    if (qy + side + below > ABOUT_PAGER_Y - TR_S(8)) side = ABOUT_PAGER_Y - TR_S(8) - below - qy;
+    ui_wifi_qr_draw(fb, (EpdRect){(TR_W - side) / 2, qy, side, side});
+    int y = qy + side + TR_S(24);
+    y += tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40), scan, 2) * TR_S(40);
     y += TR_S(24);
     tr_hline(fb, y, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     tr_text(fb, TR_MARGIN, y + TR_S(20), TR_S(30), T("源码"), EPD_DRAW_ALIGN_LEFT, false);
     char v[64];
-    snprintf(v, sizeof(v), "github.com/bidabrain/treader-eink");
-    tr_fit(v, TR_S(28), TR_W - 2 * TR_MARGIN - TR_S(140));
-    tr_text_dim(fb, TR_W - TR_MARGIN, y + TR_S(22), TR_S(28), v, EPD_DRAW_ALIGN_RIGHT);
+    snprintf(v, sizeof(v), "%s", repo);
+    if (stacked) {
+        tr_fit(v, TR_S(26), TR_W - 2 * TR_MARGIN);
+        tr_text_dim(fb, TR_MARGIN, y + TR_S(64), TR_S(26), v, EPD_DRAW_ALIGN_LEFT);
+    } else {
+        tr_text_dim(fb, TR_W - TR_MARGIN, y + TR_S(22), TR_S(28), v, EPD_DRAW_ALIGN_RIGHT);
+    }
+}
+
+static int credits_list(uint8_t* fb, int y, int step) {
+    for (size_t i = 0; i < sizeof(CREDITS) / sizeof(CREDITS[0]); i++) {
+        const int n = tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(36), T(CREDITS[i]), 2);
+        y += step + (n - 1) * TR_S(36);
+    }
+    return y;
 }
 
 static void draw_credits(uint8_t* fb, int y) {
     tr_text(fb, TR_MARGIN, y, TR_S(40), T("开源致谢"), EPD_DRAW_ALIGN_LEFT, true);
     y += TR_S(64);
-    // 放大后一条放不下就折成两行，不截断。/ At larger sizes a credit that does not fit wraps instead of being cut.
-    for (size_t i = 0; i < sizeof(CREDITS) / sizeof(CREDITS[0]); i++) {
-        const int n = tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(36), T(CREDITS[i]), 2);
-        y += TR_S(46) + (n - 1) * TR_S(36);
-    }
+    const char* note = T("非官方固件，与 MindReset 没有隶属关系。各组件按各自许可使用，详见项目仓库。");
+    // 放大后一条放不下就折成两行，不截断；整页碰到翻页按钮时条目间距收到和行距一样。
+    // At larger sizes a credit that does not fit wraps instead of being cut; when the page reaches the pager, the
+    // gap between credits shrinks to the line spacing.
+    const int note_h = tr_wrap(NULL, TR_MARGIN, 0, TR_W - 2 * TR_MARGIN, TR_S(26), TR_S(38), note, 3) * TR_S(38);
+    int step = TR_S(46);
+    if (credits_list(NULL, y, step) + TR_S(12) + note_h > ABOUT_PAGER_Y - TR_S(8)) step = TR_S(36);
+    y = credits_list(fb, y, step);
     y += TR_S(12);
-    tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(26), TR_S(38),
-            T("非官方固件，与 MindReset 没有隶属关系。各组件按各自许可使用，详见项目仓库。"), 3);
+    tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(26), TR_S(38), note, 3);
 }
 
 static void draw_about(uint8_t* fb) {
@@ -594,11 +631,12 @@ static void about_turn(int page) {
 #define TSET_COL_W tset_col_w()
 #define TSET_GAP ((TR_W - 2 * TR_MARGIN - TSET_COLS * TSET_COL_W) / (TSET_COLS - 1))
 #define TSET_LABEL_Y TR_S(200)
-#define TSET_UP_Y TR_S(248)
-#define TSET_BTN_H TR_S(88)
-#define TSET_VALUE_Y TR_S(360)
-#define TSET_DOWN_Y TR_S(444)
-#define TSET_SAVE (EpdRect){TR_MARGIN, TR_S(600), TR_W - 2 * TR_MARGIN, TR_S(88)}
+#define TSET_UP_Y tset_geo().up
+#define TSET_BTN_H tset_geo().btn
+#define TSET_VALUE_Y tset_geo().value
+#define TSET_DOWN_Y tset_geo().down
+#define TSET_SAVE (EpdRect){TR_MARGIN, tset_geo().save, TR_W - 2 * TR_MARGIN, TR_S(88)}
+#define TSET_HINT_LH TR_S(36)
 // 时区列表：行高随显示大小放大，放不下时分页。/ Zone list: row height scales; pages when it does not fit.
 #define TZ_TOP TR_S(170)
 #define TZ_ROW_H TR_S(60)
@@ -628,6 +666,41 @@ static int days_in_month(int year, int month) {
     return month == 2 && leap ? 29 : DAYS[(month - 1) % 12];
 }
 
+static void tset_hint(char* out, size_t cap) {
+    snprintf(out, cap, T("按%s %s的本地时间填写，保存后立刻生效。"), app_settings_tz_name(app_settings_tz()),
+             app_settings_tz_offset(app_settings_tz()));
+}
+
+// 手动设时间的竖向位置：100% 时按原来的间距；放大后放不下就按比例压缩各段间距，提示不进标签栏。+、− 按钮不比栏宽高，
+// 保持圆形。
+// Vertical layout of the manual time page: the original gaps at 100%; when a larger size does not fit, every gap
+// shrinks in proportion so the hint stays above the tab bar. The + and − buttons are no taller than the column is
+// wide, so they stay round.
+typedef struct {
+    int btn, up, value, down, save, hint;
+} tset_geo_t;
+
+static tset_geo_t tset_geo(void) {
+    tset_geo_t g;
+    g.btn = TR_S(88) < TSET_COL_W ? TR_S(88) : TSET_COL_W;
+    char hint[96];
+    tset_hint(hint, sizeof(hint));
+    const int lines = tr_wrap(NULL, TR_MARGIN, 0, TR_W - 2 * TR_MARGIN, TR_S(24), TSET_HINT_LH, hint, 2);
+    int gap[5] = {TR_S(22), TR_S(24), TR_S(36), TR_S(68), TR_S(32)};
+    const int fixed = TR_S(26) + g.btn + TR_S(48) + g.btn + TR_S(88) + lines * TSET_HINT_LH;
+    const int room = TR_TABS_Y - TR_S(16) - TSET_LABEL_Y - fixed;
+    int natural = 0;
+    for (int i = 0; i < 5; i++) natural += gap[i];
+    if (room < natural)
+        for (int i = 0; i < 5; i++) gap[i] = gap[i] * (room > 0 ? room : 0) / natural;
+    g.up = TSET_LABEL_Y + TR_S(26) + gap[0];
+    g.value = g.up + g.btn + gap[1];
+    g.down = g.value + TR_S(48) + gap[2];
+    g.save = g.down + g.btn + gap[3];
+    g.hint = g.save + TR_S(88) + gap[4];
+    return g;
+}
+
 static EpdRect tset_col(int k, int y, int h) {
     return (EpdRect){TR_MARGIN + k * (TSET_COL_W + TSET_GAP), y, TSET_COL_W, h};
 }
@@ -645,11 +718,18 @@ static void draw_time_page(uint8_t* fb) {
 // Turn zones: each option has a small screen sketch on the left; light gray is back, dark gray forward, white the
 // toolbar.
 #define TURN_TOP TR_S(170)
-#define TURN_OPT_H TR_S(206)
-#define TURN_SKETCH_H TR_S(170)
+// 三个选项按 206 的行高排；放大后放不下就平分标签栏以上的高度，示意图跟着缩。/ Three options at a 206 row height;
+// when a larger size does not fit, they share the height above the tab bar and the sketch shrinks with them.
+#define TURN_OPT_H turn_opt_h()
+#define TURN_SKETCH_H (TR_S(170) < TURN_OPT_H - TR_S(20) ? TR_S(170) : TURN_OPT_H - TR_S(20))
 #define TURN_SKETCH_W (TURN_SKETCH_H * 684 / 1216)
 #define TURN_BACK_INK 0xD0
 #define TURN_FWD_INK 0x60
+
+static int turn_opt_h(void) {
+    const int fit = (TR_TABS_Y - TR_S(8) - TURN_TOP) / APP_TURN_ZONES;
+    return TR_S(206) < fit ? TR_S(206) : fit;
+}
 
 static void turn_zone_fill(uint8_t* fb, EpdRect r, int dir) {
     if (r.width <= 0 || r.height <= 0) return;
@@ -730,9 +810,8 @@ static void draw_tset_page(uint8_t* fb) {
     }
     tr_pill(fb, TSET_SAVE, T("保存"), true, TR_S(32));
     char hint[96];
-    snprintf(hint, sizeof(hint), T("按%s %s的本地时间填写，保存后立刻生效。"), app_settings_tz_name(app_settings_tz()),
-             app_settings_tz_offset(app_settings_tz()));
-    tr_wrap(fb, TR_MARGIN, TR_S(720), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(36), hint, 2);
+    tset_hint(hint, sizeof(hint));
+    tr_wrap(fb, TR_MARGIN, tset_geo().hint, TR_W - 2 * TR_MARGIN, TR_S(24), TSET_HINT_LH, hint, 2);
 }
 
 static void tset_begin(void) {

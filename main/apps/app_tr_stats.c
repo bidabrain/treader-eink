@@ -2,11 +2,12 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 中文：阅读统计详情页，从阅读首页的统计卡片进来。上面是累计（总时长、看书和看漫画各多少、读过几天、读完几本、
+ * 中文：阅读统计详情页，从阅读首页的统计卡片进来。最上面一行是今天、连续天数、本月时长和本月读完；
+ * 下面是累计（总时长、看书和看漫画各多少、读过几天、读完几本、
  * 最长连续），中间是这一年的热力图（一列一周，越黑读得越久），下面按时长列读得最久的书和漫画。左上角返回。
  *
- * English: The reading statistics details page, opened from the statistics card on the reading home. At the top the
- * totals (all time, books and comics apart, days read, books finished, the longest streak); in the middle a heatmap
+ * English: The reading statistics details page, opened from the statistics card on the reading home. The first row
+ * has today, the day streak, this month's time and books finished this month; then the totals (all time, books and comics apart, days read, books finished, the longest streak); in the middle a heatmap
  * of the year (one column a week, darker for longer reading); below, the books and comics read longest. Back at the
  * top left.
  *
@@ -58,9 +59,12 @@ static void fmt_time(char* out, size_t cap, uint32_t secs) {
 static void draw_total(uint8_t* fb, int x, int y, int w, const char* value, const char* caption) {
     char v[32];
     snprintf(v, sizeof(v), "%s", value);
-    tr_fit(v, TR_S(34), w - TR_S(8));
-    tr_text(fb, x, y, TR_S(34), v, EPD_DRAW_ALIGN_LEFT, true);
-    tr_text_dim(fb, x, y + TR_S(44), TR_S(20), caption, EPD_DRAW_ALIGN_LEFT);
+    const int vpx = tr_fit_shrink(v, TR_S(34), w - TR_S(8));
+    tr_text(fb, x, y + (TR_S(34) - vpx) / 2, vpx, v, EPD_DRAW_ALIGN_LEFT, true);
+    char cap[64];
+    snprintf(cap, sizeof(cap), "%s", caption);
+    const int px = tr_fit_shrink(cap, TR_S(20), w - TR_S(8));
+    tr_text_dim(fb, x, y + TR_S(44) + (TR_S(20) - px) / 2, px, cap, EPD_DRAW_ALIGN_LEFT);
 }
 
 static uint8_t heat_gray(uint32_t secs) {
@@ -148,6 +152,27 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
     tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T("阅读统计"), EPD_DRAW_ALIGN_LEFT, true);
     int y = TR_S(180);
+    // 最近：今天、连续天数、本月时长、本月读完（首页卡片只画柱子，数字在这里）。
+    // Recent: today, the day streak, this month's time and books finished this month (the home card only draws bars;
+    // the figures are here).
+    if (s_ok && s_sum.dated) {
+        const int q = (TR_W - 2 * TR_MARGIN) / 4;
+        char today[24], streak[24], month[24], mdone[24], streak_cap[48];
+        snprintf(today, sizeof(today), T("%u 分钟"), (unsigned)(s_sum.today_s / 60));
+        snprintf(streak, sizeof(streak), T("%u 天"), (unsigned)s_sum.streak);
+        const unsigned tenths = (s_sum.month_s + 180) / 360;
+        if (tenths >= 100) snprintf(month, sizeof(month), "%u %s", tenths / 10, T("小时"));
+        else snprintf(month, sizeof(month), "%u.%u %s", tenths / 10, tenths % 10, T("小时"));
+        snprintf(mdone, sizeof(mdone), T("%u 本"), (unsigned)s_sum.month_done);
+        snprintf(streak_cap, sizeof(streak_cap), T("连续 · 最长 %u"), (unsigned)s_sum.best_streak);
+        draw_total(fb, TR_MARGIN, y, q, today, T("今天"));
+        draw_total(fb, TR_MARGIN + q, y, q, streak, streak_cap);
+        draw_total(fb, TR_MARGIN + 2 * q, y, q, month, T("本月"));
+        draw_total(fb, TR_MARGIN + 3 * q, y, q, mdone, T("本月读完"));
+        y += TR_S(96);
+        tr_hline(fb, y - TR_S(16), TR_MARGIN, TR_W - 2 * TR_MARGIN, false);
+        y += TR_S(8);
+    }
     const int w = (TR_W - 2 * TR_MARGIN) / 3;
     char all[40], books[40], comics[40], done[24], best[24];
     fmt_time(all, sizeof(all), s_sum.total_book_s + s_sum.total_comic_s);
