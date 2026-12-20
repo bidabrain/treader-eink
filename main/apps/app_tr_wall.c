@@ -2,10 +2,13 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 锁屏壁纸：只列 TF 卡 wallpapers 文件夹里的 JPG/PNG，点一张先全屏预览，再设为壁纸、删除（点两次）或返回。
+ * 锁屏壁纸：只列 TF 卡 wallpapers 文件夹里的 JPG/PNG，照 TreaderOS 图库的网格排：一行三张 3:4 缩略图，
+ * 图下写文件名，当前壁纸右上角一个黑色“当前”标签。点一张先全屏预览，再设为壁纸、删除（点两次）或返回。
  * 选中的路径存 NVS，锁屏时读它（见 tr_lock.c）。从设置页进入，不在菜单里。
  *
- * Lock wallpaper: lists only JPG/PNG in the TF card's wallpapers folder; tapping one shows a full-screen preview,
+ * Lock wallpaper: lists only JPG/PNG in the TF card's wallpapers folder in a grid after TreaderOS's gallery: three
+ * 3:4 thumbnails per row with the file name below, the current one marked by a black "current" badge at its top
+ * right. Tapping one shows a full-screen preview,
  * then sets it, deletes it (two taps) or goes back. The choice lives in NVS and the lock screen reads it (see
  * tr_lock.c). Opened from Settings; not in the menu.
  *
@@ -48,11 +51,16 @@
 // 长度随显示大小放大（壁纸预览图本身不放大）；一页几行按翻页按钮上面剩下的高度算。/ Lengths scale with the
 // display size (the wallpaper preview itself does not); rows per page follow the height left above the pager.
 #define LIST_TOP TR_S(280)
-#define ROW_H TR_S(132)
 #define PAGER_Y (TR_H - TR_S(104))
-#define ROWS ((PAGER_Y - TR_S(20) - LIST_TOP) / ROW_H)
 #define BAND_Y (TR_H - TR_S(152))
-#define TEXT_X (TR_MARGIN + TR_S(110))
+// 网格：三列，缩略图 3:4（和封面缓存同比例，不拉伸），下面一行文件名。/ Grid: three columns, 3:4 thumbnails (the
+// cover cache's own ratio, never stretched), with a file-name line below.
+#define COLS 3
+#define GAP TR_S(20)
+#define CELL_W ((TR_W - 2 * TR_MARGIN - (COLS - 1) * GAP) / COLS)
+#define IMG_H (CELL_W * 4 / 3)
+#define NAME_H TR_S(52)
+#define GRID_BOTTOM (PAGER_Y - TR_S(20))
 
 // 右上角“手机上传”；上传界面的二维码不随显示大小放大（扫码不受影响）。/ "Upload from phone" at the top right;
 // the upload view's QR code keeps its size (scanning is unaffected).
@@ -72,13 +80,12 @@ extern const char wall_upload_ko_end[] asm("_binary_wall_upload_ko_html_end");
 typedef enum { V_LIST, V_LOADING, V_PREVIEW, V_UPLOAD } view_t;
 
 EXT_RAM_BSS_ATTR static char s_names[WALL_MAX][NAME_LEN];
-static uint32_t s_sizes[WALL_MAX];
 static int s_count;
 static int s_page;
 static int s_sel = -1;
 static view_t s_view;
 static bool s_no_card;
-static char s_msg[64];
+static char s_msg[160];   // 韩文提示超过 64 字节 / Korean messages run past 64 bytes
 static char s_current[288];
 static uint8_t* s_preview;   // 预览用全屏缓冲（PSRAM）/ Full-screen preview buffer (PSRAM)
 static bool s_confirm_del;   // “删除”点过一次，再点才删 / "Delete" tapped once; the next tap deletes
@@ -112,16 +119,32 @@ static void scan(void) {
     }
     closedir(d);
     qsort(s_names, (size_t)s_count, NAME_LEN, name_cmp);
-    for (int i = 0; i < s_count; i++) {
-        char path[NAME_LEN + 24];
-        struct stat st;
-        path_of(i, path, sizeof(path));
-        s_sizes[i] = stat(path, &st) == 0 ? (uint32_t)st.st_size : 0;
-    }
+}
+
+// 一页几行（至少一行）；行间多出来的空分到行与行之间，每道最多多 40。/ Rows per page (at least one); spare height
+// goes between the rows, at most 40 more per gap.
+static int grid_rows(void) {
+    const int n = (GRID_BOTTOM - LIST_TOP + GAP) / (IMG_H + NAME_H + GAP);
+    return n < 1 ? 1 : n;
+}
+
+static int row_gap(void) {
+    const int n = grid_rows();
+    if (n < 2) return GAP;
+    int extra = (GRID_BOTTOM - LIST_TOP - n * (IMG_H + NAME_H) - (n - 1) * GAP) / (n - 1);
+    if (extra > TR_S(40)) extra = TR_S(40);
+    return GAP + (extra > 0 ? extra : 0);
+}
+
+#define PER_PAGE (COLS * grid_rows())
+
+static EpdRect cell_rect(int k) {
+    return (EpdRect){TR_MARGIN + (k % COLS) * (CELL_W + GAP), LIST_TOP + (k / COLS) * (IMG_H + NAME_H + row_gap()),
+                     CELL_W, IMG_H + NAME_H};
 }
 
 static int pages(void) {
-    return s_count ? (s_count + ROWS - 1) / ROWS : 1;
+    return s_count ? (s_count + PER_PAGE - 1) / PER_PAGE : 1;
 }
 
 // 预览底栏三个按钮：放大后宽度收到一行放得下。/ The preview band's three buttons: at larger sizes their width
@@ -147,6 +170,7 @@ static void draw_list(uint8_t* fb) {
     tr_status_bar(fb);
     tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
     tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T("锁屏壁纸"), EPD_DRAW_ALIGN_LEFT, true);
+    tr_hline(fb, TR_S(158), 0, TR_W, true);
     if (!s_no_card) tr_pill(fb, UPLOAD_RECT, T("手机上传"), false, TR_S(28));
     char line[160];
     const char* cur = strrchr(s_current, '/');
@@ -155,7 +179,12 @@ static void draw_list(uint8_t* fb) {
     tr_text(fb, TR_MARGIN, TR_S(172), TR_S(28), line, EPD_DRAW_ALIGN_LEFT, false);
     if (s_current[0])
         tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - TR_S(170), TR_S(160), TR_S(170), TR_S(56)}, T("不用壁纸"), false, TR_S(28));
-    if (s_msg[0]) tr_text(fb, TR_MARGIN, TR_S(228), TR_S(26), s_msg, EPD_DRAW_ALIGN_LEFT, true);
+    if (s_msg[0]) {
+        // 长提示（英文、韩文）截到一行。/ Long messages (English, Korean) are cut to one line.
+        snprintf(line, sizeof(line), "%s", s_msg);
+        tr_fit(line, TR_S(26), TR_W - 2 * TR_MARGIN);
+        tr_text(fb, TR_MARGIN, TR_S(228), TR_S(26), line, EPD_DRAW_ALIGN_LEFT, true);
+    }
 
     if (s_no_card) {
         tr_wrap(fb, TR_MARGIN, LIST_TOP + TR_S(20), TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(46), T("没有检测到 TF 卡。"), 2);
@@ -166,21 +195,19 @@ static void draw_list(uint8_t* fb) {
                 T("点右上角“手机上传”，用手机浏览器把图片传上来；也可以把 JPG 或 PNG 放进 TF 卡的 wallpapers 文件夹。建议竖图 684×1216，单张不超过 2 MB。"), 5);
         return;
     }
-    for (int row = 0; row < ROWS; row++) {
-        int i = s_page * ROWS + row;
+    for (int k = 0; k < PER_PAGE; k++) {
+        const int i = s_page * PER_PAGE + k;
         if (i >= s_count) break;
-        const int top = LIST_TOP + row * ROW_H;
+        const EpdRect c = cell_rect(k);
         char path[NAME_LEN + 24];
         path_of(i, path, sizeof(path));
-        tr_book_mini_cover(fb, (EpdRect){TR_MARGIN, top + TR_S(8), TR_S(87), TR_S(116)}, path, s_names[i], false);
-        snprintf(line, sizeof(line), "%s", s_names[i]);
-        tr_fit(line, TR_S(32), TR_W - TR_MARGIN - TEXT_X);
-        tr_text(fb, TEXT_X, top + TR_S(22), TR_S(32), line, EPD_DRAW_ALIGN_LEFT, false);
-        const bool current = !strcmp(path, s_current);
-        snprintf(line, sizeof(line), "%.1f MB%s", s_sizes[i] / 1048576.0, current ? T(" · 当前壁纸") : "");
-        if (current) tr_text(fb, TEXT_X, top + TR_S(72), TR_S(26), line, EPD_DRAW_ALIGN_LEFT, true);
-        else tr_text_dim(fb, TEXT_X, top + TR_S(72), TR_S(26), line, EPD_DRAW_ALIGN_LEFT);
-        tr_hline(fb, top + ROW_H - 2, TEXT_X, TR_W - TR_MARGIN - TEXT_X, true);
+        // 文件名去掉扩展名，居中放在图下面。/ The file name without its extension, centred under the picture.
+        tr_title_from_path(s_names[i], line, sizeof(line));
+        const EpdRect img = {c.x, c.y, c.width, IMG_H};
+        tr_book_mini_cover(fb, img, path, line, false);
+        if (!strcmp(path, s_current)) tr_badge(fb, img.x + img.width - TR_S(8), img.y + TR_S(8), T("当前"), true, TR_S(22));
+        tr_fit(line, TR_S(24), c.width - TR_S(8));
+        tr_text(fb, c.x + c.width / 2, c.y + IMG_H + TR_S(12), TR_S(24), line, EPD_DRAW_ALIGN_CENTER, false);
     }
     tr_pager(fb, PAGER_Y, s_page, pages());
 }
@@ -416,9 +443,10 @@ static app_redraw_t tap(app_ctx_t* ctx, int x, int y) {
     }
     int turn = tr_pager_hit(PAGER_Y, (uint16_t)x, (uint16_t)y);
     if (turn) return turn_page(turn);
-    if (y >= LIST_TOP && (y - LIST_TOP) / ROW_H < ROWS) {
-        int i = s_page * ROWS + (y - LIST_TOP) / ROW_H;
-        if (i >= s_count) return APP_REDRAW_NONE;
+    for (int k = 0; k < PER_PAGE; k++) {
+        const int i = s_page * PER_PAGE + k;
+        if (i >= s_count) break;
+        if (!ui_rect_hit(cell_rect(k), x, y)) continue;
         s_sel = i;
         s_view = V_LOADING;
         snprintf(s_msg, sizeof(s_msg), T("正在处理图片，请稍候…"));

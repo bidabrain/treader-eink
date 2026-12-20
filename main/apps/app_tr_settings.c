@@ -2,21 +2,26 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 设置：首页五个大分类（Wi-Fi、代理、显示与阅读、传书、电源与设备），点进去是二级页；
- * Wi-Fi 一行打开传书页的选网界面（只管保存的网络，不开传书服务）。
- * 二级页里：字体、壁纸、睡眠、传书、TF 卡、概览等跳到各自页面；代理地址和认证在本页用键盘编辑；
+ * 设置：首页按设计稿是大标题“设置.”下一行一项（图标、名字、箭头）：显示与阅读、语言、壁纸、传书、在线升级，
+ * 后面是 Wi-Fi、代理、内容来源、电源与设备。语言、壁纸、在线升级、Wi-Fi、内容来源直接打开各自页面
+ * （Wi-Fi 打开传书页的选网界面，只管保存的网络，不开传书服务），其余点进二级页。
+ * 二级页里：字体、睡眠、TF 卡、文件管理、概览等跳到各自页面；代理地址和认证在本页用键盘编辑；
  * “关于 Treader”在本页显示。
  *
- * English: Settings. The home lists five categories (Wi-Fi, proxy, display and reading, transfer, power and device);
- * each opens a second-level page. The Wi-Fi row opens the transfer page's network picker (managing the saved
- * networks, without the transfer service). There: font, wallpaper, sleep, transfer, TF card and overview jump to
- * their own pages; the proxy address and sign-in are edited here with the keyboard; "About Treader" shows here.
+ * English: Settings. Per the design, the home is the large title "Settings." over one item per row (icon, name,
+ * chevron): display & reading, language, wallpaper, transfer, online update, then Wi-Fi, proxy, content sources and
+ * power & device. Language, wallpaper, update, Wi-Fi and content sources open their own pages (Wi-Fi opens the transfer
+ * page's network picker, managing saved networks without the transfer service); the rest open second-level pages.
+ * There: font, sleep, TF card, files and overview jump to their own pages; the proxy address and sign-in are edited
+ * here with the keyboard; "About Treader" shows here.
  *
- * 冻结：底部标签固定是阅读、书库、漫画、设置，本页不提供隐藏或排序；没有内容来源、服务器、WebDAV 同步和验证器设置，
- * 也不开网页填写。原因：Treader 2.0 只做本地阅读，联网内容去掉了，由 TreaderOS 承担。
- * Frozen: the tab bar is fixed to reading, the library, comics and settings, with no hiding or ordering here; there are no
- * content sources, servers, WebDAV sync or authenticator settings, and no web form. Reason: Treader 2.0 is local
- * reading only; online content was removed and TreaderOS covers it.
+ * 冻结：底部标签固定是阅读、书库、漫画、设置，本页不提供隐藏或排序；内容来源只有 OPDS 书源，没有服务器、WebDAV 同步和
+ * 验证器设置，也不开网页填写。原因：Treader 2.0 只做本地阅读，联网内容去掉了，由 TreaderOS 承担；OPDS 只是把书下载
+ * 到本地书库，所以加回来了。
+ * Frozen: the tab bar is fixed to reading, the library, comics and settings, with no hiding or ordering here; content
+ * sources are OPDS catalogs only, with no servers, WebDAV sync or authenticator settings, and no web form. Reason:
+ * Treader 2.0 is local reading only; online content was removed and TreaderOS covers it; OPDS came back because it
+ * only downloads books into the local library.
  */
 
 #include <stdio.h>
@@ -47,6 +52,15 @@
 #define CAT_TOP TR_S(170)
 #define CAT_H TR_S(136)
 #define ROW_H TR_S(72)
+#define ROWS_TOP TR_S(190)
+// 设置首页：大标题下一行一项，图标、名字、箭头；底下留出弧线的位置。/ Settings home: one item per row under the
+// large title (icon, name, chevron), with room for the arcs at the bottom.
+#define HOME_TOP TR_S(184)
+#define HOME_ROW_H TR_S(92)
+#define HOME_BOTTOM (TR_TABS_Y - TR_S(56))
+// 显示与阅读：行高、字都比其他二级页大。/ Display & reading: taller rows and larger text than other sub-pages.
+#define DISP_TOP TR_S(186)
+#define DISP_ROW_H TR_S(100)
 #define BACK_RECT (EpdRect){0, TR_S(70), 320, TR_S(90)}
 
 extern const app_desc_t app_font_pick;
@@ -69,33 +83,33 @@ typedef enum {
     P_TIME, P_TZ, P_TSET, P_TURN
 } page_t;
 
-// 首页分类。/ Home categories.
-typedef enum { C_NET, C_PROXY, C_DISPLAY, C_WIFI, C_SOURCE, C_POWER, C_COUNT } cat_t;
+// 首页各项：设计稿的五项在前，Wi-Fi、代理、内容来源、电源与设备跟在后面。/ Home items: the design's five first,
+// then Wi-Fi, proxy, content sources and power & device.
+typedef enum { C_DISPLAY, C_LANG, C_WALL, C_XFER, C_UPDATE, C_NET, C_PROXY, C_SOURCE, C_POWER, C_COUNT } cat_t;
 
-// 二级页的行：y 是行顶；section 非空时在上方画分组名。/ Sub-page rows: y is the row top; section draws a group name.
+// 二级页的行，从上往下等高排；section 非空时在上方画分组名。/ Sub-page rows, stacked at equal heights; section
+// draws a group name above.
 typedef struct {
     int id;
     const char* section;
     const char* label;
-    int y;
 } row_t;
 
 enum {
-    R_LANG, R_SIZE, R_FONT, R_WALL, R_TAROT, R_TURN, R_FTURN, R_DEPTH,
+    R_SIZE, R_FONT, R_TAROT, R_TURN, R_FTURN, R_DEPTH,
     R_SLEEP, R_IDLE, R_PIN, R_TIME, R_CARD, R_FILES, R_ABOUT,
     R_TAUTO, R_TZONE, R_TSET,
     R_PX_ON, R_PX_TYPE, R_PX_ADDR, R_PX_USER, R_PX_PASS,
 };
 
+// 语言和壁纸在设置首页。/ Language and wallpaper are on the settings home.
 static const row_t DISPLAY_ROWS[] = {
-    {R_LANG, NULL, N_("语言"), 190},
-    {R_SIZE, NULL, N_("显示大小"), 262},
-    {R_FONT, NULL, N_("字体"), 334},
-    {R_WALL, NULL, N_("锁屏壁纸"), 406},
-    {R_TAROT, NULL, N_("今日塔罗"), 478},
-    {R_TURN, NULL, N_("翻页区域"), 550},
-    {R_FTURN, NULL, N_("翻页刷新"), 622},
-    {R_DEPTH, NULL, N_("文字深浅"), 694},
+    {R_SIZE, NULL, N_("显示大小")},
+    {R_FONT, NULL, N_("字体")},
+    {R_TAROT, NULL, N_("今日塔罗")},
+    {R_TURN, NULL, N_("翻页区域")},
+    {R_FTURN, NULL, N_("翻页刷新")},
+    {R_DEPTH, NULL, N_("文字深浅")},
 };
 // 看书时的翻页区域：名称和一句说明，顺序同 app_turn_zone_t。/ Reader tap zones: name and one-line note, in
 // app_turn_zone_t order.
@@ -107,25 +121,25 @@ static const char* const TURN_NOTES[APP_TURN_ZONES] = {
 };
 
 static const row_t PROXY_ROWS[] = {
-    {R_PX_ON, NULL, N_("使用代理"), 190},
-    {R_PX_TYPE, NULL, N_("协议"), 262},
-    {R_PX_ADDR, NULL, N_("代理地址"), 334},
-    {R_PX_USER, NULL, N_("用户名"), 406},
-    {R_PX_PASS, NULL, N_("密码"), 478},
+    {R_PX_ON, NULL, N_("使用代理")},
+    {R_PX_TYPE, NULL, N_("协议")},
+    {R_PX_ADDR, NULL, N_("代理地址")},
+    {R_PX_USER, NULL, N_("用户名")},
+    {R_PX_PASS, NULL, N_("密码")},
 };
 static const row_t POWER_ROWS[] = {
-    {R_SLEEP, NULL, N_("睡眠与锁屏"), 190},
-    {R_IDLE, NULL, N_("自动锁屏"), 262},
-    {R_PIN, NULL, N_("锁屏密码"), 334},
-    {R_TIME, NULL, N_("时间与时区"), 406},
-    {R_CARD, NULL, N_("TF 卡"), 478},
-    {R_FILES, NULL, N_("文件管理"), 550},
-    {R_ABOUT, NULL, N_("关于 Treader"), 622},
+    {R_SLEEP, NULL, N_("睡眠与锁屏")},
+    {R_IDLE, NULL, N_("自动锁屏")},
+    {R_PIN, NULL, N_("锁屏密码")},
+    {R_TIME, NULL, N_("时间与时区")},
+    {R_CARD, NULL, N_("TF 卡")},
+    {R_FILES, NULL, N_("文件管理")},
+    {R_ABOUT, NULL, N_("关于 Treader")},
 };
 static const row_t TIME_ROWS[] = {
-    {R_TAUTO, NULL, N_("自动校时"), 190},
-    {R_TZONE, NULL, N_("时区"), 262},
-    {R_TSET, NULL, N_("手动设置时间"), 334},
+    {R_TAUTO, NULL, N_("自动校时")},
+    {R_TZONE, NULL, N_("时区")},
+    {R_TSET, NULL, N_("手动设置时间")},
 };
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
@@ -172,12 +186,6 @@ static void font_name(char* out, size_t cap) {
     snprintf(out, cap, "%s", ttf_font_is_builtin() ? T("内置字体") : ttf_font_display_name());
 }
 
-static void wall_name(char* out, size_t cap) {
-    char path[288];
-    const char* base = tr_lock_wallpaper_get(path, sizeof(path)) ? strrchr(path, '/') : NULL;
-    snprintf(out, cap, "%.100s", base ? base + 1 : T("书卡样式"));
-}
-
 static void card_value(char* out, size_t cap) {
     read_pico_sd_info_t info = {0};
     esp_err_t err = read_pico_sd_get_info(&info);
@@ -188,10 +196,8 @@ static void card_value(char* out, size_t cap) {
 static void row_value(int id, char* out, size_t cap) {
     char tmp[120];
     switch (id) {
-    case R_LANG: snprintf(out, cap, "%s ›", tr_lang_name(tr_lang())); break;
     case R_SIZE: snprintf(out, cap, "%s ›", app_settings_display_label(app_settings_display_size())); break;
     case R_FONT: font_name(tmp, sizeof(tmp)); snprintf(out, cap, "%s ›", tmp); break;
-    case R_WALL: wall_name(tmp, sizeof(tmp)); snprintf(out, cap, "%s ›", tmp); break;
     case R_TURN: snprintf(out, cap, "%s ›", T(TURN_NAMES[app_settings_turn_zone() % APP_TURN_ZONES])); break;
     case R_FTURN: snprintf(out, cap, "%s ›", app_settings_fast_turn() ? T("快速") : T("正常")); break;
     case R_DEPTH: {
@@ -251,9 +257,11 @@ static bool make_room(void) {
 
 /* ---- 绘制 / Drawing ---- */
 
+// 二级页页头：返回、标题，下面一条通栏细线。/ Sub-page header: back, the title and a full-width hairline below.
 static void draw_back_title(uint8_t* fb, const char* title) {
     tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
     tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), title, EPD_DRAW_ALIGN_LEFT, true);
+    tr_hline(fb, TR_S(158), 0, TR_W, true);
 }
 
 // 提示放在标题右边；标题随显示大小变宽，提示的宽度跟着让。/ The message sits right of the title; as the title
@@ -266,61 +274,49 @@ static void draw_message(uint8_t* fb) {
 
 static void draw_cat(uint8_t* fb, int y, int h, tr_icon_t icon, const char* name, const char* summary, bool last);
 
-// 首页分类行高：放不下时压低行高并省掉版本号（关于页里有）。/ Home category row height: when the rows do not
-// fit, rows get shorter and the version line is dropped (About shows it).
-static int home_cat_h(void) {
-    if (CAT_TOP + C_COUNT * CAT_H <= TR_TABS_Y - TR_S(84)) return CAT_H;
-    return (TR_TABS_Y - TR_S(8) - CAT_TOP) / C_COUNT;
+// 首页行高：放不下时压低。/ Home row height, shortened when the rows do not fit.
+static int home_row_h(void) {
+    if (HOME_TOP + C_COUNT * HOME_ROW_H <= HOME_BOTTOM) return HOME_ROW_H;
+    return (HOME_BOTTOM - HOME_TOP) / C_COUNT;
 }
 
-static void cat_summary(cat_t c, char* out, size_t cap) {
-    char a[120], b[120];
-    switch (c) {
-    case C_DISPLAY:
-        font_name(a, sizeof(a));
-        wall_name(b, sizeof(b));
-        snprintf(out, cap, T("显示大小 %s · %.60s · 锁屏壁纸 %.50s"),
-                 app_settings_display_label(app_settings_display_size()), a, b);
-        break;
-    case C_NET:
-        if (s_wifi[0]) snprintf(out, cap, T("当前：%s · 已保存 %d 个"), s_wifi, s_wifi_count);
-        else if (s_wifi_count) snprintf(out, cap, T("已保存 %d 个网络"), s_wifi_count);
-        else snprintf(out, cap, T("未保存网络"));
-        break;
-    case C_WIFI: snprintf(out, cap, T("Wi-Fi 传书 · USB 传书")); break;
-    case C_SOURCE: snprintf(out, cap, T("OPDS 书源：浏览目录，下载图书到书库")); break;
-    case C_PROXY:
-        if (s_px.on && s_px.host[0]) snprintf(out, cap, "%s %.100s:%u", s_px.type == TR_NET_PROXY_HTTP ? "HTTP" : "SOCKS5",
-                                              s_px.host, (unsigned)s_px.port);
-        else snprintf(out, cap, T("未开启 · 所有联网直连"));
-        break;
-    case C_POWER:
-        card_value(a, sizeof(a));
-        snprintf(out, cap, T("自动锁屏 %s%s · TF 卡%s"), app_settings_lock_idle_label(app_settings_lock_idle()),
-                 app_settings_pin_enabled() ? T(" · 有密码") : "", a);
-        break;
-    default: out[0] = 0; break;
-    }
+// 首页右边的淡色小字：只有 Wi-Fi 和代理有。/ The faint value on the right of a home row: Wi-Fi and proxy only.
+static void home_value(cat_t c, char* out, size_t cap) {
+    out[0] = 0;
+    if (c == C_NET) snprintf(out, cap, "%s", s_wifi);
+    else if (c == C_PROXY && s_px.on && s_px.host[0]) snprintf(out, cap, "%s", T("已开启"));
+}
+
+// 右边的箭头比文字大一号。/ The chevron on the right, a size above the text.
+static void draw_chevron(uint8_t* fb, int y, int h) {
+    tr_text_dim(fb, TR_W - TR_MARGIN, y + (h - TR_S(40)) / 2 - TR_S(4), TR_S(40), "›", EPD_DRAW_ALIGN_RIGHT);
 }
 
 static void draw_home(uint8_t* fb) {
-    static const char* const NAMES[C_COUNT] = {"Wi-Fi", N_("代理"), N_("显示与阅读"), N_("传书"), N_("内容来源"),
+    // 语言一行三种文字并列，不翻译（同语言页）。/ The language row shows all three scripts, untranslated (as the
+    // language page does).
+    static const char* const NAMES[C_COUNT] = {N_("显示与阅读"), "语言 / Language / 언어", N_("壁纸"), N_("传书"),
+                                                     N_("在线升级"), "Wi-Fi", N_("代理"), N_("内容来源"),
                                                      N_("电源与设备")};
-    static const tr_icon_t ICONS[C_COUNT] = {TR_ICON_WIFI, TR_ICON_PROXY, TR_ICON_FONT, TR_ICON_IMPORT, TR_ICON_SOURCE,
-                                                   TR_ICON_POWER};
-    tr_title(fb, T("设置"));
+    static const tr_icon_t ICONS[C_COUNT] = {TR_ICON_FONT, TR_ICON_GLOBE, TR_ICON_IMAGE, TR_ICON_SYNC, TR_ICON_CLOUD,
+                                                   TR_ICON_WIFI, TR_ICON_PROXY, TR_ICON_SOURCE, TR_ICON_POWER};
+    tr_title(fb, T("设置."));
     draw_message(fb);
-    const int h = home_cat_h();
+    const int h = home_row_h(), tx = TR_MARGIN + TR_S(76), px = TR_S(34);
     for (int i = 0; i < C_COUNT; i++) {
-        char sum[200];
-        cat_summary((cat_t)i, sum, sizeof(sum));
-        draw_cat(fb, CAT_TOP + i * h, h, ICONS[i], T(NAMES[i]), sum, i + 1 == C_COUNT);
+        const int y = HOME_TOP + i * h;
+        tr_icon(fb, ICONS[i], TR_MARGIN + TR_S(20), y + h / 2, false);
+        const char* name = i == C_LANG ? NAMES[i] : T(NAMES[i]);
+        tr_text(fb, tx, y + (h - px) / 2 - TR_S(2), px, name, EPD_DRAW_ALIGN_LEFT, false);
+        draw_chevron(fb, y, h);
+        char value[64];
+        home_value((cat_t)i, value, sizeof(value));
+        if (!value[0]) continue;
+        const int right = TR_W - TR_MARGIN - TR_S(36), left = tx + ttf_text_width_px(px, name) + TR_S(24);
+        tr_fit(value, TR_S(26), right - left);
+        tr_text_dim(fb, right, y + (h - TR_S(26)) / 2, TR_S(26), value, EPD_DRAW_ALIGN_RIGHT);
     }
-    if (h < CAT_H) return;
-    const esp_app_desc_t* app = esp_app_get_description();
-    char ver[48];
-    snprintf(ver, sizeof(ver), "Treader %.20s", app->version);
-    tr_text_dim(fb, TR_W / 2, TR_TABS_Y - TR_S(64), TR_S(24), ver, EPD_DRAW_ALIGN_CENTER);
+    tr_hill_arcs(fb, TR_TABS_Y - TR_S(22));
 }
 
 // 一行大分类（首页和传书页共用）。h 比标准行矮时内容整体上移居中。/ One large category row (home and the
@@ -370,12 +366,29 @@ static void draw_switch(uint8_t* fb, int right, int y, bool on) {
     }
 }
 
-static void draw_rows(uint8_t* fb, const row_t* rows, int n) {
+// 显示与阅读的行高：放不下时压低。/ Display & reading row height, shortened when the rows do not fit.
+static int disp_row_h(void) {
+    const int n = COUNT(DISPLAY_ROWS), room = TR_TABS_Y - TR_S(16) - DISP_TOP;
+    return DISP_TOP + n * DISP_ROW_H <= TR_TABS_Y - TR_S(16) ? DISP_ROW_H : room / n;
+}
+
+// 值后面的“ ›”去掉，箭头另画。/ Drop the trailing " ›" from a value; the chevron is drawn on its own.
+static void strip_chevron(char* v) {
+    size_t n = strlen(v);
+    if (n >= 3 && !strcmp(v + n - 3, "›")) n -= 3;
+    while (n && v[n - 1] == ' ') n--;
+    v[n] = 0;
+}
+
+// 从 top 起每行高 h；big 是显示与阅读的大行（字大一号，箭头单独画）。/ Rows from top, h each; big is the
+// display page's large row (a size larger, chevron drawn on its own).
+static void draw_rows(uint8_t* fb, const row_t* rows, int n, int top, int h, bool big) {
+    const int lpx = big ? TR_S(34) : TR_S(32), vpx = TR_S(28);
     for (int i = 0; i < n; i++) {
         const row_t* r = &rows[i];
-        const int y = TR_S(r->y), h = ROW_H;
+        const int y = top + i * h;
         if (r->section) tr_text_dim(fb, TR_MARGIN, y - TR_S(36), TR_S(26), T(r->section), EPD_DRAW_ALIGN_LEFT);
-        tr_text(fb, TR_MARGIN, y + (h - TR_S(32)) / 2 - TR_S(2), TR_S(32), T(r->label), EPD_DRAW_ALIGN_LEFT, false);
+        tr_text(fb, TR_MARGIN, y + (h - lpx) / 2 - TR_S(2), lpx, T(r->label), EPD_DRAW_ALIGN_LEFT, false);
         if (r->id == R_TAUTO) {
             draw_switch(fb, TR_W - TR_MARGIN, y + (h - TR_S(54)) / 2, app_settings_time_auto());
         } else if (r->id == R_TAROT) {
@@ -386,10 +399,16 @@ static void draw_rows(uint8_t* fb, const row_t* rows, int n) {
             // 右边的值让开左边的名字（正常档至少留 220）。/ The value keeps clear of the label (220 at least).
             char value[160];
             row_value(r->id, value, sizeof(value));
-            int label = ttf_text_width_px(TR_S(32), T(r->label)) + TR_S(28);
+            int label = ttf_text_width_px(lpx, T(r->label)) + TR_S(28);
             if (label < 220) label = 220;
-            tr_fit(value, TR_S(28), TR_W - 2 * TR_MARGIN - label);
-            tr_text_dim(fb, TR_W - TR_MARGIN, y + (h - TR_S(28)) / 2, TR_S(28), value, EPD_DRAW_ALIGN_RIGHT);
+            int right = TR_W - TR_MARGIN;
+            if (big) {
+                strip_chevron(value);
+                draw_chevron(fb, y, h);
+                right -= TR_S(36);
+            }
+            tr_fit(value, vpx, right - TR_MARGIN - label);
+            tr_text_dim(fb, right, y + (h - vpx) / 2, vpx, value, EPD_DRAW_ALIGN_RIGHT);
         }
         const bool last = i + 1 == n || rows[i + 1].section;
         if (!last) tr_hline(fb, y + h - 2, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
@@ -561,7 +580,7 @@ static EpdRect tset_col(int k, int y, int h) {
 static void draw_time_page(uint8_t* fb) {
     draw_back_title(fb, T("时间与时区"));
     draw_message(fb);
-    draw_rows(fb, TIME_ROWS, COUNT(TIME_ROWS));
+    draw_rows(fb, TIME_ROWS, COUNT(TIME_ROWS), ROWS_TOP, ROW_H, false);
     tr_wrap(fb, TR_MARGIN, TR_S(440), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(36),
             T("自动校时开着时，设备每次联网（传书、在线升级等）都会顺便对一次时，按上面的时区显示。关掉后只用手动设置的时间。"
             "时间存在电源芯片的时钟里，断电也继续走。"), 5);
@@ -711,17 +730,20 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     case P_PROXY:
         draw_back_title(fb, T("代理"));
         draw_message(fb);
-        draw_rows(fb, PROXY_ROWS, COUNT(PROXY_ROWS));
+        draw_rows(fb, PROXY_ROWS, COUNT(PROXY_ROWS), ROWS_TOP, ROW_H, false);
         tr_wrap(fb, TR_MARGIN, TR_S(572), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(36),
                 T("打开后，固件升级的联网经这台局域网代理；"
                 "局域网里的地址直连，校时不走代理。"), 5);
         break;
-    case P_DISPLAY: draw_back_title(fb, T("显示与阅读")); draw_rows(fb, DISPLAY_ROWS, COUNT(DISPLAY_ROWS)); break;
+    case P_DISPLAY:
+        draw_back_title(fb, T("显示与阅读"));
+        draw_rows(fb, DISPLAY_ROWS, COUNT(DISPLAY_ROWS), DISP_TOP, disp_row_h(), true);
+        break;
     case P_TRANSFER: draw_transfer(fb); break;
     case P_POWER:
         draw_back_title(fb, T("电源与设备"));
         draw_message(fb);
-        draw_rows(fb, POWER_ROWS, COUNT(POWER_ROWS));
+        draw_rows(fb, POWER_ROWS, COUNT(POWER_ROWS), ROWS_TOP, ROW_H, false);
         break;
     case P_ABOUT: draw_about(fb); return;
     case P_TIME: draw_time_page(fb); break;
@@ -811,9 +833,12 @@ static app_redraw_t go_back(void) {
 }
 
 static app_redraw_t touch_home(app_ctx_t* ctx, uint16_t y) {
-    const int h = home_cat_h();
-    if (y < CAT_TOP || y >= CAT_TOP + C_COUNT * h) return APP_REDRAW_NONE;
-    switch ((cat_t)((y - CAT_TOP) / h)) {
+    const int h = home_row_h();
+    if (y < HOME_TOP || y >= HOME_TOP + C_COUNT * h) return APP_REDRAW_NONE;
+    switch ((cat_t)((y - HOME_TOP) / h)) {
+    case C_LANG: ctx->request_app = &app_lang; return APP_REDRAW_NONE;
+    case C_WALL: ctx->request_app = &app_tr_wall; return APP_REDRAW_NONE;
+    case C_UPDATE: ctx->request_app = &app_tr_update; return APP_REDRAW_NONE;
     case C_PROXY: return open_page(P_PROXY);
     case C_DISPLAY: return open_page(P_DISPLAY);
     case C_NET:
@@ -822,7 +847,7 @@ static app_redraw_t touch_home(app_ctx_t* ctx, uint16_t y) {
         app_transfer_open_wifi();
         ctx->request_app = &app_transfer;
         return APP_REDRAW_NONE;
-    case C_WIFI: return open_page(P_TRANSFER);
+    case C_XFER: return open_page(P_TRANSFER);
     case C_SOURCE:
         app_opds_open_sources();
         ctx->request_app = &app_opds;
@@ -832,12 +857,9 @@ static app_redraw_t touch_home(app_ctx_t* ctx, uint16_t y) {
     }
 }
 
-static int row_hit(const row_t* rows, int n, uint16_t y) {
-    for (int i = 0; i < n; i++) {
-        const int top = TR_S(rows[i].y);
-        if (y >= top && y < top + ROW_H) return rows[i].id;
-    }
-    return -1;
+static int row_hit(const row_t* rows, int n, uint16_t y, int top, int h) {
+    if (y < top || y >= top + n * h) return -1;
+    return rows[(y - top) / h].id;
 }
 
 static app_redraw_t touch_transfer(app_ctx_t* ctx, uint16_t y) {
@@ -884,9 +906,7 @@ static app_redraw_t touch_pin(app_ctx_t* ctx) {
 static app_redraw_t touch_row(app_ctx_t* ctx, int id) {
     s_message[0] = 0;
     switch (id) {
-    case R_LANG: ctx->request_app = &app_lang; return APP_REDRAW_NONE;
     case R_FONT: ctx->request_app = &app_font_pick; return APP_REDRAW_NONE;
-    case R_WALL: ctx->request_app = &app_tr_wall; return APP_REDRAW_NONE;
     case R_TURN: return open_page(P_TURN);
     case R_FTURN: app_settings_set_fast_turn(!app_settings_fast_turn()); return APP_REDRAW_PAGE;
     case R_DEPTH:
@@ -977,10 +997,10 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
     int id = -1;
     switch (s_page) {
     case P_TRANSFER: return touch_transfer(ctx, y);
-    case P_PROXY: id = row_hit(PROXY_ROWS, COUNT(PROXY_ROWS), y); break;
-    case P_DISPLAY: id = row_hit(DISPLAY_ROWS, COUNT(DISPLAY_ROWS), y); break;
-    case P_POWER: id = row_hit(POWER_ROWS, COUNT(POWER_ROWS), y); break;
-    case P_TIME: id = row_hit(TIME_ROWS, COUNT(TIME_ROWS), y); break;
+    case P_PROXY: id = row_hit(PROXY_ROWS, COUNT(PROXY_ROWS), y, ROWS_TOP, ROW_H); break;
+    case P_DISPLAY: id = row_hit(DISPLAY_ROWS, COUNT(DISPLAY_ROWS), y, DISP_TOP, disp_row_h()); break;
+    case P_POWER: id = row_hit(POWER_ROWS, COUNT(POWER_ROWS), y, ROWS_TOP, ROW_H); break;
+    case P_TIME: id = row_hit(TIME_ROWS, COUNT(TIME_ROWS), y, ROWS_TOP, ROW_H); break;
     case P_TSET: return touch_tset(x, y);
     case P_TURN: {
         if (y < TURN_TOP || y >= TURN_TOP + APP_TURN_ZONES * TURN_OPT_H) return APP_REDRAW_NONE;

@@ -34,7 +34,6 @@ void hr_scenes(void) {
     s_count = 8;
     for (int i = 0; i < s_count; i++) {
         snprintf(s_names[i], NAME_LEN, "%s", NAMES[i]);
-        s_sizes[i] = 1234567;
     }
     s_no_card = false;
     s_view = V_LIST;

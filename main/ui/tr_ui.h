@@ -61,7 +61,7 @@ typedef enum {
     TR_ICON_SEARCH, TR_ICON_SYNC, TR_ICON_IMPORT,
     TR_ICON_TOC, TR_ICON_MENU, TR_ICON_REFRESH, TR_ICON_BALL, TR_ICON_COMIC,
     TR_ICON_XHS, TR_ICON_FONT, TR_ICON_TABS, TR_ICON_WIFI, TR_ICON_SOURCE, TR_ICON_POWER, TR_ICON_USB, TR_ICON_WEIBO, TR_ICON_X,
-    TR_ICON_KEY, TR_ICON_LOCK, TR_ICON_PROXY,
+    TR_ICON_KEY, TR_ICON_LOCK, TR_ICON_PROXY, TR_ICON_GLOBE, TR_ICON_IMAGE, TR_ICON_CLOUD,
 } tr_icon_t;
 
 /// 文字，按行上沿定位；bold 用可变字体 700 字重。/ Text by line top; bold uses VF weight 700.
@@ -96,6 +96,11 @@ void tr_hline(uint8_t* fb, int y, int x, int w, bool soft);
 void tr_status_bar(uint8_t* fb);
 /// 页标题（大号粗体）。/ Page title (large bold).
 void tr_title(uint8_t* fb, const char* title);
+/// 远山一样的两道淡弧线（右半屏），y 是外面那道的底。/ Two faint far-hill arcs on the right half; y is the base of
+/// the outer one.
+void tr_hill_arcs(uint8_t* fb, int y);
+/// 单选圆点：选中是实心点外加一圈。/ Radio button: a ring, with a solid dot when selected.
+void tr_radio(uint8_t* fb, int cx, int cy, bool on);
 
 /// 功能名和图标。/ Feature label and icon.
 const char* tr_tab_label(tr_tab_t tab);

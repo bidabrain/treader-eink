@@ -27,6 +27,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "ui_kit.h"
 #include "zip_reader.h"
 
 #define TAG "book_cover"
@@ -57,6 +58,28 @@ typedef struct {
 } slot_t;
 
 static slot_t s_slots[SLOT_MAX];
+
+// 按画的大小缩好的封面（16 级灰，半字节）：一页书架或壁纸网格翻回来、整页重画都不用再缩放，直接贴进帧缓冲（照
+// TreaderOS 的网格缩略图）。按“路径 + 宽高”找，最久没用的先换掉。/ Covers already scaled to the drawn size (16
+// grays, nibbles): turning back to a shelf or wallpaper grid page, or redrawing it, needs no rescaling and pastes
+// straight into the framebuffer (after TreaderOS's grid thumbnails). Found by path and size, least recently used
+// replaced first.
+#define SCALED_MAX 24
+typedef struct {
+    uint32_t key, used;
+    uint16_t w, h;
+    uint8_t* nib;
+} scaled_t;
+static scaled_t s_scaled[SCALED_MAX];
+
+// key 为 0 时全清。/ A zero key drops them all.
+static void scaled_drop(uint32_t key) {
+    for (int i = 0; i < SCALED_MAX; i++) {
+        if (key && s_scaled[i].key != key) continue;
+        heap_caps_free(s_scaled[i].nib);
+        memset(&s_scaled[i], 0, sizeof(s_scaled[i]));
+    }
+}
 static uint32_t s_clock;
 EXT_RAM_BSS_ATTR static char s_queue[QUEUE_MAX][PATH_MAX_LEN];
 static int s_queue_count;
@@ -104,6 +127,7 @@ static slot_t* new_slot(uint32_t key) {
     }
     heap_caps_free(best->px);
     memset(best, 0, sizeof(*best));
+    scaled_drop(key);   // 封面重新载入，缩好的旧图作废 / The cover reloads; old scaled copies are stale
     best->key = key;
     best->used = ++s_clock;
     return best;
@@ -443,6 +467,7 @@ void book_cover_drop_pending(void) {
 void book_cover_forget(const char* book) {
     if (!book || !book[0]) return;
     const uint32_t key = path_key(book);
+    scaled_drop(key);
     slot_t* slot = find_slot(key);
     if (slot) {
         heap_caps_free(slot->px);
@@ -456,6 +481,7 @@ void book_cover_forget(const char* book) {
 void book_cover_release(void) {
     for (int i = 0; i < SLOT_MAX; i++) heap_caps_free(s_slots[i].px);
     memset(s_slots, 0, sizeof(s_slots));
+    scaled_drop(0);
     book_cover_drop_pending();
 }
 
@@ -464,16 +490,16 @@ void book_cover_release(void) {
 // 4×4 有序抖动到 16 级灰度。/ 4x4 ordered dither to 16 gray levels.
 static const uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
 
-bool book_cover_draw(uint8_t* fb, EpdRect r, const char* book) {
-    if (r.width < 8 || r.height < 8 || book_cover_load(book) != BOOK_COVER_READY) return false;
-    const slot_t* slot = find_slot(path_key(book));
-    if (!slot || !slot->px) return false;
-    const uint8_t* px = slot->px;
-    for (int y = 0; y < r.height; y++) {
-        int y0 = y * BOOK_COVER_H / r.height, y1 = (y + 1) * BOOK_COVER_H / r.height;
+// 缩到 w×h、4×4 抖动成半字节灰。抖动只看格子里的坐标，所以同一份能贴到任何位置。/ Scale to w x h and dither
+// 4x4 into nibble grays. The dither depends only on in-cell coordinates, so one copy pastes anywhere.
+static uint8_t* scale_cover(const uint8_t* px, int w, int h) {
+    uint8_t* nib = heap_caps_calloc(((size_t)w * h + 1) / 2, 1, PSRAM_CAPS);
+    if (!nib) return NULL;
+    for (int y = 0; y < h; y++) {
+        int y0 = y * BOOK_COVER_H / h, y1 = (y + 1) * BOOK_COVER_H / h;
         if (y1 <= y0) y1 = y0 + 1;
-        for (int x = 0; x < r.width; x++) {
-            int x0 = x * BOOK_COVER_W / r.width, x1 = (x + 1) * BOOK_COVER_W / r.width;
+        for (int x = 0; x < w; x++) {
+            int x0 = x * BOOK_COVER_W / w, x1 = (x + 1) * BOOK_COVER_W / w;
             if (x1 <= x0) x1 = x0 + 1;
             uint32_t sum = 0, cnt = 0;
             for (int yy = y0; yy < y1; yy++)
@@ -481,9 +507,39 @@ bool book_cover_draw(uint8_t* fb, EpdRect r, const char* book) {
             const uint32_t v = sum / cnt;
             uint32_t q = (v * 15 + (BAYER[y & 3][x & 3] * 255u + 128u) / 16u) / 255u;
             if (q > 15) q = 15;
-            epd_draw_pixel(r.x + x, r.y + y, (uint8_t)(q * 17), fb);
+            const size_t i = (size_t)y * w + x;
+            nib[i >> 1] |= (uint8_t)((i & 1) ? q << 4 : q);
         }
     }
+    return nib;
+}
+
+static const scaled_t* scaled_get(uint32_t key, const uint8_t* px, int w, int h) {
+    scaled_t* best = &s_scaled[0];
+    for (int i = 0; i < SCALED_MAX; i++) {
+        scaled_t* s = &s_scaled[i];
+        if (s->nib && s->key == key && s->w == w && s->h == h) {
+            s->used = ++s_clock;
+            return s;
+        }
+        if (!s->nib) best = s;
+        else if (best->nib && s->used < best->used) best = s;
+    }
+    uint8_t* nib = scale_cover(px, w, h);
+    if (!nib) return NULL;
+    heap_caps_free(best->nib);
+    *best = (scaled_t){.key = key, .used = ++s_clock, .w = (uint16_t)w, .h = (uint16_t)h, .nib = nib};
+    return best;
+}
+
+bool book_cover_draw(uint8_t* fb, EpdRect r, const char* book) {
+    if (r.width < 8 || r.height < 8 || book_cover_load(book) != BOOK_COVER_READY) return false;
+    const uint32_t key = path_key(book);
+    const slot_t* slot = find_slot(key);
+    if (!slot || !slot->px) return false;
+    const scaled_t* s = scaled_get(key, slot->px, r.width, r.height);
+    if (!s) return false;
+    ui_blit_nib(fb, r.x, r.y, r.width, r.height, s->nib);
     epd_draw_rect(r, 0, fb);
     epd_draw_rect((EpdRect){r.x + 1, r.y + 1, r.width - 2, r.height - 2}, 0, fb);
     return true;

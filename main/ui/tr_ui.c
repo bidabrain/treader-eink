@@ -8,6 +8,7 @@
 
 #include "tr_ui.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -272,10 +273,26 @@ void tr_title(uint8_t* fb, const char* title) {
     tr_text(fb, TR_MARGIN, TR_TITLE_Y, TR_S(52), title, EPD_DRAW_ALIGN_LEFT, true);
 }
 
+// 首页、设置、语言页共用，呼应设计稿。/ Shared by the home, settings and language pages, echoing the design.
+void tr_hill_arcs(uint8_t* fb, int y) {
+    const int x0 = TR_W * 9 / 20;
+    for (int x = x0; x < TR_W; x++) {
+        const float u = (float)(x - x0) / (float)(TR_W - x0);
+        const float s1 = sinf(u * 3.14159f), s2 = sinf((u * 0.8f + 0.2f) * 3.14159f);
+        epd_draw_pixel(x, y - (int)(s1 * s1 * TR_S(26)), TR_GRAY_LINE, fb);
+        if (u > 0.25f) epd_draw_pixel(x, y + TR_S(14) - (int)(s2 * s2 * TR_S(16)), 0xD8, fb);
+    }
+}
+
 /* ---- 图标 / Icons ---- */
 
 // 线宽 3 像素，特大档 4 像素。/ Strokes are 3 px wide, 4 px at the largest size.
 static int stroke_hi(void) { return ui_scale_pct >= 130 ? 2 : 1; }
+
+void tr_radio(uint8_t* fb, int cx, int cy, bool on) {
+    for (int d = -1; d <= stroke_hi(); d++) epd_draw_circle(cx, cy, TR_S(16) + d, UI_GRAY_BLACK, fb);
+    if (on) epd_fill_circle(cx, cy, TR_S(9), UI_GRAY_BLACK, fb);
+}
 
 static void thick_line(uint8_t* fb, int x0, int y0, int x1, int y1, uint8_t c) {
     const int hi = stroke_hi();
@@ -519,6 +536,36 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         thick_line(fb, x + P(26), cy, x + P(31), cy, c);
         ui_draw_round_rect(fb, (EpdRect){x + P(14), cy - P(8), P(12), P(16)}, P(3), c);
         ui_draw_round_rect(fb, (EpdRect){x + P(14) + 1, cy - P(8) + 1, P(12) - 2, P(16) - 2}, P(3) - 1, c);
+        break;
+    case TR_ICON_GLOBE:
+        // 地球：圆、竖着的椭圆经线、两条纬线。/ Globe: a circle, an upright ellipse meridian and two parallels.
+        thick_circle(fb, cx, cy, P(14), c);
+        for (int k = 0; k < 240; k++) {
+            const float t = (float)k * 6.28318f / 240.0f;
+            const int ex = cx + (int)lroundf(cosf(t) * P(6)), ey = cy + (int)lroundf(sinf(t) * P(14));
+            for (int d = -1; d <= stroke_hi(); d++) epd_draw_pixel(ex + d, ey, c, fb);
+        }
+        thick_line(fb, cx - P(14), cy, cx + P(14), cy, c);
+        thick_line(fb, cx - P(11), cy - P(7), cx + P(11), cy - P(7), c);
+        thick_line(fb, cx - P(11), cy + P(7), cx + P(11), cy + P(7), c);
+        break;
+    case TR_ICON_IMAGE:
+        // 图片：圆角框里一座山和一个太阳。/ Picture: a hill and a sun in a rounded frame.
+        ui_draw_round_rect(fb, (EpdRect){x + P(5), y + P(8), P(30), P(24)}, P(3), c);
+        ui_draw_round_rect(fb, (EpdRect){x + P(5) + 1, y + P(8) + 1, P(30) - 2, P(24) - 2}, P(3) - 1, c);
+        epd_fill_triangle(x + P(8), y + P(29), x + P(18), y + P(16), x + P(26), y + P(29), c, fb);
+        epd_fill_triangle(x + P(20), y + P(29), x + P(27), y + P(21), x + P(32), y + P(29), c, fb);
+        epd_fill_circle(x + P(27), y + P(15), P(3), c, fb);
+        break;
+    case TR_ICON_CLOUD:
+        // 云里一个向上箭头。/ An up arrow in a cloud.
+        epd_fill_circle(x + P(14), y + P(22), P(8), c, fb);
+        epd_fill_circle(x + P(23), y + P(17), P(10), c, fb);
+        epd_fill_circle(x + P(29), y + P(24), P(7), c, fb);
+        epd_fill_rect((EpdRect){x + P(8), y + P(22), P(24), P(9)}, c, fb);
+        thick_line(fb, x + P(20), y + P(14), x + P(20), y + P(27), bg);
+        thick_line(fb, x + P(15), y + P(19), x + P(20), y + P(14), bg);
+        thick_line(fb, x + P(25), y + P(19), x + P(20), y + P(14), bg);
         break;
     case TR_ICON_IMPORT:
         thick_line(fb, x + P(20), y + P(6), x + P(20), y + P(26), c);

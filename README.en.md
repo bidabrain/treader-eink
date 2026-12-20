@@ -47,7 +47,7 @@ It is based on MindReset's official [Read Pico demo firmware](https://github.com
 - Auto-lock: 1, 2, 5 or 10 minutes, or never; lock passcode: 4 digits, off by default; once on, it is required at boot and on every unlock
 
 **System**
-- Settings come in six groups: Wi-Fi, Proxy, Display & reading, Transfer, Content sources, Power & device
+- The settings home lists one item per row: Display & reading, Language, Wallpaper, Transfer, Online update, Wi-Fi, Proxy, Content sources, Power & device
 - Wi-Fi keeps several networks and joins a saved one with a tap, like a phone; when the current network fails it tries the other saved ones
 - LAN proxy (Settings → Proxy): when on, online updates and other connections go through a SOCKS5 or HTTP proxy on your LAN; LAN addresses connect directly and time sync bypasses the proxy, details in [docs/TREADER.md](docs/TREADER.md#局域网代理--lan-proxy)
 - Display size: Normal / Large / Extra large (100% / 115% / 130%), enlarging text, icons and buttons like Android does; the reading body font size is set separately; text depth is adjustable
@@ -120,7 +120,7 @@ idf.py set-target esp32s3
 idf.py build
 ```
 
-**Don't want to build it yourself**: GitHub Actions builds the firmware after every change and publishes it to [Releases](https://github.com/bidabrain/treader-eink/releases): the "latest build" (`treader2-latest`) is always current, and each new version number also gets its own `treader-v<version>`. It uses the same configuration as the real device and can be flashed directly. Use `treader-<version>-full.bin` for a first flash or when the partition table changes and `treader-<version>-upgrade.bin` to upgrade; `treader-<version>-sdcard.zip` holds the font and pinyin dictionary to put on the SD card on first flash. From 2.0 one firmware has a Chinese, English and Korean UI: pick one on first boot and change it later in Settings › Display & reading › Language. The flashing web page also has download buttons.
+**Don't want to build it yourself**: GitHub Actions builds the firmware after every change and publishes it to [Releases](https://github.com/bidabrain/treader-eink/releases): the "latest build" (`treader2-latest`) is always current, and each new version number also gets its own `treader-v<version>`. It uses the same configuration as the real device and can be flashed directly. Use `treader-<version>-full.bin` for a first flash or when the partition table changes and `treader-<version>-upgrade.bin` to upgrade; `treader-<version>-sdcard.zip` holds the font and pinyin dictionary to put on the SD card on first flash. From 2.0 one firmware has a Chinese, English and Korean UI: pick one on first boot and change it later in Settings › Language. The flashing web page also has download buttons.
 
 The English firmware's online update only installs English packages, and the Chinese firmware only Chinese ones. To switch language, flash the other build; an upgrade package keeps your settings and progress.
 

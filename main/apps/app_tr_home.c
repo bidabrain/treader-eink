@@ -135,17 +135,6 @@ static void draw_header(uint8_t* fb) {
     epd_fill_rect((EpdRect){TR_MARGIN, RULE_Y, TR_W - 2 * TR_MARGIN, 1}, UI_GRAY_BLACK, fb);
 }
 
-// 远山一样的两道细弧线，呼应设计稿。/ Two thin far-hill arcs, echoing the design.
-static void draw_arcs(uint8_t* fb, int y) {
-    const int x0 = TR_W * 9 / 20;
-    for (int x = x0; x < TR_W; x++) {
-        const float u = (float)(x - x0) / (float)(TR_W - x0);
-        const float s1 = sinf(u * 3.14159f), s2 = sinf((u * 0.8f + 0.2f) * 3.14159f);
-        epd_draw_pixel(x, y - (int)(s1 * s1 * TR_S(26)), TR_GRAY_LINE, fb);
-        if (u > 0.25f) epd_draw_pixel(x, y + TR_S(14) - (int)(s2 * s2 * TR_S(16)), 0xD8, fb);
-    }
-}
-
 static void draw_round_button(uint8_t* fb, int cx, int cy) {
     const int r = TR_S(26);
     ui_fill_round_rect(fb, (EpdRect){cx - r, cy - r, 2 * r, 2 * r}, r, UI_GRAY_BLACK);
@@ -299,7 +288,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     draw_header(fb);
     const int col_h = 7 * WEEK_ROW + TR_S(8);
     s_clock_rect = (EpdRect){0, CLOCK_Y, TR_W, col_h};
-    draw_arcs(fb, CLOCK_Y + col_h + TR_S(10));
+    tr_hill_arcs(fb, CLOCK_Y + col_h + TR_S(10));
     draw_clock(fb);
     int y = CLOCK_Y + col_h + TR_S(6);
     // 一句话只在放得下完整统计卡片时画。/ The tagline only when the full statistics card still fits.

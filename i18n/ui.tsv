@@ -18,7 +18,7 @@
 下划线	Underline	밑줄
 # main/apps/app_book.c:333
 紧凑	Compact	좁게
-# main/apps/app_book.c:333 main/apps/app_tr_settings.c:198
+# main/apps/app_book.c:333 main/apps/app_tr_settings.c:204
 标准	Standard	표준
 # main/apps/app_book.c:333
 宽松	Relaxed	넓게
@@ -42,7 +42,7 @@
 有	On	있음
 # main/apps/app_book.c:338 main/apps/app_book.c:978
 排版	Layout	레이아웃
-# main/apps/app_book.c:339 main/apps/app_book.c:1164 main/apps/app_tr_wall.c:328
+# main/apps/app_book.c:339 main/apps/app_book.c:1164 main/apps/app_tr_wall.c:350
 完成	Done	완료
 # main/apps/app_book.c:583 main/apps/app_opds.c:346 main/apps/app_opds.c:534
 搜索	Search	검색
@@ -66,7 +66,7 @@ TF 卡	SD card	SD 카드
 仅清阅读进度，保留图书文件	Clears progress only; the book file stays	읽기 기록만 지우고 책 파일은 남겨요
 # main/apps/app_book.c:749 main/apps/app_book.c:785 main/apps/app_opds.c:484 …
 取消	Cancel	취소
-# main/apps/app_book.c:750 main/apps/app_tr_wall.c:196
+# main/apps/app_book.c:750 main/apps/app_tr_wall.c:218
 确认删除	Delete	삭제 확인
 # main/apps/app_book.c:750
 确认清除	Clear	지우기
@@ -158,7 +158,7 @@ TF 卡	SD card	SD 카드
 按最近	Recent	최근순
 # main/apps/app_book.c:1164
 管理	Manage	관리
-# main/apps/app_book.c:1189 main/apps/app_book.c:1300 main/apps/app_tr_home.c:175
+# main/apps/app_book.c:1189 main/apps/app_book.c:1300 main/apps/app_tr_home.c:164
 继续阅读	Continue reading	이어 읽기
 # main/apps/app_book.c:1191
 接着读 →	Resume →	이어 읽기 →
@@ -384,7 +384,7 @@ TF 卡已移除	SD card removed	SD 카드가 빠졌어요
 进度已清除	Progress cleared	진행 기록을 지웠어요
 # main/apps/app_comic.c:1119
 保存失败，检查 TF 卡	Save failed; check the SD card	저장 실패. SD 카드를 확인해요
-# main/apps/app_comic.c:1135 main/apps/app_tr_files.c:257 main/apps/app_tr_wall.c:366
+# main/apps/app_comic.c:1135 main/apps/app_tr_files.c:257 main/apps/app_tr_wall.c:388
 已删除	Deleted	삭제됨
 # main/apps/app_comic.c:1135
 删除没有完成，检查 TF 卡	Delete didn't finish; check the SD card	삭제를 끝내지 못했어요. SD 카드를 확인해요
@@ -396,11 +396,11 @@ TF 卡已移除	SD card removed	SD 카드가 빠졌어요
 已到最后一页，自动翻页停了	Last page reached; auto turn stopped	마지막 페이지라 자동 넘김을 멈췄어요
 # main/apps/app_comic.c:1565
 TF 卡上的 CBZ	CBZ on the SD card	SD 카드의 CBZ
-# main/apps/app_font_pick.c:30 main/apps/app_font_pick.c:420 main/apps/app_tr_settings.c:93
+# main/apps/app_font_pick.c:30 main/apps/app_font_pick.c:420 main/apps/app_tr_settings.c:108
 字体	Font	글꼴
 # main/apps/app_font_pick.c:85
 当前：%s	Current: %s	현재: %s
-# main/apps/app_font_pick.c:85 main/apps/app_font_pick.c:198 main/apps/app_tr_settings.c:172
+# main/apps/app_font_pick.c:85 main/apps/app_font_pick.c:198 main/apps/app_tr_settings.c:186
 内置字体	Built-in font	내장 글꼴
 # main/apps/app_font_pick.c:191 main/apps/app_font_pick.c:199
 内置	Built-in	내장
@@ -544,11 +544,11 @@ CW32 无应答	CW32 not responding	CW32 응답 없음
 试睡与锁屏	Sleep test and lock	절전 테스트 및 잠금
 # components/treader_net/ota.c:277
 内存不足	Out of memory	메모리가 부족해요
-# main/apps/app_tr_settings.c:766 main/apps/app_tr_settings.c:938 main/apps/app_tr_settings.c:943
+# main/apps/app_tr_settings.c:788 main/apps/app_tr_settings.c:958 main/apps/app_tr_settings.c:963
 保存失败	Save failed	저장 실패
-# main/apps/app_tr_settings.c:214
+# main/apps/app_tr_settings.c:220
 未设置	Not set	설정 안 됨
-# main/apps/app_tr_settings.c:143
+# main/apps/app_tr_settings.c:157
 下一步	Next	다음
 # main/apps/app_opds.c:346 main/apps/app_tr_files.c:301 main/ui/tr_kbd.c:125
 确定	OK	확인
@@ -556,9 +556,9 @@ CW32 无应答	CW32 not responding	CW32 응답 없음
 已校时	Time synced	시간 맞춤
 # main/apps/app_tr_card.c:96
 正在检测…	Checking…	확인 중…
-# main/apps/app_tr_card.c:97 main/apps/app_tr_settings.c:185
+# main/apps/app_tr_card.c:97 main/apps/app_tr_settings.c:193
 没有插卡	No card	카드 없음
-# main/apps/app_tr_card.c:98 main/apps/app_tr_settings.c:196 main/settings.c:384
+# main/apps/app_tr_card.c:98 main/apps/app_tr_settings.c:202 main/settings.c:384
 正常	Normal	보통
 # main/apps/app_tr_card.c:99
 无法读取，可能需要格式化	Unreadable, may need formatting	읽을 수 없어요. 포맷이 필요할 수 있어요
@@ -616,183 +616,175 @@ wallpapers　锁屏壁纸（JPG、PNG）	wallpapers — Lock screen wallpapers (
 状态、重新挂载与格式化	Status, remount and format	상태, 다시 마운트, 포맷
 # main/book/html_text.c:703
 [图片]	[Image]	[이미지]
-# main/apps/app_tr_wall.c:197 main/apps/app_transfer.c:391 main/apps/app_usb.c:287
+# main/apps/app_tr_wall.c:219 main/apps/app_transfer.c:391 main/apps/app_usb.c:287
 返回	Back	뒤로
-# main/apps/app_tr_settings.c:92
+# main/apps/app_tr_settings.c:107
 显示大小	Display size	화면 크기
-# main/apps/app_tr_settings.c:94 main/apps/app_tr_wall.c:149 main/apps/app_tr_wall.c:505
+# main/apps/app_tr_wall.c:172 main/apps/app_tr_wall.c:528
 锁屏壁纸	Lock screen wallpaper	잠금 화면 배경
-# main/apps/app_tr_settings.c:96 main/apps/app_tr_settings.c:609
+# main/apps/app_tr_settings.c:110 main/apps/app_tr_settings.c:628
 翻页区域	Page turn zones	넘기기 영역
-# main/apps/app_tr_settings.c:102
+# main/apps/app_tr_settings.c:116
 左右	Left/right	좌우
-# main/apps/app_tr_settings.c:102
+# main/apps/app_tr_settings.c:116
 中下翻页	Bottom	아래쪽
-# main/apps/app_tr_settings.c:102
+# main/apps/app_tr_settings.c:116
 点哪都翻	Anywhere	어디든
-# main/apps/app_tr_settings.c:104
+# main/apps/app_tr_settings.c:118
 点左边上一页，右边下一页，中间开工具条	Tap left for previous page, right for next, middle for the toolbar	왼쪽은 이전 페이지, 오른쪽은 다음 페이지, 가운데는 도구 막대
-# main/apps/app_tr_settings.c:105
+# main/apps/app_tr_settings.c:119
 点上面开工具条；下面左边一条上一页，其余下一页	Tap the top for the toolbar; a strip at bottom left goes back a page, anywhere else goes forward	위쪽은 도구 막대, 아래 왼쪽 띠는 이전 페이지, 나머지는 다음 페이지
-# main/apps/app_tr_settings.c:106
+# main/apps/app_tr_settings.c:120
 点上面开工具条，其余都是下一页；上一页用右滑或左键	Tap the top for the toolbar, anywhere else for next page; swipe right or press the left key to go back	위쪽은 도구 막대, 나머지는 다음 페이지. 이전 페이지는 오른쪽으로 밀거나 왼쪽 버튼
 # main/apps/app_transfer.c:304
 测试连接	Test connection	연결 테스트
-# main/apps/app_tr_settings.c:117
+# main/apps/app_tr_settings.c:131
 睡眠与锁屏	Sleep & lock	절전 및 잠금
-# main/apps/app_tr_settings.c:118
+# main/apps/app_tr_settings.c:132
 自动锁屏	Auto lock	자동 잠금
-# main/apps/app_tr_settings.c:119
+# main/apps/app_tr_settings.c:133
 锁屏密码	Lock PIN	잠금 비밀번호
-# main/apps/app_tr_settings.c:120 main/apps/app_tr_settings.c:562
+# main/apps/app_tr_settings.c:134 main/apps/app_tr_settings.c:581
 时间与时区	Time & time zone	시간 및 시간대
-# main/apps/app_tr_settings.c:123 main/apps/app_tr_settings.c:486
+# main/apps/app_tr_settings.c:137 main/apps/app_tr_settings.c:505
 关于 Treader	About Treader	Treader 정보
-# main/apps/app_tr_settings.c:126
+# main/apps/app_tr_settings.c:140
 自动校时	Auto time sync	자동 시간 설정
-# main/apps/app_tr_settings.c:127 main/apps/app_tr_settings.c:623
+# main/apps/app_tr_settings.c:141 main/apps/app_tr_settings.c:642
 时区	Time zone	시간대
-# main/apps/app_tr_settings.c:128 main/apps/app_tr_settings.c:642
+# main/apps/app_tr_settings.c:142 main/apps/app_tr_settings.c:661
 手动设置时间	Set time manually	시간 직접 설정
-# main/apps/app_opds.c:484 main/apps/app_opds.c:485 main/apps/app_tr_settings.c:142 …
+# main/apps/app_opds.c:484 main/apps/app_opds.c:485 main/apps/app_tr_settings.c:156 …
 保存	Save	저장
-# main/apps/app_tr_settings.c:178
-书卡样式	Book card style	책 카드 스타일
-# main/apps/app_tr_settings.c:184
+# main/apps/app_tr_settings.c:192
 可用 %.1f GB	%.1f GB free	%.1f GB 사용 가능
-# main/apps/app_tr_settings.c:185
+# main/apps/app_tr_settings.c:193
 需要处理	Needs attention	확인 필요
-# main/apps/app_tr_settings.c:208
+# main/apps/app_tr_settings.c:214
 已填写	Filled in	입력됨
-# main/apps/app_tr_settings.c:207 main/apps/app_tr_settings.c:208
+# main/apps/app_tr_settings.c:213 main/apps/app_tr_settings.c:214
 未填写	Empty	비어 있음
 # main/apps/app_opds.c:578 components/treader_net/job.c:115
 连接 Wi-Fi	Connect Wi-Fi	Wi-Fi 연결
-# main/apps/app_tr_settings.c:211
+# main/apps/app_tr_settings.c:217 main/apps/app_tr_settings.c:287
 已开启	On	켜짐
-# main/apps/app_tr_settings.c:228
+# main/apps/app_tr_settings.c:234
 关掉自动校时后可调	Turn off auto sync first	자동 시간을 먼저 끄세요
-# main/apps/app_tr_settings.c:205 main/apps/app_tr_settings.c:229
+# main/apps/app_tr_settings.c:211 main/apps/app_tr_settings.c:235
 未设置 ›	Not set ›	설정 안 됨 ›
-# main/apps/app_tr_settings.c:239
+# main/apps/app_tr_settings.c:245
 版本、开源致谢 ›	Version, open source ›	버전, 오픈 소스 ›
-# main/apps/app_tr_wall.c:243
+# main/apps/app_tr_wall.c:265
 打不开网页服务（%s）	Could not start web service (%s)	웹 서비스를 열 수 없어요(%s)
-# main/apps/app_tr_settings.c:282
-显示大小 %s · %.60s · 锁屏壁纸 %.50s	Display size %s · %.60s · Wallpaper %.50s	화면 크기 %s · %.60s · 배경 %.50s
-# main/apps/app_tr_settings.c:299
-自动锁屏 %s%s · TF 卡%s	Auto lock %s%s · SD card %s	자동 잠금 %s%s · SD 카드%s
-# main/apps/app_tr_settings.c:300
- · 有密码	 · PIN on	 · 비밀번호 있음
-# main/apps/app_tr_settings.c:307 main/apps/app_tr_settings.c:719
+# main/apps/app_tr_settings.c:298 main/apps/app_tr_settings.c:739
 显示与阅读	Display & reading	디스플레이 및 읽기
-# main/apps/app_tr_settings.c:307 main/apps/app_tr_settings.c:346 main/apps/app_transfer.c:859 …
+# main/apps/app_tr_settings.c:298 main/apps/app_tr_settings.c:342 main/apps/app_transfer.c:859 …
 传书	Transfer	책 전송
-# main/apps/app_tr_settings.c:308 main/apps/app_tr_settings.c:722
+# main/apps/app_tr_settings.c:300 main/apps/app_tr_settings.c:744
 电源与设备	Power & device	전원 및 기기
-# main/apps/app_tr_settings.c:311 main/apps/app_tr_settings.c:1052 main/ui/tr_ui.c:540
+# main/apps/app_tr_settings.c:1072 main/ui/tr_ui.c:587
 设置	Settings	설정
-# main/apps/app_tr_settings.c:349
+# main/apps/app_tr_settings.c:345
 手机或电脑浏览器上传%s%s	Upload from a phone or computer browser%s%s	휴대폰이나 컴퓨터 브라우저로 올리기%s%s
-# main/apps/app_tr_settings.c:350
+# main/apps/app_tr_settings.c:346
 Wi-Fi 传书	Wi-Fi transfer	Wi-Fi 전송
-# main/apps/app_tr_settings.c:351 main/apps/app_usb.c:184 main/apps/app_usb.c:441
+# main/apps/app_tr_settings.c:347 main/apps/app_usb.c:184 main/apps/app_usb.c:441
 USB 传书	USB transfer	USB 전송
-# main/apps/app_tr_settings.c:352
+# main/apps/app_tr_settings.c:348
 连电脑当 U 盘，拷大文件更方便	Acts as a USB drive on a computer, easier for big files	컴퓨터에 USB 드라이브로 연결해 큰 파일 복사가 편해요
-# main/apps/app_tr_settings.c:354
+# main/apps/app_tr_settings.c:350
 Wi-Fi 传书一边传一边能用设备，只收书、字体和漫画；USB 传书整张卡都能管理，但传输期间设备暂停，结束后重启恢复。	Wi-Fi transfer keeps the device usable while it runs and accepts only books, fonts and comics. USB transfer manages the whole card, but the device pauses during transfer and restarts when done.	Wi-Fi 전송은 전송 중에도 기기를 쓸 수 있고 책, 글꼴, 만화만 받아요. USB 전송은 카드 전체를 관리할 수 있지만 전송 중엔 기기가 멈추고 끝나면 재시작해요.
-# main/apps/app_tr_wall.c:291
+# main/apps/app_tr_wall.c:313
 正在打开网页服务…	Starting web service…	웹 서비스 여는 중…
-# main/apps/app_tr_wall.c:297
+# main/apps/app_tr_wall.c:319
 手机连上同一个 Wi-Fi（%s），扫码或在浏览器打开：	Join the same Wi-Fi (%s) on your phone, then scan or open in a browser:	휴대폰을 같은 Wi-Fi(%s)에 연결하고 QR을 찍거나 브라우저로 열어요:
-# main/apps/app_tr_wall.c:298
+# main/apps/app_tr_wall.c:320
 扫码连上设备热点 %s（口令 %s），再在浏览器打开：	Scan to join hotspot %s (password %s), then open in a browser:	QR로 기기 핫스폿 %s(비밀번호 %s)에 연결한 뒤 브라우저로 열어요:
 # main/apps/app_transfer.c:438
 隐藏	Hide	숨기기
 # main/apps/app_transfer.c:438
 显示	Show	디스플레이
-# main/apps/app_tr_settings.c:455
+# main/apps/app_tr_settings.c:474
 MindReset Read Pico 示例固件 · Apache-2.0	MindReset Read Pico sample firmware · Apache-2.0	MindReset Read Pico 예제 펌웨어 · Apache-2.0
-# main/apps/app_tr_settings.c:456
+# main/apps/app_tr_settings.c:475
 epdiy 墨水屏驱动 · LGPL-3.0	epdiy e-paper driver · LGPL-3.0	epdiy 전자잉크 드라이버 · LGPL-3.0
-# main/apps/app_tr_settings.c:457
+# main/apps/app_tr_settings.c:476
 XH View OS 拼音引擎 · Apache-2.0	XH View OS Pinyin engine · Apache-2.0	XH View OS 병음 엔진 · Apache-2.0
-# main/apps/app_tr_settings.c:458
+# main/apps/app_tr_settings.c:477
 jieba、pypinyin 词库数据 · MIT	jieba, pypinyin dictionary data · MIT	jieba, pypinyin 사전 데이터 · MIT
-# main/apps/app_tr_settings.c:459
+# main/apps/app_tr_settings.c:478
 寒蝉端黑体 · SIL OFL 1.1	Chill Duan Hei font · SIL OFL 1.1	Chill Duan Hei 글꼴 · SIL OFL 1.1
-# main/apps/app_tr_settings.c:460
+# main/apps/app_tr_settings.c:479
 stb_truetype、stb_image、TJpgDec、cJSON	stb_truetype, stb_image, TJpgDec, cJSON	stb_truetype, stb_image, TJpgDec, cJSON
-# main/apps/app_tr_settings.c:472
+# main/apps/app_tr_settings.c:491
 开源致谢	Open source credits	오픈 소스 감사
-# main/apps/app_tr_settings.c:497
+# main/apps/app_tr_settings.c:516
 %.20s · TF 卡升级 ›	%.20s · Update from SD card ›	%.20s · SD 카드 업데이트 ›
-# main/apps/app_tr_settings.c:498
+# main/apps/app_tr_settings.c:517
 版本	Version	버전
-# main/apps/app_tr_settings.c:501
+# main/apps/app_tr_settings.c:520
 构建时间	Build time	빌드 시간
-# main/apps/app_tr_settings.c:503
+# main/apps/app_tr_settings.c:522
 项目主页	Project page	프로젝트 페이지
-# main/apps/app_tr_settings.c:507
+# main/apps/app_tr_settings.c:526
 设备信息	Device info	기기 정보
-# main/apps/app_tr_settings.c:508
+# main/apps/app_tr_settings.c:527
 电量、存储、芯片 ›	Battery, storage, chips ›	배터리, 저장소, 칩 ›
-# main/apps/app_tr_settings.c:510
+# main/apps/app_tr_settings.c:529
 设备自检	Self-test	자가 점검
-# main/apps/app_tr_settings.c:511
+# main/apps/app_tr_settings.c:530
 屏幕、触摸、电源 ›	Screen, touch, power ›	화면, 터치, 전원 ›
-# main/apps/app_tr_settings.c:616 main/apps/app_transfer.c:334 main/apps/app_transfer.c:382
+# main/apps/app_tr_settings.c:635 main/apps/app_tr_wall.c:203 main/apps/app_transfer.c:334 …
 当前	Current	현재
-# main/apps/app_tr_settings.c:633
+# main/apps/app_tr_settings.c:652
  · 当前	 · current	 · 현재
-# main/apps/app_tr_settings.c:643
+# main/apps/app_tr_settings.c:662
 年	Year	년
-# main/apps/app_tr_settings.c:643
+# main/apps/app_tr_settings.c:662
 月	Month	월
-# main/apps/app_tr_settings.c:643
+# main/apps/app_tr_settings.c:662
 日	Day	일
-# main/apps/app_tr_settings.c:643
+# main/apps/app_tr_settings.c:662
 时	Hour	시
-# main/apps/app_tr_settings.c:643
+# main/apps/app_tr_settings.c:662
 分	Min	분
-# main/apps/app_tr_settings.c:659
+# main/apps/app_tr_settings.c:678
 按%s %s的本地时间填写，保存后立刻生效。	Enter the local time for %s %s. It takes effect on save.	%s %s 현지 시간으로 입력해요. 저장하면 바로 적용돼요.
-# main/apps/app_tr_settings.c:681
+# main/apps/app_tr_settings.c:700
 时间已设置	Time set	시간을 설정했어요
-# main/apps/app_tr_settings.c:681
+# main/apps/app_tr_settings.c:700
 这个时间不对，没有保存	That time is invalid, not saved	올바르지 않은 시간이라 저장하지 않았어요
-# main/apps/app_tr_settings.c:766 main/apps/app_tr_settings.c:943 main/apps/app_transfer.c:334
+# main/apps/app_tr_settings.c:788 main/apps/app_tr_settings.c:963 main/apps/app_transfer.c:334
 已保存	Saved	저장됨
-# main/apps/app_tr_settings.c:859
+# main/apps/app_tr_settings.c:881
 关闭锁屏密码	Turn off Lock PIN	잠금 비밀번호 끄기
-# main/apps/app_tr_settings.c:859
+# main/apps/app_tr_settings.c:881
 输入当前密码	Enter current PIN	현재 비밀번호 입력
-# main/apps/app_tr_settings.c:864
+# main/apps/app_tr_settings.c:886
 密码不对，没有关闭	Wrong PIN, not turned off	비밀번호가 틀려 끄지 않았어요
-# main/apps/app_tr_settings.c:865
+# main/apps/app_tr_settings.c:887
 已关闭锁屏密码	Lock PIN turned off	잠금 비밀번호를 껐어요
-# main/apps/app_tr_settings.c:866
+# main/apps/app_tr_settings.c:888
 关闭失败，再试一次	Couldn't turn off, try again	끄지 못했어요. 다시 시도해요
-# main/apps/app_tr_settings.c:869 main/apps/app_tr_settings.c:872
+# main/apps/app_tr_settings.c:891 main/apps/app_tr_settings.c:894
 设置锁屏密码	Set Lock PIN	잠금 비밀번호 설정
-# main/apps/app_tr_settings.c:869
+# main/apps/app_tr_settings.c:891
 输入 4 位数字	Enter 4 digits	숫자 4자리 입력
-# main/apps/app_tr_settings.c:872
+# main/apps/app_tr_settings.c:894
 再输一次确认	Enter again to confirm	한 번 더 입력해 확인
-# main/apps/app_tr_settings.c:875
+# main/apps/app_tr_settings.c:897
 已开启：开机和解锁都要输密码	On: PIN needed at power-on and unlock	켜짐: 켤 때와 잠금 해제 때 비밀번호가 필요해요
-# main/apps/app_tr_settings.c:875
+# main/apps/app_tr_settings.c:897
 保存失败，再试一次	Couldn't save, try again	저장하지 못했어요. 다시 시도해요
-# main/apps/app_tr_settings.c:877
+# main/apps/app_tr_settings.c:899
 两次不一样，没有设置	PINs don't match, not set	두 번 입력이 달라 설정하지 않았어요
-# main/apps/app_tr_settings.c:911
+# main/apps/app_tr_settings.c:931
 下次联网时自动对时	Syncs time next time it goes online	다음에 온라인이 되면 시간을 맞춰요
-# main/apps/app_tr_settings.c:911
+# main/apps/app_tr_settings.c:931
 已关闭自动校时	Auto time sync turned off	자동 시간 설정을 껐어요
-# main/apps/app_tr_settings.c:919
+# main/apps/app_tr_settings.c:939
 先关掉自动校时	Turn off auto time sync first	먼저 자동 시간 설정을 꺼요
-# main/apps/app_tr_settings.c:1006
+# main/apps/app_tr_settings.c:1026
 时区已改为%s	Time zone changed to %s	시간대를 %s(으)로 바꿨어요
 # components/treader_net/job.c:142 components/treader_net/job.c:178
 正在下载	Downloading	다운로드 중
@@ -850,7 +842,7 @@ stb_truetype、stb_image、TJpgDec、cJSON	stb_truetype, stb_image, TJpgDec, cJS
 下载并升级	Download and update	받고 업데이트
 # main/apps/app_tr_update.c:523
 重试	Retry	다시 시도
-# main/apps/app_tr_update.c:529
+# main/apps/app_tr_settings.c:299 main/apps/app_tr_update.c:529
 在线升级	Online update	온라인 업데이트
 # main/apps/app_tr_update.c:535
 从 GitHub 下载最新版本，先存到 TF 卡，校验后再写入	Downloads from GitHub, checks it, then installs	GitHub에서 최신 버전을 SD 카드에 받아 검증한 뒤 설치해요
@@ -924,31 +916,29 @@ TF 卡被拔出，升级已取消，当前版本不受影响	SD card removed, up
 TF 卡被拔出，下载已停下；插回后可以接着下	SD card removed, download stopped; reinsert to resume	SD 카드가 빠져 다운로드를 멈췄어요. 다시 넣으면 이어 받아요
 # main/apps/app_tr_update.c:851
 在线或从 TF 卡升级固件	Update firmware online or from the SD card	온라인 또는 SD 카드로 펌웨어 업데이트
-# main/apps/app_tr_wall.c:153
+# main/apps/app_tr_wall.c:177
 当前：%.120s	Current: %.120s	현재: %.120s
-# main/apps/app_tr_wall.c:153
+# main/apps/app_tr_wall.c:177
 书卡样式（不用壁纸）	Book card style (no wallpaper)	책 카드 스타일(배경 없음)
-# main/apps/app_tr_wall.c:157
+# main/apps/app_tr_wall.c:181
 不用壁纸	No wallpaper	배경 없음
-# main/apps/app_tr_wall.c:161
+# main/apps/app_tr_wall.c:185
 没有检测到 TF 卡。	No SD card found.	SD 카드를 찾지 못했어요.
-# main/apps/app_tr_wall.c:180
- · 当前壁纸	 · current wallpaper	 · 현재 배경
-# main/apps/app_tr_wall.c:195
+# main/apps/app_tr_wall.c:217
 设为壁纸	Set as wallpaper	배경으로 설정
-# main/apps/app_tr_wall.c:358
+# main/apps/app_tr_wall.c:380
 删不掉这张图，检查 TF 卡	Can't delete this image, check the SD card	이 이미지를 삭제할 수 없어요. SD 카드를 확인해요
-# main/apps/app_tr_wall.c:364
+# main/apps/app_tr_wall.c:386
 已删除，锁屏改回书卡样式	Deleted, lock screen back to book card style	삭제했어요. 잠금 화면은 책 카드 스타일로 돌아가요
-# main/apps/app_tr_wall.c:404
+# main/apps/app_tr_wall.c:426
 已设为锁屏壁纸	Set as Lock screen wallpaper	잠금 화면 배경으로 설정했어요
-# main/apps/app_tr_wall.c:414
+# main/apps/app_tr_wall.c:436
 锁屏改回书卡样式	Lock screen back to book card style	잠금 화면을 책 카드 스타일로 되돌렸어요
-# main/apps/app_tr_wall.c:424
+# main/apps/app_tr_wall.c:447
 正在处理图片，请稍候…	Processing image, please wait…	이미지 처리 중이에요. 잠시 기다려요…
-# main/apps/app_tr_wall.c:474
+# main/apps/app_tr_wall.c:497
 这张图打不开：太大（超过 2 MB）或格式不支持	Can't open: over 2 MB or unsupported format	열 수 없어요: 너무 크거나(2 MB 초과) 지원하지 않는 형식
-# main/apps/app_tr_wall.c:506
+# main/apps/app_tr_wall.c:529
 TF 卡 wallpapers 文件夹里的图片	Images in the wallpapers folder on the SD card	SD 카드 wallpapers 폴더의 이미지
 # main/apps/app_transfer.c:286
 遗忘已保存网络？	Forget saved network?	네트워크를 삭제할까요?
@@ -978,7 +968,7 @@ TF 卡 wallpapers 文件夹里的图片	Images in the wallpapers folder on the S
 返回传书	Back to Transfer	전송으로
 # main/apps/app_transfer.c:397
 WiFi 密码	Wi-Fi password	Wi-Fi 비밀번호
-# main/apps/app_opds.c:496 main/apps/app_tr_settings.c:114 main/apps/app_transfer.c:405
+# main/apps/app_opds.c:496 main/apps/app_tr_settings.c:128 main/apps/app_transfer.c:405
 密码	Password	비밀번호
 # main/apps/app_transfer.c:405
 开放网络，无需密码	Open network, no password needed	개방형 네트워크라 비밀번호가 필요 없어요
@@ -1452,12 +1442,10 @@ Wi-Fi 连接失败	Wi-Fi connection failed	Wi-Fi 연결 실패
 {\"error\":\"网络正在切换，请连接后重试\"}	{\"error\":\"Network is switching, reconnect and try again\"}	{\"error\":\"네트워크를 바꾸는 중이에요. 연결 후 다시 시도해요\"}
 # main/apps/app_home.c:138
 小纸 Pico	Read Pico	Read Pico
-# main/apps/app_tr_settings.c:97
+# main/apps/app_tr_settings.c:111
 翻页刷新	Page refresh	페이지 새로고침
-# main/apps/app_tr_settings.c:196
+# main/apps/app_tr_settings.c:202
 快速	Fast	빠르게
-# main/apps/app_tr_settings.c:290
-Wi-Fi 传书 · USB 传书	Wi-Fi transfer · USB transfer	Wi-Fi 전송 · USB 전송
 # main/apps/app_transfer.c:529 components/treader_net/net.c:396
 后台正在联网，稍后再试	Busy online in the background; try later	백그라운드에서 온라인 작업 중이에요. 잠시 후 다시 시도해요
 # components/treader_net/net.c:406
@@ -1470,11 +1458,11 @@ Wi-Fi 传书 · USB 传书	Wi-Fi transfer · USB transfer	Wi-Fi 전송 · USB �
 连不上（%s）	Can't connect (%s)	연결할 수 없어요(%s)
 # main/apps/app_transfer.c:179
 正在连接…	Connecting…	연결 중…
-# main/apps/app_tr_settings.c:98
+# main/apps/app_tr_settings.c:112
 文字深浅	Text darkness	글자 진하기
-# main/apps/app_tr_settings.c:198
+# main/apps/app_tr_settings.c:204
 深	Dark	진하게
-# main/apps/app_tr_settings.c:198
+# main/apps/app_tr_settings.c:204
 更深	Darker	더 진하게
 # main/apps/tr_lock.c:133
 长按电源键开机	Hold power to turn on	전원 버튼을 길게 눌러 켜기
@@ -1488,27 +1476,27 @@ Wi-Fi 传书 · USB 传书	Wi-Fi transfer · USB transfer	Wi-Fi 전송 · USB �
 最后一章	Last	마지막 장
 # main/apps/app_book.c:506
 第一章	First	첫 장
-# main/apps/app_opds.c:496 main/apps/app_tr_settings.c:113
+# main/apps/app_opds.c:496 main/apps/app_tr_settings.c:127
 用户名	User name	사용자 이름
-# main/apps/app_tr_wall.c:150
+# main/apps/app_tr_wall.c:174
 手机上传	From phone	휴대폰으로 올리기
-# main/apps/app_tr_wall.c:166
+# main/apps/app_tr_wall.c:190
 点右上角“手机上传”，用手机浏览器把图片传上来；也可以把 JPG 或 PNG 放进 TF 卡的 wallpapers 文件夹。建议竖图 684×1216，单张不超过 2 MB。	Tap \"From phone\" at the top right to upload pictures from a phone browser, or put JPG or PNG files in the wallpapers folder on the TF card. Portrait 684x1216 works best, up to 2 MB each.	오른쪽 위 “휴대폰으로 올리기”를 눌러 휴대폰 브라우저로 이미지를 올리거나, JPG나 PNG를 SD 카드의 wallpapers 폴더에 넣어요. 세로 684×1216을 권장하고 한 장에 2 MB까지예요.
-# main/apps/app_tr_wall.c:217
+# main/apps/app_tr_wall.c:239
 没有 TF 卡，传不了壁纸	No TF card, so no wallpaper upload	SD 카드가 없어 배경을 올릴 수 없어요
-# main/apps/app_tr_wall.c:271
+# main/apps/app_tr_wall.c:293
 收到 %u 张新壁纸	Received %u new wallpapers	새 배경 %u장을 받았어요
-# main/apps/app_tr_wall.c:284
+# main/apps/app_tr_wall.c:306
 手机上传壁纸	Upload wallpapers	휴대폰으로 배경 올리기
-# main/apps/app_tr_wall.c:290
+# main/apps/app_tr_wall.c:312
 连不上 Wi-Fi。检查设置 › Wi-Fi 里保存的网络，或点“完成”再试。	Cannot join Wi-Fi. Check the saved network in Settings > Wi-Fi, or tap \"Done\" and try again.	Wi-Fi에 연결할 수 없어요. 설정 › Wi-Fi의 저장된 네트워크를 확인하거나 “완료”를 누르고 다시 시도해요.
-# main/apps/app_tr_wall.c:313
+# main/apps/app_tr_wall.c:335
 正在接收：%s	Receiving: %s	받는 중: %s
-# main/apps/app_tr_wall.c:316
+# main/apps/app_tr_wall.c:338
 已收到 %u 张	Received %u	%u장 받음
-# main/apps/app_tr_wall.c:318
+# main/apps/app_tr_wall.c:340
 等待手机上传…	Waiting for the phone...	휴대폰 업로드 기다리는 중…
-# main/apps/app_tr_wall.c:323
+# main/apps/app_tr_wall.c:345
 网页会把图片缩成屏幕大小的灰度图再传，可选铺满（裁边）或完整（留白）。传完点“完成”，在列表里点一张设为壁纸。离开这一页就停止。	The web page shrinks pictures to screen-size grayscale before sending, filled (cropped) or whole (with margins). Tap \"Done\" when finished, then pick one in the list. Leaving this page stops it.	웹페이지가 이미지를 화면 크기의 회색조로 줄여 보내요. 꽉 채우기(가장자리 자름)나 전체(여백)를 고를 수 있어요. 다 올렸으면 “완료”를 누르고 목록에서 하나를 배경으로 설정해요. 이 페이지를 나가면 멈춰요.
 # components/read_pico_transfer/read_pico_transfer.c:1097
 {\"error\":\"文件名太长或含有设备不收的字符\"}	{\"error\":\"File name too long or has characters the device rejects\"}	{\"error\":\"파일 이름이 너무 길거나 기기가 받지 않는 문자가 있어요\"}
@@ -1516,33 +1504,31 @@ Wi-Fi 传书 · USB 传书	Wi-Fi transfer · USB transfer	Wi-Fi 전송 · USB �
 {\"error\":\"TF 卡读写出错\"}	{\"error\":\"TF card read or write error\"}	{\"error\":\"SD 카드 읽기/쓰기 오류\"}
 # components/read_pico_transfer/read_pico_transfer.c:1128
 {\"error\":\"同名的图太多，请改个文件名\"}	{\"error\":\"Too many pictures with this name; rename the file\"}	{\"error\":\"같은 이름의 이미지가 너무 많아요. 파일 이름을 바꿔요\"}
-# main/apps/app_tr_settings.c:110
+# main/apps/app_tr_settings.c:124
 使用代理	Use proxy	프록시 사용
-# main/apps/app_tr_settings.c:112 main/apps/app_tr_settings.c:142
+# main/apps/app_tr_settings.c:126 main/apps/app_tr_settings.c:156
 代理地址	Proxy address	프록시 주소
-# main/apps/app_tr_settings.c:142
+# main/apps/app_tr_settings.c:156
 例如 192.168.1.5:7890，也可以写 socks5://… 或 http://…	e.g. 192.168.1.5:7890, or socks5://… / http://…	예: 192.168.1.5:7890, socks5://… 또는 http://…도 돼요
-# main/apps/app_tr_settings.c:143
+# main/apps/app_tr_settings.c:157
 代理用户名	Proxy user name	프록시 사용자 이름
-# main/apps/app_tr_settings.c:143
+# main/apps/app_tr_settings.c:157
 代理不需要认证就留空	Leave blank if the proxy needs no login	프록시 인증이 없으면 비워 둬요
-# main/apps/app_tr_settings.c:144
+# main/apps/app_tr_settings.c:158
 代理密码	Proxy password	프록시 비밀번호
-# main/apps/app_tr_settings.c:144
+# main/apps/app_tr_settings.c:158
 留空表示不改	Blank keeps the old one	비워 두면 바꾸지 않아요
-# main/apps/app_tr_settings.c:295
-未开启 · 所有联网直连	Off · all traffic direct	꺼짐 · 모두 직접 연결
-# main/apps/app_tr_settings.c:307 main/apps/app_tr_settings.c:712
+# main/apps/app_tr_settings.c:299 main/apps/app_tr_settings.c:731
 代理	Proxy	프록시
-# main/apps/app_tr_settings.c:748
+# main/apps/app_tr_settings.c:770
 格式是 地址:端口，例如 192.168.1.5:7890	Use address:port, e.g. 192.168.1.5:7890	형식은 주소:포트, 예: 192.168.1.5:7890
-# main/apps/app_tr_settings.c:933
+# main/apps/app_tr_settings.c:953
 先填代理地址	Set the proxy address first	먼저 프록시 주소를 입력해요
-# main/apps/app_tr_settings.c:937
+# main/apps/app_tr_settings.c:957
 已开启，新建的连接走代理	On; new connections use the proxy	켜짐, 새 연결은 프록시를 거쳐요
-# main/apps/app_tr_settings.c:211 main/apps/app_tr_settings.c:937
+# main/apps/app_tr_settings.c:217 main/apps/app_tr_settings.c:957
 已关闭	Off	꺼짐
-# main/apps/app_tr_settings.c:111
+# main/apps/app_tr_settings.c:125
 协议	Protocol	프로토콜
 # main/apps/app_book.c:331
 空行	Blank lines	빈 줄
@@ -1560,7 +1546,7 @@ Wi-Fi 传书 · USB 传书	Wi-Fi transfer · USB transfer	Wi-Fi 전송 · USB �
 当前网络：%s	Current: %s	현재 네트워크: %s
 # main/apps/app_transfer.c:308
 当前网络：无	Current: none	현재 네트워크: 없음
-# main/apps/app_tr_home.c:234 main/apps/app_transfer.c:354
+# main/apps/app_tr_home.c:223 main/apps/app_transfer.c:354
 今天	Today	오늘
 # main/apps/app_transfer.c:355
 %ld 天前	%ld days ago	%ld일 전
@@ -1592,19 +1578,13 @@ Wi-Fi 传书 · USB 传书	Wi-Fi transfer · USB transfer	Wi-Fi 전송 · USB �
 连接失败，请靠近路由器后重试	Could not connect; move closer to the router and retry	연결 실패. 공유기 가까이에서 다시 시도해요
 # main/apps/app_transfer.c:626
 %s 不在范围内	%s is out of range	%s: 범위 밖
-# main/apps/app_tr_settings.c:286
-当前：%s · 已保存 %d 个	Current: %s · %d saved	현재: %s · %d개 저장됨
-# main/apps/app_tr_settings.c:287
-已保存 %d 个网络	%d networks saved	네트워크 %d개 저장됨
-# main/apps/app_tr_settings.c:288
-未保存网络	No saved network	저장된 네트워크 없음
 # main/apps/app_transfer.c:382
 当前 · 未保存	Current · not saved	현재 · 저장 안 됨
-# main/apps/app_tr_settings.c:95 main/apps/tr_lock.c:367
+# main/apps/app_tr_settings.c:109 main/apps/tr_lock.c:367
 今日塔罗	Daily tarot	오늘의 타로
-# main/apps/app_tr_settings.c:929
+# main/apps/app_tr_settings.c:949
 锁屏壁纸上显示今日塔罗	Daily tarot shows on the wallpaper lock	잠금 화면 배경에 오늘의 타로 표시
-# main/apps/app_tr_settings.c:929
+# main/apps/app_tr_settings.c:949
 已关闭今日塔罗	Daily tarot is off	오늘의 타로를 껐어요
 # main/apps/tr_lock.c:380
 逆位	Reversed	역방향
@@ -2398,19 +2378,19 @@ Wi-Fi 传书 · USB 传书	Wi-Fi transfer · USB transfer	Wi-Fi 전송 · USB �
 TF 卡上的所有文件都会被删除，无法恢复：书籍和阅读用的文件、字体、拼音词库、壁纸。	All files on the SD card will be deleted for good: books and reading files, fonts, Pinyin dictionary, wallpapers.	SD 카드의 모든 파일이 지워지고 복구할 수 없어요: 책과 읽기 파일, 글꼴, 병음 사전, 배경.
 # main/apps/app_opds.c:179 main/apps/app_tr_card.c:226 main/apps/app_tr_files.c:468
 后台联网还在进行，等它结束再操作。	Network job still running; wait for it to end.	백그라운드 온라인 작업이 아직 진행 중이에요. 끝난 뒤 해요.
-# main/apps/app_tr_settings.c:480
+# main/apps/app_tr_settings.c:499
 非官方固件，与 MindReset 没有隶属关系。各组件按各自许可使用，详见项目仓库。	Unofficial firmware, not affiliated with MindReset. Each component is used under its own license; see the project repository.	비공식 펌웨어로 MindReset과 관련이 없어요. 각 구성 요소는 각자의 라이선스를 따르며, 자세한 내용은 프로젝트 저장소를 봐요.
-# main/apps/app_tr_settings.c:496
+# main/apps/app_tr_settings.c:515
 小纸 Pico 阅读固件 · 书库、漫画、本地阅读	Read Pico reading firmware · Library, comics, local reading	Read Pico 읽기 펌웨어 · 서재, 만화, 로컬 읽기
-# main/apps/app_tr_settings.c:566
+# main/apps/app_tr_settings.c:585
 自动校时开着时，设备每次联网（传书、在线升级等）都会顺便对一次时，按上面的时区显示。关掉后只用手动设置的时间。时间存在电源芯片的时钟里，断电也继续走。	With auto time sync on, the device syncs the time whenever it goes online (transfers, online updates and so on) and shows it in the time zone above. With it off, only the manually set time is used. The time is kept in the power chip's clock and keeps running without power.	자동 시간 설정이 켜져 있으면 기기가 온라인이 될 때마다(전송, 온라인 업데이트 등) 시간을 맞추고 위 시간대로 표시해요. 끄면 직접 설정한 시간만 써요. 시간은 전원 칩의 시계에 저장돼 전원이 꺼져도 계속 가요.
-# main/apps/app_tr_settings.c:716
+# main/apps/app_tr_settings.c:735
 打开后，固件升级的联网经这台局域网代理；局域网里的地址直连，校时不走代理。	When on, firmware updates go through this LAN proxy; LAN addresses connect directly and time sync skips the proxy.	켜면 펌웨어 업데이트가 이 LAN 프록시를 거쳐요. LAN 주소는 직접 연결하고 시간 맞추기는 프록시를 쓰지 않아요.
-# main/apps/app_tr_settings.c:1053
+# main/apps/app_tr_settings.c:1073
 显示、Wi-Fi、传书与设备	Display, Wi-Fi, transfer and device	디스플레이, Wi-Fi, 전송, 기기
-# main/apps/app_tr_settings.c:248 main/apps/app_tr_wall.c:213
+# main/apps/app_tr_settings.c:254 main/apps/app_tr_wall.c:235
 后台正在联网，完成后再试	Network job running, try again when done	백그라운드 온라인 작업 중이에요. 끝나면 다시 시도해요
-# main/apps/app_tr_settings.c:352
+# main/apps/app_tr_settings.c:348
 后台正在联网，完成后再用	Network job running, use it when done	백그라운드 온라인 작업 중이에요. 끝나면 써요
 # main/apps/app_tr_update.c:372
 后台正在联网，等它结束再试	Network job running, try again when it ends	백그라운드 온라인 작업 중이에요. 끝난 뒤 다시 시도해요
@@ -2732,8 +2712,6 @@ SELF-NEGLECT · WORRY	=	자기 소홀 · 걱정
 SECURITY · SUCCESS	=	안정 · 성공
 # main/apps/tr_tarot.c:260
 MATERIALISM · RIGIDITY	=	물질주의 · 경직
-# main/apps/app_tr_settings.c:91
-语言	Language	언어
 # main/apps/app_tr_home.c:48
 周一	Mon	월
 # main/apps/app_tr_home.c:48
@@ -2752,43 +2730,43 @@ MATERIALISM · RIGIDITY	=	물질주의 · 경직
 阅读.	Reading.	독서.
 # main/apps/app_tr_home.c:133
 时间未设置	Time not set	시간 미설정
-# main/apps/app_tr_home.c:163
+# main/apps/app_tr_home.c:152
 还没有在读的书	Nothing in progress	읽는 중인 책 없음
-# main/apps/app_tr_home.c:165
+# main/apps/app_tr_home.c:154
 去书库挑一本开始读	Pick a book in the library	서재에서 책을 골라 보세요
-# main/apps/app_tr_home.c:212 main/apps/app_tr_stats.c:149 main/apps/app_tr_stats.c:188
+# main/apps/app_tr_home.c:201 main/apps/app_tr_stats.c:149 main/apps/app_tr_stats.c:188
 阅读统计	Reading stats	독서 통계
-# main/apps/app_tr_home.c:213
+# main/apps/app_tr_home.c:202
 详情 ›	Details ›	자세히 ›
-# main/apps/app_tr_home.c:216 main/apps/app_tr_stats.c:80
+# main/apps/app_tr_home.c:205 main/apps/app_tr_stats.c:80
 插上 TF 卡后开始记录阅读时间	Insert a TF card to track reading time	SD 카드를 넣으면 독서 시간을 기록해요
-# main/apps/app_tr_home.c:233
+# main/apps/app_tr_home.c:222
 连续 · 最长 %u	Streak · best %u	연속 · 최장 %u
-# main/apps/app_tr_home.c:234
+# main/apps/app_tr_home.c:223
 分钟	min	분
-# main/apps/app_tr_home.c:235
+# main/apps/app_tr_home.c:224
 天	days	일
-# main/apps/app_tr_home.c:236
+# main/apps/app_tr_home.c:225
 小时	h	시간
-# main/apps/app_tr_home.c:236
+# main/apps/app_tr_home.c:225
 本月	This month	이번 달
-# main/apps/app_tr_home.c:237
+# main/apps/app_tr_home.c:226
 本	books	권
-# main/apps/app_tr_home.c:237
+# main/apps/app_tr_home.c:226
 本月读完	Done this month	이번 달 완독
-# main/apps/app_tr_home.c:246 main/apps/app_tr_stats.c:80
+# main/apps/app_tr_home.c:235 main/apps/app_tr_stats.c:80
 时间设好后按天统计	Set the time for daily stats	시간을 설정하면 날짜별로 기록해요
-# main/apps/app_tr_home.c:275
+# main/apps/app_tr_home.c:264
 最近阅读	Recent	최근 읽음
-# main/apps/app_tr_home.c:276
+# main/apps/app_tr_home.c:265
 全部 ›	All ›	전체 ›
-# main/apps/app_tr_home.c:280
+# main/apps/app_tr_home.c:269
 读过的书会出现在这里	Books you read show up here	읽은 책이 여기에 나와요
-# main/apps/app_tr_home.c:309
+# main/apps/app_tr_home.c:298
 在书中，遇见更大的世界	A bigger world, one page at a time	책 속에서 더 넓은 세상을
-# main/apps/app_tr_home.c:391 main/ui/tr_ui.c:540
+# main/apps/app_tr_home.c:380 main/ui/tr_ui.c:587
 阅读	Reading	독서
-# main/apps/app_tr_home.c:392
+# main/apps/app_tr_home.c:381
 时钟、继续阅读与阅读统计	Clock, continue reading, stats	시계, 이어 읽기, 통계
 # main/apps/app_tr_stats.c:54
 %u 小时 %u 分	%u h %u min	%u시간 %u분
@@ -2884,11 +2862,11 @@ MATERIALISM · RIGIDITY	=	물질주의 · 경직
 新名字	New name	새 이름
 # main/apps/app_tr_files.c:439
 新文件夹的名字	Name of the new folder	새 폴더 이름
-# main/apps/app_tr_files.c:595 main/apps/app_tr_settings.c:122
+# main/apps/app_tr_files.c:595 main/apps/app_tr_settings.c:136
 文件管理	Files	파일 관리
 # main/apps/app_tr_files.c:596
 浏览 TF 卡，改名、删除、新建文件夹	Browse the SD card; rename, delete, new folders	SD 카드 보기, 이름 바꾸기, 삭제, 새 폴더
-# main/apps/app_tr_settings.c:238
+# main/apps/app_tr_settings.c:244
 改名、删除、新建文件夹 ›	Rename, delete, new folders ›	이름 바꾸기, 삭제, 새 폴더 ›
 # main/apps/app_opds.c:180
 地址太长或账号不对，读不了	Address too long or bad account	주소가 너무 길거나 계정이 잘못됐어요
@@ -2956,9 +2934,7 @@ OPDS 目录地址	OPDS catalog address	OPDS 목록 주소
 下载	Download	받기
 # main/apps/app_opds.c:819
 浏览 OPDS 书源，下载图书到书库	Browse OPDS sources and download books	OPDS 소스를 보고 책을 받아요
-# main/apps/app_tr_settings.c:291
-OPDS 书源：浏览目录，下载图书到书库	OPDS: browse catalogs, download books	OPDS: 목록을 보고 책을 받아요
-# main/apps/app_tr_settings.c:307
+# main/apps/app_tr_settings.c:299
 内容来源	Content sources	콘텐츠 소스
 # components/treader_net/job.c:154
 正在读取书源	Reading the source	소스를 읽는 중
@@ -2980,3 +2956,7 @@ TF 卡上的 TXT、EPUB 与 MOBI	TXT, EPUB and MOBI on the SD card	SD 카드의 
 books　书籍（TXT、EPUB、MOBI、AZW3）	books — TXT, EPUB, MOBI and AZW3 books	books　책(TXT, EPUB, MOBI, AZW3)
 # components/read_pico_transfer/read_pico_transfer.c:708
 {\"error\":\"文件名或请求无效：图书仅 TXT/EPUB/MOBI/AZW3，字体仅 TTF，漫画仅 CBZ\"}	{\"error\":\"Invalid file name or request: books TXT/EPUB/MOBI/AZW3 only, fonts TTF only, comics CBZ only\"}	{\"error\":\"파일 이름이나 요청이 잘못됐어요: 책은 TXT/EPUB/MOBI/AZW3, 글꼴은 TTF, 만화는 CBZ만 돼요\"}
+# main/apps/app_tr_settings.c:298
+壁纸	Wallpaper	배경화면
+# main/apps/app_tr_settings.c:303
+设置.	Settings.	설정.

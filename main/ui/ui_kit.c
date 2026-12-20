@@ -1167,6 +1167,35 @@ void ui_draw_gray(uint8_t* framebuffer, int x, int y, int w, int h, const uint8_
     }
 }
 
+static inline uint8_t nib_at(const uint8_t* nib, size_t i) {
+    return (uint8_t)((i & 1) ? nib[i >> 1] >> 4 : nib[i >> 1] & 0x0F);
+}
+
+// 倒置竖屏：界面上的一列是帧缓冲里同一行连续的半字节（照 TreaderOS 的 blit_nib）。/ Inverted portrait: a UI
+// column is a run of nibbles in one framebuffer row (after TreaderOS's blit_nib).
+void ui_blit_nib(uint8_t* framebuffer, int x0, int y0, int w, int h, const uint8_t* nib) {
+    if (!nib || w <= 0 || h <= 0) return;
+    if (epd_get_rotation() == EPD_ROT_INVERTED_PORTRAIT) {
+        const int pw = epd_width(), ph = epd_height();
+        for (int x = 0; x < w; x++) {
+            const int ux = x0 + x;
+            if (ux < 0 || ux >= ph) continue;
+            uint8_t* row = framebuffer + (size_t)(ph - 1 - ux) * (size_t)(pw / 2);
+            for (int y = 0; y < h; y++) {
+                const int py = y0 + y;
+                if (py < 0) continue;
+                if (py >= pw) break;
+                const uint8_t v = nib_at(nib, (size_t)y * w + x);
+                uint8_t* b = row + py / 2;
+                *b = (py & 1) ? (uint8_t)((*b & 0x0F) | (v << 4)) : (uint8_t)((*b & 0xF0) | v);
+            }
+        }
+        return;
+    }
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) epd_draw_pixel(x0 + x, y0 + y, (uint8_t)(nib_at(nib, (size_t)y * w + x) * 17), framebuffer);
+}
+
 void ui_draw_full_image(uint8_t* framebuffer, const uint8_t* image) {
     ui_clear_page(framebuffer);
     if (image == NULL) return;

@@ -265,6 +265,12 @@ void ui_draw_full_image(uint8_t* framebuffer, const uint8_t* image);
 /// Draw w x h 8-bit gray pixels at (x, y), ordered-dithered to 16 grays, with a double frame if border.
 void ui_draw_gray(uint8_t* framebuffer, int x, int y, int w, int h, const uint8_t* px, bool border);
 
+/// w×h 个 16 级灰（半字节，按行存，偶数号在低 4 位）贴到 (x, y)。倒置竖屏时直接按帧缓冲的排布写，结果和逐点
+/// epd_draw_pixel 一样，快得多。/ Paste w x h 16-level grays (nibbles, row-major, even index in the low half) at
+/// (x, y). In inverted portrait it writes the framebuffer layout directly: the same pixels as epd_draw_pixel point
+/// by point, much faster.
+void ui_blit_nib(uint8_t* framebuffer, int x, int y, int w, int h, const uint8_t* nib);
+
 void ui_draw_no_font_page(
     uint8_t* framebuffer, bool card_present, bool format_confirm
 );
