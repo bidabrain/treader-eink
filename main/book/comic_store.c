@@ -74,16 +74,40 @@ typedef struct {
 #define F_RTL 4
 
 static record_t* s_rec;
-static int s_rec_count;
+static int s_rec_count, s_rec_cap;
 static uint32_t s_stamp;
 static bool s_loaded, s_dirty;
+// 卡上的表没读全（内存不够）：照样能看已读进来的进度，但不写回，免得把没读进来的那些盖掉。/ The table on the card
+// was not read in full (no memory): what was read still shows, but nothing is written back so the unread records are
+// never overwritten.
+static bool s_partial;
+
+// 表按需要长大（每次翻倍，最多 RECORD_MAX 条）：一次要整 2000 条（约 600 KB 连续内存）在 PSRAM 紧时会申请失败，进度就
+// 全读不到也存不上。返回是否还能再放一条。
+// The table grows as needed (doubling, up to RECORD_MAX): asking for all 2000 records at once (about 600 KB contiguous)
+// fails when PSRAM is tight, and then no progress is read or saved. Returns whether one more record fits.
+static bool reserve(int need) {
+    if (need <= s_rec_cap) return true;
+    if (need > RECORD_MAX) return false;
+    int cap = s_rec_cap ? s_rec_cap * 2 : 64;
+    if (cap < need) cap = need;
+    if (cap > RECORD_MAX) cap = RECORD_MAX;
+    record_t* r = heap_caps_realloc(s_rec, (size_t)cap * sizeof(record_t), PSRAM_CAPS);
+    if (!r) {
+        ESP_LOGW(TAG, "progress table: no memory for %d records", cap);
+        return false;
+    }
+    s_rec = r;
+    s_rec_cap = cap;
+    return true;
+}
 
 static void load(void) {
     if (s_loaded) return;
-    if (!s_rec) s_rec = heap_caps_calloc(RECORD_MAX, sizeof(record_t), PSRAM_CAPS);
-    if (!s_rec) return;
+    if (!reserve(1)) return;
     s_rec_count = 0;
     s_stamp = 0;
+    s_partial = false;
     FILE* f = fopen(PROGRESS_FILE, "r");
     if (!f) {
         // 上次写到一半断电：主文件已删、临时文件还在，就用临时文件。/ Power cut mid-flush: the main file is gone but
@@ -100,11 +124,15 @@ static void load(void) {
     }
     s_loaded = true;
     char line[COMIC_PATH_MAX + 64];
-    while (s_rec_count < RECORD_MAX && fgets(line, sizeof(line), f)) {
+    while (fgets(line, sizeof(line), f)) {
         line[strcspn(line, "\r\n")] = 0;
         unsigned page = 0, pages = 0, stamp = 0, flags = 0;
         int used = 0;
         if (sscanf(line, "%u\t%u\t%u\t%u\t%n", &page, &pages, &stamp, &flags, &used) != 4 || !used || !line[used]) continue;
+        if (!reserve(s_rec_count + 1)) {
+            s_partial = s_rec_count < RECORD_MAX;
+            break;
+        }
         record_t* r = &s_rec[s_rec_count++];
         snprintf(r->path, sizeof(r->path), "%s", line + used);
         r->page = (uint16_t)page;
@@ -114,6 +142,7 @@ static void load(void) {
         if (stamp > s_stamp) s_stamp = stamp;
     }
     fclose(f);
+    ESP_LOGI(TAG, "progress: %d records (room %d)%s", s_rec_count, s_rec_cap, s_partial ? ", partial" : "");
 }
 
 static record_t* find(const char* path, bool create) {
@@ -122,7 +151,10 @@ static record_t* find(const char* path, bool create) {
     for (int i = 0; i < s_rec_count; i++)
         if (!strcmp(s_rec[i].path, path)) return &s_rec[i];
     if (!create) return NULL;
-    if (s_rec_count >= RECORD_MAX) {
+    if (!reserve(s_rec_count + 1)) {
+        // 只有真到了上限才挤掉旧的；内存不够时不记这一条，已有的一条不丢。/ Evict only at the real limit; short of
+        // memory, skip this record and lose none of the existing ones.
+        if (s_rec_count < RECORD_MAX) return NULL;
         // 满了就挤掉最久没看的一条。/ When full, evict the least recently read record.
         int old = 0;
         for (int i = 1; i < s_rec_count; i++)
@@ -201,6 +233,10 @@ void comic_direction_set(const char* key, bool rtl) {
 
 esp_err_t comic_progress_flush(void) {
     if (!s_dirty || !s_rec || !s_loaded) return ESP_OK;
+    if (s_partial) {
+        ESP_LOGW(TAG, "progress table only partly loaded; not written");
+        return ESP_FAIL;
+    }
     mkdir(COMIC_ROOT, 0775);
     mkdir(COMIC_META_DIR, 0775);
     FILE* f = fopen(PROGRESS_FILE ".tmp", "w");
@@ -226,6 +262,7 @@ esp_err_t comic_progress_flush(void) {
 
 void comic_progress_drop(void) {
     s_loaded = false;
+    s_partial = false;
     s_dirty = false;
     s_rec_count = 0;
 }
@@ -235,6 +272,7 @@ void comic_progress_release(void) {
     if (s_dirty) return;
     heap_caps_free(s_rec);
     s_rec = NULL;
+    s_rec_cap = 0;
     s_loaded = false;
     s_rec_count = 0;
 }

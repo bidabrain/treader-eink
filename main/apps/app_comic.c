@@ -134,7 +134,10 @@ static shelf_geo_t shelf_geo(void) {
     return g;
 }
 
-static int cell_y(const shelf_geo_t* g, int k) { return GRID_TOP + (k / 3) * g->pitch; }
+// 还没看过漫画时没有“继续看”，网格上移到它的位置，不留空。/ With nothing read yet there is no "继续看" section, so
+// the grid moves up into its place instead of leaving a gap.
+static char s_last[COMIC_PATH_MAX];
+static int cell_y(const shelf_geo_t* g, int k) { return (s_last[0] ? GRID_TOP : CARD.y) + (k / 3) * g->pitch; }
 
 // 画一行字；放不下且带“ · ”时从那里折成两行（不截短固定文字）。strong 为加粗黑字，否则深灰。返回行数。
 // Draw one line; when it does not fit and has " · ", fold it there into two lines (fixed text is never cut). strong
@@ -1881,9 +1884,8 @@ static void comic_on_exit(app_ctx_t* ctx) {
     s_pages = NULL;
     s_page_count = 0;
     covers_release();
-    // 进度表、书架和话名表加起来约 800 KB，离开就放掉，进页时 on_enter 重新分配、重读重扫。
-    // The progress table, shelf and episode names come to about 800 KB; free them on leaving, and on_enter allocates,
-    // rereads and rescans them.
+    // 进度表、书架和话名表离开就放掉，进页时 on_enter 重新分配、重读重扫。
+    // The progress table, shelf and episode names are freed on leaving; on_enter allocates, rereads and rescans them.
     comic_progress_release();
     heap_caps_free(s_shelf);
     s_shelf = NULL;
