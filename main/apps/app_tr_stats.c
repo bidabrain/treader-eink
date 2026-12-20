@@ -4,12 +4,13 @@
  *
  * 中文：阅读统计详情页，从阅读首页的统计卡片进来。最上面一行是今天、连续天数、本月时长和本月读完；
  * 下面是累计（总时长、看书和看漫画各多少、读过几天、读完几本、
- * 最长连续），中间是这一年的热力图（一列一周，越黑读得越久），下面按时长列读得最久的书和漫画。左上角返回。
+ * 最长连续），中间是这一年的热力图（一列一周，越黑读得越久），下面按时长列读得最久的书和漫画。Metro 页头（上一层
+ * “阅读”），点页头返回；各段用灰色小标题分开，不画分隔线。
  *
  * English: The reading statistics details page, opened from the statistics card on the reading home. The first row
  * has today, the day streak, this month's time and books finished this month; then the totals (all time, books and comics apart, days read, books finished, the longest streak); in the middle a heatmap
- * of the year (one column a week, darker for longer reading); below, the books and comics read longest. Back at the
- * top left.
+ * of the year (one column a week, darker for longer reading); below, the books and comics read longest. Metro header
+ * (crumb "reading"); a tap on it goes back. Sections carry small gray captions and no dividers.
  *
  * 冻结：只读统计，不写卡。/ Frozen: read the statistics only; never write the card.
  */
@@ -29,7 +30,6 @@
 #define WEEKS 53
 #define DAYS (WEEKS * 7)
 #define TOP_MAX 8
-#define BACK_RECT (EpdRect){0, TR_S(70), 320, TR_S(90)}
 
 static reading_summary_t s_sum;
 static bool s_ok;
@@ -74,9 +74,14 @@ static uint8_t heat_gray(uint32_t secs) {
     return UI_GRAY_BLACK;
 }
 
+// Metro 段落小标题：小号粗体灰字。/ Metro section caption: small bold gray text.
+static void caption(uint8_t* fb, int y, const char* text) {
+    tr_text_on(fb, TR_MARGIN, y, TR_S(24), text, EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY, UI_GRAY_WHITE);
+}
+
 static int draw_heatmap(uint8_t* fb, int y) {
-    tr_text(fb, TR_MARGIN, y, TR_S(28), T("这一年"), EPD_DRAW_ALIGN_LEFT, true);
-    y += TR_S(46);
+    caption(fb, y, T("这一年"));
+    y += TR_S(42);
     const int w = TR_W - 2 * TR_MARGIN, gap = 2, cell = (w - (WEEKS - 1) * gap) / WEEKS;
     const int x0 = TR_MARGIN + (w - WEEKS * cell - (WEEKS - 1) * gap) / 2;
     if (!s_days_ok) {
@@ -108,8 +113,8 @@ static int draw_heatmap(uint8_t* fb, int y) {
 }
 
 static void draw_books(uint8_t* fb, int y) {
-    tr_text(fb, TR_MARGIN, y, TR_S(28), T("读得最久"), EPD_DRAW_ALIGN_LEFT, true);
-    y += TR_S(50);
+    caption(fb, y, T("读得最久"));
+    y += TR_S(46);
     if (!s_top_n) {
         tr_text_dim(fb, TR_MARGIN, y, TR_S(22), T("还没有阅读记录"), EPD_DRAW_ALIGN_LEFT);
         return;
@@ -140,7 +145,6 @@ static void draw_books(uint8_t* fb, int y) {
             right -= tr_badge(fb, right, y + TR_S(4), T("漫画"), false, TR_S(18)) + TR_S(8);
         tr_fit(title, TR_S(26), right - TR_MARGIN);
         tr_text(fb, TR_MARGIN, y + TR_S(4), TR_S(26), title, EPD_DRAW_ALIGN_LEFT, false);
-        tr_hline(fb, y + row - TR_S(8), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
         y += row;
     }
 }
@@ -149,9 +153,8 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     (void)ctx;
     ui_clear_page(fb);
     tr_status_bar(fb);
-    tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T("阅读统计"), EPD_DRAW_ALIGN_LEFT, true);
-    int y = TR_S(180);
+    tr_header(fb, T("阅读"), T("阅读统计"));
+    int y = TR_HEAD_BOTTOM;
     // 最近：今天、连续天数、本月时长、本月读完（首页卡片只画柱子，数字在这里）。
     // Recent: today, the day streak, this month's time and books finished this month (the home card only draws bars;
     // the figures are here).
@@ -169,9 +172,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
         draw_total(fb, TR_MARGIN + q, y, q, streak, streak_cap);
         draw_total(fb, TR_MARGIN + 2 * q, y, q, month, T("本月"));
         draw_total(fb, TR_MARGIN + 3 * q, y, q, mdone, T("本月读完"));
-        y += TR_S(96);
-        tr_hline(fb, y - TR_S(16), TR_MARGIN, TR_W - 2 * TR_MARGIN, false);
-        y += TR_S(8);
+        y += TR_S(104);
     }
     const int w = (TR_W - 2 * TR_MARGIN) / 3;
     char all[40], books[40], comics[40], done[24], best[24];
@@ -187,14 +188,12 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     draw_total(fb, TR_MARGIN + w, y, w, comics, T("看漫画"));
     draw_total(fb, TR_MARGIN + 2 * w, y, w, best, T("最长连续"));
     y += TR_S(96);
-    tr_hline(fb, y, TR_MARGIN, TR_W - 2 * TR_MARGIN, false);
-    y = draw_heatmap(fb, y + TR_S(24));
-    tr_hline(fb, y, TR_MARGIN, TR_W - 2 * TR_MARGIN, false);
-    draw_books(fb, y + TR_S(24));
+    y = draw_heatmap(fb, y + TR_S(16));
+    draw_books(fb, y + TR_S(16));
 }
 
 static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
-    if (ui_rect_hit(BACK_RECT, touch->x, touch->y)) ctx->request_return = true;
+    if (tr_header_hit(touch->x, touch->y)) ctx->request_return = true;
     return APP_REDRAW_NONE;
 }
 

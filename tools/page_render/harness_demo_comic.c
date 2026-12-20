@@ -370,10 +370,25 @@ void hr_scenes(void) {
     render(&ctx, hr_fb);
     hr_shot("ui8");
 
+    // 工具条盖在漫画页上（漫画页另有镜头）：整页画好留底，清掉排版记录，只把工具条再画一遍来查。改动前的代码没有
+    // draw_toolbar，基线照旧整页查。/ The toolbar lies over the comic page (which has its own shots): draw the whole
+    // page, keep it, clear the layout records and draw only the toolbar again for the checks. The pre-change code
+    // lacks draw_toolbar; the baseline checks the whole page as before.
     setup_reader();
     s_toolbar = true;
     s_auto_level = 0;
-    hr_no_bar_check();
     render(&ctx, hr_fb);
+#ifndef HR_BASELINE
+    {
+        const size_t n = (size_t)epd_width() * epd_height() / 2;
+        uint8_t* saved = malloc(n);
+        memcpy(saved, hr_fb, n);
+        hr_begin();
+        memcpy(hr_fb, saved, n);
+        free(saved);
+        draw_toolbar(hr_fb);
+    }
+#endif
+    hr_no_bar_check();
     hr_shot("ui9");
 }

@@ -3,10 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * TF 卡：显示状态和容量，重新挂载，格式化。格式化前有两步确认，做完建好 Treader 用的文件夹。
- * 从设置页进入，不在菜单里。
+ * 从设置页进入，不在菜单里。Metro 样式：页头写“电源与设备”，点页头返回；状态是列表项，按钮在屏幕底部一排；
+ * 格式化的确认是从顶上落下的白条，下面的页面压暗。
  *
  * TF card: status and capacity, remount and format. Formatting needs two confirmations and then creates the
- * folders Treader uses. Opened from Settings; not in the menu.
+ * folders Treader uses. Opened from Settings; not in the menu. Metro style: the header names "power & device" and
+ * a tap on it goes back; the status is list items, the buttons a row at the screen bottom; the format confirmation
+ * is a band dropping from the top over the dimmed page.
  *
  * 冻结：格式化只在用户两次确认后执行；后台联网任务在跑时拒绝；格式化前先切回内置字体，不留卡上的句柄。
  * Frozen: format only after two user confirmations; refuse while a background network job runs; switch to the
@@ -32,11 +35,8 @@
 #include "tr_i18n.h"
 
 #define TAG "tr_card"
-// 长度随显示大小放大；按钮行放在说明下面，放大后跟着往下让。/ Lengths scale with the display size; the button
-// row sits below the notes and moves down with them at larger sizes.
-#define BTN_Y btn_y()
-#define BTN_H TR_S(84)
-#define BTN_W TR_S(290)
+// 底部一排按钮（这一页没有标签栏）。/ The bottom button row (this page has no tab bar).
+#define BTN_Y TR_BOTTOM_BUTTON_Y(false)
 
 extern const app_desc_t app_tr_settings;
 
@@ -64,33 +64,11 @@ static bool card_ok(void) {
     return s_info_err == ESP_OK && s_info.mounted;
 }
 
-// 正常档 900；放大后放在说明之后，但不低于屏幕下沿。/ 900 at the normal size; at larger sizes after the notes but
-// never past the screen bottom.
-static int btn_y(void) {
-    const int low = TR_H - BTN_H - TR_S(40);
-    return TR_S(900) < low ? TR_S(900) : low;
-}
-
-// 两个按钮并排：放大后宽度不超过半行。/ Two buttons side by side: at larger sizes no wider than half a row.
-static int btn_w(void) {
-    const int half = (TR_W - 2 * TR_MARGIN - TR_S(24)) / 2;
-    return BTN_W < half ? BTN_W : half;
-}
-
-static void draw_buttons(uint8_t* fb, const char* left, bool left_filled, int left_px, const char* right,
-                         bool right_filled, int right_px) {
-    const int w = btn_w();
-    tr_pill(fb, (EpdRect){TR_MARGIN, BTN_Y, w, BTN_H}, left, left_filled, left_px);
-    tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - w, BTN_Y, w, BTN_H}, right, right_filled, right_px);
-}
-
 /* ---- 绘制 / Drawing ---- */
 
-static void info_row(uint8_t* fb, int y, const char* label, const char* value) {
-    tr_text(fb, TR_MARGIN, y, TR_S(30), label, EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_W - TR_MARGIN, y + TR_S(2), TR_S(28), value, EPD_DRAW_ALIGN_RIGHT, false);
-    tr_hline(fb, y + TR_S(54), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
-}
+// 放大后状态行压矮（值挪到名字右边），给文件夹说明和按钮留位置。/ At larger sizes the status rows get shorter (the
+// value moves right of the name), leaving room for the folder notes and buttons.
+static int info_h(void) { return ui_scale_pct != 100 ? TR_S(64) : TR_ITEM_H; }
 
 static const char* state_text(void) {
     if (s_info_err == ESP_ERR_NOT_FINISHED) return T("正在检测…");
@@ -102,18 +80,26 @@ static const char* state_text(void) {
 
 static void draw_info(uint8_t* fb) {
     char line[96];
-    info_row(fb, TR_S(200), T("状态"), state_text());
+    const int h = info_h();
+    int y = TR_HEAD_BOTTOM;
+    tr_item(fb, y, h, T("状态"), state_text(), TR_W - TR_MARGIN, false, false);
+    y += h;
     if (card_ok()) {
         snprintf(line, sizeof(line), "%.1f GB", s_info.capacity_bytes / 1073741824.0);
-        info_row(fb, TR_S(276), T("容量"), line);
+        tr_item(fb, y, h, T("容量"), line, TR_W - TR_MARGIN, false, false);
         snprintf(line, sizeof(line), "%.1f GB", s_info.free_bytes / 1073741824.0);
-        info_row(fb, TR_S(352), T("可用"), line);
+        tr_item(fb, y + h, h, T("可用"), line, TR_W - TR_MARGIN, false, false);
     }
-    // 放大后文件夹说明往上提、行距收紧，给提示和按钮留出位置。/ At larger sizes the folder notes move up with
-    // tighter lines, leaving room for the message and buttons.
+    // 文件夹说明的位置不随有没有卡变，插拔卡时不跳。/ The folder notes keep their place with or without a card, so
+    // nothing jumps on insert or removal.
+    y = TR_HEAD_BOTTOM + 3 * h + TR_S(16);
+    // 放大后行距收紧，给提示和按钮留出位置。/ At larger sizes the lines get tighter, leaving room for the message and
+    // buttons.
     const bool tight = ui_scale_pct != 100;
-    const int head = TR_S(460) - (tight ? TR_S(40) : 0), step = tight ? TR_S(34) : TR_S(40);
-    tr_text_dim(fb, TR_MARGIN, head, TR_S(26), T("Treader 用到的文件夹"), EPD_DRAW_ALIGN_LEFT);
+    const int head = y, step = tight ? TR_S(34) : TR_S(40);
+    // Metro 段落小标题，下面是不带底色的说明。/ A Metro section caption over plain notes with no fill.
+    tr_text_on(fb, TR_MARGIN, head, TR_S(24), T("Treader 用到的文件夹"), EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY,
+               UI_GRAY_WHITE);
     static const char* const LINES[] = {
         N_("books　书籍（TXT、EPUB、MOBI、AZW3）"),
         N_("comics　漫画（CBZ，一部多话放一个子文件夹）"),
@@ -122,14 +108,18 @@ static void draw_info(uint8_t* fb) {
         N_("wallpapers　锁屏壁纸（JPG、PNG）"),
     };
     const int lines = (int)(sizeof(LINES) / sizeof(LINES[0]));
-    // 文件夹说明放进浅灰卡片（这一页整页刷新）。/ The folder notes sit on a light gray card (whole-page refresh).
-    const int card_y = head + TR_S(34), card_h = lines * step + TR_S(20);
-    ui_fill_round_rect(fb, (EpdRect){TR_MARGIN - TR_S(16), card_y, TR_W - 2 * TR_MARGIN + 2 * TR_S(16), card_h},
-                       TR_S(24), TR_GRAY_SURFACE);
-    for (int i = 0; i < lines; i++)
-        tr_text_on(fb, TR_MARGIN, card_y + TR_S(12) + i * step, TR_S(28), T(LINES[i]), EPD_DRAW_ALIGN_LEFT, false,
-                   UI_GRAY_BLACK, TR_GRAY_SURFACE);
-    const int note = card_y + card_h + TR_S(6);
+    const int card_y = head + TR_S(40), card_h = lines * step;
+    for (int i = 0; i < lines; i++) {
+        char t[96];
+        snprintf(t, sizeof(t), "%s", T(LINES[i]));
+        // 放大后一行放不下就缩小字号（最小回到正常档的大小附近），不截断。/ A line too long at larger sizes
+        // shrinks (down to about the normal size) rather than being cut.
+        int px = TR_S(28);
+        while (px > 24 && ttf_text_width_px(px, t) > TR_W - 2 * TR_MARGIN) px--;
+        tr_fit(t, px, TR_W - 2 * TR_MARGIN);
+        tr_text(fb, TR_MARGIN, card_y + i * step + (TR_S(28) - px) / 2, px, t, EPD_DRAW_ALIGN_LEFT, false);
+    }
+    const int note = card_y + card_h + TR_S(10);
     // 提示在说明下面放不下（碰到按钮）时，顶替说明那一行。/ When the message does not fit below the note (it would
     // reach the buttons), it takes the note's line instead.
     const int msg_lines = s_msg[0] ? tr_wrap(NULL, TR_MARGIN, 0, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40), s_msg, 2) : 0;
@@ -138,42 +128,65 @@ static void draw_info(uint8_t* fb) {
         tr_text_dim(fb, TR_MARGIN, note, TR_S(26), T("书、图片和缓存只存在 TF 卡上，不占系统存储。"), EPD_DRAW_ALIGN_LEFT);
     if (s_msg[0])
         tr_wrap(fb, TR_MARGIN, replace ? note : note + TR_S(46), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40), s_msg, 2);
-    if (s_info.present) draw_buttons(fb, T("重新挂载"), false, TR_S(30), T("格式化 TF 卡"), true, TR_S(30));
+    if (s_info.present) {
+        // 格式化是这一页的主要操作，黑底。/ Formatting is the page's main action, filled black.
+        const char* labels[2] = {T("重新挂载"), T("格式化 TF 卡")};
+        const bool filled[2] = {false, true};
+        tr_buttons(fb, BTN_Y, labels, filled, 2);
+    }
+}
+
+// 格式化确认条：从顶上落下，两段说明，“清空并格式化”（黑底，在左）和“取消”；点过一次后按钮下面提醒不能撤销。
+// 高度按说明的行数算，提醒那一行总是留着，点第一次时条不变高。
+// The format band drops from the top with two paragraphs, "erase and format" (filled, left) and "cancel"; after the
+// first tap a line under the buttons warns it cannot be undone. Its height follows the paragraphs; the warning line
+// is always reserved so the band keeps its size on the first tap.
+static const char* ask_text1(void) {
+    return T("TF 卡上的所有文件都会被删除，无法恢复：书籍和阅读用的文件、字体、拼音词库、壁纸。");
+}
+static const char* ask_text2(void) {
+    return T("格式化后会建好 Treader 需要的文件夹。字体和拼音词库要从电脑重新复制到 fonts 和 ime。");
+}
+#define ASK_W (TR_W - 2 * TR_MARGIN)
+#define ASK_PX TR_S(28)
+#define ASK_LH TR_S(42)
+
+static void ask_layout(int* p2_y, int* btn_y, int* band_h) {
+    const int top = TR_S(96);
+    const int n1 = tr_wrap(NULL, TR_MARGIN, 0, ASK_W, ASK_PX, ASK_LH, ask_text1(), 5);
+    const int n2 = tr_wrap(NULL, TR_MARGIN, 0, ASK_W, ASK_PX, ASK_LH, ask_text2(), 4);
+    *p2_y = top + TR_S(80) + n1 * ASK_LH + TR_S(14);
+    *btn_y = *p2_y + n2 * ASK_LH + TR_S(30);
+    *band_h = *btn_y + TR_BUTTON_H + TR_S(24) + TR_S(28) + TR_S(40);
 }
 
 static void draw_ask(uint8_t* fb) {
-    tr_text(fb, TR_MARGIN, TR_S(200), TR_S(44), T("格式化 TF 卡？"), EPD_DRAW_ALIGN_LEFT, true);
-    const char* after = T("格式化后会建好 Treader 需要的文件夹。字体和拼音词库要从电脑重新复制到 fonts 和 ime。");
-    const int first = tr_wrap(fb, TR_MARGIN, TR_S(290), TR_W - 2 * TR_MARGIN, TR_S(32), TR_S(48),
-                              T("TF 卡上的所有文件都会被删除，无法恢复：书籍和阅读用的文件、字体、拼音词库、壁纸。"), 5);
-    // 按钮下面放不下这行提醒时放到按钮上面；那样第二段碰到提醒的话，第二段紧跟第一段往上排。
-    // When the warning does not fit below the buttons it goes above them; if the second paragraph would then touch
-    // it, the second paragraph moves up right after the first.
-    int y = BTN_Y + BTN_H + TR_S(30);
-    if (y + TR_S(28) > TR_H - TR_S(8)) y = BTN_Y - TR_S(30) - TR_S(28);
-    int second = TR_S(560);
-    const int second_lines = tr_wrap(NULL, TR_MARGIN, 0, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42), after, 3);
-    const int warn_top = s_armed ? y : BTN_Y;
-    if (second + second_lines * TR_S(42) > warn_top - TR_S(8)) {
-        const int up = TR_S(290) + first * TR_S(48) + TR_S(16);
-        if (up < second) second = up;
-    }
-    tr_wrap(fb, TR_MARGIN, second, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42), after, 3);
-    draw_buttons(fb, T("取消"), true, TR_S(32), s_armed ? T("再点一次确认") : T("清空并格式化"), false, TR_S(30));
-    if (!s_armed) return;
-    tr_text(fb, TR_W / 2, y, TR_S(28), T("这一步不能撤销"), EPD_DRAW_ALIGN_CENTER, true);
+    int p2_y, btn_y, band_h;
+    ask_layout(&p2_y, &btn_y, &band_h);
+    // 下面的页面压暗，只是提示它点不到。/ Dim the page underneath to show it is out of reach.
+    for (int y = band_h; y < TR_H; y += 2)
+        for (int x = (y / 2) % 2; x < TR_W; x += 2) epd_draw_pixel(x, y, 0x80, fb);
+    const int y = tr_band(fb, band_h);
+    tr_text(fb, TR_MARGIN, y, TR_S(44), T("格式化 TF 卡？"), EPD_DRAW_ALIGN_LEFT, true);
+    tr_wrap(fb, TR_MARGIN, y + TR_S(80), ASK_W, ASK_PX, ASK_LH, ask_text1(), 5);
+    tr_wrap(fb, TR_MARGIN, p2_y, ASK_W, ASK_PX, ASK_LH, ask_text2(), 4);
+    const char* labels[2] = {s_armed ? T("再点一次确认") : T("清空并格式化"), T("取消")};
+    const bool filled[2] = {true, false};
+    tr_buttons(fb, btn_y, labels, filled, 2);
+    if (s_armed)
+        tr_text(fb, TR_MARGIN, btn_y + TR_BUTTON_H + TR_S(24), TR_S(28), T("这一步不能撤销"), EPD_DRAW_ALIGN_LEFT, true);
 }
 
 static void render(app_ctx_t* ctx, uint8_t* fb) {
     (void)ctx;
     ui_clear_page(fb);
     tr_status_bar(fb);
-    if (s_view != V_WORKING) tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T("TF 卡"), EPD_DRAW_ALIGN_LEFT, true);
-    if (s_view == V_ASK) draw_ask(fb);
-    else if (s_view == V_WORKING)
+    // 格式化进行中不能返回，页头不写上一层。/ No way back while formatting, so the header names no level above.
+    tr_header(fb, s_view == V_WORKING ? NULL : T("电源与设备"), T("TF 卡"));
+    if (s_view == V_WORKING)
         tr_text(fb, TR_W / 2, TR_S(560), TR_S(36), T("正在格式化，请勿拔卡…"), EPD_DRAW_ALIGN_CENTER, true);
     else draw_info(fb);
+    if (s_view == V_ASK) draw_ask(fb);
 }
 
 /* ---- 操作 / Actions ---- */
@@ -222,20 +235,26 @@ static void do_format(void) {
 static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const int x = touch->x, y = touch->y;
     if (s_view == V_WORKING) return APP_REDRAW_NONE;
-    if (y < TR_S(160) && x < TR_S(120)) {
-        if (s_view == V_ASK) { s_view = V_INFO; s_armed = false; return APP_REDRAW_PAGE; }
-        ctx->request_app = &app_tr_settings;
-        return APP_REDRAW_NONE;
-    }
-    if (y < BTN_Y || y >= BTN_Y + BTN_H) return APP_REDRAW_NONE;
-    const bool left = x < TR_W / 2;
     if (s_view == V_ASK) {
-        if (left) { s_view = V_INFO; s_armed = false; return APP_REDRAW_PAGE; }
+        // 条下面（压暗的页面）和“取消”都是取消；左边的主要操作要点两次。/ The dimmed page below the band and
+        // "cancel" both cancel; the main action on the left takes two taps.
+        int p2_y, btn_y, band_h;
+        ask_layout(&p2_y, &btn_y, &band_h);
+        const int b = tr_buttons_hit(btn_y, 2, x, y);
+        if (b == 1 || (b < 0 && y >= band_h)) { s_view = V_INFO; s_armed = false; return APP_REDRAW_PAGE; }
+        if (b != 0) return APP_REDRAW_NONE;
         if (!s_armed) { s_armed = true; return APP_REDRAW_PAGE; }
         s_armed = false;
         s_view = V_WORKING;
         return APP_REDRAW_PAGE;
     }
+    if (tr_header_hit(x, y)) {
+        ctx->request_app = &app_tr_settings;
+        return APP_REDRAW_NONE;
+    }
+    const int b = tr_buttons_hit(BTN_Y, 2, x, y);
+    if (b < 0) return APP_REDRAW_NONE;
+    const bool left = b == 0;
     if (!s_info.present) return APP_REDRAW_NONE;
     if (tr_net_busy()) {
         snprintf(s_msg, sizeof(s_msg), T("后台联网还在进行，等它结束再操作。"));

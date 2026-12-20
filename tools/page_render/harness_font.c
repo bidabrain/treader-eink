@@ -20,15 +20,12 @@ esp_err_t HR_SD_GET_INFO(HR_SD_INFO* info) {
 
 void hr_scenes(void) {
     app_ctx_t ctx = {.fb = hr_fb};
-    hr_no_bar_check();
     render(&ctx, hr_fb);
     hr_shot("first_page");
     ctx.leaf = 1;
-    hr_no_bar_check();
     render(&ctx, hr_fb);
     hr_shot("second_page");
     ctx.leaf = 99;
-    hr_no_bar_check();
     render(&ctx, hr_fb);
     hr_shot("last_page");
 }

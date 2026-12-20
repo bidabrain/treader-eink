@@ -19,6 +19,13 @@
  * Revision (1.2.8, user request): "Upload from phone" at the top right starts the transfer web service in wallpaper
  * mode; the phone's browser shrinks images to screen-ratio grayscale JPEGs and sends them into wallpapers; images
  * only, stopping on "Done" or leaving the page. Reason: add wallpapers without a card reader.
+ *
+ * Metro 样式：页头写“设置”（上传页写“锁屏壁纸”），点页头返回；“手机上传”是页头右上角的小方框；预览底栏和上传页的
+ * 按钮是 Metro 方框，一屏只有一个黑底（点过一次“删除”后黑底换到“确认删除”）；上传页不画外框和分隔线。
+ * Metro style: the header names "settings" ("lock wallpaper" on the upload view) and a tap on it goes back; "Upload
+ * from phone" is a small box at the header's top right; the preview band and the upload view use Metro buttons with
+ * one filled per screen (after one tap on "delete" the fill moves to "confirm delete"); the upload view has no frame
+ * or divider.
  */
 
 #include <dirent.h>
@@ -50,9 +57,12 @@
 #define NAME_LEN 128
 // 长度随显示大小放大（壁纸预览图本身不放大）；一页几行按翻页按钮上面剩下的高度算。/ Lengths scale with the
 // display size (the wallpaper preview itself does not); rows per page follow the height left above the pager.
-#define LIST_TOP TR_S(280)
+#define CUR_Y TR_HEAD_BOTTOM
+#define MSG_Y (TR_HEAD_BOTTOM + TR_S(64))
+#define LIST_TOP (TR_HEAD_BOTTOM + TR_S(108))
 #define PAGER_Y (TR_H - TR_S(104))
 #define BAND_Y (TR_H - TR_S(152))
+#define BAND_BTN_Y (BAND_Y + TR_S(36))
 // 网格：三列，缩略图 3:4（和封面缓存同比例，不拉伸），下面一行文件名。/ Grid: three columns, 3:4 thumbnails (the
 // cover cache's own ratio, never stretched), with a file-name line below.
 #define COLS 3
@@ -62,11 +72,13 @@
 #define NAME_H TR_S(52)
 #define GRID_BOTTOM (PAGER_Y - TR_S(20))
 
-// 右上角“手机上传”；上传界面的二维码不随显示大小放大（扫码不受影响）。/ "Upload from phone" at the top right;
+// 右上角“手机上传”：页头上面一行右边的小方框，在大标题上面；上传界面的二维码不随显示大小放大（扫码不受影响）。
+// "Upload from phone" at the top right: a small box on the right of the header's top line, above the large title;
 // the upload view's QR code keeps its size (scanning is unaffected).
-#define UPLOAD_RECT (EpdRect){TR_W - TR_MARGIN - TR_S(170), TR_S(78), TR_S(170), TR_S(56)}
+#define UPLOAD_RECT upload_rect()
+#define UPLOAD_PX TR_S(24)
 #define UP_QR 220
-#define UP_BOX_Y TR_S(180)
+#define UP_BOX_Y TR_HEAD_BOTTOM
 #define UP_POLL_MS 500
 
 extern const app_desc_t app_tr_settings;
@@ -147,16 +159,11 @@ static int pages(void) {
     return s_count ? (s_count + PER_PAGE - 1) / PER_PAGE : 1;
 }
 
-// 预览底栏三个按钮：放大后宽度收到一行放得下。/ The preview band's three buttons: at larger sizes their width
-// shrinks so they fit one row.
-static int band_btn_w(void) {
-    const int fit = (TR_W - 2 * TR_MARGIN - 2 * TR_S(17)) / 3;
-    return TR_S(190) < fit ? TR_S(190) : fit;
-}
-
-static int band_mid_x(void) {
-    const int w = band_btn_w();
-    return TR_MARGIN + w + (TR_W - 2 * TR_MARGIN - 3 * w) / 2;
+// 宽度跟着字走，底边贴着大标题上沿。/ Its width follows the label; its bottom sits just above the large title.
+static EpdRect upload_rect(void) {
+    const int w = ttf_text_width_px(UPLOAD_PX, T("手机上传")) + TR_S(36);
+    const int h = TR_S(48);
+    return (EpdRect){TR_W - TR_MARGIN - w, TR_HEAD_TITLE_Y - TR_S(6) - h, w, h};
 }
 
 static void free_preview(void) {
@@ -168,28 +175,20 @@ static void free_preview(void) {
 
 static void draw_list(uint8_t* fb) {
     tr_status_bar(fb);
-    tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    // 标题在“手机上传”左边放不下时缩小字号（最小 26）。/ The title shrinks (down to 26) when it does not fit left
-    // of "Upload from phone".
-    const char* title = T("锁屏壁纸");
-    const int title_room = (s_no_card ? TR_W - TR_MARGIN : UPLOAD_RECT.x - TR_S(12)) - (TR_MARGIN + TR_S(56));
-    int title_px = TR_S(36);
-    while (title_px > TR_S(26) && ttf_text_width_px(title_px, title) > title_room) title_px -= 2;
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100) + (TR_S(36) - title_px) / 2, title_px, title, EPD_DRAW_ALIGN_LEFT, true);
-    tr_hline(fb, TR_S(158), 0, TR_W, true);
-    if (!s_no_card) tr_pill(fb, UPLOAD_RECT, T("手机上传"), false, TR_S(28));
+    tr_header(fb, T("设置"), T("锁屏壁纸"));
+    if (!s_no_card) tr_pill(fb, UPLOAD_RECT, T("手机上传"), false, UPLOAD_PX);
     char line[160];
     const char* cur = strrchr(s_current, '/');
     snprintf(line, sizeof(line), T("当前：%.120s"), s_current[0] ? (cur ? cur + 1 : s_current) : T("书卡样式（不用壁纸）"));
     tr_fit(line, TR_S(28), TR_W - 2 * TR_MARGIN - (s_current[0] ? TR_S(190) : 0));
-    tr_text(fb, TR_MARGIN, TR_S(172), TR_S(28), line, EPD_DRAW_ALIGN_LEFT, false);
+    tr_text(fb, TR_MARGIN, CUR_Y + TR_S(12), TR_S(28), line, EPD_DRAW_ALIGN_LEFT, false);
     if (s_current[0])
-        tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - TR_S(170), TR_S(160), TR_S(170), TR_S(56)}, T("不用壁纸"), false, TR_S(28));
+        tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - TR_S(170), CUR_Y, TR_S(170), TR_S(56)}, T("不用壁纸"), false, TR_S(28));
     if (s_msg[0]) {
         // 长提示（英文、韩文）截到一行。/ Long messages (English, Korean) are cut to one line.
         snprintf(line, sizeof(line), "%s", s_msg);
         tr_fit(line, TR_S(26), TR_W - 2 * TR_MARGIN - TR_S(12));   // 粗体比量的宽一点 / Bold runs a little wider
-        tr_text(fb, TR_MARGIN, TR_S(228), TR_S(26), line, EPD_DRAW_ALIGN_LEFT, true);
+        tr_text(fb, TR_MARGIN, MSG_Y, TR_S(26), line, EPD_DRAW_ALIGN_LEFT, true);
     }
 
     if (s_no_card) {
@@ -222,12 +221,12 @@ static void draw_preview(uint8_t* fb) {
     book_screen_draw(fb, s_preview);
     epd_fill_rect((EpdRect){0, BAND_Y, TR_W, TR_H - BAND_Y}, UI_GRAY_WHITE, fb);
     tr_hline(fb, BAND_Y, 0, TR_W, true);
-    // 三个按钮：设为壁纸、删除（点一次变黑底“确认删除”）、返回。/ Three buttons: set, delete (one tap turns it into a
-    // filled "confirm"), back.
-    const int w = band_btn_w(), y = BAND_Y + TR_S(40), h = TR_S(80), px = TR_S(30);
-    tr_pill(fb, (EpdRect){TR_MARGIN, y, w, h}, T("设为壁纸"), true, px);
-    tr_pill(fb, (EpdRect){band_mid_x(), y, w, h}, s_confirm_del ? T("确认删除") : T("删除"), s_confirm_del, px);
-    tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - w, y, w, h}, T("返回"), false, px);
+    // 三个按钮：设为壁纸、删除（点一次变“确认删除”）、返回。黑底只有一个：平时是“设为壁纸”，点过删除后换到
+    // “确认删除”。/ Three buttons: set, delete (one tap turns it into "confirm"), back. Only one is filled: "set"
+    // normally, "confirm delete" after the first tap on delete.
+    const char* labels[3] = {T("设为壁纸"), s_confirm_del ? T("确认删除") : T("删除"), T("返回")};
+    const bool filled[3] = {!s_confirm_del, s_confirm_del, false};
+    tr_buttons(fb, BAND_BTN_Y, labels, filled, 3);
 }
 
 /* ---- 手机上传 / Upload from phone ---- */
@@ -308,16 +307,16 @@ static app_redraw_t up_done(void) {
 }
 
 static EpdRect up_done_btn(void) {
-    return (EpdRect){TR_MARGIN, TR_H - TR_S(150), TR_W - 2 * TR_MARGIN, TR_S(80)};
+    return (EpdRect){TR_MARGIN, TR_BOTTOM_BUTTON_Y(false), TR_W - 2 * TR_MARGIN, TR_BUTTON_H};
 }
 
 static void draw_upload(uint8_t* fb) {
     tr_status_bar(fb);
-    tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T("手机上传壁纸"), EPD_DRAW_ALIGN_LEFT, true);
-    const int bx = TR_MARGIN, by = UP_BOX_Y, bw = TR_W - 2 * TR_MARGIN, pad = TR_S(28);
+    tr_header(fb, T("锁屏壁纸"), T("手机上传壁纸"));
+    // 不带外框：内容直接从页头下面排。/ No frame: content starts right under the header.
+    const int bx = TR_MARGIN, by = UP_BOX_Y, bw = TR_W - 2 * TR_MARGIN, pad = 0;
     char line[200];
-    int y = by + pad;
+    int y = by;
     if (!s_up.network_ready) {
         y += tr_wrap(fb, bx + pad, y, bw - 2 * pad, TR_S(28), TR_S(42),
                      s_up.state == READ_PICO_TRANSFER_ERROR ? T("连不上 Wi-Fi。检查设置 › Wi-Fi 里保存的网络，或点“完成”再试。")
@@ -340,8 +339,7 @@ static void draw_upload(uint8_t* fb) {
         tr_text(fb, tx, uy, px, host, EPD_DRAW_ALIGN_LEFT, true);
         y = uy + TR_S(56) > qr.y + qr.height + TR_S(16) ? uy + TR_S(56) : qr.y + qr.height + TR_S(16);
     }
-    tr_hline(fb, y, bx + pad, bw - 2 * pad, true);
-    y += TR_S(20);
+    y += TR_S(12);
     if (s_up.state == READ_PICO_TRANSFER_UPLOADING && s_up.cur_name[0]) {
         snprintf(line, sizeof(line), T("正在接收：%s"), s_up.cur_name);
         tr_fit(line, TR_S(28), bw - 2 * pad);
@@ -352,13 +350,10 @@ static void draw_upload(uint8_t* fb) {
     }
     tr_text(fb, bx + pad, y, TR_S(28), line, EPD_DRAW_ALIGN_LEFT, s_up.done_count > 0);
     y += TR_S(52);
-    y += tr_wrap(fb, bx + pad, y, bw - 2 * pad, TR_S(24), TR_S(36),
-                 T("网页会把图片缩成屏幕大小的灰度图再传，可选铺满（裁边）或完整（留白）。传完点“完成”，在列表里点一张设为壁纸。"
-                 "离开这一页就停止。"), 6) * TR_S(36);
-    const EpdRect b = {bx, by, bw, y + TR_S(20) - by};
-    ui_draw_round_rect(fb, b, TR_S(24), TR_GRAY_OUTLINE);
-    ui_draw_round_rect(fb, ui_inset_rect(b, 1), TR_S(24) - 1, TR_GRAY_OUTLINE);
-    tr_pill(fb, up_done_btn(), T("完成"), true, TR_S(32));
+    tr_wrap(fb, bx + pad, y, bw - 2 * pad, TR_S(24), TR_S(36),
+            T("网页会把图片缩成屏幕大小的灰度图再传，可选铺满（裁边）或完整（留白）。传完点“完成”，在列表里点一张设为壁纸。"
+            "离开这一页就停止。"), 6);
+    tr_pill(fb, up_done_btn(), T("完成"), true, TR_BUTTON_PX);
 }
 
 static void render(app_ctx_t* ctx, uint8_t* fb) {
@@ -413,7 +408,7 @@ static app_redraw_t turn_page(int turn) {
 static app_redraw_t tap(app_ctx_t* ctx, int x, int y) {
     if (s_view == V_LOADING) return APP_REDRAW_NONE;
     if (s_view == V_UPLOAD) {
-        if ((y < TR_S(160) && x < TR_S(120)) || ui_rect_hit(up_done_btn(), x, y)) return up_done();
+        if (tr_header_hit((uint16_t)x, (uint16_t)y) || ui_rect_hit(up_done_btn(), x, y)) return up_done();
         return APP_REDRAW_NONE;
     }
     if (s_view == V_PREVIEW) {
@@ -423,13 +418,16 @@ static app_redraw_t tap(app_ctx_t* ctx, int x, int y) {
             s_confirm_del = false;
             return APP_REDRAW_PAGE;
         }
-        const int mid = band_mid_x();
-        if (x >= mid - 10 && x < mid + band_btn_w() + 10) {
+        // 底栏里按横向位置分三格（边距也算到最近的那格）。/ The band splits into three by x (margins count
+        // toward the nearest button).
+        int b = tr_buttons_hit(BAND_BTN_Y, 3, (uint16_t)x, (uint16_t)BAND_BTN_Y);
+        if (b < 0) b = x < TR_W / 2 ? 0 : 2;
+        if (b == 1) {
             if (s_confirm_del) return delete_selected();
             s_confirm_del = true;
             return APP_REDRAW_PAGE;
         }
-        if (x < mid - 10) {
+        if (b == 0) {
             char path[NAME_LEN + 24];
             path_of(s_sel, path, sizeof(path));
             tr_lock_wallpaper_set(path);
@@ -438,10 +436,13 @@ static app_redraw_t tap(app_ctx_t* ctx, int x, int y) {
         }
         return back_to_list();
     }
-    if (y < TR_S(160) && x < TR_S(120)) { leave(ctx); return APP_REDRAW_NONE; }
-    if (!s_no_card && ui_rect_hit(UPLOAD_RECT, x, y)) return up_start();
+    // “手机上传”在页头范围里，先看它。/ "Upload from phone" sits inside the header, so check it first.
+    const EpdRect up = UPLOAD_RECT;
+    const EpdRect up_hit = {up.x - TR_S(12), up.y - TR_S(12), up.width + TR_S(12), up.height + TR_S(20)};
+    if (!s_no_card && ui_rect_hit(up_hit, x, y)) return up_start();
+    if (tr_header_hit((uint16_t)x, (uint16_t)y)) { leave(ctx); return APP_REDRAW_NONE; }
     s_msg[0] = 0;
-    if (s_current[0] && y >= TR_S(150) && y < TR_S(226) && x > TR_W - TR_MARGIN - TR_S(190)) {
+    if (s_current[0] && y >= CUR_Y - TR_S(10) && y < CUR_Y + TR_S(66) && x > TR_W - TR_MARGIN - TR_S(190)) {
         tr_lock_wallpaper_set(NULL);
         s_current[0] = 0;
         snprintf(s_msg, sizeof(s_msg), T("锁屏改回书卡样式"));

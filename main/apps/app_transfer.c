@@ -55,8 +55,9 @@
 #include "tr_wifi.h"
 #include "ttf_font.h"
 #include "ui_gesture.h"
+#include "tr_nav.h"
+#include "tr_ui.h"
 #include "ui_kit.h"
-#include "ui_menu.h"
 #include "ui_wifi_qr.h"
 #include "tr_i18n.h"
 
@@ -91,10 +92,11 @@ static void prepare_qr(void) {
 }
 
 typedef enum { TRANSFER_HOME, TRANSFER_NETWORKS, TRANSFER_PASSWORD, TRANSFER_SAVED } transfer_view_t;
-// 长度随显示大小放大；放大后选网页一页少几行，密码页和主页间距收紧，二维码让出左栏宽度，都放在底栏上面。
-// Lengths scale with the display size; scaled up, the network list shows fewer rows per page, the password and home
-// views tighten their gaps and the QR code yields width to the left column, all staying above the bottom bar.
-#define BIG (ui_scale_pct > 100)
+// Metro：状态栏和页头（点页头返回）；选网页和已保存的网络带底部标签栏，传书主页和密码页整屏不带。长度随显示大小
+// 放大；放大后选网页一页少几行，二维码让出左栏宽度。
+// Metro: the status bar and a header (tap it to go back); the network list and saved networks carry the tab bar, the
+// transfer home and the password view take the whole screen. Lengths scale with the display size; scaled up, the
+// network list shows fewer rows per page and the QR code yields width to the left column.
 #define NETWORK_ROWS_MAX 6   // 网络行的控件编号 0..5 / Network rows use control ids 0..5
 #define NETWORK_ROWS network_rows()
 #define PASSWORD_MAX 64
@@ -205,76 +207,175 @@ static void clear_password(void) {
     s_password_visible = false;
 }
 
-// 翻页按钮一行贴着底栏；一页几行按它上面剩下的高度算（正常档 6 行）。
-// The pager button row sits on the bottom bar; rows per page follow the height above it (6 at normal size).
-static int network_nav_y(void) { return UI_BAR_TOP - UI_S(128); }
+/* ---- Metro 排布 / Metro layout ---- */
 
-static int network_rows(void) {
-    const int rows = (network_nav_y() - UI_S(18) - UI_S(350) + UI_S(12)) / UI_S(100);
-    return rows < 1 ? 1 : rows > NETWORK_ROWS_MAX ? NETWORK_ROWS_MAX : rows;
+// 选网页的标题：从设置进来就叫 Wi-Fi。/ The network list's title: "Wi-Fi" when opened from Settings.
+static const char* networks_title(void) { return s_manage ? "Wi-Fi" : T("选择 WiFi"); }
+
+// 点页头返回的热区。/ The header's back zone.
+static EpdRect head_rect(void) { return (EpdRect){0, TR_S(70), TR_W, TR_HEAD_BOTTOM - TR_S(80)}; }
+
+// 页头小字那一行右边的说明，长了折两行。/ A note right on the header's small line, wrapping to two lines.
+static void head_note(uint8_t* fb, const char* crumb, const char* text) {
+    const int w = TR_W - 2 * TR_MARGIN - ttf_text_width_px(TR_S(24), crumb) - TR_S(80);
+    tr_message(fb, TR_W - TR_MARGIN, TR_HEAD_CRUMB_Y - TR_S(2), TR_HEAD_CRUMB_Y - TR_S(16), w, TR_S(24), text,
+               EPD_DRAW_ALIGN_RIGHT, false);
 }
 
+// 一排等宽按钮里第 i 个的位置（和 tr_buttons 一样算）。/ Where button i of an equal-width row sits (laid out as
+// tr_buttons does).
+static EpdRect button_rect(int y, int n, int i) {
+    const int w = (TR_W - 2 * TR_MARGIN - TR_S(20) * (n - 1)) / n;
+    return (EpdRect){TR_MARGIN + i * (w + TR_S(20)), y, w, TR_BUTTON_H};
+}
+
+// 方框键，按下时变黑底（Metro 的按下态）。/ A square key that turns black while pressed (the Metro pressed state).
+static void provisioning_button(uint8_t* fb, EpdRect rect, const char* text, int id) {
+    int px = TR_S(30);
+    if (px > rect.height * 6 / 10) px = rect.height * 6 / 10;
+    while (px > 16 && ttf_text_width_px(px, text) > rect.width - TR_S(12)) --px;
+    tr_pill(fb, rect, text, s_pressed == id, px);
+}
+
+// 按下的列表行：左边一道黑条。/ A pressed list row: a black bar on its left.
+static void pressed_bar(uint8_t* fb, EpdRect row) {
+    epd_fill_rect((EpdRect){TR_MARGIN - TR_S(24), row.y + TR_S(12), TR_S(8), row.height - TR_S(24)}, UI_GRAY_BLACK, fb);
+}
+
+// 一个列表项；行矮到值挪到名字右边时，名字先给值让出位置。/ One list item; when the row is short and the value moves
+// right of the name, the name makes room for it first.
+static void list_item(uint8_t* fb, int y, int h, const char* name, const char* value, int right, bool bold, bool dim) {
+    char shown[48];
+    snprintf(shown, sizeof(shown), "%s", name);
+    if (value[0] && h < TR_ITEM_PX + TR_ITEM_SUB_PX + TR_S(30))
+        tr_fit(shown, TR_ITEM_PX, right - TR_MARGIN - ttf_text_width_px(TR_ITEM_SUB_PX, value) - TR_S(48));
+    tr_item(fb, y, h, shown, value, right, bold, dim);
+}
+
+// 选网页和已保存的网络页共用：页头下两行字（当前网络或说明；数量和页码），下面是列表，再下面翻页，最下面一排按钮在
+// 标签栏上方。行放不下三行时压矮，值挪到名字右边。
+// Shared by the network list and the saved networks: two lines under the header (the current network or a note; the
+// count and page), then the list, the pager, and a row of buttons above the tab bar. Fewer than three rows squeeze
+// shorter, with the value moving right of the name.
+typedef struct {
+    int cur_y, note_y, list_y, row_h, rows, pager_y;
+} net_geo_t;
+#define NET_BTN_Y TR_BOTTOM_BUTTON_Y(true)
+#define NET_CUR_H TR_S(52)
+#define NET_TEXT_PX TR_S(26)
+
+static net_geo_t net_geo(void) {
+    net_geo_t g;
+    g.cur_y = TR_HEAD_BOTTOM;
+    g.note_y = g.cur_y + NET_CUR_H + TR_S(10);
+    g.list_y = g.note_y + TR_S(40);
+    g.pager_y = NET_BTN_Y - TR_S(80);
+    const int room = g.pager_y - TR_S(24) - g.list_y;
+    g.row_h = TR_S(94);
+    g.rows = room / g.row_h;
+    if (g.rows < 3) {
+        g.row_h = TR_S(64);
+        g.rows = room / g.row_h;
+    }
+    if (g.rows > NETWORK_ROWS_MAX) g.rows = NETWORK_ROWS_MAX;
+    if (g.rows < 1) g.rows = 1;
+    return g;
+}
+
+static int network_rows(void) { return net_geo().rows; }
+
+// 遗忘确认：从顶上落下的白条，下面页面压暗。/ The forget confirmation: a white band dropping from the top over the
+// dimmed page.
+#define FORGET_H TR_S(540)
+#define FORGET_BTN_Y (FORGET_H - TR_S(40) - TR_BUTTON_H)
+
+// 当前网络那一行右边的小按钮：连接已保存（传书）或测试连接（设置）。/ The small button right of the current network
+// line: join the saved network (transfer) or test it (Settings).
+static const char* current_label(void) { return s_manage ? T("测试连接") : T("连接已保存"); }
+
+static EpdRect current_pill_rect(const net_geo_t* g) {
+    const int w = ttf_text_width_px(NET_TEXT_PX, current_label()) + TR_S(48);
+    return (EpdRect){TR_W - TR_MARGIN - w, g->cur_y, w, NET_CUR_H};
+}
+
+// 选网页的控件：行 0..5，当前网络的小按钮 6，翻页 7、9，重新扫描 8，页头返回 10，已保存的网络 11；遗忘确认时
+// 11、12 是确认条里的两个按钮。
+// Network list controls: rows 0..5, the current-network button 6, pager 7 and 9, rescan 8, header back 10, saved
+// networks 11; while confirming a forget, 11 and 12 are the band's two buttons.
 static EpdRect network_control_rect(int id) {
-    if (id < NETWORK_ROWS_MAX)
-        return (EpdRect){UI_MARGIN, UI_S(350) + id * UI_S(100), ui_content_width(), UI_S(88)};
-    if (id == 6) return ui_row_rect(0, 2, UI_S(176), UI_S(84));
-    if (id == 11) return s_forget_confirm ? ui_row_rect(0, 2, UI_S(600), UI_BTN_H) : ui_row_rect(1, 2, UI_S(176), UI_S(84));
-    if (id == 12) return ui_row_rect(1, 2, UI_S(600), UI_BTN_H);
-    if (id == 10) return ui_bar_rect(0, 1);
-    return ui_row_rect(id - 7, 3, network_nav_y(), UI_S(84));
+    const net_geo_t g = net_geo();
+    if (id < NETWORK_ROWS_MAX) return (EpdRect){0, g.list_y + id * g.row_h, TR_W, g.row_h};
+    if (id == 6) return current_pill_rect(&g);
+    if (id == 7) return (EpdRect){0, g.pager_y - TR_S(20), TR_W / 2 - TR_S(40), TR_S(90)};
+    if (id == 9) return (EpdRect){TR_W / 2 + TR_S(40), g.pager_y - TR_S(20), TR_W / 2 - TR_S(40), TR_S(90)};
+    if (id == 10) return head_rect();
+    if (s_forget_confirm && (id == 11 || id == 12)) return button_rect(FORGET_BTN_Y, 2, id - 11);
+    const int n = s_known_count ? 2 : 1;   // [已保存的网络] 重新扫描 / [saved networks] rescan
+    if (id == 11) return button_rect(NET_BTN_Y, n, 0);
+    if (id == 8) return button_rect(NET_BTN_Y, n, n - 1);
+    return (EpdRect){0, 0, 0, 0};
 }
 
-// 已保存的网络页：行 0..5，行里右边的“忘记”是 20..25，翻页 7、9，返回 10。/ Saved-networks view: rows 0..5, the
-// "forget" button at each row's right is 20..25, pager 7 and 9, back 10.
+// 已保存的网络页：行 0..5，行里右边的“忘记”是 20..25，翻页 7、9，页头返回 10；底部没有按钮。/ Saved-networks view:
+// rows 0..5, the "forget" button at each row's right is 20..25, pager 7 and 9, header back 10; no bottom buttons.
 static EpdRect saved_control_rect(int id) {
     if (id >= 20) {
         const EpdRect row = network_control_rect(id - 20);
-        return (EpdRect){row.x + row.width - UI_S(140) - UI_S(12), row.y + UI_S(12), UI_S(140), row.height - UI_S(24)};
+        const int w = ttf_text_width_px(NET_TEXT_PX, T("忘记")) + TR_S(48);
+        const int h = TR_S(56) < row.height - TR_S(8) ? TR_S(56) : row.height - TR_S(8);
+        return (EpdRect){TR_W - TR_MARGIN - w, row.y + (row.height - h) / 2, w, h};
     }
+    if (!s_forget_confirm && (id == 8 || id == 11)) return (EpdRect){0, 0, 0, 0};
     return network_control_rect(id);
 }
 
-// 密码页的纵向排布。正常档沿用原坐标；放大后从标题下依次排、间距收紧，消息行留在底栏上面。
-// Password view rows. Normal size keeps the original coordinates; scaled up they stack below the header with tighter
-// gaps so the message line stays above the bottom bar.
+// 密码页整屏不带标签栏（和设置里代理的输入页一样）：网络名、说明和“保存这个网络”、输入框、四行字符键和一行模式键、
+// 提示，最下面取消 / 显示 / 连接。键高按剩下的高度算。
+// The password view takes the whole screen without the tab bar (like the proxy editor in Settings): the network name,
+// the caption with "save this network", the field, four character rows and a mode row, the message, then cancel /
+// show / connect at the bottom. Key height follows the room left.
 typedef struct {
-    int name, caption, keys, key_h, key_pitch, mode, mode_h, msg;
+    int name, caption, keys, key_h, key_pitch, mode, mode_h, msg, bar;
     EpdRect field;
 } pw_geo_t;
 
 static pw_geo_t pw_geo(void) {
-    if (!BIG) return (pw_geo_t){176, 240, 420, 88, 100, 830, 78, 940, {UI_MARGIN, 288, ui_content_width(), 86}};
     pw_geo_t g;
-    g.name = UI_CONTENT_TOP;
-    g.caption = g.name + UI_S(56);
-    g.field = (EpdRect){UI_MARGIN, g.caption + UI_S(44), ui_content_width(), UI_S(72)};
-    g.keys = g.field.y + g.field.height + UI_S(16);
-    // 四行字符键和一行模式键等高；到底栏放不下时一起变矮。/ The four character rows and the mode row share one
-    // height; they all get shorter when the bottom bar leaves too little room.
-    const int fit = (UI_BAR_TOP - UI_S(10) - g.keys - UI_S(24) - UI_S(26) - UI_PX_CAPTION) / 5;
-    g.key_h = UI_S(70) < fit ? UI_S(70) : fit;
-    g.key_pitch = g.key_h + UI_S(8);
-    g.mode = g.keys + 3 * g.key_pitch + g.key_h + UI_S(14);
+    g.name = TR_HEAD_BOTTOM;
+    g.caption = g.name + TR_S(52);
+    g.field = (EpdRect){TR_MARGIN, g.caption + TR_S(44), ui_content_width(), TR_S(80)};
+    g.keys = g.field.y + g.field.height + TR_S(20);
+    g.bar = TR_BOTTOM_BUTTON_Y(false);
+    // 四行字符键和一行模式键等高；放不下时一起变矮。/ The four character rows and the mode row share one height; they
+    // all get shorter when room runs out.
+    const int limit = g.bar - TR_S(32) - UI_PX_CAPTION;
+    const int fit = (limit - g.keys - 4 * TR_S(10) - TR_S(20)) / 5;
+    g.key_h = TR_S(84) < fit ? TR_S(84) : fit;
+    g.key_pitch = g.key_h + TR_S(10);
+    g.mode = g.keys + 4 * g.key_pitch + TR_S(4);
     g.mode_h = g.key_h;
-    g.msg = g.mode + g.mode_h + UI_S(12);
+    g.msg = g.mode + g.mode_h + TR_S(16);
     return g;
 }
 
 #define SAVE_BOX UI_S(28)   // “保存这个网络”的方框边长 / Side of the "save this network" box
 
+// 密码页的控件：字符键 0..39，模式键 40..43，底部按钮 44..46，“保存这个网络” 47，页头返回 48。/ Password view
+// controls: character keys 0..39, mode keys 40..43, bottom buttons 44..46, "save this network" 47, header back 48.
 static EpdRect password_control_rect(int id) {
     const pw_geo_t g = pw_geo();
     if (id == 47) {
         const int w = SAVE_BOX + UI_S(10) + ttf_text_width_px(UI_PX_CAPTION, T("保存这个网络")) + UI_S(8);
         return (EpdRect){ui_content_right() - w, g.caption - UI_S(10), w, UI_S(48)};
     }
+    if (id == 48) return head_rect();
     if (id < 40) {
         const int gap = 6;
         int width = (ui_content_width() - 9 * gap) / 10;
         return (EpdRect){UI_MARGIN + (id % 10) * (width + gap), g.keys + (id / 10) * g.key_pitch, width, g.key_h};
     }
     if (id < 44) return ui_row_rect(id - 40, 4, g.mode, g.mode_h);
-    return ui_bar_rect(id - 44, 3);
+    return button_rect(g.bar, 3, id - 44);
 }
 
 static const char* keyboard_chars(void) {
@@ -286,71 +387,86 @@ static const char* keyboard_chars(void) {
     return keys[s_keyboard_mode];
 }
 
-static void provisioning_button(uint8_t* fb, EpdRect rect, const char* text, int id) {
-    if (s_pressed == id) ui_draw_pressed_round_rect(fb, rect, UI_BTN_RADIUS);
-    ui_draw_button(fb, rect, text, false);
-}
-
+// 选网页：当前网络和小按钮、提示、网络列表（当前的粗黑，不支持的灰），翻页，底部“已保存的网络”和“重新扫描”。
+// The network list: the current network with its small button, the note, the networks (current bold black,
+// unsupported gray), the pager, and "saved networks" and "rescan" at the bottom.
 static void draw_networks(uint8_t* fb) {
-    ui_clear_page(fb);
-    if (s_forget_confirm) {
-        ui_draw_header(fb, T("遗忘已保存网络？"), T("仅清除 WiFi 连接信息，不影响图书"));
-        char name[33];
-        snprintf(name, sizeof(name), "%s", s_forget_ssid);
-        fit_label(name, UI_PX_BODY, ui_content_width());
-        ui_text(fb, UI_MARGIN, UI_S(350), UI_PX_BODY, name, EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, UI_MARGIN, UI_S(450), UI_PX_CAPTION, s_network_message, EPD_DRAW_ALIGN_LEFT, false);
-        provisioning_button(fb, network_control_rect(11), T("确认遗忘"), 11);
-        provisioning_button(fb, network_control_rect(12), T("取消"), 12);
-        ui_draw_menu_handle(fb, false);
-        return;
+    const net_geo_t g = net_geo();
+    const char* crumb = s_manage ? T("设置") : T("传书");
+    tr_header(fb, crumb, networks_title());
+    head_note(fb, crumb, s_manage ? T("只支持 2.4 GHz 网络，保存的网络加密存在 TF 卡") : T("选择 2.4 GHz 网络，连接后同网传书"));
+    // 有当前网络或保存过网络时写当前网络名；当前网络右边是连接 / 测试的小按钮。/ With a current or saved network the
+    // current name is shown, with the join / test button to its right.
+    char saved[64];
+    if (!(s_saved_configured || s_known_count)) snprintf(saved, sizeof(saved), "%s", T("尚未保存 WiFi，点下方网络配网"));
+    else if (s_saved_configured) snprintf(saved, sizeof(saved), T("当前网络：%s"), s_saved_ssid);
+    else snprintf(saved, sizeof(saved), T("当前网络：无"));
+    int right = TR_W - TR_MARGIN;
+    if (s_saved_configured) {
+        const EpdRect pill = current_pill_rect(&g);
+        tr_pill(fb, pill, current_label(), s_pressed == 6, NET_TEXT_PX);
+        right = pill.x - TR_S(16);
     }
-    if (s_manage) ui_draw_header(fb, "Wi-Fi", T("只支持 2.4 GHz 网络，保存的网络加密存在 TF 卡"));
-    else ui_draw_header(fb, T("选择 WiFi"), T("选择 2.4 GHz 网络，连接后同网传书"));
-    // 有当前网络或保存过网络时，上面放两个按钮和当前网络名。/ With a current or saved network, two buttons and the
-    // current name sit on top.
-    const bool top = s_saved_configured || s_known_count;
-    if (top) {
-        if (s_saved_configured)
-            provisioning_button(fb, network_control_rect(6), s_manage ? T("测试连接") : T("连接已保存"), 6);
-        if (s_known_count) provisioning_button(fb, network_control_rect(11), T("已保存的网络"), 11);
-        char saved[64];
-        if (s_saved_configured) snprintf(saved, sizeof(saved), T("当前网络：%s"), s_saved_ssid);
-        else snprintf(saved, sizeof(saved), T("当前网络：无"));
-        int name_px = UI_PX_CAPTION;
-        while (name_px > 12 && ttf_text_width_px(name_px, saved) > ui_content_width()) --name_px;
-        ui_text(fb, UI_MARGIN, UI_S(270), name_px, saved, EPD_DRAW_ALIGN_LEFT, false);
-    } else ui_text(fb, UI_MARGIN, UI_S(196), UI_PX_CAPTION, T("尚未保存 WiFi，点下方网络配网"), EPD_DRAW_ALIGN_LEFT, false);
+    // 先缩小（最小 20），还放不下再截断。/ Shrink first (down to 20), then cut.
+    int name_px = NET_TEXT_PX;
+    while (name_px > TR_S(20) && ttf_text_width_px(name_px, saved) > right - TR_MARGIN) --name_px;
+    tr_fit(saved, name_px, right - TR_MARGIN);
+    tr_text_dim(fb, TR_MARGIN, g.cur_y + (NET_CUR_H - name_px) / 2 - TR_S(2), name_px, saved, EPD_DRAW_ALIGN_LEFT);
+    const unsigned pages = s_network_count ? (unsigned)((s_network_count + g.rows - 1) / g.rows) : 1;
     char count[64];
     snprintf(count, sizeof(count), T("%u 个网络 · 第 %u/%u 页"), (unsigned)s_network_count,
-             (unsigned)s_network_page + 1, (unsigned)(s_network_count ? (s_network_count + NETWORK_ROWS - 1) / NETWORK_ROWS : 1));
+             (unsigned)s_network_page + 1, pages);
     // 提示可能带连不上的原因，按屏宽截断。/ The note may carry a failure reason; cut it to the screen width.
     char note[sizeof(s_network_message)];
     snprintf(note, sizeof(note), "%s", s_scan_pending ? T("正在扫描，请稍候…") : s_network_message[0] ? s_network_message : count);
-    fit_label(note, UI_PX_CAPTION, ui_content_width());
-    ui_text(fb, UI_MARGIN, top ? UI_S(310) : UI_S(280), UI_PX_CAPTION, note, EPD_DRAW_ALIGN_LEFT, false);
-    for (int row = 0; row < NETWORK_ROWS; ++row) {
-        size_t index = s_network_page * NETWORK_ROWS + row;
+    fit_label(note, NET_TEXT_PX, ui_content_width());
+    tr_text_dim(fb, TR_MARGIN, g.note_y, NET_TEXT_PX, note, EPD_DRAW_ALIGN_LEFT);
+    for (int row = 0; row < g.rows; ++row) {
+        size_t index = s_network_page * g.rows + row;
         if (index >= s_network_count) break;
         const read_pico_transfer_network_t* network = &s_networks[index];
-        EpdRect rect = network_control_rect(row);
-        if (s_pressed == row) ui_draw_pressed_round_rect(fb, rect, UI_BTN_RADIUS);
-        ui_draw_round_rect(fb, rect, UI_BTN_RADIUS, UI_GRAY_OUTLINE);
-        ui_draw_round_rect(fb, ui_inset_rect(rect, 1), UI_BTN_RADIUS - 1, UI_GRAY_OUTLINE);
-        char name[33], detail[64];
-        snprintf(name, sizeof(name), "%s", network->ssid);
-        fit_label(name, UI_PX_BTN, rect.width - 2 * UI_PAD);
-        ui_text(fb, rect.x + UI_PAD, rect.y + UI_S(8), UI_PX_BTN, name, EPD_DRAW_ALIGN_LEFT, false);
+        const EpdRect rect = network_control_rect(row);
+        if (s_pressed == row) pressed_bar(fb, rect);
+        char detail[64];
         snprintf(detail, sizeof(detail), "%d dBm · %s", network->rssi,
                  s_net_current[index] ? T("当前") : s_net_saved[index] ? T("已保存") :
                  !network->supported ? T("暂不支持") : network->requires_password ? T("需要密码") : T("开放网络"));
-        ui_text(fb, rect.x + UI_PAD, rect.y + UI_S(50), UI_PX_CAPTION, detail, EPD_DRAW_ALIGN_LEFT, false);
+        list_item(fb, rect.y, rect.height, network->ssid, detail, TR_W - TR_MARGIN, s_net_current[index],
+                  !network->supported);
     }
-    provisioning_button(fb, network_control_rect(7), T("上一页"), 7);
-    provisioning_button(fb, network_control_rect(8), T("重新扫描"), 8);
-    provisioning_button(fb, network_control_rect(9), T("下一页"), 9);
-    provisioning_button(fb, network_control_rect(10), s_manage ? T("返回设置") : T("返回传书"), 10);
-    ui_draw_menu_handle(fb, false);
+    tr_pager(fb, g.pager_y, (int)s_network_page, (int)pages);
+    const char* labels[2];
+    bool filled[2];
+    int n = 0;
+    if (s_known_count) {
+        labels[n] = T("已保存的网络");
+        filled[n++] = s_pressed == 11;
+    }
+    labels[n] = T("重新扫描");
+    filled[n++] = s_pressed == 8;
+    tr_buttons(fb, NET_BTN_Y, labels, filled, n);
+}
+
+// 遗忘确认条：问一句、网络名、说明和结果，主要操作“确认遗忘”在左、黑底，“取消”在右。/ The forget band: the
+// question, the network name, the note and the outcome; the main action "confirm" sits left in black, "cancel" right.
+static void draw_forget(uint8_t* fb) {
+    // 下面的页面压暗，只是提示它点不到。/ Dim the page underneath to show it is out of reach.
+    for (int y = FORGET_H; y < TR_H; y += 2)
+        for (int x = (y / 2) % 2; x < TR_W; x += 2) epd_draw_pixel(x, y, 0x80, fb);
+    const int y = tr_band(fb, FORGET_H);
+    tr_message(fb, TR_MARGIN, y, y, ui_content_width(), TR_S(44), T("遗忘已保存网络？"), EPD_DRAW_ALIGN_LEFT, true);
+    char name[33];
+    snprintf(name, sizeof(name), "%s", s_forget_ssid);
+    fit_label(name, TR_S(34), ui_content_width());
+    tr_text(fb, TR_MARGIN, y + TR_S(104), TR_S(34), name, EPD_DRAW_ALIGN_LEFT, false);
+    tr_wrap(fb, TR_MARGIN, y + TR_S(160), ui_content_width(), TR_S(28), TR_S(40), T("仅清除 WiFi 连接信息，不影响图书"), 2);
+    char msg[sizeof(s_network_message)];
+    snprintf(msg, sizeof(msg), "%s", s_network_message);
+    fit_label(msg, NET_TEXT_PX, ui_content_width());
+    tr_text_dim(fb, TR_MARGIN, y + TR_S(250), NET_TEXT_PX, msg, EPD_DRAW_ALIGN_LEFT);
+    const char* labels[2] = {T("确认遗忘"), T("取消")};
+    const bool filled[2] = {true, s_pressed == 12};
+    tr_buttons(fb, FORGET_BTN_Y, labels, filled, 2);
 }
 
 // 上次连上是什么时候；时间没对过就不写。/ When it last joined; nothing before the clock is set.
@@ -367,45 +483,45 @@ static void last_ok_label(uint32_t last_ok, char* out, size_t cap) {
     else snprintf(out, cap, "%04d-%02d-%02d", a.tm_year + 1900, a.tm_mon + 1, a.tm_mday);
 }
 
+// 已保存的网络：说明、数量和页码，每行网络名（当前的粗黑）和状态，右边一个“忘记”小按钮，下面翻页。
+// Saved networks: the note, the count and page, then each network (current bold black) with its state and a small
+// "forget" button on the right, the pager below.
 static void draw_saved(uint8_t* fb) {
-    ui_clear_page(fb);
-    ui_draw_header(fb, T("已保存的网络"), tr_wifi_card_ok() ? T("点网络名连接，点忘记删除") : T("插入 TF 卡可保存多个网络"));
-    const int pages = s_known_count ? (s_known_count + NETWORK_ROWS - 1) / NETWORK_ROWS : 1;
+    const net_geo_t g = net_geo();
+    tr_header(fb, networks_title(), T("已保存的网络"));
+    char info[96];
+    snprintf(info, sizeof(info), "%s", tr_wifi_card_ok() ? T("点网络名连接，点忘记删除") : T("插入 TF 卡可保存多个网络"));
+    fit_label(info, NET_TEXT_PX, ui_content_width());
+    tr_text_dim(fb, TR_MARGIN, g.cur_y + (NET_CUR_H - NET_TEXT_PX) / 2 - TR_S(2), NET_TEXT_PX, info, EPD_DRAW_ALIGN_LEFT);
+    const int pages = s_known_count ? (s_known_count + g.rows - 1) / g.rows : 1;
     char note[sizeof(s_network_message)];
     if (s_network_message[0]) snprintf(note, sizeof(note), "%s", s_network_message);
     else snprintf(note, sizeof(note), T("%d 个网络 · 第 %d/%d 页"), s_known_count, s_known_page + 1, pages);
-    fit_label(note, UI_PX_CAPTION, ui_content_width());
-    ui_text(fb, UI_MARGIN, UI_S(280), UI_PX_CAPTION, note, EPD_DRAW_ALIGN_LEFT, false);
-    for (int row = 0; row < NETWORK_ROWS; ++row) {
-        const int index = s_known_page * NETWORK_ROWS + row;
+    fit_label(note, NET_TEXT_PX, ui_content_width());
+    tr_text_dim(fb, TR_MARGIN, g.note_y, NET_TEXT_PX, note, EPD_DRAW_ALIGN_LEFT);
+    for (int row = 0; row < g.rows; ++row) {
+        const int index = s_known_page * g.rows + row;
         if (index >= s_known_count) break;
         const tr_wifi_item_t* item = &s_known[index];
         const EpdRect rect = saved_control_rect(row), forget = saved_control_rect(20 + row);
-        if (s_pressed == row) ui_draw_pressed_round_rect(fb, rect, UI_BTN_RADIUS);
-        ui_draw_round_rect(fb, rect, UI_BTN_RADIUS, UI_GRAY_OUTLINE);
-        ui_draw_round_rect(fb, ui_inset_rect(rect, 1), UI_BTN_RADIUS - 1, UI_GRAY_OUTLINE);
-        const int text_w = forget.x - rect.x - 2 * UI_PAD;
-        char name[33], when[48], detail[96];
-        snprintf(name, sizeof(name), "%s", item->ssid);
-        fit_label(name, UI_PX_BTN, text_w);
-        ui_text(fb, rect.x + UI_PAD, rect.y + UI_S(8), UI_PX_BTN, name, EPD_DRAW_ALIGN_LEFT, false);
+        if (s_pressed == row) pressed_bar(fb, rect);
+        const int right = forget.x - TR_S(20);
+        char when[48], detail[96];
         last_ok_label(item->last_ok, when, sizeof(when));
         const char* state = item->current ? (item->saved ? T("当前") : T("当前 · 未保存")) : when;
         const bool away = !s_scan_pending && scan_index(item->ssid) < 0;
         snprintf(detail, sizeof(detail), "%s%s%s", state, state[0] && away ? " · " : "", away ? T("不在范围内") : "");
-        fit_label(detail, UI_PX_CAPTION, text_w);
-        ui_text(fb, rect.x + UI_PAD, rect.y + UI_S(50), UI_PX_CAPTION, detail, EPD_DRAW_ALIGN_LEFT, false);
-        provisioning_button(fb, forget, T("忘记"), 20 + row);
+        fit_label(detail, TR_ITEM_SUB_PX, right - TR_MARGIN);
+        list_item(fb, rect.y, rect.height, item->ssid, detail, right, item->current, false);
+        tr_pill(fb, forget, T("忘记"), s_pressed == 20 + row, NET_TEXT_PX);
     }
-    provisioning_button(fb, saved_control_rect(7), T("上一页"), 7);
-    provisioning_button(fb, saved_control_rect(9), T("下一页"), 9);
-    provisioning_button(fb, saved_control_rect(10), T("返回"), 10);
-    ui_draw_menu_handle(fb, false);
+    tr_pager(fb, g.pager_y, s_known_page, pages);
 }
 
+// 密码页：整屏，不带标签栏。/ The password view: the whole screen, no tab bar.
 static void draw_password(uint8_t* fb) {
-    ui_clear_page(fb);
-    ui_draw_header(fb, T("WiFi 密码"), T("输入完成后点连接，连上后才保存"));
+    tr_header(fb, networks_title(), T("WiFi 密码"));
+    head_note(fb, networks_title(), T("输入完成后点连接，连上后才保存"));
     char name[33];
     snprintf(name, sizeof(name), "%s", s_selected.ssid);
     fit_label(name, UI_PX_BODY, ui_content_width());
@@ -417,17 +533,17 @@ static void draw_password(uint8_t* fb) {
     // 说明文字给右边的“保存这个网络”让出位置。/ The caption leaves room for "save this network" on the right.
     const EpdRect save = password_control_rect(47);
     fit_label(caption, UI_PX_CAPTION, save.x - UI_S(12) - UI_MARGIN);
-    ui_text(fb, UI_MARGIN, g.caption, UI_PX_CAPTION, caption, EPD_DRAW_ALIGN_LEFT, false);
+    tr_text_dim(fb, UI_MARGIN, g.caption, UI_PX_CAPTION, caption, EPD_DRAW_ALIGN_LEFT);
     // “保存这个网络”：方框打勾时填黑。/ "Save this network": the box is filled black when checked.
-    if (s_pressed == 47) ui_draw_pressed_round_rect(fb, save, UI_BTN_RADIUS);
     const EpdRect box = {save.x + UI_S(4), save.y + (save.height - SAVE_BOX) / 2, SAVE_BOX, SAVE_BOX};
     epd_draw_rect(box, UI_GRAY_BLACK, fb);
     epd_draw_rect(ui_inset_rect(box, 1), UI_GRAY_BLACK, fb);
     if (s_save_checked) epd_fill_rect(ui_inset_rect(box, UI_S(6)), UI_GRAY_BLACK, fb);
     ui_text_vc(fb, box.x + SAVE_BOX + UI_S(10), save.y + save.height / 2, UI_PX_CAPTION, T("保存这个网络"),
                EPD_DRAW_ALIGN_LEFT, false);
-    EpdRect field = g.field;
-    ui_draw_round_rect(fb, field, UI_BTN_RADIUS, UI_GRAY_BLACK);
+    // Metro 输入框：直角黑框。/ Metro text field: a square black frame.
+    const EpdRect field = g.field;
+    for (int t = 0; t < 3; t++) epd_draw_rect(ui_inset_rect(field, t), UI_GRAY_BLACK, fb);
     char shown[PASSWORD_MAX + 1];
     if (s_password_visible) memcpy(shown, s_password, len + 1);
     else { memset(shown, '*', len); shown[len] = 0; }
@@ -445,12 +561,12 @@ static void draw_password(uint8_t* fb) {
     provisioning_button(fb, password_control_rect(43), T("退格"), 43);
     char msg[sizeof(s_network_message)];
     snprintf(msg, sizeof(msg), "%s", s_network_message[0] ? s_network_message : T("支持字母、数字、符号和空格"));
-    if (BIG) fit_label(msg, UI_PX_CAPTION, ui_content_width());
+    fit_label(msg, UI_PX_CAPTION, ui_content_width());
     ui_text(fb, UI_MARGIN, g.msg, UI_PX_CAPTION, msg, EPD_DRAW_ALIGN_LEFT, false);
-    provisioning_button(fb, password_control_rect(44), T("取消"), 44);
-    provisioning_button(fb, password_control_rect(45), s_password_visible ? T("隐藏") : T("显示"), 45);
-    provisioning_button(fb, password_control_rect(46), T("连接"), 46);
-    ui_draw_menu_handle(fb, false);
+    // 主要操作“连接”黑底。/ The main action "connect" is black.
+    const char* labels[3] = {T("取消"), s_password_visible ? T("隐藏") : T("显示"), T("连接")};
+    const bool filled[3] = {s_pressed == 44, s_pressed == 45, true};
+    tr_buttons(fb, g.bar, labels, filled, 3);
 }
 
 static void queue_network_start(read_pico_transfer_mode_t mode) {
@@ -609,7 +725,7 @@ static int provisioning_hit(uint16_t x, uint16_t y) {
     }
     if (s_try_pending || s_test_pending) return -1;
     if (s_view == TRANSFER_PASSWORD) {
-        for (int i = 0; i <= 47; ++i) if (ui_rect_hit(password_control_rect(i), x, y)) return i;
+        for (int i = 0; i <= 48; ++i) if (ui_rect_hit(password_control_rect(i), x, y)) return i;
     } else if (s_view == TRANSFER_SAVED) {
         for (int row = 0; row < NETWORK_ROWS && s_known_page * NETWORK_ROWS + row < s_known_count; ++row) {
             // 行里的“忘记”先于整行。/ A row's forget button wins over the row.
@@ -700,7 +816,7 @@ static app_redraw_t provisioning_action(int id) {
     } else if (id == 40) s_keyboard_mode = s_keyboard_mode == 1 ? 0 : 1;
     else if (id == 41) s_keyboard_mode = s_keyboard_mode == 2 ? 0 : 2;
     else if (id == 43) { if (len) s_password[len - 1] = 0; s_network_message[0] = 0; }
-    else if (id == 44) { clear_password(); s_network_message[0] = 0; s_view = TRANSFER_NETWORKS; return APP_REDRAW_PAGE; }
+    else if (id == 44 || id == 48) { clear_password(); s_network_message[0] = 0; s_view = TRANSFER_NETWORKS; return APP_REDRAW_PAGE; }
     else if (id == 45) s_password_visible = !s_password_visible;
     else if (id == 47) s_save_checked = !s_save_checked;
     else if (id == 46) {
@@ -744,18 +860,18 @@ static app_redraw_t provisioning_gesture(app_ctx_t* ctx, const ui_gesture_event_
     return APP_REDRAW_AREA;
 }
 
-// 主页排布。正常档沿用原坐标；放大后左栏宽度按最长的固定文字算，二维码缩小让位，下面各段依次排、间距收紧。
-// Home view layout. Normal size keeps the original coordinates; scaled up the left column is as wide as its longest
-// fixed text, the QR code shrinks to make room, and the sections below stack with tighter gaps.
+// 主页排布：页头下是“设备热点 / 已有 WiFi”选项排；左栏网络名、口令、网址、提示和切换码按钮，右边二维码；左栏宽度
+// 按最长的固定文字算，二维码缩小让位；下面容量一行和传输状态，最下面“停止并返回”。
+// Home layout: under the header the "hotspot / existing Wi-Fi" option row; the left column holds the network name,
+// password, URL, hint and the code switch, with the QR code on the right; the left column is as wide as its longest
+// fixed text and the QR code shrinks to make room; below come the capacity line and the transfer status, with "stop
+// and return" at the bottom.
 typedef struct {
-    int name, pass, url, hint, col, cap, rule;
-    EpdRect toggle, qr, status;
+    int name, pass, url, hint, col, cap;
+    EpdRect seg, toggle, qr, status, stop;
 } home_geo_t;
 
 static home_geo_t home_geo(void) {
-    if (!BIG)
-        return (home_geo_t){274, 326, 370, 412, 350, 528, 578, {UI_MARGIN, 454, 350, 60}, {404, 274, 240, 240},
-                            {UI_MARGIN, 610, ui_content_width(), 430}};
     static const char* const CAPTIONS[] = {N_("口令：") READ_PICO_TRANSFER_PASSWORD, N_("设备已连接；手机需同网"),
                                            N_("正在连接已保存网络…"), N_("已保存，尚未连接"), N_("点已有 WiFi 扫描选网"), N_("等待网络地址…")};
     static const char* const HINTS[] = {N_("等待网络连接…"), N_("二维码失败，请手输网址"), N_("扫码打开网页"), N_("扫码连接 WiFi")};
@@ -775,8 +891,9 @@ static home_geo_t home_geo(void) {
     const int col_max = ui_content_width() - UI_S(16) - UI_S(160);
     if (col > col_max) col = col_max;
     home_geo_t g;
+    g.seg = (EpdRect){TR_MARGIN, TR_HEAD_BOTTOM, ui_content_width(), TR_S(56)};
     const int pitch = UI_PX_CAPTION + UI_S(10);
-    g.name = UI_CONTENT_TOP + UI_BTN_H + UI_S(14);
+    g.name = g.seg.y + g.seg.height + TR_S(16);
     g.pass = g.name + pitch;
     g.url = g.pass + pitch;
     g.hint = g.url + pitch;
@@ -784,13 +901,13 @@ static home_geo_t home_geo(void) {
     if (side > 240) side = 240;
     g.qr = (EpdRect){ui_content_right() - side, g.name, side, side};
     g.col = g.qr.x - UI_S(16) - UI_MARGIN;
-    g.toggle = (EpdRect){UI_MARGIN, g.hint + UI_S(32), g.col, UI_S(60)};
+    g.toggle = (EpdRect){UI_MARGIN, g.hint + UI_S(24), g.col, UI_S(56)};
     int bottom = g.toggle.y + g.toggle.height;
     if (g.qr.y + g.qr.height > bottom) bottom = g.qr.y + g.qr.height;
     g.cap = bottom + UI_S(12);
-    g.rule = g.cap + UI_PX_CAPTION + UI_S(12);
-    const int top = g.rule + UI_S(14);
-    g.status = (EpdRect){UI_MARGIN, top, ui_content_width(), UI_BAR_TOP - UI_S(12) - top};
+    const int top = g.cap + UI_PX_CAPTION + UI_S(16);
+    g.stop = button_rect(TR_BOTTOM_BUTTON_Y(false), 1, 0);
+    g.status = (EpdRect){UI_MARGIN, top, ui_content_width(), g.stop.y - UI_S(12) - top};
     return g;
 }
 
@@ -814,7 +931,7 @@ static void draw_capacity(uint8_t* fb) {
     else if (s_root.is_flash) snprintf(capacity, sizeof(capacity), T("内置 · 剩余 %.1f MB · 单文件 ≤ 1 MB"), s_free / 1048576.0);
     else snprintf(capacity, sizeof(capacity), T("TF 卡 · 可上传 %.1f MB（预留 %.0f MB）"), s_free / 1048576.0,
                   s_reserve / 1048576.0);
-    const int px = BIG ? shrink_label(capacity, UI_PX_CAPTION, ui_content_width()) : UI_PX_CAPTION;
+    const int px = shrink_label(capacity, UI_PX_CAPTION, ui_content_width());
     ui_text(fb, UI_MARGIN, y + (UI_PX_CAPTION - px) / 2, px, capacity, EPD_DRAW_ALIGN_LEFT, false);
 }
 
@@ -833,14 +950,14 @@ static void draw_status(uint8_t* fb) {
     else if (s_mode == READ_PICO_TRANSFER_MODE_AP)
         snprintf(line, sizeof(line), T("已连接 %u 台 · 已完成 %u 个文件"), s_status.sta_count, s_status.done_count);
     else snprintf(line, sizeof(line), T("同网浏览器上传 · 已完成 %u 个文件"), s_status.done_count);
-    // 放大后文件名和字节数并成一行（文件名在左、可截断），各行间距收紧。
-    // Scaled up, the file name and byte count share one line (name on the left, truncatable) and rows sit closer.
-    int y_line = BIG ? UI_S(46) : 64, y_name = BIG ? UI_S(84) : 116, y_track = BIG ? UI_S(130) : 224;
-    int y_err = BIG ? UI_S(150) : 260, y_tip1 = BIG ? UI_S(188) : 328, y_tip2 = BIG ? UI_S(226) : 370;
+    // 文件名和字节数并成一行（文件名在左、可截断）。/ The file name and byte count share one line (name on the left,
+    // truncatable).
+    int y_line = UI_S(46), y_name = UI_S(84), y_track = UI_S(130);
+    int y_err = UI_S(150), y_tip1 = UI_S(188), y_tip2 = UI_S(226);
     // 区域矮到放不下错误行时，各行间距按比例收紧（提示行之后再按需省掉）。/ When the area is too short for the
     // error line, every row offset shrinks in proportion (tip lines are dropped afterwards as needed).
     const int need = y_err + UI_PX_CAPTION + UI_S(4);
-    if (BIG && need > area.height) {
+    if (need > area.height) {
         const int room = area.height - UI_PX_CAPTION - UI_S(4);
         y_line = y_line * room / y_err;
         y_name = y_name * room / y_err;
@@ -849,20 +966,19 @@ static void draw_status(uint8_t* fb) {
         y_tip2 = y_tip2 * room / y_err;
         y_err = room;
     }
-    const int line_px = BIG ? shrink_label(line, UI_PX_CAPTION, area.width) : UI_PX_CAPTION;
+    const int line_px = shrink_label(line, UI_PX_CAPTION, area.width);
     ui_text(fb, area.x, area.y + y_line + (UI_PX_CAPTION - line_px) / 2, line_px, line, EPD_DRAW_ALIGN_LEFT, false);
     char bytes[48];
     snprintf(bytes, sizeof(bytes), "%.1f / %.1f MB", s_status.cur_bytes / 1048576.0, s_status.cur_total / 1048576.0);
-    const int name_w = BIG ? area.width - ttf_text_width_px(UI_PX_BODY, bytes) - UI_S(16) : area.width;
+    const int name_w = area.width - ttf_text_width_px(UI_PX_BODY, bytes) - UI_S(16);
     snprintf(line, sizeof(line), "%s", s_status.cur_name);
     while (*line && ttf_text_width_px(UI_PX_CAPTION, line) > name_w) {
         size_t n = strlen(line) - 1;
         while (n && ((unsigned char)line[n] & 0xc0) == 0x80) --n;
         line[n] = 0;
     }
-    ui_text(fb, area.x, area.y + y_name + (BIG ? UI_S(6) : 0), UI_PX_CAPTION, line, EPD_DRAW_ALIGN_LEFT, false);
-    if (BIG) ui_text(fb, area.x + area.width, area.y + y_name, UI_PX_BODY, bytes, EPD_DRAW_ALIGN_RIGHT, false);
-    else ui_text(fb, area.x, area.y + 164, UI_PX_BODY, bytes, EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, area.x, area.y + y_name + UI_S(6), UI_PX_CAPTION, line, EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, area.x + area.width, area.y + y_name, UI_PX_BODY, bytes, EPD_DRAW_ALIGN_RIGHT, false);
     EpdRect track = {area.x, area.y + y_track, area.width, UI_S(12)};
     epd_fill_rect(track, UI_GRAY_LIGHT, fb);
     if (s_status.cur_total) {
@@ -870,10 +986,10 @@ static void draw_status(uint8_t* fb) {
         track.width = width > (uint64_t)track.width ? track.width : (int)width;
         epd_fill_rect(track, UI_GRAY_BLACK, fb);
     }
-    // 放大后区域放不下的提示行从最后一行起省掉，不压到底部按钮；错误行在前，优先保留；没有错误时提示上移补位。
-    // Scaled up, tip lines that no longer fit are dropped from the last one so nothing reaches the bottom button;
-    // the error line comes first and is kept first; without an error the tips move up into its place.
-    const int shift = s_status.last_error != ESP_OK || !BIG ? 0 : y_tip1 - y_err;
+    // 区域放不下的提示行从最后一行起省掉，不压到底部按钮；错误行在前，优先保留；没有错误时提示上移补位。
+    // Tip lines that no longer fit are dropped from the last one so nothing reaches the bottom button; the error line
+    // comes first and is kept first; without an error the tips move up into its place.
+    const int shift = s_status.last_error != ESP_OK ? 0 : y_tip1 - y_err;
     char tip[160];
     if (s_status.last_error != ESP_OK) {
         snprintf(tip, sizeof(tip), "%s", s_status.network_ready ? T("上传未完成，请在浏览器查看原因") : T("检查WiFi配置后重新选择接入方式"));
@@ -884,33 +1000,32 @@ static void draw_status(uint8_t* fb) {
                            T("同名文件上传后将覆盖")};
     const int tip_y[2] = {y_tip1 - shift, y_tip2 - shift};
     for (int i = 0; i < 2; i++) {
-        if (BIG && tip_y[i] + UI_PX_CAPTION + UI_S(4) > area.height) break;
+        if (tip_y[i] + UI_PX_CAPTION + UI_S(4) > area.height) break;
         snprintf(tip, sizeof(tip), "%s", tips[i]);
-        if (BIG) fit_label(tip, UI_PX_CAPTION, area.width);
+        fit_label(tip, UI_PX_CAPTION, area.width);
         ui_text(fb, area.x, area.y + tip_y[i], UI_PX_CAPTION, tip, EPD_DRAW_ALIGN_LEFT, false);
     }
 }
 
+// 主页控件：选项排两格 0、1，停止并返回 2，切换码 3，页头返回 4。/ Home controls: the option row's cells 0 and 1,
+// stop and return 2, the code switch 3, header back 4.
 static EpdRect control_rect(int id) {
-    if (id == 3) return home_geo().toggle;
-    return id == 2 ? ui_bar_rect(0, 1) : ui_row_rect(id, 2, UI_CONTENT_TOP, UI_BTN_H);
+    const home_geo_t g = home_geo();
+    if (id == 3) return g.toggle;
+    if (id == 2) return g.stop;
+    if (id == 4) return head_rect();
+    const int half = g.seg.width / 2;
+    return (EpdRect){g.seg.x + id * half, g.seg.y, id ? g.seg.width - half : half, g.seg.height};
 }
 
-static void render(app_ctx_t* ctx, uint8_t* fb) {
-    if (s_view == TRANSFER_SAVED && !s_forget_confirm) { draw_saved(fb); return; }
-    if (s_view == TRANSFER_NETWORKS || s_forget_confirm) { draw_networks(fb); return; }
-    if (s_view == TRANSFER_PASSWORD) { draw_password(fb); return; }
-    (void)ctx;
-    ui_clear_page(fb);
-    ui_draw_header(fb, T("传书"), T("浏览器上传图书或 TTF 字体"));
-    for (int i = 0; i < 2; ++i) {
-        EpdRect r = control_rect(i);
-        if (s_pressed == i) ui_draw_pressed_round_rect(fb, r, UI_BTN_RADIUS);
-        ui_draw_button(fb, r, i == 0 ? T("设备热点") : T("已有 WiFi"), (int)s_mode == i);
-    }
+static void draw_home(uint8_t* fb) {
+    tr_header(fb, T("设置"), T("传书"));
+    head_note(fb, T("设置"), T("浏览器上传图书或 TTF 字体"));
+    const home_geo_t g = home_geo();
+    const char* modes[2] = {T("设备热点"), T("已有 WiFi")};
+    tr_segment(fb, g.seg, modes, 2, (int)s_mode);
     char name[64];
     snprintf(name, sizeof(name), "%s", s_mode == READ_PICO_TRANSFER_MODE_AP ? s_status.ssid : s_status.wifi_ssid);
-    const home_geo_t g = home_geo();
     int name_px = UI_PX_CAPTION;
     int name_width = g.col;
     while (name_px > 12 && ttf_text_width_px(name_px, name) > name_width) --name_px;
@@ -932,21 +1047,41 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
                        s_qr_url || s_mode == READ_PICO_TRANSFER_MODE_STA ? T("扫码打开网页") : T("扫码连接 WiFi");
     int hint_px = UI_S(24);
     while (hint_px > 18 && ttf_text_width_px(hint_px, hint) > g.col) --hint_px;
-    ui_text(fb, UI_MARGIN, g.hint, hint_px, hint, EPD_DRAW_ALIGN_LEFT, false);
+    tr_text_dim(fb, UI_MARGIN, g.hint, hint_px, hint, EPD_DRAW_ALIGN_LEFT);
     if (s_mode == READ_PICO_TRANSFER_MODE_AP && s_status.network_ready) {
-        EpdRect toggle = control_rect(3);
-        if (s_pressed == 3) ui_draw_pressed_round_rect(fb, toggle, UI_BTN_RADIUS);
-        ui_draw_button(fb, toggle, s_qr_url ? T("切换为 WiFi 码") : T("切换为网页码"), false);
+        const char* label = s_qr_url ? T("切换为 WiFi 码") : T("切换为网页码");
+        int px = UI_S(28);
+        while (px > 16 && ttf_text_width_px(px, label) > g.toggle.width - TR_S(16)) --px;
+        tr_pill(fb, g.toggle, label, s_pressed == 3, px);
     }
     if (s_status.network_ready && s_qr_ready)
         ui_wifi_qr_draw(fb, g.qr);
     draw_capacity(fb);
-    ui_hairline(fb, g.rule, UI_MARGIN, ui_content_width(), UI_GRAY_BLACK);
     draw_status(fb);
-    EpdRect back = control_rect(2);
-    if (s_pressed == 2) ui_draw_pressed_round_rect(fb, back, UI_BTN_RADIUS);
-    ui_draw_button(fb, back, T("停止并返回"), false);
-    ui_draw_menu_handle(fb, false);
+    const char* stop[1] = {T("停止并返回")};
+    const bool filled[1] = {s_pressed == 2};
+    tr_buttons(fb, g.stop.y, stop, filled, 1);
+}
+
+static void render(app_ctx_t* ctx, uint8_t* fb) {
+    (void)ctx;
+    ui_clear_page(fb);
+    tr_status_bar(fb);
+    // 传书主页和密码页整屏；选网页和已保存的网络带标签栏。遗忘确认时只画确认条和压暗的空白，底下的列表不画，免得
+    // 被确认条截掉一半。
+    // The home and password views take the whole screen; the network list and saved networks carry the tab bar. While
+    // confirming a forget only the band and the dimmed blank are drawn, not the list underneath, so nothing shows
+    // half cut by the band.
+    if (s_forget_confirm) {
+        tr_tab_bar(fb, TR_TAB_SETTINGS);
+        draw_forget(fb);
+        return;
+    }
+    if (s_view == TRANSFER_PASSWORD) { draw_password(fb); return; }
+    if (s_view == TRANSFER_SAVED) draw_saved(fb);
+    else if (s_view == TRANSFER_NETWORKS) draw_networks(fb);
+    else { draw_home(fb); return; }
+    tr_tab_bar(fb, TR_TAB_SETTINGS);
 }
 
 static void on_enter(app_ctx_t* ctx) {
@@ -1103,11 +1238,20 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
 
 static int hit_control(uint16_t x, uint16_t y) {
     if (s_mode == READ_PICO_TRANSFER_MODE_AP && s_status.network_ready && ui_rect_hit(control_rect(3), x, y)) return 3;
-    for (int i = 0; i < 3; ++i) if (ui_rect_hit(control_rect(i), x, y)) return i;
+    for (int i = 0; i < 5; ++i) if (i != 3 && ui_rect_hit(control_rect(i), x, y)) return i;
     return -1;
 }
 
 static app_redraw_t on_gesture(app_ctx_t* ctx, const ui_gesture_event_t* ev) {
+    // 标签栏（选网页和已保存的网络才有）：离页照常停网。/ The tab bar (network list and saved networks only); leaving
+    // stops networking as usual.
+    if ((s_view == TRANSFER_NETWORKS || s_view == TRANSFER_SAVED) && !s_forget_confirm) {
+        const int tab = tr_tab_hit(ev->x0, ev->y0);
+        if (tab >= 0) {
+            if (ev->type == UI_GESTURE_TAP && tr_tab_hit(ev->x, ev->y) == tab) ctx->request_app = tr_nav_tab_app(tab);
+            return APP_REDRAW_NONE;
+        }
+    }
     if (s_view != TRANSFER_HOME) return provisioning_gesture(ctx, ev);
     int old = s_pressed;
     int origin = hit_control(ev->x0, ev->y0);
@@ -1118,7 +1262,7 @@ static app_redraw_t on_gesture(app_ctx_t* ctx, const ui_gesture_event_t* ev) {
             s_qr_url = !s_qr_url;
             prepare_qr();
             return APP_REDRAW_PAGE;
-        } else if (origin == 2) {
+        } else if (origin == 2 || origin == 4) {
             // 即使没有切页历史也先停服，取消尚未执行的启动请求。
             // Stop even without navigation history and cancel a queued start.
             s_start_pending = false;
@@ -1167,7 +1311,7 @@ static bool present(app_ctx_t* ctx, app_redraw_t redraw) {
 const app_desc_t app_transfer = {
     .on_media_lost = transfer_on_media_lost,
     .title = N_("传书"), .detail = N_("热点或已有 WiFi，浏览器上传"), .enter_full = true,
-    .blocks_idle_sleep = true,
+    .blocks_idle_sleep = true, .tab_nav = true,
     .on_enter = on_enter, .on_exit = transfer_on_exit, .render = render, .present = present,
     .on_tick = on_tick, .on_gesture = on_gesture,
 };

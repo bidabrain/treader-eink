@@ -11,6 +11,13 @@
  * library's top right or Settings › Content sources. Catalog parsing is main/book/opds.c; networking runs as a
  * treader_net background job.
  *
+ * Metro 样式：页头写上一层（书源列表写进来的地方：书库、漫画或内容来源），点页头返回；书源、目录、表单都是不带
+ * 分隔线和 › 的列表项，书源行右边一个小方框“编辑”；按钮在屏幕底部一排，一屏最多一个黑底。
+ * Metro style: the header names the level above (the source list names where it was opened from: library, comics
+ * or content sources) and a tap on it goes back; sources, catalogs and the form are list items with no dividers or
+ * chevrons, each source row with a small "edit" box on the right; buttons are a row at the screen bottom with at
+ * most one filled per screen.
+ *
  * 冻结：书源列表（含密码）只以加密文件存在 TF 卡上（和保存的 Wi-Fi 同一把钥匙），不进 NVS；下载先写 .part，完整了才
  * 出现在书库；不覆盖同名书，换个名字存；目录不缓存，返回上一层重新读取。
  * Frozen: the source list (passwords included) exists only as an encrypted file on the TF card (the saved Wi-Fi key),
@@ -56,14 +63,15 @@
 #define COMIC_MAX (1024u * 1024 * 1024)   // 一话 CBZ 可以很大 / A comic CBZ can be large
 #define DEPTH_MAX 8
 
-#define LIST_Y TR_S(200)
-#define SRC_ROW_H TR_S(104)
-#define FEED_ROW_H TR_S(100)
+#define LIST_Y (TR_HEAD_BOTTOM + TR_S(50))
+#define SRC_ROW_H TR_ITEM_H
+#define FEED_ROW_H TR_S(96)
 #define FORM_ROW_H TR_S(96)
-#define BTN_H TR_S(84)
-#define BTN_Y (TR_H - TR_S(40) - BTN_H)
+#define BTN_H TR_BUTTON_H
+#define BTN_Y TR_BOTTOM_BUTTON_Y(false)
 #define PAGER_Y (BTN_Y - TR_S(80))
 #define EDIT_W TR_S(130)
+#define EDIT_PX TR_S(24)
 
 extern const app_desc_t app_tr_settings;
 
@@ -427,34 +435,46 @@ static void open_source(int i) {
 
 /* ---- 绘制 / Drawing ---- */
 
-static void header(uint8_t* fb, const char* title) {
-    tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    char t[200];
+static void header(uint8_t* fb, const char* crumb, const char* title) {
+    char c[96], t[200];
+    copy(c, sizeof(c), crumb ? crumb : "");
     copy(t, sizeof(t), title);
-    tr_fit(t, TR_S(36), TR_W - TR_MARGIN * 2 - TR_S(56));
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), t, EPD_DRAW_ALIGN_LEFT, true);
+    tr_header(fb, c, t);
 }
+
+// 目录的名字：有标题用标题，否则用书源名。/ A catalog's name: its title, else the source name.
+static const char* feed_name(void) { return s_feed.title[0] ? s_feed.title : cur_src()->name; }
 
 static void sub_line(uint8_t* fb, const char* dim) {
     char line[200];
     copy(line, sizeof(line), s_msg[0] ? s_msg : dim);
-    const int px = tr_fit_shrink(line, TR_S(26), TR_W - 2 * TR_MARGIN), y = TR_S(150) + (TR_S(26) - px) / 2;
+    const int px = tr_fit_shrink(line, TR_S(26), TR_W - 2 * TR_MARGIN), y = TR_HEAD_BOTTOM + (TR_S(26) - px) / 2;
     if (s_msg[0]) tr_text(fb, TR_MARGIN, y, px, line, EPD_DRAW_ALIGN_LEFT, false);
     else tr_text_dim(fb, TR_MARGIN, y, px, line, EPD_DRAW_ALIGN_LEFT);
 }
 
-static int btn_w(void) { return (TR_W - 2 * TR_MARGIN - TR_S(24)) / 2; }
-
+// 底部一排两格（和 tr_buttons 一样的位置）；空的那格不画，按钮字放不下时缩小。/ Two slots at the bottom (where
+// tr_buttons puts them); an empty slot is left out and a label that does not fit shrinks.
 static void two_buttons(uint8_t* fb, const char* left, bool left_filled, const char* right, bool right_filled) {
-    const int w = btn_w();
-    if (left) tr_pill(fb, (EpdRect){TR_MARGIN, BTN_Y, w, BTN_H}, left, left_filled, TR_S(30));
-    if (right) tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - w, BTN_Y, w, BTN_H}, right, right_filled, TR_S(30));
+    const int w = (TR_W - 2 * TR_MARGIN - TR_S(20)) / 2;
+    const char* labels[2] = {left, right};
+    const bool filled[2] = {left_filled, right_filled};
+    for (int i = 0; i < 2; ++i) {
+        if (!labels[i]) continue;
+        int px = TR_BUTTON_PX;
+        while (px > 18 && ttf_text_width_px(px, labels[i]) > w - TR_S(16)) px--;
+        tr_pill(fb, (EpdRect){TR_MARGIN + i * (w + TR_S(20)), BTN_Y, w, BTN_H}, labels[i], filled[i], px);
+    }
+}
+
+// 书源列表的上一层：从哪儿进来就写哪儿。/ The level above the source list: wherever it was opened from.
+static const char* sources_crumb(void) {
+    return s_from == FROM_SETTINGS ? T("内容来源") : s_from == FROM_COMICS ? T("漫画") : T("书库");
 }
 
 static void draw_sources(uint8_t* fb) {
-    header(fb, T("网上书源"));
+    header(fb, sources_crumb(), T("网上书源"));
     sub_line(fb, T("OPDS 书源：Calibre、Kavita、Komga 等书库都能接"));
-    tr_hline(fb, LIST_Y - TR_S(4), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     if (s_src_err) {
         tr_text_dim(fb, TR_W / 2, LIST_Y + TR_S(120), TR_S(30), T("没有 TF 卡"), EPD_DRAW_ALIGN_CENTER);
     } else if (!s_src_n) {
@@ -463,69 +483,78 @@ static void draw_sources(uint8_t* fb) {
     }
     for (int i = 0; i < s_src_n && i < src_per_page(); ++i) {
         const int y = LIST_Y + i * SRC_ROW_H;
-        char name[96], host[96];
-        copy(name, sizeof(name), s_src[i].name);
-        tr_fit(name, TR_S(32), TR_W - 2 * TR_MARGIN - EDIT_W);
-        tr_text(fb, TR_MARGIN, y + TR_S(16), TR_S(32), name, EPD_DRAW_ALIGN_LEFT, true);
+        char host[96];
         host_of(s_src[i].url, host, sizeof(host));
-        tr_fit(host, TR_S(24), TR_W - 2 * TR_MARGIN - EDIT_W);
-        tr_text_dim(fb, TR_MARGIN, y + TR_S(62), TR_S(24), host, EPD_DRAW_ALIGN_LEFT);
-        tr_text_dim(fb, TR_W - TR_MARGIN, y + TR_S(36), TR_S(26), T("编辑"), EPD_DRAW_ALIGN_RIGHT);
-        tr_hline(fb, y + SRC_ROW_H - 1, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+        // 名字和主机，右边一个小方框“编辑”。/ Name and host, with a small "edit" box on the right.
+        tr_item(fb, y, SRC_ROW_H, s_src[i].name, host, TR_W - TR_MARGIN - EDIT_W, false, false);
+        const int bw = EDIT_W - TR_S(20), bh = TR_S(56);
+        tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - bw, y + (SRC_ROW_H - bh) / 2, bw, bh}, T("编辑"), false, EDIT_PX);
     }
     two_buttons(fb, s_src_err ? NULL : T("添加书源"), true, NULL, false);
 }
 
 static void draw_form(uint8_t* fb) {
-    header(fb, s_form_idx < 0 ? T("添加书源") : T("编辑书源"));
+    header(fb, T("网上书源"), s_form_idx < 0 ? T("添加书源") : T("编辑书源"));
     sub_line(fb, T("点一行修改"));
     static const char* const LABELS[4] = {N_("名称"), N_("地址"), N_("用户名（可不填）"), N_("密码（可不填）")};
     const char* values[4] = {s_form.name, s_form.url, s_form.user, s_form.pass[0] ? "••••••" : ""};
     for (int i = 0; i < 4; ++i) {
+        // Metro 列表项：字段名，下面灰色的值；地址留结尾那段。/ Metro item: the field name with the gray value below;
+        // the address keeps its end.
         const int y = LIST_Y + i * FORM_ROW_H;
-        tr_text_dim(fb, TR_MARGIN, y + TR_S(8), TR_S(24), T(LABELS[i]), EPD_DRAW_ALIGN_LEFT);
         char v[OPDS_URL_MAX];
         copy(v, sizeof(v), values[i][0] ? values[i] : "—");
-        const char* shown = i == F_URL ? tr_tail_fit(v, TR_S(30), TR_W - 2 * TR_MARGIN - TR_S(40)) : v;
-        if (i != F_URL) tr_fit(v, TR_S(30), TR_W - 2 * TR_MARGIN - TR_S(40));
-        tr_text(fb, TR_MARGIN, y + TR_S(44), TR_S(30), shown, EPD_DRAW_ALIGN_LEFT, false);
-        tr_text_dim(fb, TR_W - TR_MARGIN, y + TR_S(40), TR_S(34), "›", EPD_DRAW_ALIGN_RIGHT);
-        tr_hline(fb, y + FORM_ROW_H - 1, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+        const char* shown = i == F_URL ? tr_tail_fit(v, TR_ITEM_SUB_PX, TR_W - 2 * TR_MARGIN) : v;
+        tr_item(fb, y, FORM_ROW_H, T(LABELS[i]), shown, TR_W - TR_MARGIN, false, false);
     }
-    tr_wrap(fb, TR_MARGIN, LIST_Y + 4 * FORM_ROW_H + TR_S(30), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(36),
-            T("账号密码加密存在 TF 卡上，只发给这个书源。"), 3);
+    // 说明只用按钮上面剩下的行数。/ The note takes only the lines left above the buttons.
+    const int note_y = LIST_Y + 4 * FORM_ROW_H + TR_S(24);
+    int note_lines = (BTN_Y - TR_S(12) - note_y) / TR_S(36);
+    if (note_lines > 3) note_lines = 3;
+    if (note_lines > 0)
+        tr_wrap(fb, TR_MARGIN, note_y, TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(36), T("账号密码加密存在 TF 卡上，只发给这个书源。"),
+                note_lines);
     if (s_form_idx < 0) two_buttons(fb, T("取消"), false, T("保存"), true);
     else two_buttons(fb, s_armed ? T("再点一次删除") : T("删除"), false, T("保存"), true);
 }
 
 static void draw_edit(uint8_t* fb) {
-    tr_text(fb, TR_MARGIN, TR_S(94), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    EpdRect f = {96, TR_S(84), TR_W - 96 - TR_MARGIN, TR_S(80)};
-    tr_pill(fb, f, "", false, TR_S(30));
-    const char* tail = tr_tail_fit(s_kbd.text, TR_S(34), f.width - TR_S(80));
-    tr_text(fb, f.x + TR_S(36), f.y + TR_S(20), TR_S(34), tail, EPD_DRAW_ALIGN_LEFT, false);
-    epd_fill_rect((EpdRect){f.x + TR_S(38) + ttf_text_width_px(TR_S(34), tail), f.y + TR_S(18), 3, TR_S(44)},
-                  UI_GRAY_BLACK, fb);
+    // 页头写在改的是什么（搜索时是目录名，否则是表单），标题就是要填的内容。/ The header names what is being
+    // edited (the catalog for a search, else the form); the title is what to type.
     static const char* const HINTS[5] = {N_("书源名称"), N_("OPDS 目录地址"), N_("用户名"), N_("密码"), N_("搜索书名或作者")};
-    tr_text_dim(fb, TR_MARGIN, TR_S(200), TR_S(28), T(HINTS[s_field]), EPD_DRAW_ALIGN_LEFT);
+    header(fb, s_field == F_SEARCH ? feed_name() : s_form_idx < 0 ? T("添加书源") : T("编辑书源"), T(HINTS[s_field]));
+    // 输入框贴着页头，键盘放大后往上长时跟着往上让。/ The field sits under the header and moves up when the larger
+    // keyboard grows upward.
+    const int room = TR_KBD_TOP - TR_S(6);
+    int fh = TR_S(80), fy = TR_HEAD_BOTTOM;
+    if (fy + fh > room) {
+        fh = TR_S(72);
+        fy = room - fh;
+    }
+    // Metro 输入框：直角黑框。/ Metro text field: a square black frame.
+    const EpdRect f = {TR_MARGIN, fy, TR_W - 2 * TR_MARGIN, fh};
+    for (int t = 0; t < 3; t++) epd_draw_rect(ui_inset_rect(f, t), UI_GRAY_BLACK, fb);
+    const char* tail = tr_tail_fit(s_kbd.text, TR_S(34), f.width - TR_S(60));
+    const int ty = f.y + (fh - TR_S(34)) / 2 - TR_S(2);
+    tr_text(fb, f.x + TR_S(20), ty, TR_S(34), tail, EPD_DRAW_ALIGN_LEFT, false);
+    epd_fill_rect((EpdRect){f.x + TR_S(22) + ttf_text_width_px(TR_S(34), tail), ty - TR_S(2), 3, TR_S(44)}, UI_GRAY_BLACK,
+                  fb);
     tr_kbd_draw(fb, &s_kbd);
 }
 
 static void draw_feed(uint8_t* fb) {
-    header(fb, s_feed.title[0] ? s_feed.title : cur_src()->name);
+    // 书源首页的上一层是书源列表；更深的目录写书源名。/ Above a source's home is the source list; deeper catalogs
+    // name the source.
+    header(fb, s_depth > 1 ? cur_src()->name : T("网上书源"), feed_name());
     char line[160];
     if (s_feed.truncated) snprintf(line, sizeof(line), T("%s · 这一页只列出前 %d 条"), cur_src()->name, OPDS_ENTRY_MAX);
     else copy(line, sizeof(line), cur_src()->name);
     sub_line(fb, line);
-    tr_hline(fb, LIST_Y - TR_S(4), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     const int first = s_page * feed_per_page();
     for (int i = 0; i < feed_per_page() && first + i < s_feed.count; ++i) {
         const opds_entry_t* e = &s_feed.entries[first + i];
         const int y = LIST_Y + i * FEED_ROW_H;
-        char t[160], sub[128];
-        copy(t, sizeof(t), e->title);
-        tr_fit(t, TR_S(30), TR_W - 2 * TR_MARGIN - TR_S(50));
-        tr_text(fb, TR_MARGIN, y + TR_S(14), TR_S(30), t, EPD_DRAW_ALIGN_LEFT, !e->acq_count);
+        char sub[128];
         if (e->acq_count) {
             char fmt[40] = "";
             for (int a = 0; a < e->acq_count; ++a) {
@@ -537,10 +566,9 @@ static void draw_feed(uint8_t* fb) {
         } else {
             snprintf(sub, sizeof(sub), "%.120s", e->summary[0] ? e->summary : T("目录"));
         }
-        tr_fit(sub, TR_S(24), TR_W - 2 * TR_MARGIN - TR_S(50));
-        tr_text_dim(fb, TR_MARGIN, y + TR_S(58), TR_S(24), sub, EPD_DRAW_ALIGN_LEFT);
-        tr_text_dim(fb, TR_W - TR_MARGIN, y + TR_S(30), TR_S(34), "›", EPD_DRAW_ALIGN_RIGHT);
-        tr_hline(fb, y + FEED_ROW_H - 1, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+        // Metro 列表项：子目录的名字粗体，书的格式和作者写在下面。/ Metro item: sub-catalogs bold, a book's author
+        // and formats below.
+        tr_item(fb, y, FEED_ROW_H, e->title, sub, TR_W - TR_MARGIN, !e->acq_count, false);
     }
     if (s_feed.next[0]) tr_pager_more(fb, PAGER_Y, s_page, feed_pages());
     else if (feed_pages() > 1) tr_pager(fb, PAGER_Y, s_page, feed_pages());
@@ -549,8 +577,8 @@ static void draw_feed(uint8_t* fb) {
 
 static void draw_book(uint8_t* fb) {
     const opds_entry_t* e = &s_feed.entries[s_entry];
-    header(fb, T("书的详情"));
-    int y = TR_S(150);
+    header(fb, feed_name(), T("书的详情"));
+    int y = TR_HEAD_BOTTOM - TR_S(20);
     if (s_msg[0]) {
         y += tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(26), TR_S(38), s_msg, 2) * TR_S(38) + TR_S(10);
     }
@@ -563,8 +591,7 @@ static void draw_book(uint8_t* fb) {
         tr_text_dim(fb, TR_MARGIN, y + TR_S(6), TR_S(28), a, EPD_DRAW_ALIGN_LEFT);
         y += TR_S(56);
     }
-    tr_hline(fb, y + TR_S(10), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
-    y += TR_S(36);
+    y += TR_S(24);
     const int room = (BTN_Y - TR_S(30) - y) / TR_S(40);
     if (room > 0) tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(26), TR_S(40),
                           e->summary[0] ? e->summary : T("没有简介"), room);
@@ -580,27 +607,28 @@ static void draw_book(uint8_t* fb) {
 static void draw_wait(uint8_t* fb) {
     tr_net_status_t st;
     tr_net_get_status(&st);
-    header(fb, s_wait == W_SAVE ? T("下载") : cur_src()->name);
+    // 等待中只能取消，页头不写上一层。/ Waiting can only be cancelled, so the header names no level above.
+    header(fb, NULL, s_wait == W_SAVE ? T("下载") : cur_src()->name);
     const int y = TR_H / 2 - TR_S(120);
     if (s_wait == W_SAVE) {
         char n[96];
         copy(n, sizeof(n), s_save_name);
         tr_fit(n, TR_S(30), TR_W - 2 * TR_MARGIN);
-        tr_text(fb, TR_W / 2, y - TR_S(70), TR_S(30), n, EPD_DRAW_ALIGN_CENTER, true);
+        tr_text(fb, TR_MARGIN, y - TR_S(70), TR_S(30), n, EPD_DRAW_ALIGN_LEFT, true);
     }
-    tr_text(fb, TR_W / 2, y, TR_S(32), st.message[0] ? st.message : T("连接 Wi-Fi"), EPD_DRAW_ALIGN_CENTER, false);
+    tr_text(fb, TR_MARGIN, y, TR_S(32), st.message[0] ? st.message : T("连接 Wi-Fi"), EPD_DRAW_ALIGN_LEFT, false);
     if (s_wait == W_SAVE && st.phase == TR_NET_DOWNLOADING) {
         char line[64];
         if (st.total > 0) {
             const int pct = (int)((int64_t)st.current * 100 / st.total);
-            tr_progress(fb, TR_MARGIN * 2, y + TR_S(90), TR_W - 4 * TR_MARGIN, pct);
+            tr_progress(fb, TR_MARGIN, y + TR_S(90), TR_W - 2 * TR_MARGIN, pct);
             snprintf(line, sizeof(line), "%d%% · %d KB / %d KB", pct, st.current / 1024, st.total / 1024);
         } else {
             snprintf(line, sizeof(line), "%d KB", st.current / 1024);
         }
-        tr_text_dim(fb, TR_W / 2, y + TR_S(130), TR_S(26), line, EPD_DRAW_ALIGN_CENTER);
+        tr_text_dim(fb, TR_MARGIN, y + TR_S(130), TR_S(26), line, EPD_DRAW_ALIGN_LEFT);
     }
-    tr_pill(fb, (EpdRect){(TR_W - btn_w()) / 2, BTN_Y, btn_w(), BTN_H}, T("取消"), false, TR_S(30));
+    tr_pill(fb, (EpdRect){TR_MARGIN, BTN_Y, TR_W - 2 * TR_MARGIN, BTN_H}, T("取消"), false, TR_BUTTON_PX);
 }
 
 static void render(app_ctx_t* ctx, uint8_t* fb) {
@@ -650,7 +678,7 @@ static app_redraw_t back(app_ctx_t* ctx) {
 
 static app_redraw_t sources_touch(int x, int y) {
     if (y >= BTN_Y && y < BTN_Y + BTN_H) {
-        if (x >= TR_W / 2 || s_src_err) return APP_REDRAW_NONE;
+        if (tr_buttons_hit(BTN_Y, 2, (uint16_t)x, (uint16_t)y) != 0 || s_src_err) return APP_REDRAW_NONE;
         if (s_src_n >= OPDS_SOURCE_MAX) {
             snprintf(s_msg, sizeof(s_msg), T("最多保存 %d 个书源"), OPDS_SOURCE_MAX);
             return APP_REDRAW_PAGE;
@@ -726,7 +754,7 @@ static app_redraw_t feed_touch(int x, int y) {
 static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const int x = touch->x, y = touch->y;
     if (s_view == V_EDIT) {
-        if (y < TR_S(180) && x < 96) return back(ctx);
+        if (tr_header_hit((uint16_t)x, (uint16_t)y)) return back(ctx);
         const tr_kbd_result_t res = tr_kbd_touch(&s_kbd, x, y);
         if (res == TR_KBD_SUBMIT) {
             finish_edit();
@@ -736,7 +764,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
         render(ctx, ctx->fb);
         return APP_REDRAW_AREA;
     }
-    if (y < TR_S(160) && x < TR_S(120)) return back(ctx);
+    if (tr_header_hit((uint16_t)x, (uint16_t)y)) return back(ctx);
     switch (s_view) {
     case V_SOURCES: return sources_touch(x, y);
     case V_FORM: return form_touch(x, y);

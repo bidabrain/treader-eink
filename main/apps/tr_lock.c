@@ -141,12 +141,21 @@ static void wake_hint(char* line, size_t cap) {
 // wallpaper with a white bottom strip holding only the wake hint and battery: no reading progress (1.2.7) and no book
 // title (1.2.9), both by user request.
 static void draw_tarot(uint8_t* fb);
+static void draw_logo(uint8_t* fb);
+
+// 锁屏左上角 logo 的位置（书卡、壁纸、塔罗都一样）。/ Where the lock screen's top-left logo sits (the same for the book
+// card, the wallpaper and the tarot).
+#define LOGO_X (TR_MARGIN - 4)
+#define LOGO_Y TR_S(36)
 
 static bool draw_wallpaper(uint8_t* fb) {
     if (!book_screen_draw_file(fb, s_wall, &s_lum[0][0])) {
         ESP_LOGW(TAG, "wallpaper %s: cache read failed, showing the book card", s_wall);
         return false;
     }
+    // 左上角小号横版 logo，和悬浮文字一样按底下壁纸选黑字白边或白字黑边。/ The small horizontal logo top-left, black
+    // with a white outline or white with a black one by the wallpaper beneath, like the floating text.
+    draw_logo(fb);
     if (s_tarot_ok) {
         draw_tarot(fb);
         return true;
@@ -178,6 +187,13 @@ static void pick_colors(int x0, int y0, int x1, int y1) {
     const bool dark = n && sum / n < 128;
     s_ink = dark ? UI_GRAY_WHITE : UI_GRAY_BLACK;
     s_halo = dark ? UI_GRAY_BLACK : UI_GRAY_WHITE;
+}
+
+static void draw_logo(uint8_t* fb) {
+    int w, h;
+    tr_logo_size(true, &w, &h);
+    pick_colors(LOGO_X, LOGO_Y, LOGO_X + w / 2, LOGO_Y + h / 2);
+    tr_logo_lock(fb, LOGO_X, LOGO_Y, true, s_ink, s_halo);
 }
 
 // 带反色描边的文字：先在八个方向用描边色画，再画字。/ Text with a contrasting outline: the outline color in eight
@@ -405,6 +421,7 @@ bool tr_lock_draw(uint8_t* fb) {
     if (s_wall[0] && draw_wallpaper(fb)) return true;
     if (!s_card.ok) return false;
     ui_clear_page(fb);
+    tr_logo_lock(fb, LOGO_X, LOGO_Y, false, UI_GRAY_BLACK, UI_GRAY_WHITE);
     // Material 3 填充卡片：封面、书名、作者和进度都在浅灰底的大卡片里；锁屏整屏刷新，灰底不受 DU 影响。
     // A Material 3 filled card: cover, title, author and progress on one light gray card; the lock screen refreshes
     // as a whole page, so DU never touches the gray.

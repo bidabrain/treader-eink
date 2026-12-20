@@ -123,6 +123,27 @@ static void hr_reader(app_ctx_t* ctx) {
     render(ctx, hr_fb);
 }
 
+// 工具条和排版面板盖在正文上：正文另有镜头查它。这里整页画好留底，清掉排版记录，只把上面这层再画一遍，检查查的是这一层
+// 自己。改动前的代码没有 draw_toolbar，基线照旧整页查。
+// The toolbar and the layout panel lie over the body, which has its own shots. Draw the whole page, keep it, clear
+// the layout records and draw only the layer again so the checks cover the layer itself. The pre-change code lacks
+// draw_toolbar; the baseline checks the whole page as before.
+#ifndef HR_BASELINE
+static void hr_layer(void (*draw)(uint8_t*)) {
+    const size_t n = fb_bytes();
+    uint8_t* saved = malloc(n);
+    memcpy(saved, hr_fb, n);
+    hr_begin();
+    memcpy(hr_fb, saved, n);
+    free(saved);
+    draw(hr_fb);
+}
+static void hr_toolbar_layer(uint8_t* fb) { draw_toolbar(fb, s_page); }
+#define HR_LAYER(f) hr_layer(f)
+#else
+#define HR_LAYER(f) ((void)0)
+#endif
+
 void hr_scenes(void) {
     app_ctx_t ctx = {.fb = hr_fb};
 
@@ -141,6 +162,7 @@ void hr_scenes(void) {
     s_toolbar = true;
     s_auto_level = 0;
     render(&ctx, hr_fb);
+    HR_LAYER(hr_toolbar_layer);
     hr_allow_fit();
     hr_no_bar_check();
     hr_shot("toolbar");
@@ -157,6 +179,7 @@ void hr_scenes(void) {
     s_toolbar = true;
     s_auto_level = 5;
     render(&ctx, hr_fb);
+    HR_LAYER(hr_toolbar_layer);
     hr_allow_fit();
     hr_no_bar_check();
     hr_shot("ui2");
@@ -169,6 +192,7 @@ void hr_scenes(void) {
     s_page = book_layout_page_count() > 1 ? 1 : 0;
     s_typeset = true;
     render(&ctx, hr_fb);
+    HR_LAYER(draw_typeset);
     hr_allow_fit();
     hr_no_bar_check();
     hr_shot("ui3");

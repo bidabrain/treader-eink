@@ -41,6 +41,29 @@ void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd) {
     epd_fill_rect((EpdRect){0, TR_KBD_TOP, TR_W, TR_H - TR_KBD_TOP}, 0xE0, fb);
 }
 
+/* ---- 盖在上面的一层 / Layers on top ---- */
+
+// 确认条、工具条和排版面板盖在页面上：下面的页面被盖住或压暗，另有镜头查它。这里整页画好留底，清掉排版记录，只把上面这层
+// 再画一遍，检查查的是这一层自己。改动前的代码没有这些函数，基线照旧整页查。
+// Bands, the toolbar and the layout panel lie over the page: the page beneath is covered or dimmed and has its own
+// shots. Draw the whole page, keep it, clear the layout records and draw only the layer again so the checks cover
+// the layer itself. The pre-change code lacks these functions; the baseline checks the whole page as before.
+#ifndef HR_BASELINE
+static void hr_layer(void (*draw)(uint8_t*)) {
+    const size_t n = fb_bytes();
+    uint8_t* saved = malloc(n);
+    memcpy(saved, hr_fb, n);
+    hr_begin();
+    memcpy(hr_fb, saved, n);
+    free(saved);
+    draw(hr_fb);
+}
+static void hr_toolbar_layer(uint8_t* fb) { draw_toolbar(fb, s_page); }
+#define HR_LAYER(f) hr_layer(f)
+#else
+#define HR_LAYER(f) ((void)0)
+#endif
+
 /* ---- 书架数据 / Shelf data ---- */
 
 static shelf_entry_t s_hr_books[9];
@@ -164,6 +187,7 @@ void hr_scenes(void) {
     s_batch_confirm = true;
     s_batch_delete = true;
     render(&ctx, hr_fb);
+    HR_LAYER(draw_batch_confirmation);
     hr_allow_fit();
     hr_no_bar_check();
     hr_shot("bulk_confirm");
@@ -181,17 +205,20 @@ void hr_scenes(void) {
     snprintf(s_managed.name, sizeof(s_managed.name),
              "诡秘之主：一个特别特别长的文件名用来测试换行，看看三行四行的时候弹窗怎么排（网上下载版本）.txt");
     render(&ctx, hr_fb);
+    HR_LAYER(draw_manage);
     hr_allow_fit();
     hr_shot("manage");
     s_clear_confirm = s_delete_confirm = true;
     snprintf(s_manage_message, sizeof(s_manage_message), HR_T("文件删除失败，请检查存储后重试"));
     render(&ctx, hr_fb);
+    HR_LAYER(draw_manage);
     hr_allow_fit();
     hr_shot("manage_confirm");
     s_clear_confirm = false;
     s_file_removed = true;
     snprintf(s_managed.name, sizeof(s_managed.name), "短.txt");
     render(&ctx, hr_fb);
+    HR_LAYER(draw_manage);
     hr_allow_fit();
     hr_shot("manage_removed");
 
@@ -200,6 +227,7 @@ void hr_scenes(void) {
     snprintf(s_resume_path, sizeof(s_resume_path), "/sdcard/books/三体.txt");
     snprintf(s_resume_name, sizeof(s_resume_name), "三体.txt");
     render(&ctx, hr_fb);
+    HR_LAYER(draw_resume);
     hr_allow_fit();
     hr_shot("resume");
 
@@ -228,29 +256,34 @@ void hr_scenes(void) {
     s_toolbar = true;
     s_auto_level = 3;
     render(&ctx, hr_fb);
+    HR_LAYER(hr_toolbar_layer);
     hr_allow_fit();
     hr_no_bar_check();
     hr_shot("reader_toolbar");
     s_pressed_control = 204;
     render(&ctx, hr_fb);
+    HR_LAYER(hr_toolbar_layer);
     hr_allow_fit();
     hr_no_bar_check();
     hr_shot("reader_toolbar_pressed");
 #ifndef HR_BASELINE   // 改动前没有上一章 / 下一章 / No previous / next chapter before this change
     s_pressed_control = 210;
     render(&ctx, hr_fb);
+    HR_LAYER(hr_toolbar_layer);
     hr_allow_fit();
     hr_no_bar_check();
     hr_shot("reader_toolbar_next_pressed");
     s_pressed_control = -1;
     s_chapter = 0;
     render(&ctx, hr_fb);
+    HR_LAYER(hr_toolbar_layer);
     hr_allow_fit();
     hr_no_bar_check();
     hr_shot("reader_toolbar_first");
     s_chapter = 29;
     s_save_failed = true;
     render(&ctx, hr_fb);
+    HR_LAYER(hr_toolbar_layer);
     hr_allow_fit();
     hr_no_bar_check();
     hr_shot("reader_toolbar_last_unsaved");
@@ -260,6 +293,7 @@ void hr_scenes(void) {
     s_pressed_control = -1;
     s_typeset = true;
     render(&ctx, hr_fb);
+    HR_LAYER(draw_typeset);
     hr_no_bar_check();
     hr_shot("reader_typeset");
     s_typeset = false;

@@ -285,8 +285,184 @@ void tr_logo(uint8_t* fb, bool horizontal, int x0, int y0) {
     }
 }
 
+// 缩一半后 (x, y) 处的墨量 0..15（2×2 取平均，按白底混合后反过来）。/ Ink amount 0..15 at (x, y) after halving
+// (the 2×2 average blended on white, inverted).
+static int logo_ink(const uint8_t* px, int w, int x, int y) {
+    int sum = 0;
+    for (int k = 0; k < 4; k++) {
+        const uint8_t v = px[(size_t)(2 * y + (k >> 1)) * w + 2 * x + (k & 1)];
+        const int a = v & 0x0F;
+        sum += ((v >> 4) * a + 15 * (15 - a) + 7) / 15;
+    }
+    return 15 - (sum + 2) / 4;
+}
+
+int tr_logo_lock(uint8_t* fb, int x0, int y0, bool floating, uint8_t ink, uint8_t halo) {
+    const uint8_t* d = logo_data(true);
+    int w, h;
+    tr_logo_size(true, &w, &h);
+    const uint8_t* px = d + 4;
+    const int ow = w / 2, oh = h / 2, r = 2;
+    // 悬浮时先画描边：有墨的点四周 r 像素铺 halo 色（和锁屏悬浮文字的描边一样宽）。/ Floating draws the outline
+    // first: halo color within r pixels of every inked point (as wide as the floating text's outline).
+    if (floating) {
+        for (int y = 0; y < oh; y++)
+            for (int x = 0; x < ow; x++)
+                if (logo_ink(px, w, x, y) >= 6)
+                    epd_fill_rect((EpdRect){x0 + x - r, y0 + y - r, 2 * r + 1, 2 * r + 1}, halo, fb);
+    }
+    // 再按墨量在 halo 和 ink 之间混色；没墨的点不画。悬浮时原图的灰字也算满墨，整个 logo 一种颜色，只留边上的
+    // 抗锯齿。/ Then mix between halo and ink by the ink amount; blank points are left alone. Floating counts the
+    // original's gray letters as full ink, so the whole logo is one color with only edge antialiasing.
+    for (int y = 0; y < oh; y++) {
+        for (int x = 0; x < ow; x++) {
+            int k = logo_ink(px, w, x, y);
+            if (!k) continue;
+            if (floating) k = k * 3 > 15 ? 15 : k * 3;
+            const int g = (halo * (15 - k) + ink * k + 7) / 15;
+            epd_draw_pixel(x0 + x, y0 + y, (uint8_t)g, fb);
+        }
+    }
+    return oh;
+}
+
 void tr_hline(uint8_t* fb, int y, int x, int w, bool soft) {
     epd_fill_rect((EpdRect){x, y, w, 2}, soft ? TR_GRAY_LINE : UI_GRAY_BLACK, fb);
+}
+
+/* ---- Metro 风格 / Metro style ---- */
+
+// Metro 方框的线宽：3 像素，放大后跟着变粗。/ Metro frame width: 3 px, thicker at larger sizes.
+static int frame_w(void) { return TR_S(3) < 3 ? 3 : TR_S(3); }
+
+// 直角方框，线宽 t。/ A square frame t pixels wide.
+static void frame(uint8_t* fb, EpdRect r, int t) {
+    epd_fill_rect((EpdRect){r.x, r.y, r.width, t}, UI_GRAY_BLACK, fb);
+    epd_fill_rect((EpdRect){r.x, r.y + r.height - t, r.width, t}, UI_GRAY_BLACK, fb);
+    epd_fill_rect((EpdRect){r.x, r.y, t, r.height}, UI_GRAY_BLACK, fb);
+    epd_fill_rect((EpdRect){r.x + r.width - t, r.y, t, r.height}, UI_GRAY_BLACK, fb);
+}
+
+void tr_text_light(uint8_t* fb, int x, int y_top, int px, const char* text, enum EpdFontFlags align) {
+    if (!text || !text[0]) return;
+    const int old = ttf_get_weight();
+    // 没有字重轴的字体画不出细体，就用常规字重。/ A font without a weight axis cannot go light; it stays regular.
+    if (ttf_font_has_weight()) ttf_set_weight(TR_LIGHT_WEIGHT);
+    ui_text(fb, x, y_top, px, text, align, false);
+    ttf_set_weight(old);
+}
+
+void tr_header(uint8_t* fb, const char* crumb, const char* title) {
+    if (crumb && crumb[0]) {
+        char line[96];
+        snprintf(line, sizeof(line), "‹  %s", crumb);
+        tr_text_on(fb, TR_MARGIN, TR_HEAD_CRUMB_Y, TR_S(24), line, EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY,
+                   UI_GRAY_WHITE);
+    }
+    if (!title || !title[0]) return;
+    // 放不下就缩小，按大标题的底线对齐。/ Shrink when it does not fit, keeping the large title's baseline.
+    int px = TR_HEAD_TITLE_PX;
+    const int old = ttf_get_weight();
+    if (ttf_font_has_weight()) ttf_set_weight(TR_LIGHT_WEIGHT);
+    while (px > TR_S(36) && ttf_text_width_px(px, title) > TR_W - 2 * TR_MARGIN) px -= 2;
+    ttf_set_weight(old);
+    char fit[160];
+    snprintf(fit, sizeof(fit), "%s", title);
+    if (px <= TR_S(36)) tr_fit(fit, px, TR_W - 2 * TR_MARGIN);
+    tr_text_light(fb, TR_MARGIN - TR_S(2), TR_HEAD_TITLE_Y + (TR_HEAD_TITLE_PX - px), px, fit, EPD_DRAW_ALIGN_LEFT);
+}
+
+bool tr_header_hit(uint16_t x, uint16_t y) {
+    (void)x;
+    return y >= TR_S(70) && y < TR_HEAD_BOTTOM - TR_S(10);
+}
+
+void tr_item(uint8_t* fb, int y, int h, const char* label, const char* value, int right, bool bold, bool dim) {
+    const int w = right - TR_MARGIN;
+    char name[160];
+    snprintf(name, sizeof(name), "%s", label ? label : "");
+    tr_fit(name, TR_ITEM_PX, w);
+    const uint8_t ink = dim ? TR_GRAY_UNSELECTED : UI_GRAY_BLACK;
+    if (value && value[0] && h >= TR_ITEM_PX + TR_ITEM_SUB_PX + TR_S(30)) {
+        const int top = y + (h - TR_ITEM_PX - TR_ITEM_SUB_PX - TR_S(10)) / 2 - TR_S(2);
+        tr_text_on(fb, TR_MARGIN, top, TR_ITEM_PX, name, EPD_DRAW_ALIGN_LEFT, bold, ink, UI_GRAY_WHITE);
+        char sub[200];
+        snprintf(sub, sizeof(sub), "%s", value);
+        tr_fit(sub, TR_ITEM_SUB_PX, w);
+        tr_text_dim(fb, TR_MARGIN, top + TR_ITEM_PX + TR_S(10), TR_ITEM_SUB_PX, sub, EPD_DRAW_ALIGN_LEFT);
+    } else if (value && value[0]) {
+        // 行太矮放不下第二行（大显示档的长列表）：值挪到名字右边，灰色右对齐。/ A row too short for the second line
+        // (long lists at large display sizes): the value moves right of the name, gray and right-aligned.
+        // 名字最多占六成，剩下给值。/ The name takes at most three fifths; the rest is the value's.
+        tr_fit(name, TR_ITEM_PX, w * 3 / 5);
+        const int nw = ttf_text_width_px(TR_ITEM_PX, name) + TR_S(24);
+        tr_text_on(fb, TR_MARGIN, y + (h - TR_ITEM_PX) / 2 - TR_S(4), TR_ITEM_PX, name, EPD_DRAW_ALIGN_LEFT, bold, ink,
+                   UI_GRAY_WHITE);
+        char sub[200];
+        snprintf(sub, sizeof(sub), "%s", value);
+        tr_fit(sub, TR_ITEM_SUB_PX, right - TR_MARGIN - nw);
+        tr_text_dim(fb, right, y + (h - TR_ITEM_SUB_PX) / 2 - TR_S(2), TR_ITEM_SUB_PX, sub, EPD_DRAW_ALIGN_RIGHT);
+    } else {
+        tr_text_on(fb, TR_MARGIN, y + (h - TR_ITEM_PX) / 2 - TR_S(4), TR_ITEM_PX, name, EPD_DRAW_ALIGN_LEFT, bold, ink,
+                   UI_GRAY_WHITE);
+    }
+}
+
+int tr_items_h(int top, int bottom, int n) {
+    if (n <= 0) return TR_ITEM_H;
+    const int h = (bottom - top) / n;
+    return h < TR_ITEM_H ? h : TR_ITEM_H;
+}
+
+int tr_switch_width(void) { return TR_S(104); }
+
+void tr_switch(uint8_t* fb, int right, int cy, bool on) {
+    // Windows Phone 的方形开关：方框里一块滑块，开的时候框里填黑、滑块在右。/ The Windows Phone square switch: a box
+    // with a thumb; on fills the box black with the thumb on the right.
+    const int w = tr_switch_width(), h = TR_S(34), t = frame_w(), knob = TR_S(18), over = TR_S(9);
+    const EpdRect r = {right - w, cy - h / 2, w, h};
+    frame(fb, r, t);
+    if (on) {
+        epd_fill_rect((EpdRect){r.x + t + TR_S(4), r.y + t + TR_S(4), w - knob - 2 * t - TR_S(8), h - 2 * t - TR_S(8)},
+                      UI_GRAY_BLACK, fb);
+        epd_fill_rect((EpdRect){right - knob, r.y - over, knob, h + 2 * over}, UI_GRAY_BLACK, fb);
+    } else {
+        epd_fill_rect((EpdRect){r.x, r.y - over, knob, h + 2 * over}, UI_GRAY_BLACK, fb);
+    }
+}
+
+void tr_ring(uint8_t* fb, int cx, int cy, int r, const char* label) {
+    const int t = ui_scale_pct >= 130 ? 3 : 2;
+    for (int d = 0; d < t; d++) epd_draw_circle(cx, cy, r - d, UI_GRAY_BLACK, fb);
+    if (label && label[0]) {
+        const int px = r;
+        tr_text(fb, cx, cy - px / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_CENTER, false);
+    }
+}
+
+int tr_band(uint8_t* fb, int h) {
+    epd_fill_rect((EpdRect){0, 0, TR_W, h}, UI_GRAY_WHITE, fb);
+    epd_fill_rect((EpdRect){0, h - frame_w(), TR_W, frame_w()}, UI_GRAY_BLACK, fb);
+    return TR_S(96);
+}
+
+static int buttons_w(int n) { return (TR_W - 2 * TR_MARGIN - TR_S(20) * (n - 1)) / n; }
+
+void tr_buttons(uint8_t* fb, int y, const char* const* labels, const bool* filled, int n) {
+    if (n <= 0) return;
+    const int w = buttons_w(n);
+    for (int i = 0; i < n; i++) {
+        int px = TR_BUTTON_PX;
+        while (px > 18 && ttf_text_width_px(px, labels[i]) > w - TR_S(16)) px--;
+        tr_pill(fb, (EpdRect){TR_MARGIN + i * (w + TR_S(20)), y, w, TR_BUTTON_H}, labels[i], filled && filled[i], px);
+    }
+}
+
+int tr_buttons_hit(int y, int n, uint16_t x, uint16_t y_touch) {
+    if (n <= 0 || y_touch < y - TR_S(8) || y_touch >= y + TR_BUTTON_H + TR_S(8)) return -1;
+    if (x < TR_MARGIN || x >= TR_W - TR_MARGIN) return -1;
+    const int w = buttons_w(n), i = (x - TR_MARGIN) / (w + TR_S(20));
+    return i < n ? i : n - 1;
 }
 
 void tr_status_bar(uint8_t* fb) {
@@ -782,31 +958,28 @@ void tr_progress(uint8_t* fb, int x, int y, int w, int pct) {
 
 int tr_badge(uint8_t* fb, int right, int y, const char* label, bool filled, int px) {
     if (!label || !label[0]) return 0;
-    const int w = ttf_text_width_px(px, label) + TR_S(24), h = px + TR_S(14);
+    const int w = ttf_text_width_px(px, label) + TR_S(20), h = px + TR_S(14);
     const EpdRect r = {right - w, y, w, h};
+    // Metro：直角小方块。描边不用灰底：DU 局部刷新会把灰底刷成白。/ Metro: a small square box. Outline rather than a
+    // gray fill, which a DU area update would turn white.
     if (filled) {
-        ui_fill_round_rect(fb, r, h / 2, UI_GRAY_BLACK);
+        epd_fill_rect(r, UI_GRAY_BLACK, fb);
         tr_text_inv(fb, r.x + w / 2, y + TR_S(5), px, label, EPD_DRAW_ALIGN_CENTER, true);
     } else {
-        // 描边不用灰底：番茄书架下载时按 DU 局部刷新，灰底会被刷成白。/ Outline instead of a gray fill: the Tomato
-        // shelf refreshes by DU during downloads, which would turn a gray fill white.
-        ui_draw_round_rect(fb, r, h / 2, TR_GRAY_OUTLINE);
-        ui_draw_round_rect(fb, ui_inset_rect(r, 1), h / 2 - 1, TR_GRAY_OUTLINE);
+        frame(fb, r, 2);
         tr_text(fb, r.x + w / 2, y + TR_S(5), px, label, EPD_DRAW_ALIGN_CENTER, true);
     }
     return w;
 }
 
 void tr_pill(uint8_t* fb, EpdRect r, const char* label, bool filled, int px) {
-    int radius = r.height / 2;
+    // Metro 按钮：直角方框，主要操作黑底白字，其余黑色粗框黑字。/ Metro button: a square box; the main action is
+    // black with white text, others a thick black frame with black text.
     if (filled) {
-        ui_fill_round_rect(fb, r, radius, UI_GRAY_BLACK);
+        epd_fill_rect(r, UI_GRAY_BLACK, fb);
         tr_text_inv(fb, r.x + r.width / 2, r.y + (r.height - px) / 2 - 2, px, label, EPD_DRAW_ALIGN_CENTER, true);
     } else {
-        // Material 3 描边按钮：深灰细框（DU 下按黑处理），黑字。/ Material 3 outlined button: a thin dark gray frame
-        // (black under DU) with black text.
-        ui_draw_round_rect(fb, r, radius, TR_GRAY_OUTLINE);
-        ui_draw_round_rect(fb, ui_inset_rect(r, 1), radius - 1, TR_GRAY_OUTLINE);
+        frame(fb, r, frame_w());
         tr_text(fb, r.x + r.width / 2, r.y + (r.height - px) / 2 - 2, px, label, EPD_DRAW_ALIGN_CENTER, false);
     }
 }
@@ -818,6 +991,33 @@ static void check_mark(uint8_t* fb, int x, int cy, uint8_t c) {
 }
 
 void tr_segment(uint8_t* fb, EpdRect r, const char* const* labels, int n, int active) {
+    const int w = r.width / n;
+    const int px = TR_S(34);
+    for (int i = 0; i < n; i++) {
+        EpdRect cell = {r.x + i * w, r.y, i == n - 1 ? r.width - i * w : w, r.height};
+        const int mid = cell.x + cell.width / 2;
+        // 放大后放不下就逐级缩小这一段的字，不截字。/ A label that no longer fits after scaling steps its font down
+        // instead of being cut.
+        int lpx = px;
+        while (lpx > 18 && ttf_text_width_px(lpx, labels[i]) > cell.width - TR_S(12)) lpx--;
+        const int lty = r.y + (r.height - lpx) / 2 - TR_S(6);
+        if (i == active) {
+            tr_text(fb, mid, lty, lpx, labels[i], EPD_DRAW_ALIGN_CENTER, true);
+            // 下划线和粗体字一样宽。/ The underline is as wide as the bold label.
+            const int old = ttf_get_weight();
+            ttf_set_weight(s_bold);
+            const int tw = ttf_text_width_px(lpx, labels[i]);
+            ttf_set_weight(old);
+            epd_fill_rect((EpdRect){mid - tw / 2, lty + lpx + TR_S(10), tw, TR_S(5)}, UI_GRAY_BLACK, fb);
+        } else {
+            tr_text_on(fb, mid, lty, lpx, labels[i], EPD_DRAW_ALIGN_CENTER, false, TR_GRAY_UNSELECTED, UI_GRAY_WHITE);
+        }
+    }
+}
+
+// 下面是改 Metro 之前的分段按钮，留着给还没改的地方对照，不再调用。/ The pre-Metro segmented button, kept only for
+// reference while pages move over; no longer called.
+static void __attribute__((unused)) segment_m3(uint8_t* fb, EpdRect r, const char* const* labels, int n, int active) {
     const int radius = r.height / 2, w = r.width / n;
     const int px = TR_S(30);
     // 先铺选中段的灰底（两头的段跟着外框的圆角），再画外框和分隔线。
@@ -884,12 +1084,12 @@ void tr_pager_more(uint8_t* fb, int y, int page, int pages) {
 
 static void pager(uint8_t* fb, int y, const char* label) {
     tr_text(fb, TR_W / 2, y, TR_S(30), label, EPD_DRAW_ALIGN_CENTER, true);
-    // 两侧灰底圆钮里画箭头；位置和以前的“‹ ›”一样，热区不变。
-    // Arrows inside gray round buttons, where "‹ ›" used to be; the hit zones are unchanged.
+    // 两侧细线圆圈里画箭头；位置和以前一样，热区不变。/ Arrows inside thin outline circles, where they always were;
+    // the hit zones are unchanged.
     const int cy = y + TR_S(17);
     for (int k = -1; k <= 1; k += 2) {
         const int cx = TR_W / 2 + k * TR_S(120);
-        epd_fill_circle(cx, cy, TR_S(34), TR_GRAY_SURFACE, fb);
+        tr_ring(fb, cx, cy, TR_S(32), NULL);
         thick_line(fb, cx - TR_S(5) * k, cy - TR_S(11), cx + TR_S(6) * k, cy, UI_GRAY_BLACK);
         thick_line(fb, cx + TR_S(6) * k, cy, cx - TR_S(5) * k, cy + TR_S(11), UI_GRAY_BLACK);
     }

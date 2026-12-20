@@ -46,6 +46,11 @@ app_wake_source_t app_last_wake_source(void);
 /// 软睡或关机：停外设、落盘后由板子断主机电。成功不返回；返回即失败，外设已恢复。
 /// Soft sleep or power-off: park peripherals, sync, and the board cuts host power. Does not return on success; a return means failure with peripherals restored.
 esp_err_t app_enter_host_sleep(app_sleep_mode_t mode);
+/// 设置里的“关机”：画关机画面后断电，板子关不了机就退到浅睡，醒来回原页。/ Settings' "power off": draw the power-off
+/// face and cut power; a board that cannot power off falls back to light sleep and returns to the page on wake.
+void app_power_off_now(EpdiyHighlevelState* hl, int64_t* ignore_until_ms);
+/// 设置里的“重启”：卡上数据落盘后重启。/ Settings' "restart": sync the card, then restart.
+void app_restart_now(void);
 
 #ifdef __cplusplus
 }

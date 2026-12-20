@@ -36,6 +36,11 @@ set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/drivers" "${BOARD_DIR}/compo
 # sdkconfig.ci) wins.
 if(NOT SDKCONFIG_DEFAULTS)
     set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults" "${BOARD_DIR}/sdkconfig.defaults")
+    # 耗时诊断固件再叠上任务运行统计（sdkconfig.perf）。/ The timing diagnostic build adds task run-time statistics
+    # (sdkconfig.perf) on top.
+    if(TREADER_PERF_DIAG)
+        list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.perf")
+    endif()
 endif()
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)

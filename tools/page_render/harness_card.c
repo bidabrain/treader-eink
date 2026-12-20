@@ -16,6 +16,21 @@ static void shot(const char* name) {
     hr_shot(name);
 }
 
+// 确认条压在页面上：先整页画好，再只记下确认条自己的文字（条下面压暗的页面不算压字）。
+// The confirmation band over the page: draw the whole page, then record only the band's own text (the dimmed page
+// under it does not count as overlap).
+static void shot_ask(const char* name) {
+    static uint8_t keep[TR_W * TR_H / 2];
+    app_ctx_t ctx = {.fb = hr_fb};
+    render(&ctx, hr_fb);
+    memcpy(keep, hr_fb, sizeof(keep));
+    hr_begin();
+    memcpy(hr_fb, keep, sizeof(keep));
+    hr_no_bar_check();
+    draw_ask(hr_fb);
+    hr_shot(name);
+}
+
 void hr_scenes(void) {
     memset(&s_info, 0, sizeof(s_info));
     s_info_err = ESP_OK;
@@ -36,9 +51,9 @@ void hr_scenes(void) {
     s_info.present = s_info.mounted = true;
     s_view = V_ASK;
     s_armed = false;
-    shot("ask");
+    shot_ask("ask");
     s_armed = true;
-    shot("ask_armed");
+    shot_ask("ask_armed");
     s_view = V_WORKING;
     shot("working");
 }

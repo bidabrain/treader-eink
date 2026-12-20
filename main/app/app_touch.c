@@ -18,6 +18,7 @@
 
 #ifndef APP_TOUCH_HOST_TEST
 #include "esp_log.h"
+#include "perf_diag.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -140,12 +141,16 @@ esp_err_t app_touch_read(tr_touch_t* out, int64_t* t_ms) {
             // 主循环还没见过这一笔的按下，而它按下太久了：整笔丢掉。/ The loop never saw this stroke's press and it is
             // too old: drop the whole stroke.
             const uint32_t stroke = f->stroke;
+            PERF_LOG("touch stroke dropped: pressed %ld ms ago", (long)(now - f->stroke_ms));
             while (s_n > 0 && s_q[s_head].stroke == stroke) {
                 s_head = (s_head + 1) % QUEUE_N;
                 s_n--;
             }
             continue;
         }
+        // 诊断：按下这一帧在队列里等了多久才轮到主循环。/ Diagnostics: how long a press waited in the queue for the loop.
+        if (f->t.touched && !s_given_touched && now - f->ms > 100)
+            PERF_LOG("touch press waited %ld ms in queue", (long)(now - f->ms));
         *out = f->t;
         *t_ms = f->ms;
         s_given_touched = f->t.touched;

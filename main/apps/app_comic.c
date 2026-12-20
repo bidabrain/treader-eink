@@ -16,6 +16,16 @@
  * TreaderOS。
  * Frozen: local comics only, no comic server (no store, source filter, update check or subscriptions). Treader 2.0
  * removed online content; TreaderOS covers online comics.
+ *
+ * Treader 2.0 修订（2026-12-20，用户选定 Metro 风格统一全部页面）：书架的排序胶囊改成文字选项，继续看卡片去掉灰底；话列表和
+ * 详情用 Metro 页头（小号灰字写上一层，下面细体大标题），列表不画分隔线；删除先落下确认条（“确认删除”黑底在左、“取消”在右），
+ * 代替原来的“再点一次确认删除”；工具条的工具改成细线圆圈，自动翻页用圆圈加减键，面板上沿是一条粗黑线。功能和刷新方式不变。
+ * Treader 2.0 revision (2026-12-20, the user chose the Metro style for every page): the shelf's sort pill becomes a
+ * text option and the continue card loses its gray fill; the episode list and details use the Metro header (the
+ * parent in small gray type over a large light title) and lists drop their dividers; deleting first drops a
+ * confirmation band ("确认删除" black on the left, "取消" on the right) instead of "tap again to delete"; toolbar
+ * tools become thin circles, auto turn uses circle steppers and the panel's top edge is a thick black line.
+ * Functions and refresh modes are unchanged.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,6 +36,7 @@
 
 #include "esp_attr.h"
 #include "app.h"
+#include "perf_diag.h"
 #include "app_registry.h"
 #include "auto_turn.h"
 #include "book_cover.h"
@@ -139,6 +150,41 @@ static int draw_split(uint8_t* fb, int x, int y, int px, int pitch, int w, const
 }
 
 typedef enum { V_SHELF, V_SERIES, V_READ, V_DETAIL } view_t;
+
+/* ---- Metro 小件 / Metro pieces ---- */
+
+// Metro 方框线宽，和 tr_ui 的按钮一样。/ Metro frame width, as tr_ui's buttons.
+static int metro_t(void) { return TR_S(3) < 3 ? 3 : TR_S(3); }
+
+// 面板上沿或顶栏底边的粗黑线。/ The thick black line on a panel's top edge or under the top bar.
+static void thick_rule(uint8_t* fb, int y) { epd_fill_rect((EpdRect){0, y, TR_W, metro_t()}, UI_GRAY_BLACK, fb); }
+
+// 文字选项（Metro）：在格子左边写字，active 的粗黑加下划线，其余常规黑字。/ A Metro text option: the label at the
+// cell's left; active is bold black and underlined, the rest regular black.
+static void text_option(uint8_t* fb, EpdRect r, const char* label, bool active) {
+    int px = TR_S(30);
+    while (px > 18 && ttf_text_width_px(px, label) > r.width - TR_S(12)) px -= 2;
+    const int y = r.y + (r.height - px) / 2 - TR_S(6);
+    tr_text(fb, r.x, y, px, label, EPD_DRAW_ALIGN_LEFT, active);
+    if (active) epd_fill_rect((EpdRect){r.x, y + px + TR_S(8), ttf_text_width_px(px, label), TR_S(4)}, UI_GRAY_BLACK, fb);
+}
+
+// 自动翻页一行（Metro）：“自动翻页”在左，− / + 是细线圆圈键，落在 auto_turn_row_hit 的两个热区正中，档位写在中间。
+// The Metro auto-turn row: "自动翻页" on the left, − / + as thin circle keys centered on auto_turn_row_hit's two hit
+// areas, the level between them.
+#define AUTO_MINUS_X 300   // auto_turn.c 的 − 键左边 / Left of auto_turn.c's minus key
+#define AUTO_PLUS_X (TR_W - TR_MARGIN - AUTO_TURN_BTN_W)
+static void draw_auto_row(uint8_t* fb, int y, int level) {
+    const int cy = y + AUTO_TURN_ROW_H / 2, r = AUTO_TURN_ROW_H / 2, w = AUTO_TURN_BTN_W;
+    tr_text(fb, TR_MARGIN, cy - TR_S(14) - TR_S(2), TR_S(28), T("自动翻页"), EPD_DRAW_ALIGN_LEFT, false);
+    tr_ring(fb, AUTO_MINUS_X + w / 2, cy, r, "−");
+    tr_ring(fb, AUTO_PLUS_X + w / 2, cy, r, "+");
+    char label[16];
+    if (level > 0) snprintf(label, sizeof(label), T("%d 秒"), level * AUTO_TURN_STEP_S);
+    else snprintf(label, sizeof(label), T("关"));
+    tr_text(fb, (AUTO_MINUS_X + w + AUTO_PLUS_X) / 2, cy - TR_S(17) - TR_S(2), TR_S(34), label, EPD_DRAW_ALIGN_CENTER,
+            level > 0);
+}
 
 /* ---- 状态 / State ---- */
 
@@ -506,7 +552,7 @@ static void draw_shelf(uint8_t* fb) {
     char line[96];
     snprintf(line, sizeof(line), T("%d 部 · %s"), s_count, s_sort_name ? T("按名字") : T("按最近"));
     tr_text_dim(fb, TR_MARGIN, TR_S(156), TR_S(28), line, EPD_DRAW_ALIGN_LEFT);
-    tr_pill(fb, SORT_PILL, s_sort_name ? T("按名字") : T("按最近"), false, TR_S(28));
+    text_option(fb, SORT_PILL, s_sort_name ? T("按名字") : T("按最近"), false);
     if (s_message[0]) {
         tr_message(fb, TR_W - TR_MARGIN, TR_S(220), TR_S(210), 400, TR_S(26), s_message, EPD_DRAW_ALIGN_RIGHT, false);
     }
@@ -520,27 +566,21 @@ static void draw_shelf(uint8_t* fb) {
     // 继续看。/ Continue reading.
     const EpdRect card = CARD;
     if (s_last[0]) {
-        // Material 3 填充卡片（漫画只用整页刷新，灰底安全）。/ Material 3 filled card (comics refresh whole pages, so
-        // the gray is safe).
-        ui_fill_round_rect(fb, card, TR_S(24), TR_GRAY_SURFACE);
-        draw_cover(fb, (EpdRect){56, card.y + (card.height - MINI_H) / 2, MINI_W, MINI_H}, s_last_owner, s_last_title,
-                   true);
-        tr_text_on(fb, 148, card.y + TR_S(14), TR_S(24), T("继续看"), EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY,
-                   TR_GRAY_SURFACE);
-        tr_text_on(fb, TR_W - 60, card.y + TR_S(14), TR_S(24), T("接着看 →"), EPD_DRAW_ALIGN_RIGHT, true, UI_GRAY_BLACK,
-                   TR_GRAY_SURFACE);
+        // Metro：没有底色的一段，上面一行小号粗体灰字“继续看”，下面小封面、标题和进度。/ Metro: a section with no
+        // fill, a small bold gray "继续看" caption above the small cover, title and progress.
+        const int right = card.x + card.width, top = card.y + TR_S(38), tx = card.x + MINI_W + TR_S(22);
+        tr_text_on(fb, card.x, card.y, TR_S(24), T("继续看"), EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY, UI_GRAY_WHITE);
+        tr_text(fb, right, card.y, TR_S(24), T("接着看 →"), EPD_DRAW_ALIGN_RIGHT, true);
+        draw_cover(fb, (EpdRect){card.x, top, MINI_W, MINI_H}, s_last_owner, s_last_title, true);
         char title[200];
         snprintf(title, sizeof(title), "%s", s_last_title);
-        tr_fit(title, TR_S(32), TR_W - 60 - 148);
-        tr_text_on(fb, 148, card.y + TR_S(46), TR_S(32), title, EPD_DRAW_ALIGN_LEFT, true, UI_GRAY_BLACK,
-                   TR_GRAY_SURFACE);
+        tr_fit(title, TR_S(32), right - tx);
+        tr_text(fb, tx, top + TR_S(4), TR_S(32), title, EPD_DRAW_ALIGN_LEFT, true);
         const int pct = s_last_pages ? (s_last_page + 1) * 100 / s_last_pages : 0;
         snprintf(line, sizeof(line), "%u / %u", (unsigned)s_last_page + 1, (unsigned)s_last_pages);
-        // 放大后进度条给页码让出宽度。/ Scaled up, the bar leaves room for the page count.
-        const int bar_w = BIG ? TR_W - 60 - ttf_text_width_px(TR_S(26), line) - TR_S(16) - 148 : TR_W - 170 - 148;
-        tr_progress(fb, 148, card.y + TR_S(108), bar_w, pct);
-        tr_text_on(fb, TR_W - 60, card.y + TR_S(94), TR_S(26), line, EPD_DRAW_ALIGN_RIGHT, true, UI_GRAY_BLACK,
-                   TR_GRAY_SURFACE);
+        // 进度条给页码让出宽度。/ The bar leaves room for the page count.
+        tr_progress(fb, tx, top + TR_S(76), right - tx - ttf_text_width_px(TR_S(26), line) - TR_S(16), pct);
+        tr_text(fb, right, top + TR_S(62), TR_S(26), line, EPD_DRAW_ALIGN_RIGHT, true);
     }
     const shelf_geo_t g = shelf_geo();
     for (int k = 0; k < 3 * g.rows; k++) {
@@ -598,9 +638,23 @@ static void series_stats_line(char* out, size_t cap) {
     snprintf(out, cap, T("共 %d 话 · 看完 %d 话"), s_vol_count, s_ser_done);
 }
 
+// 封面上沿：Metro 页头下面。/ Top of the cover: under the Metro header.
+#define SER_COVER_Y TR_HEAD_BOTTOM
+
 static series_geo_t series_geo(void) {
-    if (!BIG) return (series_geo_t){204, 256, 304, 520, 536, {222, 400, TR_W - TR_MARGIN - 222, 76}};
+    // 页头换成 Metro 后封面比原来（196）低了 d；上半部分整体下移 d，话列表的起点不动，一页的行数不变。
+    // The Metro header puts the cover d below where it was (196); the upper part moves down by d while the episode
+    // list keeps its start, so rows per page stay the same.
+    const int d = SER_COVER_Y - TR_S(196);
     series_geo_t g;
+    if (!BIG) {
+        g = (series_geo_t){204, 256, 304, 520, 536, {222, 400, TR_W - TR_MARGIN - 222, 76}};
+        g.stats_y += d;
+        g.resume_y += d;
+        g.dir_y += d;
+        g.pill.y += d;
+        return g;
+    }
     char line[96];
     series_stats_line(line, sizeof(line));
     g.stats_y = TR_S(204);
@@ -611,6 +665,10 @@ static series_geo_t series_geo(void) {
     g.pill = (EpdRect){222, pill_y, TR_W - TR_MARGIN - 222, TR_S(76)};
     g.rule_y = pill_y + g.pill.height + TR_S(20);
     g.rows_top = g.rule_y + TR_S(16);
+    g.stats_y += d;
+    g.resume_y += d;
+    g.dir_y += d;
+    g.pill.y += d;
     return g;
 }
 
@@ -665,18 +723,11 @@ static void draw_series(uint8_t* fb) {
     const comic_entry_t* e = &s_shelf[s_series];
     const series_geo_t g = series_geo();
     const int rows_per = ROWS_PER;
-    tr_text(fb, TR_MARGIN, TR_S(92), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    char title[COMIC_NAME_MAX];
-    snprintf(title, sizeof(title), "%s", e->name);
+    // Metro 页头：上一层“漫画”，下面系列名（话数在下面的统计行里）。/ Metro header: the parent "漫画" above the
+    // series name (the episode count is in the stats line below).
+    tr_header(fb, T("漫画"), e->name);
     char line[96];
-    snprintf(line, sizeof(line), T("%d 话"), s_vol_count);
-    // 标题让出右边话数的宽度。/ The title leaves room for the episode count on the right.
-    tr_fit(title, TR_S(40), BIG ? TR_W - TR_S(96) - TR_MARGIN - ttf_text_width_px(TR_S(28), line) - TR_S(16)
-                                : TR_W - 96 - 160);
-    tr_text(fb, TR_S(96), TR_S(96), TR_S(40), title, EPD_DRAW_ALIGN_LEFT, true);
-    tr_text_dim(fb, TR_W - TR_MARGIN, TR_S(104), TR_S(28), line, EPD_DRAW_ALIGN_RIGHT);
-    tr_hline(fb, TR_S(170), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
-    draw_cover(fb, (EpdRect){TR_MARGIN, TR_S(196), CELL_W, COVER_H}, e->path, e->name, false);
+    draw_cover(fb, (EpdRect){TR_MARGIN, SER_COVER_Y, CELL_W, COVER_H}, e->path, e->name, false);
     char path[COMIC_PATH_MAX + COMIC_NAME_MAX];
     series_stats_line(line, sizeof(line));
     if (BIG) draw_split(fb, 222, g.stats_y, TR_S(30), TR_S(42), TR_W - TR_MARGIN - 222, line, true);
@@ -702,7 +753,6 @@ static void draw_series(uint8_t* fb) {
         tr_fit(text, TR_S(30), g.pill.width - TR_S(40));
         tr_pill(fb, g.pill, text, true, TR_S(30));
     }
-    tr_hline(fb, g.rule_y, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     for (int k = 0; k < rows_per; k++) {
         const int i = s_vol_page * rows_per + k;
         if (i >= s_vol_count) break;
@@ -722,7 +772,6 @@ static void draw_series(uint8_t* fb) {
         tr_text(fb, TR_MARGIN, y + TR_S(14), TR_S(32), vol, EPD_DRAW_ALIGN_LEFT, now);
         if (now) tr_text(fb, TR_W - TR_MARGIN, y + TR_S(18), TR_S(28), state, EPD_DRAW_ALIGN_RIGHT, true);
         else tr_text_dim(fb, TR_W - TR_MARGIN, y + TR_S(18), TR_S(28), state, EPD_DRAW_ALIGN_RIGHT);
-        tr_hline(fb, y + ROW_H - 2, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     }
     tr_pager(fb, SERIES_PAGER_Y, s_vol_page, vol_pages());
     tr_tab_bar(fb, TR_TAB_COMIC);
@@ -998,7 +1047,11 @@ static app_redraw_t turn(int delta) {
     if (next >= 0 && next < s_page_count) {
         s_cur = next;
         if (s_cur + 1 >= s_page_count) s_mark_done = true;
+        PERF_T0(t_turn);
+        const bool ready = s_buf[1].idx == s_cur && !s_buf[1].failed;
+        (void)ready;
         ensure_current();
+        PERF_LOG("comic turn to %d: %s, %ld ms", s_cur, ready ? "prefetched" : "decoded now", PERF_US(t_turn) / 1000);
         save_progress(s_turns % FLUSH_EVERY == FLUSH_EVERY - 1);
         return step_redraw();
     }
@@ -1022,6 +1075,8 @@ static app_redraw_t turn(int delta) {
 static app_redraw_t turn_left(void) { return turn(s_rtl ? 1 : -1); }
 static app_redraw_t turn_right(void) { return turn(s_rtl ? -1 : 1); }
 
+static void draw_toolbar(uint8_t* fb);
+
 static void draw_reader(uint8_t* fb) {
     const pagebuf_t* b = &s_buf[0];
     if (b->px && s_pre && s_pre_idx == b->idx) memcpy(fb, s_pre, (size_t)epd_width() * epd_height() / 2);
@@ -1039,22 +1094,26 @@ static void draw_reader(uint8_t* fb) {
         epd_fill_rect((EpdRect){0, LABEL_Y - TR_S(50), TR_W, TR_S(44)}, UI_GRAY_WHITE, fb);
         tr_text(fb, TR_W / 2, LABEL_Y - TR_S(46), TR_S(26), s_message, EPD_DRAW_ALIGN_CENTER, true);
     }
-    if (!s_toolbar) return;
-    // 工具条：顶部返回和标题，底部页码、进度、按钮。/ Toolbar: back and title on top; pages, progress and buttons below.
+    if (s_toolbar) draw_toolbar(fb);
+}
+
+// 工具条（盖在漫画页上的一层）：顶部像 Metro 页头（小号灰字“‹ 漫画”，下面细体标题），底部面板上沿一条粗黑线，里面页码、
+// 进度、细线圆圈工具、自动翻页和上一话 / 下一话方框按钮。
+// The toolbar, a layer over the comic page: the top looks like the Metro header (a small gray "‹ 漫画" over the
+// title in light type); the bottom panel has a thick black top edge and holds pages, progress, thin circle tools,
+// auto turn and the square previous / next episode buttons.
+static void draw_toolbar(uint8_t* fb) {
+    char label[200];
     epd_fill_rect((EpdRect){0, 0, TR_W, TR_S(120)}, UI_GRAY_WHITE, fb);
-    tr_hline(fb, TR_S(120) - 2, 0, TR_W, true);
-    tr_text(fb, TR_MARGIN, TR_S(40), TR_S(32), T("‹ 漫画"), EPD_DRAW_ALIGN_LEFT, false);
+    thick_rule(fb, TR_S(120) - metro_t());
+    tr_text_on(fb, TR_MARGIN, TR_S(20), TR_S(24), T("‹ 漫画"), EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY, UI_GRAY_WHITE);
     char title[200];
     if (s_vol_index >= 0 && s_series >= 0) snprintf(title, sizeof(title), "%.80s · %.80s", s_shelf[s_series].name, s_book_title);
     else snprintf(title, sizeof(title), "%s", s_book_title);
-    tr_fit(title, TR_S(34), TR_W - 2 * TR_S(170));
-    tr_text(fb, TR_W / 2, TR_S(38), TR_S(34), title, EPD_DRAW_ALIGN_CENTER, true);
-    // Material 3 底部面板：圆角上沿和拖动条。/ Material 3 bottom sheet: rounded top edge and a drag handle.
+    tr_fit(title, TR_S(40), TR_W - 2 * TR_MARGIN);
+    tr_text_light(fb, TR_MARGIN - TR_S(2), TR_S(54), TR_S(40), title, EPD_DRAW_ALIGN_LEFT);
     epd_fill_rect((EpdRect){0, BAR_TOP, TR_W, TR_H - BAR_TOP}, UI_GRAY_WHITE, fb);
-    ui_draw_round_rect(fb, (EpdRect){0, BAR_TOP, TR_W, TR_S(120)}, TR_S(32), TR_GRAY_LINE);
-    ui_draw_round_rect(fb, (EpdRect){0, BAR_TOP + 1, TR_W, TR_S(120)}, TR_S(32), TR_GRAY_LINE);
-    epd_fill_rect((EpdRect){2, BAR_TOP + TR_S(40), TR_W - 4, TR_S(82)}, UI_GRAY_WHITE, fb);
-    ui_fill_round_rect(fb, (EpdRect){TR_W / 2 - TR_S(36), BAR_TOP + TR_S(8), TR_S(72), TR_S(8)}, TR_S(4), TR_GRAY_SELECTED);
+    thick_rule(fb, BAR_TOP);
     snprintf(label, sizeof(label), T("第 %d / %d 页"), s_cur + 1, s_page_count);
     tr_text_dim(fb, TR_MARGIN, BAR_TOP + TR_S(32), TR_S(28), label, EPD_DRAW_ALIGN_LEFT);
     if (s_vol_index >= 0) {
@@ -1064,27 +1123,23 @@ static void draw_reader(uint8_t* fb) {
     tr_progress(fb, TR_MARGIN, SEEK_Y, TR_W - 2 * TR_MARGIN, s_page_count ? (s_cur + 1) * 100 / s_page_count : 0);
     const int col = (TR_W - 2 * TR_MARGIN) / 3;
     for (int i = 0; i < 3; i++) {
-        const int cx = TR_MARGIN + col * i + col / 2;
-        // 每个按钮垫一块浅灰圆角方块。/ Each tool sits on a light gray rounded tile.
-        ui_fill_round_rect(fb, (EpdRect){TR_MARGIN + col * i + 10, TOOL_Y - TR_S(12), col - 20, TR_S(108)}, TR_S(24),
-                           TR_GRAY_SURFACE);
+        // 每个工具：细线圆圈里画图标，名字在圈下。/ Each tool: the icon in a thin circle with the name below.
+        const int cx = TR_MARGIN + col * i + col / 2, cy = TOOL_Y + TR_S(22);
+        tr_ring(fb, cx, cy, TR_S(32), NULL);
+        const char* name;
         if (i == 0) {
-            tr_icon_on(fb, TR_ICON_TOC, cx, TOOL_Y + TR_S(24), UI_GRAY_BLACK, TR_GRAY_SURFACE);
-            tr_text_on(fb, cx, TOOL_Y + TR_S(56), TR_S(28), s_vol_index >= 0 ? T("话列表") : T("详情"), EPD_DRAW_ALIGN_CENTER,
-                       false, UI_GRAY_BLACK, TR_GRAY_SURFACE);
+            tr_icon(fb, TR_ICON_TOC, cx, cy, false);
+            name = s_vol_index >= 0 ? T("话列表") : T("详情");
         } else if (i == 1) {
-            tr_text_on(fb, cx, TOOL_Y + TR_S(4), TR_S(36), s_rtl ? "←" : "→", EPD_DRAW_ALIGN_CENTER, true, UI_GRAY_BLACK,
-                       TR_GRAY_SURFACE);
-            tr_text_on(fb, cx, TOOL_Y + TR_S(56), TR_S(28), s_rtl ? T("右→左") : T("左→右"), EPD_DRAW_ALIGN_CENTER, false,
-                       UI_GRAY_BLACK, TR_GRAY_SURFACE);
+            tr_text(fb, cx, cy - TR_S(17) - TR_S(2), TR_S(30), s_rtl ? "←" : "→", EPD_DRAW_ALIGN_CENTER, true);
+            name = s_rtl ? T("右→左") : T("左→右");
         } else {
-            tr_icon_on(fb, TR_ICON_COMIC, cx, TOOL_Y + TR_S(24), UI_GRAY_BLACK, TR_GRAY_SURFACE);
-            tr_text_on(fb, cx, TOOL_Y + TR_S(56), TR_S(28), T("漫画"), EPD_DRAW_ALIGN_CENTER, false, UI_GRAY_BLACK,
-                       TR_GRAY_SURFACE);
+            tr_icon(fb, TR_ICON_COMIC, cx, cy, false);
+            name = T("漫画");
         }
+        tr_text(fb, cx, TOOL_Y + TR_S(62), TR_S(26), name, EPD_DRAW_ALIGN_CENTER, false);
     }
-    auto_turn_draw_row(fb, AUTO_Y, s_auto_level);
-    tr_hline(fb, AUTO_Y + AUTO_TURN_ROW_H + TR_S(18), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+    draw_auto_row(fb, AUTO_Y, s_auto_level);
     if (s_vol_index >= 0) {
         const int w = (TR_W - 2 * TR_MARGIN - TR_S(24)) / 2;
         tr_pill(fb, (EpdRect){TR_MARGIN, STEP_Y, w, TR_S(76)}, T("‹ 上一话"), false, TR_S(30));
@@ -1122,27 +1177,58 @@ static void open_detail(const char* path, const char* name, bool series, view_t 
     }
 }
 
-// 两个按钮从 640 起排；放大后连下面的提示一起放不下屏幕时整体上移。/ The two buttons start at 640; scaled up,
-// when they and the message below no longer fit the screen they move up together.
+// Metro 页头下面：名字（最多三行）、信息、提示，再下面两个方框按钮。页头比原来的标题行低 d，下面整体下移 d；放大后连下面的
+// 提示一起放不下屏幕时按钮整体上移。
+// Under the Metro header: the name (up to three lines), info and a note, then two square buttons. The header ends d
+// below the old title line, so everything moves down by d; scaled up, when the buttons and the message below no
+// longer fit the screen they move up together.
+#define DETAIL_D (TR_HEAD_BOTTOM - TR_S(190))
 static int detail_top(void) {
     const int fit = TR_H - TR_S(16) - TR_S(28) - TR_S(38) - TR_S(84) - TR_S(24) - TR_S(84);
-    return TR_S(640) < fit ? TR_S(640) : fit;
+    return TR_S(640) + DETAIL_D < fit ? TR_S(640) + DETAIL_D : fit;
 }
 #define DETAIL_CLEAR (EpdRect){TR_MARGIN, detail_top(), TR_W - 2 * TR_MARGIN, TR_S(84)}
 #define DETAIL_DELETE (EpdRect){TR_MARGIN, detail_top() + TR_S(108), TR_W - 2 * TR_MARGIN, TR_S(84)}
+// 删除确认条：从顶上落下，“确认删除”黑底在左、“取消”在右。/ The delete band drops from the top with "确认删除"
+// black on the left and "取消" on the right.
+#define ASK_H TR_S(460)
+#define ASK_BTN_Y (ASK_H - TR_S(40) - TR_BUTTON_H)
+
+static const char* detail_note(void) {
+    return s_detail_series ? T("删除会删掉这个文件夹里的全部 CBZ。") : T("删除只删这一个 CBZ 文件。");
+}
+
+static void draw_delete_ask(uint8_t* fb) {
+    // 下面的页面压暗（隔点画 0x80），只是提示点不到。/ Dim the page underneath to show it is out of reach.
+    for (int y = ASK_H; y < TR_H; y += 2)
+        for (int x = (y / 2) % 2; x < TR_W; x += 2) epd_draw_pixel(x, y, 0x80, fb);
+    const int top = tr_band(fb, ASK_H);
+    tr_text(fb, TR_MARGIN, top, TR_S(44), s_detail_series ? T("删除这个文件夹？") : T("删除这个文件？"),
+            EPD_DRAW_ALIGN_LEFT, true);
+    tr_wrap(fb, TR_MARGIN, top + TR_S(80), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42), detail_note(), 3);
+    const char* labels[2] = {T("确认删除"), T("取消")};
+    const bool filled[2] = {true, false};
+    tr_buttons(fb, ASK_BTN_Y, labels, filled, 2);
+}
 
 static void draw_detail(uint8_t* fb) {
-    tr_text(fb, TR_MARGIN, TR_S(92), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_S(96), TR_S(100), TR_S(36), s_detail_series ? T("系列详情") : T("漫画详情"), EPD_DRAW_ALIGN_LEFT, true);
-    tr_wrap(fb, TR_MARGIN, TR_S(190), TR_W - 2 * TR_MARGIN, TR_S(40), TR_S(56), s_detail_name, 3);
-    tr_text_dim(fb, TR_MARGIN, TR_S(380), TR_S(30), s_detail_info[0], EPD_DRAW_ALIGN_LEFT);
-    if (s_detail_info[1][0]) tr_text_dim(fb, TR_MARGIN, TR_S(430), TR_S(30), s_detail_info[1], EPD_DRAW_ALIGN_LEFT);
-    tr_text_dim(fb, TR_MARGIN, TR_S(520), TR_S(26),
-                s_detail_series ? T("删除会删掉这个文件夹里的全部 CBZ。") : T("删除只删这一个 CBZ 文件。"), EPD_DRAW_ALIGN_LEFT);
+    // Metro 页头：上一层（话列表进来是系列名，否则“漫画”），下面“系列详情 / 漫画详情”。/ Metro header: the parent (the
+    // series name when opened from the episode list, else "漫画") above "系列详情 / 漫画详情".
+    char crumb[COMIC_NAME_MAX];
+    snprintf(crumb, sizeof(crumb), "%s",
+             s_detail_back == V_SERIES && s_series >= 0 && s_series < s_count ? s_shelf[s_series].name : T("漫画"));
+    tr_fit(crumb, TR_S(26), TR_W - 2 * TR_MARGIN - TR_S(48));
+    tr_header(fb, crumb, s_detail_series ? T("系列详情") : T("漫画详情"));
+    tr_wrap(fb, TR_MARGIN, TR_S(190) + DETAIL_D, TR_W - 2 * TR_MARGIN, TR_S(40), TR_S(56), s_detail_name, 3);
+    tr_text_dim(fb, TR_MARGIN, TR_S(380) + DETAIL_D, TR_S(30), s_detail_info[0], EPD_DRAW_ALIGN_LEFT);
+    if (s_detail_info[1][0])
+        tr_text_dim(fb, TR_MARGIN, TR_S(430) + DETAIL_D, TR_S(30), s_detail_info[1], EPD_DRAW_ALIGN_LEFT);
+    tr_text_dim(fb, TR_MARGIN, TR_S(520) + DETAIL_D, TR_S(26), detail_note(), EPD_DRAW_ALIGN_LEFT);
     tr_pill(fb, DETAIL_CLEAR, s_detail_series ? T("清除这部的全部进度") : T("清除进度"), false, TR_S(32));
-    tr_pill(fb, DETAIL_DELETE, s_confirm_delete ? T("再点一次确认删除") : T("删除"), s_confirm_delete, TR_S(32));
+    tr_pill(fb, DETAIL_DELETE, T("删除"), false, TR_S(32));
     if (s_message[0])
         tr_text(fb, TR_W / 2, DETAIL_DELETE.y + TR_S(84) + TR_S(38), TR_S(28), s_message, EPD_DRAW_ALIGN_CENTER, false);
+    if (s_confirm_delete) draw_delete_ask(fb);
 }
 
 static app_redraw_t detail_back(void) {
@@ -1154,8 +1240,18 @@ static app_redraw_t detail_back(void) {
     return APP_REDRAW_PAGE;
 }
 
+static app_redraw_t delete_detail(void);
+
 static app_redraw_t touch_detail(uint16_t x, uint16_t y) {
-    if (y < TR_S(160) && x < TR_S(160)) return detail_back();
+    if (s_confirm_delete) {
+        // 确认条开着：点“确认删除”才删，点别处都是取消。/ With the band open only "确认删除" deletes; any other tap
+        // cancels.
+        s_confirm_delete = false;
+        if (tr_buttons_hit(ASK_BTN_Y, 2, x, y) != 0) return APP_REDRAW_PAGE;
+        return delete_detail();
+    }
+    // 点 Metro 页头返回。/ Tapping the Metro header goes back.
+    if (tr_header_hit(x, y)) return detail_back();
     if (ui_rect_hit(DETAIL_CLEAR, x, y)) {
         comic_progress_forget(s_detail_path);
         snprintf(s_message, sizeof(s_message), comic_progress_flush() == ESP_OK ? T("进度已清除") : T("保存失败，检查 TF 卡"));
@@ -1167,22 +1263,27 @@ static app_redraw_t touch_detail(uint16_t x, uint16_t y) {
         return APP_REDRAW_PAGE;
     }
     if (ui_rect_hit(DETAIL_DELETE, x, y)) {
-        if (!s_confirm_delete) { s_confirm_delete = true; return APP_REDRAW_PAGE; }
-        const esp_err_t err = comic_store_delete(s_detail_path);
-        s_confirm_delete = false;
-        // 删了单本或系列回书架；删了系列里的一话回话列表。/ Deleting a single or series returns to the shelf; an
-        // episode returns to the list.
-        const bool episode = s_detail_back == V_SERIES && !s_detail_series;
-        scan();
-        snprintf(s_message, sizeof(s_message), err == ESP_OK ? T("已删除") : T("删除没有完成，检查 TF 卡"));
-        if (episode && s_series >= 0 && s_series < s_count) {
-            s_detail_back = V_SERIES;
-            return detail_back();
-        }
-        s_view = V_SHELF;
+        s_confirm_delete = true;
         return APP_REDRAW_PAGE;
     }
     return APP_REDRAW_NONE;
+}
+
+// 确认后删除。/ Delete after confirmation.
+static app_redraw_t delete_detail(void) {
+    const esp_err_t err = comic_store_delete(s_detail_path);
+    s_confirm_delete = false;
+    // 删了单本或系列回书架；删了系列里的一话回话列表。/ Deleting a single or series returns to the shelf; an
+    // episode returns to the list.
+    const bool episode = s_detail_back == V_SERIES && !s_detail_series;
+    scan();
+    snprintf(s_message, sizeof(s_message), err == ESP_OK ? T("已删除") : T("删除没有完成，检查 TF 卡"));
+    if (episode && s_series >= 0 && s_series < s_count) {
+        s_detail_back = V_SERIES;
+        return detail_back();
+    }
+    s_view = V_SHELF;
+    return APP_REDRAW_PAGE;
 }
 
 /* ---- 触摸 / Touch ---- */
@@ -1247,7 +1348,8 @@ static app_redraw_t tap_shelf(app_ctx_t* ctx, uint16_t x, uint16_t y) {
 
 static app_redraw_t tap_series(app_ctx_t* ctx, uint16_t x, uint16_t y) {
     if (tr_nav_touch(ctx, x, y, TR_TAB_COMIC)) return APP_REDRAW_NONE;
-    if (y < TR_S(160) && x < TR_S(160)) { s_view = V_SHELF; s_message[0] = 0; return APP_REDRAW_PAGE; }
+    // 点 Metro 页头返回书架。/ Tapping the Metro header returns to the shelf.
+    if (tr_header_hit(x, y)) { s_view = V_SHELF; s_message[0] = 0; return APP_REDRAW_PAGE; }
     if (s_vol_count && ui_rect_hit(CONTINUE_PILL, x, y)) {
         return open_volume(s_ser_resume, s_ser_page) ? APP_REDRAW_FULL : APP_REDRAW_PAGE;
     }
@@ -1405,6 +1507,7 @@ static app_redraw_t on_key(app_ctx_t* ctx, int key) {
         return APP_REDRAW_NONE;
     }
     if (key == UI_KEY_1) {
+        if (s_view == V_DETAIL && s_confirm_delete) { s_confirm_delete = false; return APP_REDRAW_PAGE; }
         if (s_view == V_DETAIL) return detail_back();
         if (s_view == V_SERIES) { s_view = V_SHELF; return APP_REDRAW_PAGE; }
         return APP_REDRAW_NONE;
@@ -1468,16 +1571,22 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
         }
         if (s_toolbar || !s_zip) return APP_REDRAW_NONE;
         const int want = s_cur + 1;
-        if (want < s_page_count && s_buf[1].idx != want) decode_page(&s_buf[1], want);
+        if (want < s_page_count && s_buf[1].idx != want) {
+            PERF_T0(t_pre);
+            decode_page(&s_buf[1], want);
+            PERF_LOG("comic prefetch decode page %d: %ld ms", want, PERF_US(t_pre) / 1000);
+        }
         // 解好了就接着画成整屏帧。/ Once decoded, draw it into a whole frame.
         const pagebuf_t* nb = &s_buf[1];
         if (nb->px && nb->idx == want && s_pre_idx != want) {
             const size_t bytes = (size_t)epd_width() * epd_height() / 2;
             if (!s_pre) s_pre = heap_caps_malloc(bytes, PSRAM_CAPS);
             if (s_pre) {
+                PERF_T0(t_dither);
                 ui_clear_page(s_pre);
                 ui_draw_gray(s_pre, (AREA_W - nb->w) / 2, (AREA_H - nb->h) / 2, nb->w, nb->h, nb->px, false);
                 s_pre_idx = want;
+                PERF_LOG("comic prefetch dither page %d: %ld ms", want, PERF_US(t_dither) / 1000);
             }
         }
         return APP_REDRAW_NONE;

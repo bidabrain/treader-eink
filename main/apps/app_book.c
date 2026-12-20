@@ -71,6 +71,14 @@
  * Treader revision (1.2.2, user request): one jump button at the TOC's top right reads "最后一章" before the last page
  * and turns to it, and "第一章" on the last page and returns to page one; the TOC stays in order and a one-page TOC has
  * no button. Replaces 1.2.1's "正序 / 倒序".
+ * Treader 2.0 修订（2026-12-20，用户选定 Metro 风格统一全部页面）：书架的筛选胶囊改成文字选项，继续阅读卡片去掉灰底；
+ * 目录和搜索用 Metro 页头；图书详情、批量确认和续读确认改成从顶上落下的确认条（主要操作黑底在左，关闭 / 取消在右）；
+ * 工具条的工具改成细线圆圈，字号和自动翻页用圆圈加减键，面板上沿是一条粗黑线。功能、热区和刷新方式不变。
+ * Treader 2.0 revision (2026-12-20, the user chose the Metro style for every page): the shelf filter pills become
+ * text options and the continue card loses its gray fill; the TOC and search use the Metro header; book details,
+ * the batch confirmation and the resume question become bands dropping from the top (the main action black on the
+ * left, close / cancel on the right); toolbar tools become thin circles, size and auto turn use circle steppers, and
+ * the panel's top edge is a thick black line. Functions, hit areas and refresh modes are unchanged.
  */
 #include <dirent.h>
 #include <errno.h>
@@ -121,8 +129,12 @@
 // UI lengths scale with the display size (the reading body keeps its own font size); shelf and TOC rows per page
 // follow the height that is left.
 #define BOOK_ROWS shelf_rows()
-#define TOC_NAV_Y (TR_H - TR_S(106))
-#define BOOK_TOC_ROWS ((TOC_NAV_Y - TR_S(210)) / TR_S(88))
+// 目录：Metro 页头下面一行一章，底部一排方框按钮（上一页、返回阅读、下一页）。/ TOC: one chapter per row under the
+// Metro header, a row of square buttons at the bottom (previous page, back to reading, next page).
+#define TOC_NAV_Y TR_BOTTOM_BUTTON_Y(false)
+#define TOC_TOP TR_HEAD_BOTTOM
+#define TOC_ROW_H TR_S(84)
+#define BOOK_TOC_ROWS ((TOC_NAV_Y - TR_S(20) - TOC_TOP) / TOC_ROW_H)
 #define BOOK_PX_MIN 36
 #define BOOK_PX_MAX 72
 #define BOOK_PX_STEP 4
@@ -138,10 +150,9 @@
 #define CARD_ROWS_TOP TR_S(436)   // 有卡片时书目从这里开始 / Rows start here when the card shows
 #define CONTROL_CARD 130
 #define CONTROL_TOC_JUMP 131
+#define CONTROL_TOC_BACK 132
 #define TOOL_PANEL_Y (UI_BAR_TOP - TR_S(416))   // 下面多了一行自动翻页 / One more row below for auto turn
 #define AUTO_ROW_Y (TOOL_PANEL_Y + TR_S(326))
-// 续读和批量确认弹窗的按钮行。/ Button row of the resume and batch-confirm dialogs.
-#define DIALOG_BTN_Y TR_S(620)
 #define BOOK_TOOL_ROWS 2
 
 typedef enum { SHELF, READING, TOC, MANAGE, BULK, SEARCH } book_view_t;
@@ -286,15 +297,81 @@ static void save_progress(void);
 static void invalidate_prep(void);
 static void sort_shelf(app_ctx_t* ctx);
 static int shelf_rows(void);
-static void draw_control(uint8_t* fb, EpdRect rect, const char* label, int id) {
-    if (id == 112 && s_query[0]) {
-        ui_fill_round_rect(fb, rect, UI_BTN_RADIUS, UI_GRAY_BLACK);
-        ui_text_vc(fb, rect.x + rect.width / 2, rect.y + rect.height / 2,
-                   UI_PX_BTN, label, EPD_DRAW_ALIGN_CENTER, true);
-        return;
+/* ---- Metro 小件 / Metro pieces ---- */
+// Metro 方框线宽，和 tr_ui 的按钮一样。/ Metro frame width, as tr_ui's buttons.
+static int metro_t(void) { return TR_S(3) < 3 ? 3 : TR_S(3); }
+// 直角描边（按下态、已选），只用黑白，DU 也刷得对。/ A square outline (pressed, selected); black and white only, so DU
+// draws it right.
+static void square_outline(uint8_t* fb, EpdRect r, uint8_t c) {
+    const int t = metro_t();
+    epd_fill_rect((EpdRect){r.x, r.y, r.width, t}, c, fb);
+    epd_fill_rect((EpdRect){r.x, r.y + r.height - t, r.width, t}, c, fb);
+    epd_fill_rect((EpdRect){r.x, r.y, t, r.height}, c, fb);
+    epd_fill_rect((EpdRect){r.x + r.width - t, r.y, t, r.height}, c, fb);
+}
+// 确认条下面的页面压暗（隔点画 0x80），只是提示点不到。/ Dim the page under a band (every other dot at 0x80) to show
+// it is out of reach.
+static void dim_below(uint8_t* fb, int top) {
+    for (int y = top; y < UI_LOCK_HEIGHT; y += 2)
+        for (int x = (y / 2) % 2; x < UI_LOCK_WIDTH; x += 2) epd_draw_pixel(x, y, 0x80, fb);
+}
+// 面板上沿的粗黑线。/ The thick black line on a panel's top edge.
+static void sheet_edge(uint8_t* fb, int y) { epd_fill_rect((EpdRect){0, y, UI_LOCK_WIDTH, metro_t()}, UI_GRAY_BLACK, fb); }
+// 文字选项（Metro）：在格子左边写字，active 的粗黑加下划线，其余常规黑字；字放不下就缩小。
+// A Metro text option: the label at the cell's left; active is bold black and underlined, the rest regular black;
+// a label that does not fit shrinks.
+static void text_option(uint8_t* fb, EpdRect r, const char* label, bool active) {
+    int px = TR_S(30);
+    while (px > 18 && ttf_text_width_px(px, label) > r.width - TR_S(12)) px -= 2;
+    const int y = r.y + (r.height - px) / 2 - TR_S(6);
+    tr_text(fb, r.x, y, px, label, EPD_DRAW_ALIGN_LEFT, active);
+    if (active) epd_fill_rect((EpdRect){r.x, y + px + TR_S(8), ttf_text_width_px(px, label), TR_S(4)}, UI_GRAY_BLACK, fb);
+}
+// 细线圆圈键；按下时整圈填黑。/ A thin circle key; pressed, the circle fills black.
+static void ring_key(uint8_t* fb, int cx, int cy, int r, const char* label, bool pressed) {
+    if (!pressed) { tr_ring(fb, cx, cy, r, label); return; }
+    epd_fill_circle(cx, cy, r, UI_GRAY_BLACK, fb);
+    if (label && label[0]) tr_text_inv(fb, cx, cy - r / 2 - TR_S(2), r, label, EPD_DRAW_ALIGN_CENTER, false);
+}
+// 方框按钮，字放不下就缩小。/ A square button whose label shrinks to fit.
+static void pill_fit(uint8_t* fb, EpdRect r, const char* label, bool filled, int px) {
+    while (px > 18 && ttf_text_width_px(px, label) > r.width - TR_S(16)) px--;
+    tr_pill(fb, r, label, filled, px);
+}
+// 自动翻页一行（Metro）：“自动翻页”在左，− / + 是细线圆圈键，落在 auto_turn_row_hit 的两个热区正中，档位写在中间。
+// The Metro auto-turn row: "自动翻页" on the left, − / + as thin circle keys centered on auto_turn_row_hit's two hit
+// areas, the level between them.
+#define AUTO_MINUS_X 300   // auto_turn.c 的 − 键左边 / Left of auto_turn.c's minus key
+#define AUTO_PLUS_X (UI_LOCK_WIDTH - UI_MARGIN - AUTO_TURN_BTN_W)
+static void draw_auto_row(uint8_t* fb, int y, int level) {
+    const int cy = y + AUTO_TURN_ROW_H / 2, r = AUTO_TURN_ROW_H / 2, w = AUTO_TURN_BTN_W;
+    const int minus_x = AUTO_MINUS_X, plus_x = AUTO_PLUS_X;
+    tr_text(fb, UI_MARGIN, cy - TR_S(14) - TR_S(2), TR_S(28), T("自动翻页"), EPD_DRAW_ALIGN_LEFT, false);
+    tr_ring(fb, minus_x + w / 2, cy, r, "−");
+    tr_ring(fb, plus_x + w / 2, cy, r, "+");
+    char label[16];
+    if (level > 0) snprintf(label, sizeof(label), T("%d 秒"), level * AUTO_TURN_STEP_S);
+    else snprintf(label, sizeof(label), T("关"));
+    tr_text(fb, (minus_x + w + plus_x) / 2, cy - TR_S(17) - TR_S(2), TR_S(34), label, EPD_DRAW_ALIGN_CENTER, level > 0);
+}
+// 确认条：高度、按钮行和第 i 个按钮的位置。按钮从左到右是“主要操作…取消”，逻辑号 0 一向是取消 / 关闭，所以倒过来排。
+// The confirmation band: height, button row and the i-th button. Buttons run "main action … cancel" left to right;
+// logical index 0 has always been cancel / close, so the order is reversed.
+#define ASK_H TR_S(460)
+#define ASK_BTN_Y (ASK_H - TR_S(40) - TR_BUTTON_H)
+static EpdRect band_button(int y, int logical, int n) {
+    const int gap = TR_S(20), w = (UI_LOCK_WIDTH - 2 * UI_MARGIN - gap * (n - 1)) / n, i = n - 1 - logical;
+    return (EpdRect){UI_MARGIN + i * (w + gap), y, w, TR_BUTTON_H};
+}
+// 一排确认按钮：labels 按逻辑号给，第 n-1 个是主要操作（黑底）。/ A row of band buttons; labels come by logical index
+// and the n-1-th is the main action (black).
+static void band_buttons(uint8_t* fb, int y, const char* const* labels, int n) {
+    for (int k = 0; k < n; ++k) {
+        pill_fit(fb, band_button(y, k, n), labels[k], k == n - 1, TR_BUTTON_PX);
     }
-    if (s_pressed_control == id) ui_draw_pressed_round_rect(fb, rect, UI_BTN_RADIUS);
-    ui_draw_button(fb, rect, label, false);
+}
+static void draw_control(uint8_t* fb, EpdRect rect, const char* label, int id) {
+    pill_fit(fb, rect, label, s_pressed_control == id, TR_S(26));
 }
 static void lock_draw(void) { if (s_draw_lock) xSemaphoreTake(s_draw_lock, portMAX_DELAY); }
 static void unlock_draw(void) { if (s_draw_lock) xSemaphoreGive(s_draw_lock); }
@@ -319,10 +396,16 @@ static EpdRect body_rect(void) {
 // 排版面板：六行选项，前三行三选一，后三行二选一。/ Layout panel: six rows; three choices each for the first three, two
 // for the rest.
 static int typeset_choices(int row) { return row < 3 ? 3 : 2; }
+// 每行的选项是一排 Metro 选项（tr_segment），格子首尾相接，热区和画出来的格子一致。/ Each row is a Metro option row
+// (tr_segment); cells touch end to end so the hit areas match the drawn cells.
+static EpdRect typeset_row_rect(int row) {
+    const int x0 = 224;
+    return (EpdRect){x0, TYPESET_ROW0 + row * TYPESET_ROW_H, UI_LOCK_WIDTH - UI_MARGIN - x0, TR_S(56)};
+}
 static EpdRect typeset_rect(int row, int opt) {
-    const int n = typeset_choices(row), gap = TR_S(12), x0 = 224;
-    const int w = (UI_LOCK_WIDTH - UI_MARGIN - x0 - gap * (n - 1)) / n;
-    return (EpdRect){x0 + opt * (w + gap), TYPESET_ROW0 + row * TYPESET_ROW_H, w, TR_S(56)};
+    const EpdRect r = typeset_row_rect(row);
+    const int n = typeset_choices(row), w = r.width / n;
+    return (EpdRect){r.x + opt * w, r.y, opt == n - 1 ? r.width - opt * w : w, r.height};
 }
 static EpdRect typeset_done_rect(void) {
     return (EpdRect){UI_LOCK_WIDTH - UI_MARGIN - TR_S(140), TYPESET_Y + TR_S(14), TR_S(140), TR_S(56)};
@@ -338,14 +421,18 @@ static void draw_typeset(uint8_t* fb) {
         {N_("忽略"), N_("保留"), ""},
     };
     epd_fill_rect((EpdRect){0, TYPESET_Y, UI_LOCK_WIDTH, UI_BAR_TOP - TYPESET_Y}, UI_GRAY_WHITE, fb);
-    tr_hline(fb, TYPESET_Y, 0, UI_LOCK_WIDTH, false);
+    sheet_edge(fb, TYPESET_Y);
     tr_text(fb, UI_MARGIN, TYPESET_Y + TR_S(24), TR_S(32), T("排版"), EPD_DRAW_ALIGN_LEFT, true);
     tr_pill(fb, typeset_done_rect(), T("完成"), true, TR_S(28));
     for (int row = 0; row < TYPESET_ROWS; ++row) {
-        tr_text(fb, UI_MARGIN, TYPESET_ROW0 + row * TYPESET_ROW_H + TR_S(14), TR_S(28), T(NAMES[row]), EPD_DRAW_ALIGN_LEFT,
-                false);
-        for (int opt = 0; opt < typeset_choices(row); ++opt)
-            tr_pill(fb, typeset_rect(row, opt), T(CHOICES[row][opt]), typeset_value(row) == opt, TR_S(28));
+        // 名字放不下选项排左边的空就缩小。/ A name that does not fit left of the options shrinks.
+        int px = TR_S(28);
+        while (px > 18 && ttf_text_width_px(px, T(NAMES[row])) > typeset_row_rect(row).x - UI_MARGIN - TR_S(12)) px -= 2;
+        tr_text(fb, UI_MARGIN, TYPESET_ROW0 + row * TYPESET_ROW_H + TR_S(14) + (TR_S(28) - px) / 2, px, T(NAMES[row]),
+                EPD_DRAW_ALIGN_LEFT, false);
+        const char* labels[3];
+        for (int opt = 0; opt < typeset_choices(row); ++opt) labels[opt] = T(CHOICES[row][opt]);
+        tr_segment(fb, typeset_row_rect(row), labels, typeset_choices(row), typeset_value(row));
     }
 }
 static EpdRect progress_rect(void) {
@@ -418,7 +505,7 @@ static int shelf_rows(void) {
 }
 static EpdRect card_rect(void) { return (EpdRect){UI_MARGIN, CARD_TOP, ui_content_width(), CARD_H}; }
 static EpdRect row_rect(int row, bool toc) {
-    if (toc) return (EpdRect){UI_MARGIN, TR_S(210) + row * TR_S(88), ui_content_width(), TR_S(84)};
+    if (toc) return (EpdRect){UI_MARGIN, TOC_TOP + row * TOC_ROW_H, ui_content_width(), TOC_ROW_H};
     const int top = card_shown() ? CARD_ROWS_TOP : SHELF_ROW_TOP;
     if (shelf_grid()) {
         // 网格：第 row 本所在的格子（封面加两行字）。封面封顶后格子比内容高，高度只算到字下面，选中框才贴着书。
@@ -434,31 +521,26 @@ static EpdRect row_rect(int row, bool toc) {
 // 工具条：0 目录、1 字号−、2 字号+、3 菜单、4 排版、5 书架、6 顶部返回、7 自动翻页−、8 自动翻页+、9 上一章、10 下一章。
 // Toolbar: 0 TOC, 1 size-, 2 size+, 3 menu, 4 layout, 5 shelf, 6 top back, 7 auto turn -, 8 auto turn +,
 // 9 previous chapter, 10 next chapter.
-// 宽度占满内容区不放大，只放大高度；自动翻页那行的热区跟着 auto_turn 放大后的按钮。
+// 宽度占满内容区不放大，只放大高度；自动翻页那行的热区跟着 auto_turn 放大后的按钮。字号的 A− / A+ 圆圈和自动翻页的
+// − / + 排在同两列，热区也一样。
 // Widths fill the content area and stay; heights scale. The auto-turn row's press areas follow auto_turn's scaled
-// buttons.
+// buttons. The size circles A− / A+ sit in the same two columns as auto turn's − / +, with the same press areas.
 static EpdRect tool_rect(int i) {
     static const int slot[BOOK_TOOL_COUNT] = {0, -1, -2, 1, 2, 3, -3, -4, -5, -6, -7};
     int s = slot[i];
     if (s == -6 || s == -7) return chapter_btn_rect(s == -6 ? -1 : 1);
     if (s >= 0) return (EpdRect){UI_MARGIN + s * 151, TOOL_PANEL_Y + TR_S(80), 151, TR_S(120)};
-    if (s == -1) return (EpdRect){UI_MARGIN, TOOL_PANEL_Y + TR_S(226), 200, TR_S(84)};
-    if (s == -2) return (EpdRect){UI_LOCK_WIDTH - UI_MARGIN - 200, TOOL_PANEL_Y + TR_S(226), 200, TR_S(84)};
-    if (s == -4) return (EpdRect){290, AUTO_ROW_Y - TR_S(8), AUTO_TURN_BTN_W + 20, AUTO_TURN_ROW_H + TR_S(16)};
-    if (s == -5)
-        return (EpdRect){UI_LOCK_WIDTH - UI_MARGIN - AUTO_TURN_BTN_W - 10, AUTO_ROW_Y - TR_S(8), AUTO_TURN_BTN_W + 20,
-                         AUTO_TURN_ROW_H + TR_S(16)};
+    if (s == -1) return (EpdRect){AUTO_MINUS_X - 10, TOOL_PANEL_Y + TR_S(226), AUTO_TURN_BTN_W + 20, TR_S(84)};
+    if (s == -2) return (EpdRect){AUTO_PLUS_X - 10, TOOL_PANEL_Y + TR_S(226), AUTO_TURN_BTN_W + 20, TR_S(84)};
+    if (s == -4) return (EpdRect){AUTO_MINUS_X - 10, AUTO_ROW_Y - TR_S(8), AUTO_TURN_BTN_W + 20, AUTO_TURN_ROW_H + TR_S(16)};
+    if (s == -5) return (EpdRect){AUTO_PLUS_X - 10, AUTO_ROW_Y - TR_S(8), AUTO_TURN_BTN_W + 20, AUTO_TURN_ROW_H + TR_S(16)};
     return (EpdRect){0, 0, 320, TR_S(110)};
 }
-// 书架筛选条：0 来源、1 排序、2 管理/完成、3 清除搜索。/ Shelf chips: 0 source, 1 sort, 2 manage/done, 3 clear search.
+// 书架筛选条（Metro 文字选项，每格左对齐写字）：0 来源、1 排序、2 管理/完成、3 清除搜索。/ Shelf chips (Metro text options,
+// each label at its cell's left): 0 source, 1 sort, 2 manage/done, 3 clear search.
 static EpdRect chip_rect(int i) {
     static const int xs[4] = {40, 202, 364, 496}, ws[4] = {150, 150, 120, 148};
     return (EpdRect){xs[i], TR_S(212), ws[i], TR_S(54)};
-}
-// 胶囊里的字放不下就缩小。/ Shrink a pill's label until it fits.
-static int chip_px(EpdRect r, const char* label, int px) {
-    while (px > 20 && ttf_text_width_px(px, label) > r.width - TR_S(24)) px -= 2;
-    return px;
 }
 // 两个图标靠右排，格子随显示大小放大。/ The two icons sit at the right; their cells scale with the display size.
 static EpdRect import_icon_rect(void) {
@@ -483,8 +565,8 @@ static EpdRect save_retry_rect(void) { return (EpdRect){UI_MARGIN, TR_S(150), ui
 // 翻页：目录沿用官方底栏，书架用“‹ 1 / 5 ›”左右两半。/ Paging: TOC keeps the official bar; the shelf uses the pager halves.
 static EpdRect nav_rect(int i) {
     if (s_view == TOC) {
-        static const int xs[3] = {40, 222, 474}, ws[3] = {170, 240, 170};
-        return (EpdRect){xs[i], TOC_NAV_Y, ws[i], TR_S(80)};
+        const int gap = TR_S(20), w = (UI_LOCK_WIDTH - 2 * UI_MARGIN - 2 * gap) / 3;
+        return (EpdRect){UI_MARGIN + i * (w + gap), TOC_NAV_Y, w, TR_BUTTON_H};
     }
     if (i == 1) return (EpdRect){0, 0, 0, 0};
     return (EpdRect){i == 0 ? UI_MARGIN : UI_LOCK_WIDTH / 2, SHELF_PAGER_Y - TR_S(16), UI_LOCK_WIDTH / 2 - UI_MARGIN,
@@ -508,10 +590,14 @@ static int toc_leaf(void) { return (int)s_chapter / BOOK_TOC_ROWS; }
 // The TOC jump button at the top right: "最后一章" before the last page, "第一章" on it; absent for a one-page TOC.
 static bool toc_jump_shown(void) { return leaves() > 1; }
 static const char* toc_jump_label(int leaf) { return leaf + 1 < leaves() ? T("最后一章") : T("第一章"); }
+// 跳转按钮在页头大标题那一行的右边。/ The jump button sits right of the large header title.
 static EpdRect toc_jump_rect(void) {
     const int w = ttf_text_width_px(TR_S(30), T("最后一章")) + TR_S(24);
-    return (EpdRect){UI_LOCK_WIDTH - UI_MARGIN + 4 - w, TR_S(80), w, TR_S(72)};
+    return (EpdRect){UI_LOCK_WIDTH - UI_MARGIN + 4 - w, TR_HEAD_TITLE_Y, w, TR_HEAD_TITLE_PX};
 }
+// 页头（“‹ 书名 · 页码”和“目录”）：点了返回阅读，和“返回阅读”一样。/ The header ("‹ title · page" and "目录"):
+// a tap returns to reading, like "返回阅读".
+static EpdRect toc_back_rect(void) { return (EpdRect){0, TR_S(70), UI_LOCK_WIDTH, TR_HEAD_BOTTOM - TR_S(80)}; }
 
 // 截断必须停在UTF8字符边界。/ Truncation must stop at a UTF8 character boundary.
 static void copy_text(char* dst, size_t cap, const char* src) {
@@ -548,16 +634,15 @@ static pending_progress_t* pending_find(const char* path) {
     return NULL;
 }
 static int layout_name(uint8_t* fb, const char* name, int y, bool draw);
-// 弹窗在标题下面到标签栏上面之间居中。/ The dialog centers between the header and the tab bar.
-static EpdRect manage_panel(void) {
-    int height = layout_name(NULL, s_managed.name, 0, false) + TR_S(420);
-    const int avail = TR_TABS_Y - TR_S(218);
-    return (EpdRect){UI_MARGIN - 16, TR_S(190) + (avail - height) / 2, ui_content_width() + 32, height};
+// 图书详情是从顶上落下的确认条：问句、书名（折行）、三行信息、两行提示，底下一排按钮。返回按钮行的上沿。
+// Book details are a band dropping from the top: the question, the wrapped name, three info lines, two message lines
+// and a row of buttons. Returns the top of the button row.
+#define MANAGE_NAME_Y (TR_S(96) + TR_S(76))
+static int manage_btn_y(void) {
+    return layout_name(NULL, s_managed.name, MANAGE_NAME_Y, false) + TR_S(12) + TR_S(132) + TR_S(112);
 }
-static EpdRect manage_rect(int index, int count) {
-    EpdRect panel = manage_panel();
-    return ui_row_rect(index, count, panel.y + panel.height - TR_S(94), TR_S(76));
-}
+static int manage_band_h(void) { return manage_btn_y() + TR_BUTTON_H + TR_S(40); }
+static EpdRect manage_rect(int index, int count) { return band_button(manage_btn_y(), index, count); }
 // 管理模式不显示标签栏，批量按钮放在底部。/ Manage mode hides the tab bar; batch buttons sit at the bottom.
 static EpdRect batch_rect(int id) {
     if (id < 3) return ui_row_rect(id, 3, TR_H - TR_S(116), TR_S(48));
@@ -727,19 +812,28 @@ static int layout_name(uint8_t* fb, const char* name, int y, bool draw) {
 static int draw_wrapped_name(uint8_t* fb, const char* name, int y) {
     return layout_name(fb, name, y, true);
 }
-// Material 3 对话框：白底、大圆角、深灰细框（墨水屏上没有阴影）。/ Material 3 dialog: white, large radius, thin dark
-// outline (no shadows on e-ink).
-static void draw_dialog(uint8_t* fb, EpdRect panel) {
-    ui_fill_round_rect(fb, panel, TR_S(28), UI_GRAY_WHITE);
-    ui_draw_round_rect(fb, panel, TR_S(28), TR_GRAY_OUTLINE);
-    ui_draw_round_rect(fb, ui_inset_rect(panel, 1), TR_S(28) - 1, TR_GRAY_OUTLINE);
+// 从顶上落下的确认条，下面的页面压暗；返回内容开始的 y。/ A band dropping from the top over the dimmed page; returns
+// where content starts.
+static int draw_band(uint8_t* fb, int h) {
+    dim_below(fb, h);
+    return tr_band(fb, h);
+}
+// 确认条的问句：粗体 44，放不下先缩小（到 30），再截短。/ The band question: bold 44, shrinking (to 30) before it is cut.
+static void band_title(uint8_t* fb, int y, const char* text) {
+    char line[160];
+    copy_text(line, sizeof(line), text);
+    // 量宽按常规字重，粗体要宽一些，留出一成余量。/ Widths are measured at the regular weight; bold runs wider, so
+    // keep a tenth spare.
+    const int avail = ui_content_width() * 9 / 10;
+    int px = TR_S(44);
+    while (px > TR_S(30) && ttf_text_width_px(px, line) > avail) px -= 2;
+    tr_fit(line, px, avail);
+    tr_text(fb, UI_MARGIN, y + (TR_S(44) - px) / 2, px, line, EPD_DRAW_ALIGN_LEFT, true);
 }
 static void draw_manage(uint8_t* fb) {
-    EpdRect panel = manage_panel();
-    draw_dialog(fb, panel);
-    tr_text(fb, UI_MARGIN, panel.y + TR_S(18), TR_S(38),
-            s_clear_confirm ? (s_delete_confirm ? T("确认删除文件？") : T("确认清除进度？")) : T("图书详情"), EPD_DRAW_ALIGN_LEFT, true);
-    int y = draw_wrapped_name(fb, s_managed.name, panel.y + TR_S(74)) + TR_S(12);
+    const int top = draw_band(fb, manage_band_h());
+    band_title(fb, top, s_clear_confirm ? (s_delete_confirm ? T("确认删除文件？") : T("确认清除进度？")) : T("图书详情"));
+    int y = draw_wrapped_name(fb, s_managed.name, MANAGE_NAME_Y) + TR_S(12);
     char info[96];
     snprintf(info, sizeof(info), "%s · %s · %.2f MB", s_managed.is_flash ? T("内置存储") : T("TF 卡"),
              strrchr(s_managed.name, '.') ? strrchr(s_managed.name, '.') + 1 : "", s_managed.size / 1048576.0);
@@ -748,52 +842,72 @@ static void draw_manage(uint8_t* fb) {
     tr_text_dim(fb, UI_MARGIN, y + TR_S(44), UI_PX_CAPTION, info, EPD_DRAW_ALIGN_LEFT);
     tr_text_dim(fb, UI_MARGIN, y + TR_S(88), UI_PX_CAPTION, s_managed.is_flash ? "/flash/books" : "/sdcard/books", EPD_DRAW_ALIGN_LEFT);
     if (s_manage_message[0]) {
-        // 长提示截到弹窗宽度。/ A long message is cut to the dialog width.
+        // 长提示截到条的宽度。/ A long message is cut to the band width.
         char msg[sizeof(s_manage_message)];
         snprintf(msg, sizeof(msg), "%s", s_manage_message);
-        tr_fit(msg, UI_PX_CAPTION, panel.x + panel.width - TR_S(24) - UI_MARGIN);
-        ui_text(fb, UI_MARGIN, panel.y + panel.height - TR_S(198), UI_PX_CAPTION, msg, EPD_DRAW_ALIGN_LEFT, false);
+        tr_fit(msg, UI_PX_CAPTION, ui_content_width());
+        ui_text(fb, UI_MARGIN, y + TR_S(140), UI_PX_CAPTION, msg, EPD_DRAW_ALIGN_LEFT, false);
     }
+    // 按钮从左到右：主要操作（黑底）在左，关闭 / 取消在右。/ Buttons left to right: the main action (black) on the left,
+    // close / cancel on the right.
+    const int by = manage_btn_y();
     if (s_clear_confirm) {
-        ui_text(fb, UI_MARGIN, panel.y + panel.height - TR_S(142), UI_PX_CAPTION, s_delete_confirm ? T("删除后文件无法恢复") : T("仅清阅读进度，保留图书文件"), EPD_DRAW_ALIGN_LEFT, false);
-        tr_pill(fb, manage_rect(0, 2), T("取消"), false, TR_S(30));
-        tr_pill(fb, manage_rect(1, 2), s_delete_confirm ? T("确认删除") : T("确认清除"), true, TR_S(30));
+        ui_text(fb, UI_MARGIN, y + TR_S(184), UI_PX_CAPTION, s_delete_confirm ? T("删除后文件无法恢复") : T("仅清阅读进度，保留图书文件"), EPD_DRAW_ALIGN_LEFT, false);
+        const char* labels[2] = {T("取消"), s_delete_confirm ? T("确认删除") : T("确认清除")};
+        band_buttons(fb, by, labels, 2);
     } else if (s_file_removed) {
-        tr_pill(fb, manage_rect(0, 2), T("关闭"), false, TR_S(30));
-        tr_pill(fb, manage_rect(1, 2), T("重试清理"), true, TR_S(30));
+        const char* labels[2] = {T("关闭"), T("重试清理")};
+        band_buttons(fb, by, labels, 2);
     } else {
-        tr_pill(fb, manage_rect(0, 3), T("关闭"), false, TR_S(30));
-        tr_pill(fb, manage_rect(1, 3), T("清进度"), false, TR_S(30));
-        tr_pill(fb, manage_rect(2, 3), T("删除文件"), true, TR_S(30));
+        const char* labels[3] = {T("关闭"), T("清进度"), T("删除文件")};
+        band_buttons(fb, by, labels, 3);
     }
 }
-// 书库搜索：输入框加 Treader 键盘，默认英文（匹配拼音首字母、全拼和英文），可切全拼输入汉字。
-// Library search: field plus the Treader keyboard, English by default (initials, full pinyin, English); pinyin can enter Chinese.
+// 书库搜索：Metro 页头只留“‹ 书库”一行（下面要放输入框、提示和键盘），输入框是 3 像素直角黑框；默认英文（匹配拼音首字母、
+// 全拼和英文），可切全拼输入汉字。
+// Library search: the Metro header keeps only the "‹ 书库" line (the field, hints and keyboard need the room) and the
+// field is a 3 px square black frame; English by default (initials, full pinyin, English); pinyin can enter Chinese.
+#define SEARCH_FIELD (EpdRect){UI_MARGIN, TR_S(116), ui_content_width(), TR_S(80)}
 static void draw_search(uint8_t* fb) {
     ui_clear_page(fb);
     tr_status_bar(fb);
-    tr_text(fb, UI_MARGIN, TR_S(94), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    EpdRect f = {96, TR_S(84), UI_LOCK_WIDTH - 96 - UI_MARGIN, TR_S(80)};
+    tr_header(fb, T("书库"), NULL);
+    const EpdRect f = SEARCH_FIELD;
     tr_pill(fb, f, "", false, TR_S(30));
     tr_icon(fb, TR_ICON_SEARCH, f.x + TR_S(44), f.y + TR_S(40), false);
     const char* tail = tr_tail_fit(s_search_kbd.text, TR_S(34), f.width - TR_S(120));
     tr_text(fb, f.x + TR_S(78), f.y + TR_S(20), TR_S(34), tail, EPD_DRAW_ALIGN_LEFT, false);
     epd_fill_rect((EpdRect){f.x + TR_S(80) + ttf_text_width_px(TR_S(34), tail), f.y + TR_S(18), 3, TR_S(44)},
                   UI_GRAY_BLACK, fb);
-    tr_text_dim(fb, UI_MARGIN, TR_S(200), TR_S(28), T("拼音首字母、全拼或英文都能搜"), EPD_DRAW_ALIGN_LEFT);
-    tr_text_dim(fb, UI_MARGIN, TR_S(244), TR_S(26), T("要输入汉字就把键盘切到“全拼”"), EPD_DRAW_ALIGN_LEFT);
+    tr_text_dim(fb, UI_MARGIN, TR_S(212), TR_S(28), T("拼音首字母、全拼或英文都能搜"), EPD_DRAW_ALIGN_LEFT);
+    tr_text_dim(fb, UI_MARGIN, TR_S(252), TR_S(26), T("要输入汉字就把键盘切到“全拼”"), EPD_DRAW_ALIGN_LEFT);
     tr_kbd_draw(fb, &s_search_kbd);
 }
+// 批量确认条：问句、说明，“确认”（黑底）在左、“取消”在右。/ The batch confirmation band: question, note, "确认"
+// (black) on the left and "取消" on the right.
 static void draw_batch_confirmation(uint8_t* fb) {
     if (!s_batch_confirm) return;
-    EpdRect panel = {UI_MARGIN - 12, TR_S(410), ui_content_width() + 24, TR_S(330)};
-    draw_dialog(fb, panel);
+    const int top = draw_band(fb, ASK_H);
     char title[96];
     snprintf(title, sizeof(title), T("%s %u 本图书？"), s_batch_delete ? T("删除") : T("清除进度："), (unsigned)selected_count());
-    tr_text(fb, UI_MARGIN, TR_S(438), TR_S(38), title, EPD_DRAW_ALIGN_LEFT, true);
-    tr_text_dim(fb, UI_MARGIN, TR_S(508), UI_PX_CAPTION, s_batch_delete ? T("删除文件不可撤销，失败项可重试") : T("仅清阅读进度，所有文件保留"), EPD_DRAW_ALIGN_LEFT);
-    tr_pill(fb, ui_row_rect(0, 2, DIALOG_BTN_Y, UI_BTN_H), T("取消"), false, TR_S(32));
-    tr_pill(fb, ui_row_rect(1, 2, DIALOG_BTN_Y, UI_BTN_H), T("确认"), true, TR_S(32));
+    band_title(fb, top, title);
+    tr_wrap(fb, UI_MARGIN, top + TR_S(80), ui_content_width(), TR_S(28), TR_S(42),
+            s_batch_delete ? T("删除文件不可撤销，失败项可重试") : T("仅清阅读进度，所有文件保留"), 2);
+    const char* labels[2] = {T("取消"), T("确认")};
+    band_buttons(fb, ASK_BTN_Y, labels, 2);
+}
+// 续读确认条：“继续阅读”（黑底）在左、“留在书库”在右。/ The resume band: "继续阅读" (black) on the left,
+// "留在书库" on the right.
+static void draw_resume(uint8_t* fb) {
+    const int top = draw_band(fb, ASK_H);
+    band_title(fb, top, T("继续上次阅读？"));
+    char name[256];
+    copy_text(name, sizeof(name), s_resume_name);
+    fit_text(name, UI_PX_CAPTION, ui_content_width());
+    ui_text(fb, UI_MARGIN, top + TR_S(80), UI_PX_CAPTION, name, EPD_DRAW_ALIGN_LEFT, false);
+    tr_text_dim(fb, UI_MARGIN, top + TR_S(128), UI_PX_CAPTION, T("确认后才加载图书"), EPD_DRAW_ALIGN_LEFT);
+    const char* labels[2] = {T("留在书库"), T("继续阅读")};
+    band_buttons(fb, ASK_BTN_Y, labels, 2);
 }
 static void save_progress(void) {
     if (!s_text || !s_path[0] || !book_layout_page_count()) return;
@@ -892,6 +1006,7 @@ static void draw_footer(uint8_t* fb, size_t page) {
     tr_text(fb, x0, top + TR_S(18), px, name, EPD_DRAW_ALIGN_LEFT, false);
     tr_text(fb, x1, top + TR_S(18), px, pages, EPD_DRAW_ALIGN_RIGHT, false);
 }
+static void draw_toolbar(uint8_t* fb, size_t page);
 static void draw_reader(uint8_t* fb, size_t page) {
     ui_clear_page(fb);
     book_layout_draw_page(fb, page, body_rect(), s_px);
@@ -900,7 +1015,12 @@ static void draw_reader(uint8_t* fb, size_t page) {
         ui_draw_button(fb, (EpdRect){UI_MARGIN, TR_S(52), ui_content_width(), TR_S(72)},
                        T("打开字体页 / 无卡正文可能缺字"), false);
     }
-    if (!s_toolbar) { draw_footer(fb, page); return; }
+    if (!s_toolbar) draw_footer(fb, page);
+    else draw_toolbar(fb, page);
+}
+// 工具条（盖在正文上的一层）：顶部返回和书名、底部面板、带章节按钮的页脚。/ The toolbar, a layer over the body: back
+// and title on top, the bottom panel and the footer with chapter buttons.
+static void draw_toolbar(uint8_t* fb, size_t page) {
     // 工具条开着时页脚更高，先把压在下面的正文擦掉。/ With the toolbar open the footer is taller; clear the body
     // text under it first.
     epd_fill_rect((EpdRect){0, UI_BAR_TOP, UI_LOCK_WIDTH, UI_LOCK_HEIGHT - UI_BAR_TOP}, UI_GRAY_WHITE, fb);
@@ -946,8 +1066,8 @@ static void draw_reader(uint8_t* fb, size_t page) {
             if (chapter_jump_ok(dir)) {
                 tr_pill(fb, r, label, s_pressed_control == (dir < 0 ? 209 : 210), TR_S(26));
             } else {
-                // 没有可跳的章：浅灰框、灰字。/ Nothing to jump to: a light frame and gray text.
-                ui_draw_round_rect(fb, r, r.height / 2, TR_GRAY_LINE);
+                // 没有可跳的章：浅灰直角框、灰字。/ Nothing to jump to: a light square frame and gray text.
+                square_outline(fb, r, TR_GRAY_LINE);
                 tr_text_dim(fb, r.x + r.width / 2, r.y + (r.height - TR_S(26)) / 2 - 2, TR_S(26), label,
                             EPD_DRAW_ALIGN_CENTER);
             }
@@ -959,52 +1079,54 @@ static void draw_reader(uint8_t* fb, size_t page) {
         ui_text(fb, track.x, track.y + TR_S(36), UI_PX_CAPTION, line, EPD_DRAW_ALIGN_LEFT, false);
     }
     if (s_toolbar) {
-        // 顶部：返回书库与书名。/ Top: back to the shelf and the title.
+        // 顶部（Metro 页头的样子）：小号粗体灰字“‹ 书库”，下面细体书名，底边一条粗黑线。/ Top, shaped like the Metro
+        // header: a small bold gray "‹ 书库", the title in light type below, and a thick black bottom edge.
         epd_fill_rect((EpdRect){0, 0, UI_LOCK_WIDTH, TR_S(110)}, UI_GRAY_WHITE, fb);
-        tr_hline(fb, TR_S(110), 0, UI_LOCK_WIDTH, true);
-        tr_text(fb, UI_MARGIN, TR_S(40), TR_S(32), T("‹ 书库"), EPD_DRAW_ALIGN_LEFT, false);
+        epd_fill_rect((EpdRect){0, TR_S(110) - metro_t(), UI_LOCK_WIDTH, metro_t()}, UI_GRAY_BLACK, fb);
+        tr_text_on(fb, UI_MARGIN, TR_S(18), TR_S(24), T("‹ 书库"), EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY,
+                   UI_GRAY_WHITE);
         char head[128];
         copy_text(head, sizeof(head), s_title);
-        fit_text(head, TR_S(34), 340);
-        tr_text(fb, UI_LOCK_WIDTH / 2 + 40, TR_S(38), TR_S(34), head, EPD_DRAW_ALIGN_CENTER, true);
-        // 底部面板（Material 3 底部动作面板：圆角上沿和拖动条），压在页脚进度条上方。
-        // Bottom panel (a Material 3 bottom sheet: rounded top edge and a drag handle) above the footer track.
+        fit_text(head, TR_S(40), ui_content_width());
+        tr_text_light(fb, UI_MARGIN - TR_S(2), TR_S(50), TR_S(40), head, EPD_DRAW_ALIGN_LEFT);
+        // 底部面板：白底，上沿一条粗黑线，压在页脚进度条上方。/ Bottom panel: white with a thick black top edge, above
+        // the footer track.
         epd_fill_rect((EpdRect){0, TOOL_PANEL_Y, UI_LOCK_WIDTH, UI_BAR_TOP - TOOL_PANEL_Y}, UI_GRAY_WHITE, fb);
-        ui_draw_round_rect(fb, (EpdRect){0, TOOL_PANEL_Y, UI_LOCK_WIDTH, TR_S(120)}, TR_S(32), TR_GRAY_LINE);
-        ui_draw_round_rect(fb, (EpdRect){0, TOOL_PANEL_Y + 1, UI_LOCK_WIDTH, TR_S(120)}, TR_S(32), TR_GRAY_LINE);
-        epd_fill_rect((EpdRect){2, TOOL_PANEL_Y + TR_S(40), UI_LOCK_WIDTH - 4, TR_S(82)}, UI_GRAY_WHITE, fb);
-        ui_fill_round_rect(fb, (EpdRect){UI_LOCK_WIDTH / 2 - TR_S(36), TOOL_PANEL_Y + TR_S(8), TR_S(72), TR_S(8)},
-                           TR_S(4), TR_GRAY_SELECTED);
+        sheet_edge(fb, TOOL_PANEL_Y);
         char chapter[128];
         if (book_chapter_title(s_chapter, chapter, sizeof(chapter)) != ESP_OK)
             snprintf(chapter, sizeof(chapter), T("第 %u 节"), (unsigned)s_chapter + 1);
-        fit_text(chapter, TR_S(28), 420);
+        fit_text(chapter, TR_S(28), ui_content_width());
         tr_text_dim(fb, UI_MARGIN, TOOL_PANEL_Y + TR_S(24), TR_S(28), chapter, EPD_DRAW_ALIGN_LEFT);
-        char size_hint[24];
-        snprintf(size_hint, sizeof(size_hint), T("字号 %d"), s_px);
-        tr_text_dim(fb, UI_LOCK_WIDTH - UI_MARGIN, TOOL_PANEL_Y + TR_S(24), TR_S(28), size_hint, EPD_DRAW_ALIGN_RIGHT);
         static const int tools[4] = {0, 3, 4, 5};
         static const tr_icon_t icons[4] = {TR_ICON_TOC, TR_ICON_MENU, TR_ICON_REFRESH, TR_ICON_BOOKS};
         static const char* const labels[4] = {N_("目录"), N_("菜单"), N_("排版"), N_("书库")};
         for (int k = 0; k < 4; ++k) {
-            EpdRect r = tool_rect(tools[k]);
-            // 灰底方块缩进 10 像素，按下的描边落在外面的白边上，DU 刷不坏灰底。
-            // The gray tile is inset 10 px so the pressed outline lands on the white margin and DU never touches the gray.
-            ui_fill_round_rect(fb, ui_inset_rect(r, TR_S(10)), TR_S(24), TR_GRAY_SURFACE);
-            if (s_pressed_control == 200 + tools[k]) ui_draw_selected_round_rect(fb, r, UI_BTN_RADIUS);
+            // 细线圆圈里画图标，名字在圈下；按下时圆圈填黑、图标变白。/ The icon in a thin circle with the name
+            // below; pressed, the circle fills black and the icon turns white.
+            const EpdRect r = tool_rect(tools[k]);
+            const int cx = r.x + r.width / 2, cy = r.y + TR_S(40);
+            const bool pressed = s_pressed_control == 200 + tools[k];
+            ring_key(fb, cx, cy, TR_S(32), NULL, pressed);
             // 排版用“Aa”当图标。/ Layout uses "Aa" as its icon.
-            if (tools[k] == 4) tr_text_on(fb, r.x + r.width / 2, r.y + TR_S(16), TR_S(36), "Aa", EPD_DRAW_ALIGN_CENTER,
-                                          true, UI_GRAY_BLACK, TR_GRAY_SURFACE);
-            else tr_icon_on(fb, icons[k], r.x + r.width / 2, r.y + TR_S(36), UI_GRAY_BLACK, TR_GRAY_SURFACE);
-            tr_text_on(fb, r.x + r.width / 2, r.y + TR_S(70), TR_S(28), T(labels[k]), EPD_DRAW_ALIGN_CENTER, false, UI_GRAY_BLACK,
-                       TR_GRAY_SURFACE);
+            if (tools[k] == 4) {
+                if (pressed) tr_text_inv(fb, cx, cy - TR_S(17), TR_S(28), "Aa", EPD_DRAW_ALIGN_CENTER, true);
+                else tr_text(fb, cx, cy - TR_S(17), TR_S(28), "Aa", EPD_DRAW_ALIGN_CENTER, true);
+            } else tr_icon(fb, icons[k], cx, cy, pressed);
+            tr_text(fb, cx, r.y + TR_S(82), TR_S(26), T(labels[k]), EPD_DRAW_ALIGN_CENTER, false);
         }
-        tr_pill(fb, tool_rect(1), "A−", s_pressed_control == 201, TR_S(34));
-        tr_pill(fb, tool_rect(2), "A+", s_pressed_control == 202, TR_S(34));
+        // 字号一行：和自动翻页同样排法，名字在左，A− / A+ 圆圈键，字号写在两键中间。/ The size row is laid out like
+        // auto turn: the name on the left, A− / A+ circle keys and the size between them.
+        const EpdRect minus = tool_rect(1), plus = tool_rect(2);
+        const int row_cy = minus.y + minus.height / 2, key_r = AUTO_TURN_ROW_H / 2;
+        tr_text(fb, UI_MARGIN, row_cy - TR_S(14) - TR_S(2), TR_S(28), T("字号"), EPD_DRAW_ALIGN_LEFT, false);
+        ring_key(fb, minus.x + minus.width / 2, row_cy, key_r, "A−", s_pressed_control == 201);
+        ring_key(fb, plus.x + plus.width / 2, row_cy, key_r, "A+", s_pressed_control == 202);
+        char size_hint[24];
         snprintf(size_hint, sizeof(size_hint), "%d", s_px);
-        tr_text(fb, UI_LOCK_WIDTH / 2, tool_rect(1).y + TR_S(20), TR_S(40), size_hint, EPD_DRAW_ALIGN_CENTER, true);
-
-        auto_turn_draw_row(fb, AUTO_ROW_Y, s_auto_level);
+        tr_text(fb, (minus.x + minus.width + plus.x) / 2, row_cy - TR_S(17) - TR_S(2), TR_S(34), size_hint,
+                EPD_DRAW_ALIGN_CENTER, true);
+        draw_auto_row(fb, AUTO_ROW_Y, s_auto_level);
         if (s_typeset) draw_typeset(fb);
     }
 }
@@ -1059,8 +1181,9 @@ static void draw_note(uint8_t* fb) {
     const int h = pad + TR_S(36) + lines * line_h + TR_S(8) + btn_h + pad;
     EpdRect panel = {body.x, UI_BAR_TOP - h - TR_S(12), body.width, h};
     if (panel.y < TR_S(20)) panel.y = TR_S(20);
-    ui_fill_round_rect(fb, panel, TR_S(16), UI_GRAY_WHITE);
-    ui_draw_round_rect(fb, panel, TR_S(16), UI_GRAY_BLACK);
+    // Metro：白底直角黑框。/ Metro: white with a square black frame.
+    epd_fill_rect(panel, UI_GRAY_WHITE, fb);
+    square_outline(fb, panel, UI_GRAY_BLACK);
     tr_text_dim(fb, panel.x + pad, panel.y + pad, TR_S(24), T("注释"), EPD_DRAW_ALIGN_LEFT);
     tr_wrap(fb, panel.x + pad, panel.y + pad + TR_S(36), w, px, line_h, s_note, 12);
     const int by = panel.y + panel.height - pad - btn_h;
@@ -1126,7 +1249,7 @@ static void shelf_display_title(const shelf_entry_t* e, char* out, size_t cap) {
 static void draw_grid_cell(uint8_t* fb, const shelf_entry_t* e, EpdRect r, int row) {
     const grid_t g = grid_layout();
     if (s_pressed_control == row || (s_view == BULK && e->selected))
-        ui_draw_selected_round_rect(fb, ui_inset_rect(r, -TR_S(6)), UI_BTN_RADIUS);
+        square_outline(fb, ui_inset_rect(r, -TR_S(6)), UI_GRAY_BLACK);
     char title[128], mark[32] = "", meta[16];
     shelf_display_title(e, title, sizeof(title));
     const bool done = e->has_progress && e->pct >= 100;
@@ -1169,42 +1292,41 @@ static void draw_shelf(app_ctx_t* ctx, uint8_t* fb) {
     if (s_save_failed || note[0]) tr_text(fb, UI_MARGIN, TR_S(156), TR_S(28), line, EPD_DRAW_ALIGN_LEFT, false);
     else tr_text_dim(fb, UI_MARGIN, TR_S(156), TR_S(28), line, EPD_DRAW_ALIGN_LEFT);
 
-    // 书都在 TF 卡上，筛选改成按来源。/ All books are on the card, so filter by source instead.
+    // 书都在 TF 卡上，筛选改成按来源。Metro 文字选项：不是默认状态的（只看本地、管理中、搜索词）粗黑加下划线。
+    // All books are on the card, so filter by source instead. Metro text options: the ones away from their default
+    // (local only, managing, a search term) are bold black and underlined.
     const char* const chips[3] = {s_filter == 0 ? T("全部") : T("本地"),
                                   s_recent_sort ? T("按最近") : T("按书名"), s_view == BULK ? T("完成") : T("管理")};
-    tr_pill(fb, chip_rect(0), chips[0], s_filter != 0, chip_px(chip_rect(0), chips[0], TR_S(28)));
-    tr_pill(fb, chip_rect(1), chips[1], false, chip_px(chip_rect(1), chips[1], TR_S(28)));
-    tr_pill(fb, chip_rect(2), chips[2], s_view == BULK, chip_px(chip_rect(2), chips[2], TR_S(28)));
+    text_option(fb, chip_rect(0), chips[0], s_filter != 0);
+    text_option(fb, chip_rect(1), chips[1], false);
+    text_option(fb, chip_rect(2), chips[2], s_view == BULK);
     if (s_query[0]) {
         char chip[96];
         snprintf(chip, sizeof(chip), "%s ×", s_query);
-        tr_fit(chip, TR_S(26), chip_rect(3).width - TR_S(24));
-        tr_pill(fb, chip_rect(3), chip, true, TR_S(26));
+        tr_fit(chip, TR_S(28), chip_rect(3).width - TR_S(12));
+        text_option(fb, chip_rect(3), chip, true);
     }
 
     if (card_shown()) {
-        // 继续阅读卡片：小封面、书名、进度。/ Continue card: small cover, title, progress.
-        // Material 3 填充卡片：浅灰底；按下的描边画在卡片外圈的白边上（DU 不碰灰底）。
-        // Material 3 filled card on light gray; the pressed outline goes on the white margin around it (DU leaves
-        // the gray alone).
+        // 继续阅读（Metro）：没有底色的一段，上面一行小号粗体灰字“继续阅读”，下面小封面、书名和进度；按下时描直角框。
+        // Continue reading (Metro): a section with no fill, a small bold gray "继续阅读" caption above the small cover,
+        // title and progress; pressed, a square outline.
         const shelf_entry_t* e = &s_shelf[continue_index()];
         const EpdRect c = card_rect();
-        ui_fill_round_rect(fb, c, TR_S(24), TR_GRAY_SURFACE);
-        if (s_pressed_control == CONTROL_CARD) ui_draw_selected_round_rect(fb, ui_inset_rect(c, -TR_S(8)), TR_S(30));
+        if (s_pressed_control == CONTROL_CARD) square_outline(fb, ui_inset_rect(c, -TR_S(8)), UI_GRAY_BLACK);
         char title[128], pct[16];
         shelf_display_title(e, title, sizeof(title));
         const bool done = e->has_progress && e->pct >= 100;
-        tr_book_mini_cover(fb, (EpdRect){c.x + TR_S(16), c.y + TR_S(20), TR_S(70), TR_S(96)}, e->path, title, done);
-        const int tx = c.x + TR_S(108), right = c.x + c.width - TR_S(20), tw = right - tx;
-        tr_text_on(fb, tx, c.y + TR_S(14), TR_S(24), T("继续阅读"), EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY,
-                   TR_GRAY_SURFACE);
-        tr_text_on(fb, right, c.y + TR_S(14), TR_S(24), T("接着读 →"), EPD_DRAW_ALIGN_RIGHT, true, UI_GRAY_BLACK,
-                   TR_GRAY_SURFACE);
+        const int right = c.x + c.width;
+        tr_text_on(fb, c.x, c.y, TR_S(24), T("继续阅读"), EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY, UI_GRAY_WHITE);
+        tr_text(fb, right, c.y, TR_S(24), T("接着读 →"), EPD_DRAW_ALIGN_RIGHT, true);
+        const int top = c.y + TR_S(38), tx = c.x + TR_S(92), tw = right - tx;
+        tr_book_mini_cover(fb, (EpdRect){c.x, top, TR_S(70), TR_S(96)}, e->path, title, done);
         tr_fit(title, TR_S(32), tw);
-        tr_text_on(fb, tx, c.y + TR_S(46), TR_S(32), title, EPD_DRAW_ALIGN_LEFT, true, UI_GRAY_BLACK, TR_GRAY_SURFACE);
+        tr_text(fb, tx, top + TR_S(4), TR_S(32), title, EPD_DRAW_ALIGN_LEFT, true);
         snprintf(pct, sizeof(pct), "%u%%", e->has_progress ? e->pct : 0);
-        tr_progress(fb, tx, c.y + TR_S(108), tw - TR_S(80), e->has_progress ? e->pct : 0);
-        tr_text_on(fb, right, c.y + TR_S(94), TR_S(26), pct, EPD_DRAW_ALIGN_RIGHT, true, UI_GRAY_BLACK, TR_GRAY_SURFACE);
+        tr_progress(fb, tx, top + TR_S(76), tw - TR_S(80), e->has_progress ? e->pct : 0);
+        tr_text(fb, right, top + TR_S(62), TR_S(26), pct, EPD_DRAW_ALIGN_RIGHT, true);
     }
     if (s_count && !s_visible_count)
         tr_text_dim(fb, UI_MARGIN, row_rect(0, false).y + TR_S(20), TR_S(30), T("当前筛选没有图书"), EPD_DRAW_ALIGN_LEFT);
@@ -1214,8 +1336,11 @@ static void draw_shelf(app_ctx_t* ctx, uint8_t* fb) {
         const shelf_entry_t* e = &s_shelf[i];
         EpdRect r = row_rect(row, false);
         if (shelf_grid()) { draw_grid_cell(fb, e, r, row); continue; }
-        if (s_pressed_control == row) ui_draw_selected_round_rect(fb, r, UI_BTN_RADIUS);
-        if (s_view == BULK && e->selected) ui_draw_selected_round_rect(fb, r, UI_BTN_RADIUS);
+        // 按下的描边在行内（DU 只刷这一行）；管理时选中的描边放在行外一圈，不压右边的字。/ The pressed outline stays
+        // inside the row (DU refreshes only the row); a selected book in manage mode gets it one ring outside, clear of
+        // the right-aligned text.
+        if (s_view == BULK && e->selected) square_outline(fb, ui_inset_rect(r, -TR_S(6)), UI_GRAY_BLACK);
+        else if (s_pressed_control == row) square_outline(fb, r, UI_GRAY_BLACK);
         char title[128], mark[32] = "", meta[160];
         shelf_display_title(e, title, sizeof(title));
         bool done = e->has_progress && e->pct >= 100;
@@ -1238,7 +1363,6 @@ static void draw_shelf(app_ctx_t* ctx, uint8_t* fb) {
         } else {
             tr_text_dim(fb, tx, r.y + TR_S(88), TR_S(26), done ? T("读完") : T("未读"), EPD_DRAW_ALIGN_LEFT);
         }
-        tr_hline(fb, r.y + r.height + TR_S(4), UI_MARGIN, ui_content_width(), true);
     }
     tr_pager(fb, SHELF_PAGER_Y, ctx->leaf, leaves());
     if (s_view == BULK) {
@@ -1259,20 +1383,21 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     } else if (s_view == TOC) {
         ui_clear_page(fb);
         tr_status_bar(fb);
-        tr_title(fb, T("目录"));
+        // Metro 页头：上面一行“‹ 书名 · 1 / 3”，下面大标题“目录”。/ Metro header: "‹ title · 1 / 3" above the large
+        // "目录".
+        char head[96], page_no[32];
+        snprintf(page_no, sizeof(page_no), " · %d / %d", ctx->leaf + 1, leaves());
+        copy_text(head, sizeof(head) - sizeof(page_no), s_title);
+        fit_text(head, TR_S(26), ui_content_width() - TR_S(48) - ttf_text_width_px(TR_S(26), page_no));
+        strncat(head, page_no, sizeof(head) - strlen(head) - 1);
+        tr_header(fb, head, T("目录"));
         if (toc_jump_shown()) {
             const EpdRect jump = toc_jump_rect();
-            if (s_pressed_control == CONTROL_TOC_JUMP) ui_draw_selected_round_rect(fb, jump, UI_BTN_RADIUS);
-            tr_text(fb, jump.x + jump.width - TR_S(12), jump.y + TR_S(18), TR_S(30), toc_jump_label(ctx->leaf),
-                    EPD_DRAW_ALIGN_RIGHT, true);
+            if (s_pressed_control == CONTROL_TOC_JUMP) square_outline(fb, jump, UI_GRAY_BLACK);
+            tr_text(fb, jump.x + jump.width - TR_S(12), jump.y + (jump.height - TR_S(30)) / 2 - TR_S(4), TR_S(30),
+                    toc_jump_label(ctx->leaf), EPD_DRAW_ALIGN_RIGHT, true);
         }
-        char head[128], page_no[32];
-        snprintf(page_no, sizeof(page_no), " · %d / %d", ctx->leaf + 1, leaves());
-        copy_text(head, sizeof(head), s_title);
-        fit_text(head, TR_S(28), ui_content_width() - ttf_text_width_px(TR_S(28), page_no));
-        strncat(head, page_no, sizeof(head) - strlen(head) - 1);
-        tr_text_dim(fb, UI_MARGIN, TR_S(156), TR_S(28), head, EPD_DRAW_ALIGN_LEFT);
-        if (s_message[0]) tr_text(fb, UI_MARGIN, TR_S(220), TR_S(28), s_message, EPD_DRAW_ALIGN_LEFT, false);
+        if (s_message[0]) tr_text(fb, UI_MARGIN, TOC_TOP + TR_S(10), TR_S(28), s_message, EPD_DRAW_ALIGN_LEFT, false);
         else {
             for (int row = 0; row < BOOK_TOC_ROWS; ++row) {
                 int i = ctx->leaf * BOOK_TOC_ROWS + row;
@@ -1280,35 +1405,28 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
                 EpdRect r = row_rect(row, true);
                 char name[128];
                 if (book_chapter_title(i, name, sizeof(name)) != ESP_OK) snprintf(name, sizeof(name), T("第 %d 节"), i + 1);
-                bool current = i == (int)s_chapter;
-                fit_text(name, TR_S(32), r.width - (current ? TR_S(110) : TR_S(16)));
-                if (s_pressed_control == row) ui_draw_selected_round_rect(fb, r, UI_BTN_RADIUS);
-                tr_text(fb, r.x, r.y + TR_S(22), TR_S(32), name, EPD_DRAW_ALIGN_LEFT, current);
-                if (current) tr_badge(fb, r.x + r.width - TR_S(10), r.y + TR_S(22), T("在读"), true, TR_S(24));
-                tr_hline(fb, r.y + r.height, UI_MARGIN, ui_content_width(), true);
+                // Metro 列表项，不画分隔线；在读的一章粗体，右边方形“在读”标记。/ Metro items without dividers; the
+                // chapter being read is bold with a square "在读" badge on the right.
+                const bool current = i == (int)s_chapter;
+                if (s_pressed_control == row) square_outline(fb, r, UI_GRAY_BLACK);
+                int right = r.x + r.width - TR_S(12);
+                if (current) {
+                    const int bh = TR_S(24) + TR_S(14);
+                    right -= tr_badge(fb, right, r.y + (r.height - bh) / 2, T("在读"), true, TR_S(24)) + TR_S(16);
+                }
+                tr_item(fb, r.y, r.height, name, NULL, right, current, false);
             }
         }
-        if (ctx->leaf > 0)
-            tr_text(fb, nav_rect(0).x, TOC_NAV_Y + TR_S(22), TR_S(30), T("‹ 上一页"), EPD_DRAW_ALIGN_LEFT, false);
-        tr_pill(fb, nav_rect(1), T("返回阅读"), true, TR_S(30));
-        if (ctx->leaf + 1 < leaves())
-            tr_text(fb, nav_rect(2).x + nav_rect(2).width, TOC_NAV_Y + TR_S(22), TR_S(30), T("下一页 ›"), EPD_DRAW_ALIGN_RIGHT,
-                    false);
+        // 底部一排：上一页、返回阅读（黑底）、下一页；没有上 / 下一页就空着。按下时黑白对调。
+        // The bottom row: previous page, back to reading (black), next page; a missing page leaves its slot empty.
+        // Pressed, black and white swap.
+        if (ctx->leaf > 0) pill_fit(fb, nav_rect(0), T("上一页"), s_pressed_control == 100, TR_BUTTON_PX);
+        pill_fit(fb, nav_rect(1), T("返回阅读"), s_pressed_control != 101, TR_BUTTON_PX);
+        if (ctx->leaf + 1 < leaves()) pill_fit(fb, nav_rect(2), T("下一页"), s_pressed_control == 102, TR_BUTTON_PX);
     } else {
         draw_shelf(ctx, fb);
         if (s_view == MANAGE) draw_manage(fb);
-        if (s_resume_path[0]) {
-            EpdRect panel = {UI_MARGIN - 12, TR_S(380), ui_content_width() + 24, TR_S(350)};
-            draw_dialog(fb, panel);
-            tr_text(fb, UI_MARGIN, TR_S(410), TR_S(38), T("继续上次阅读？"), EPD_DRAW_ALIGN_LEFT, true);
-            char name[256];
-            copy_text(name, sizeof(name), s_resume_name);
-            fit_text(name, UI_PX_CAPTION, ui_content_width());
-            ui_text(fb, UI_MARGIN, TR_S(478), UI_PX_CAPTION, name, EPD_DRAW_ALIGN_LEFT, false);
-            tr_text_dim(fb, UI_MARGIN, TR_S(530), UI_PX_CAPTION, T("确认后才加载图书"), EPD_DRAW_ALIGN_LEFT);
-            tr_pill(fb, ui_row_rect(0, 2, DIALOG_BTN_Y, UI_BTN_H), T("留在书库"), false, TR_S(32));
-            tr_pill(fb, ui_row_rect(1, 2, DIALOG_BTN_Y, UI_BTN_H), T("继续阅读"), true, TR_S(32));
-        }
+        if (s_resume_path[0]) draw_resume(fb);
     }
     unlock_draw();
 }
@@ -2128,8 +2246,8 @@ static void batch_apply(app_ctx_t* ctx) {
 }
 static app_redraw_t batch_action(app_ctx_t* ctx, uint16_t x, uint16_t y) {
     if (s_batch_confirm) {
-        if (ui_rect_hit(ui_row_rect(0, 2, DIALOG_BTN_Y, UI_BTN_H), x, y)) s_batch_confirm = false;
-        else if (ui_rect_hit(ui_row_rect(1, 2, DIALOG_BTN_Y, UI_BTN_H), x, y)) batch_apply(ctx);
+        if (ui_rect_hit(band_button(ASK_BTN_Y, 0, 2), x, y)) s_batch_confirm = false;
+        else if (ui_rect_hit(band_button(ASK_BTN_Y, 1, 2), x, y)) batch_apply(ctx);
         return APP_REDRAW_PAGE;
     }
     for (int i = 0; i < 5; ++i) if (ui_rect_hit(batch_rect(i), x, y)) {
@@ -2143,14 +2261,15 @@ static app_redraw_t batch_action(app_ctx_t* ctx, uint16_t x, uint16_t y) {
 }
 static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
     if (s_resume_path[0]) {
-        for (int i = 0; i < 2; ++i) if (ui_rect_hit(ui_row_rect(i, 2, DIALOG_BTN_Y, UI_BTN_H), x, y)) {
+        for (int i = 0; i < 2; ++i) if (ui_rect_hit(band_button(ASK_BTN_Y, i, 2), x, y)) {
             return resume_choice(ctx, i != 0);
         }
         return APP_REDRAW_NONE;
     }
     if (s_view == MANAGE) return manage_action(ctx, x, y);
     if (s_view == SEARCH) {
-        if (y < TR_S(180) && x < 96) { search_finish(ctx, false); return APP_REDRAW_PAGE; }
+        // 点页头“‹ 书库”那一行返回。/ Tapping the "‹ 书库" header line goes back.
+        if (y < SEARCH_FIELD.y && x < UI_LOCK_WIDTH / 2) { search_finish(ctx, false); return APP_REDRAW_PAGE; }
         tr_kbd_result_t res = tr_kbd_touch(&s_search_kbd, x, y);
         if (res == TR_KBD_SUBMIT) { search_finish(ctx, true); return APP_REDRAW_PAGE; }
         if (res != TR_KBD_CHANGED) return APP_REDRAW_NONE;
@@ -2308,6 +2427,12 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
         ctx->leaf = ctx->leaf + 1 < leaves() ? leaves() - 1 : 0;
         return APP_REDRAW_PAGE;
     }
+    if (s_view == TOC && s_text && ui_rect_hit(toc_back_rect(), x, y)) {
+        s_message[0] = 0;
+        s_view = READING;
+        s_toolbar = false;
+        return APP_REDRAW_PAGE;
+    }
     int nav = nav_hit(x, y);
     if (nav == 0 || nav == 2) {
         int next = ctx->leaf + (nav == 0 ? -1 : 1);
@@ -2432,7 +2557,7 @@ static void book_on_media_lost(app_ctx_t* ctx) {
 static int control_at(app_ctx_t* ctx, uint16_t x, uint16_t y, EpdRect* rect) {
     if (s_resume_path[0]) {
         for (int i = 0; i < 2; ++i) {
-            *rect = ui_row_rect(i, 2, DIALOG_BTN_Y, UI_BTN_H);
+            *rect = band_button(ASK_BTN_Y, i, 2);
             if (ui_rect_hit(*rect, x, y)) return 700 + i;
         }
         return -1;
@@ -2444,7 +2569,7 @@ static int control_at(app_ctx_t* ctx, uint16_t x, uint16_t y, EpdRect* rect) {
     }
     if (s_view == BULK && s_batch_confirm) {
         for (int i = 0; i < 2; ++i) {
-            *rect = ui_row_rect(i, 2, DIALOG_BTN_Y, UI_BTN_H);
+            *rect = band_button(ASK_BTN_Y, i, 2);
             if (ui_rect_hit(*rect, x, y)) return 600 + i;
         }
         return -1;
@@ -2492,6 +2617,8 @@ static int control_at(app_ctx_t* ctx, uint16_t x, uint16_t y, EpdRect* rect) {
     if (s_view == TOC) {
         *rect = toc_jump_rect();
         if (toc_jump_shown() && ui_rect_hit(*rect, x, y)) return CONTROL_TOC_JUMP;
+        *rect = toc_back_rect();
+        if (s_text && ui_rect_hit(*rect, x, y)) return CONTROL_TOC_BACK;
     }
     for (int i = 0; i < 3; ++i) {
         *rect = nav_rect(i);

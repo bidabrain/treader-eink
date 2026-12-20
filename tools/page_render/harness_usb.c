@@ -23,6 +23,20 @@ static void shot(app_ctx_t* ctx, const char* name) {
     hr_shot(name);
 }
 
+// 确认条压在传输页上：先整页画好，再只记下确认条自己的文字（条下面压暗的页面不算压字）。
+// The confirmation band over the transfer view: draw the whole page, then record only the band's own text (the
+// dimmed page under it does not count as overlap).
+static void shot_band(app_ctx_t* ctx, const char* name) {
+    static uint8_t keep[TR_W * TR_H / 2];
+    render(ctx, hr_fb);
+    memcpy(keep, hr_fb, sizeof(keep));
+    hr_begin();
+    memcpy(hr_fb, keep, sizeof(keep));
+    hr_no_bar_check();
+    draw_confirm_band(hr_fb);
+    hr_shot(name);
+}
+
 void hr_scenes(void) {
     app_ctx_t ctx = {.fb = hr_fb};
     on_enter(&ctx);
@@ -55,7 +69,7 @@ void hr_scenes(void) {
     s_st.ejected = false;
     s_st.state = READ_PICO_USB_CONNECTED;
     s_view = V_CONFIRM;
-    shot(&ctx, "confirm");
+    shot_band(&ctx, "confirm");
     s_view = V_RESTART;
     shot(&ctx, "restart");
 }

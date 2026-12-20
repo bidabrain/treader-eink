@@ -16,6 +16,20 @@ esp_err_t HR_SD_GET_INFO(HR_SD_INFO* info) {
     return ESP_OK;
 }
 
+// 确认条压在传输页上：先整页画好，再只记下确认条自己的文字（条下面压暗的页面不算压字）。
+// The confirmation band over the transfer view: draw the whole page, then record only the band's own text (the
+// dimmed page under it does not count as overlap).
+static void shot_band(app_ctx_t* ctx, const char* name) {
+    static uint8_t keep[TR_W * TR_H / 2];
+    render(ctx, hr_fb);
+    memcpy(keep, hr_fb, sizeof(keep));
+    hr_begin();
+    memcpy(hr_fb, keep, sizeof(keep));
+    hr_no_bar_check();
+    draw_confirm_band(hr_fb);
+    hr_shot(name);
+}
+
 void hr_scenes(void) {
     app_ctx_t ctx = {.fb = hr_fb};
     on_enter(&ctx);
@@ -57,9 +71,7 @@ void hr_scenes(void) {
     s_st.read_bytes = 18ull * 1048576 + 600000ull;
     s_st.io_ms = 0;
     s_view = V_CONFIRM;
-    hr_no_bar_check();
-    render(&ctx, hr_fb);
-    hr_shot("ui20");
+    shot_band(&ctx, "ui20");
 
     s_view = V_RESTART;
     hr_no_bar_check();

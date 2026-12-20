@@ -2,14 +2,21 @@
  * SPDX-FileCopyrightText: 2026 mindreset
  * SPDX-License-Identifier: Apache-2.0
  *
- * 字体。选 TTF、看排版、测冷/热缓存。页眉右栏循环字重，底栏冷/热启动。
+ * 字体。选 TTF、看排版；预览上方一排选字重。点页头回设置。
  *
- * Fonts. Pick a TTF, preview type, and bench cold/warm cache. Header right
- * cycles weight; bar is cold/warm start.
+ * Fonts. Pick a TTF and preview type; a row above the preview picks the
+ * weight. Tap the header to go back to Settings.
  *
- * 冻结：列表走 UI_BTN_H；行数和样本数由剩余高度解出；换字体或字重整屏 GC16。
- * Frozen: list rows use UI_BTN_H; row and sample counts come from leftover
+ * 冻结：列表是 Metro 列表项（tr_item，在用的粗黑、其余灰），行高 TR_ITEM_H，放不下时压到 FONT_ITEM_MIN；
+ * 字重是 tr_segment，翻页是 tr_pager；行数和样本数由剩余高度解出；换字体或字重整屏 GC16。
+ * 决策变更（2026-12-20）：原来列表走 UI_BTN_H 的圆角选择框、底栏“返回设置”加菜单把手；用户选定所有页面统一成
+ * Metro 风格，本页改成状态栏、Metro 页头（点页头返回）和底部标签栏。
+ * Frozen: the list is Metro items (tr_item, the font in use bold black, others gray) TR_ITEM_H tall, squeezed down to
+ * FONT_ITEM_MIN when short; the weight is a tr_segment and paging a tr_pager; row and sample counts come from leftover
  * height; switching font or weight is a full-screen GC16.
+ * Decision change (2026-12-20): the list used rounded UI_BTN_H choice boxes with a "Back to Settings" bar and the menu
+ * handle; the user chose to unify every page in the Metro style, so this page now has the status bar, a Metro header
+ * (tap it to go back) and the tab bar.
  */
 
 #include <stdio.h>
@@ -23,42 +30,42 @@
 #include "settings.h"
 #include "ttf_font.h"
 #include "ui_kit.h"
+#include "tr_nav.h"
 #include "tr_ui.h"
 #include "ui_menu.h"
 #include "tr_i18n.h"
 
 #define TAG "app_font"
 #define FONT_TITLE T("字体")
-#define FONT_ROW_H UI_BTN_H
 // 随显示大小放大。/ Scales with the display size.
-#define FONT_NAV_H UI_S(56)
-#define FONT_MIN_LIST 2
+#define FONT_ITEM_MIN TR_S(72)
+#define FONT_LABEL_PX TR_S(24)
+#define FONT_LABEL_H TR_S(40)
+#define FONT_SEG_H TR_S(64)
+#define FONT_PAGER_H TR_S(90)
 // 预览至少留几行；字体多时先少放预览，让整张列表（含内置字体）一页放下。/ Preview lines kept at least; with many
 // fonts the preview shrinks first so the whole list, the built-in font included, fits on one page.
 #define FONT_SAMPLE_MIN 3
-#define FONT_SCORE_ROWS 2
-#define FONT_WGHT_W UI_S(96)
-#define FONT_WGHT_H UI_S(44)
 #define FONT_HIT_NONE (-1)
 #define FONT_HIT_PREV (-2)
 #define FONT_HIT_NEXT (-3)
-#define FONT_HIT_COLD (-4)
-#define FONT_HIT_WARM (-5)
-#define FONT_HIT_WGHT (-6)
+#define FONT_HIT_BACK (-4)
+#define FONT_HIT_WGHT (-10)   // 减去段号：-10 … -15 / Minus the segment: -10 … -15
 
+// 从上往下：说明两行、“TF 卡和内置字体”、列表、翻页、“预览”和字重一排、样字。
+// Top to bottom: the two-line note, "SD card and built-in fonts", the list, the pager, "preview" with the weight row,
+// the samples.
 typedef struct {
+    int label_y;
     int list_y;
-    int nav_y;
+    int item_h;
+    int pager_y;
+    int preview_y;
     int sample_y;
-    int score_y;
     int per_page;
     int sample_n;
     int spec_w;
     bool paged;
-    EpdRect prev;
-    EpdRect next;
-    EpdRect cold;
-    EpdRect warm;
     EpdRect wght;
 } font_geom_t;
 
@@ -87,10 +94,6 @@ static int current_wght(void) {
 static void font_sub(char* buf, size_t n) {
     const char* name = ttf_font_display_name();
     snprintf(buf, n, T("当前：%s"), name[0] != '\0' ? name : T("内置字体"));
-}
-
-static ui_header_skel_t font_head(const char* sub) {
-    return ui_header_skel_box(FONT_TITLE, sub, FONT_WGHT_W, FONT_WGHT_H);
 }
 
 static int sample_inner_h(int n) {
@@ -127,77 +130,57 @@ static int clamp_leaf(int leaf, int leaves) {
     return leaf;
 }
 
-static int rows_for(int budget) {
-    int per = (budget - UI_SEC_HEAD + UI_GAP) / (FONT_ROW_H + UI_GAP);
-    return per < 1 ? 1 : per;
-}
-
 // 列表上方两行说明：自己的字体放哪里。/ Two lines above the list on where to put your own fonts.
-#define FONT_NOTE_LH UI_S(36)
-#define FONT_NOTE_H (2 * FONT_NOTE_LH + UI_GAP)
+#define FONT_NOTE_LH TR_S(36)
+#define FONT_NOTE_H (2 * FONT_NOTE_LH + TR_S(12))
+#define FONT_LIST_BOTTOM (TR_TABS_Y - TR_S(16))
+
+// “预览”一排：左边小字，右边字重选项。/ The preview row: the small label on the left, the weight options on the right.
+static EpdRect wght_rect(int y) {
+    const int lw = ttf_text_width_px(FONT_LABEL_PX, T("预览")) + TR_S(28);
+    return (EpdRect){TR_MARGIN + lw, y, TR_W - 2 * TR_MARGIN - lw, FONT_SEG_H};
+}
 
 static font_geom_t font_geom(void) {
-    const int top = UI_CONTENT_TOP + FONT_NOTE_H;
-    const int content = UI_CONTENT_BOTTOM - top;
-    // Treader：去掉跑分区，空间留给字体列表和预览。/ Treader: no benchmark section; the space goes to the list and preview.
-    const int score_h = 0;
-    const int min_list = UI_SEC_HEAD + FONT_MIN_LIST * FONT_ROW_H
-        + (FONT_MIN_LIST - 1) * UI_GAP;
-    int sample_n = sample_fit(
-        content - min_list - score_h - 2 * UI_SECTION_GAP - UI_SEC_HEAD
-    );
-    int sample_h, per;
-    bool paged;
-    // 放大后翻页按钮会把列表挤到一行：少放几行预览，保证至少两行字体。/ At larger sizes the pager can squeeze the
-    // list to one row: drop preview lines until at least two font rows fit.
+    font_geom_t g = {0};
+    g.label_y = TR_HEAD_BOTTOM + FONT_NOTE_H;
+    g.list_y = g.label_y + FONT_LABEL_H;
+    const int n = font_total();
+    // 预览固定的部分：上方间距、字重一排和它下面的间距。/ The fixed part of the preview: the gap above, the weight row
+    // and the gap below it.
+    const int fixed = TR_S(16) + FONT_SEG_H + TR_S(16);
+    // 先给列表留足整行高，剩下的放样字；放不下全部字体时少放样字、压矮行，还不行再翻页。
+    // Full-height rows come first and the samples take the rest; when not every font fits, drop sample lines and
+    // squeeze rows, and page only after that.
+    int sample_n = sample_fit(FONT_LIST_BOTTOM - g.list_y - n * TR_ITEM_H - fixed);
     for (;;) {
-        sample_h = UI_SEC_HEAD + sample_inner_h(sample_n);
-        const int budget = content - sample_h - score_h - 2 * UI_SECTION_GAP;
-        per = rows_for(budget);
-        paged = leaf_count(per) > 1;
-        if (paged) {
-            per = rows_for(budget - UI_GAP - FONT_NAV_H);
-            paged = leaf_count(per) > 1;
+        const int budget = FONT_LIST_BOTTOM - g.list_y - fixed - sample_inner_h(sample_n);
+        if (budget / n >= FONT_ITEM_MIN) {
+            g.per_page = n;
+            g.item_h = budget / n < TR_ITEM_H ? budget / n : TR_ITEM_H;
+            g.paged = false;
+            break;
         }
-        if (!paged) break;
-        if (sample_n > FONT_SAMPLE_MIN || (per < FONT_MIN_LIST && sample_n > 1)) {
-            sample_n--;
-            continue;
-        }
+        if (sample_n > FONT_SAMPLE_MIN) { sample_n--; continue; }
+        const int room = budget - FONT_PAGER_H;
+        int per = room / FONT_ITEM_MIN;
+        // 放大后翻页会把列表挤到一行：再少放样字，保证至少两行字体。/ At larger sizes paging can squeeze the list to
+        // one row: drop more sample lines until at least two font rows fit.
+        if (per < 2 && sample_n > 1) { sample_n--; continue; }
+        if (per < 1) per = 1;
+        g.per_page = per;
+        g.item_h = room / per < TR_ITEM_H ? room / per : TR_ITEM_H;
+        g.paged = true;
         break;
     }
-
-    const int list_h = UI_SEC_HEAD + per * FONT_ROW_H + (per - 1) * UI_GAP;
-    const int nav_y = paged ? top + list_h + UI_GAP : 0;
-    const int sample_y = top + list_h
-        + (paged ? UI_GAP + FONT_NAV_H : 0) + UI_SECTION_GAP;
-    char sub[80];
-    font_sub(sub, sizeof(sub));
-
-    return (font_geom_t){
-        .list_y = top,
-        .nav_y = nav_y,
-        .sample_y = sample_y,
-        .score_y = sample_y + sample_h + UI_SECTION_GAP,
-        .per_page = per,
-        .sample_n = sample_n,
-        .spec_w = ttf_text_width_px(UI_PX_CAPTION, "000") + UI_GAP,
-        .paged = paged,
-        .prev = ui_row_rect(0, 2, nav_y, FONT_NAV_H),
-        .next = ui_row_rect(1, 2, nav_y, FONT_NAV_H),
-        .cold = ui_bar_rect(0, 1),
-        .warm = (EpdRect){0, 0, 0, 0},
-        .wght = font_head(sub).accessory,
-    };
-}
-
-static EpdRect font_item_rect(const font_geom_t* g, int row) {
-    return (EpdRect){
-        .x = UI_MARGIN,
-        .y = g->list_y + UI_SEC_HEAD + row * (FONT_ROW_H + UI_GAP),
-        .width = ui_content_width(),
-        .height = FONT_ROW_H,
-    };
+    g.sample_n = sample_n;
+    const int list_end = g.list_y + g.per_page * g.item_h;
+    g.pager_y = g.paged ? list_end + TR_S(24) : 0;
+    g.preview_y = (g.paged ? list_end + FONT_PAGER_H : list_end) + TR_S(16);
+    g.wght = wght_rect(g.preview_y);
+    g.sample_y = g.preview_y + FONT_SEG_H + TR_S(16);
+    g.spec_w = ttf_text_width_px(UI_PX_CAPTION, "000") + UI_GAP;
+    return g;
 }
 
 static const char* font_dir_label(const char* path) {
@@ -270,10 +253,13 @@ static int draw_sample_lines(uint8_t* fb, int y, int spec_w, int n) {
     return y;
 }
 
+// 字体列表：名字，下面灰字写来源；在用的粗黑并写“使用中”，其余灰色。/ The font list: the name with its source
+// in gray below; the font in use is bold black and says "in use", the others gray.
 static void draw_fonts(uint8_t* fb, const font_geom_t* g, int leaf) {
     const int n = font_total();
     const int first = leaf * g->per_page;
-    ui_draw_section(fb, g->list_y, T("TF 卡和内置字体"));
+    tr_text_on(fb, TR_MARGIN, g->label_y, FONT_LABEL_PX, T("TF 卡和内置字体"), EPD_DRAW_ALIGN_LEFT, true,
+               TR_GRAY_SECONDARY, UI_GRAY_WHITE);
     for (int row = 0; row < g->per_page; row++) {
         const int index = first + row;
         if (index >= n) break;
@@ -281,22 +267,18 @@ static void draw_fonts(uint8_t* fb, const font_geom_t* g, int leaf) {
         const char* dir = NULL;
         font_item(index, &name, &dir);
         const bool on = font_is_current(index);
-        const EpdRect card = font_item_rect(g, row);
-        const int cy = card.y + card.height / 2;
-        ui_draw_choice_round_rect(fb, card, UI_BTN_RADIUS, on);
-        ui_text_vc(
-            fb, card.x + UI_PAD, cy, UI_PX_LABEL, name,
-            EPD_DRAW_ALIGN_LEFT, false
-        );
-        ui_text_vc(
-            fb, card.x + card.width - UI_PAD, cy, UI_PX_CAPTION,
-            on ? T("使用中") : dir, EPD_DRAW_ALIGN_RIGHT, false
-        );
+        char value[256];
+        if (on) snprintf(value, sizeof(value), "%s · %s", dir, T("使用中"));
+        else snprintf(value, sizeof(value), "%s", dir);
+        // 行矮到值挪到右边时，名字先给值让出位置，免得压在一起。/ When the row is short and the value moves right, the
+        // name leaves room for it first so the two do not collide.
+        char shown[256];
+        snprintf(shown, sizeof(shown), "%s", name);
+        if (g->item_h < TR_ITEM_PX + TR_ITEM_SUB_PX + TR_S(30))
+            tr_fit(shown, TR_ITEM_PX, TR_W - 2 * TR_MARGIN - ttf_text_width_px(TR_ITEM_SUB_PX, value) - TR_S(48));
+        tr_item(fb, g->list_y + row * g->item_h, g->item_h, shown, value, TR_W - TR_MARGIN, on, !on);
     }
-    if (!g->paged) return;
-    const int leaves = leaf_count(g->per_page);
-    ui_draw_button(fb, g->prev, T("上一页"), leaf > 0);
-    ui_draw_button(fb, g->next, T("下一页"), leaf + 1 < leaves);
+    if (g->paged) tr_pager(fb, g->pager_y, leaf, leaf_count(g->per_page));
 }
 
 static void draw_page(uint8_t* fb, int leaf, bool time_samples) {
@@ -312,21 +294,30 @@ static void draw_page(uint8_t* fb, int leaf, bool time_samples) {
     const int leaves = leaf_count(g.per_page);
     leaf = clamp_leaf(leaf, leaves);
 
-    char sub[80];
-    char wght[8];
-    font_sub(sub, sizeof(sub));
-    snprintf(wght, sizeof(wght), "%d", current_wght());
-    ui_header_skel_t head = font_head(sub);
-
     ui_clear_page(fb);
-    ui_draw_header_skel(fb, &head, FONT_TITLE, sub);
-    ui_draw_button(fb, g.wght, wght, false);
-    tr_wrap(fb, UI_MARGIN, UI_CONTENT_TOP, TR_W - 2 * UI_MARGIN, UI_PX_CAPTION, FONT_NOTE_LH,
+    tr_status_bar(fb);
+    tr_header(fb, T("显示与阅读"), FONT_TITLE);
+    // 当前字体写在页头小字那一行的右边（列表翻到别页时也看得到）。/ The current font sits right on the header's small
+    // line, visible even when the list shows another page.
+    char sub[80];
+    font_sub(sub, sizeof(sub));
+    const int crumb_w = ttf_text_width_px(TR_S(24), T("显示与阅读")) + TR_S(80);
+    const int sub_px = tr_fit_shrink(sub, TR_S(24), TR_W - 2 * TR_MARGIN - crumb_w);
+    tr_text_dim(fb, TR_W - TR_MARGIN, TR_HEAD_CRUMB_Y + (TR_S(24) - sub_px) / 2, sub_px, sub, EPD_DRAW_ALIGN_RIGHT);
+    tr_wrap(fb, TR_MARGIN, TR_HEAD_BOTTOM, TR_W - 2 * TR_MARGIN, TR_S(26), FONT_NOTE_LH,
             T("自己的字体：把 TTF 文件放进 TF 卡的 fonts 文件夹（或用 Wi-Fi 传书上传），回到这页就能选。"), 2);
     draw_fonts(fb, &g, leaf);
-    ui_draw_section(fb, g.sample_y, T("预览"));
+    tr_text_on(fb, TR_MARGIN, g.preview_y + (FONT_SEG_H - FONT_LABEL_PX) / 2 - TR_S(6), FONT_LABEL_PX, T("预览"),
+               EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY, UI_GRAY_WHITE);
+    char wl[FONT_WGHT_N][8];
+    const char* labels[FONT_WGHT_N];
+    for (int i = 0; i < FONT_WGHT_N; i++) {
+        snprintf(wl[i], sizeof(wl[i]), "%d", k_wght[i]);
+        labels[i] = wl[i];
+    }
+    tr_segment(fb, g.wght, labels, FONT_WGHT_N, s_wght_i);
     if (time_samples) ttf_bench_begin();
-    draw_sample_lines(fb, g.sample_y + UI_SEC_HEAD, g.spec_w, g.sample_n);
+    draw_sample_lines(fb, g.sample_y, g.spec_w, g.sample_n);
     if (time_samples) {
         ttf_bench_stats_t st;
         ttf_bench_end(&st);
@@ -338,8 +329,7 @@ static void draw_page(uint8_t* fb, int leaf, bool time_samples) {
             s_bench.warm_ok = true;
         }
     }
-    ui_draw_button(fb, g.cold, T("返回设置"), false);
-    ui_draw_menu_handle(fb, false);
+    tr_tab_bar(fb, TR_TAB_SETTINGS);
 }
 
 static int hit_test(uint16_t x, uint16_t y, int leaf) {
@@ -348,21 +338,20 @@ static int hit_test(uint16_t x, uint16_t y, int leaf) {
     const int leaves = leaf_count(g.per_page);
     leaf = clamp_leaf(leaf, leaves);
 
-    if (ui_rect_hit(g.wght, x, y)) return FONT_HIT_WGHT;
-    if (ui_rect_hit(g.cold, x, y)) return FONT_HIT_COLD;
-    if (ui_rect_hit(g.warm, x, y)) return FONT_HIT_WARM;
+    if (tr_header_hit(x, y)) return FONT_HIT_BACK;
+    const int w = tr_segment_hit(g.wght, FONT_WGHT_N, x, y);
+    if (w >= 0) return FONT_HIT_WGHT - w;
     if (g.paged) {
-        if (ui_rect_hit(g.prev, x, y)) return leaf > 0 ? FONT_HIT_PREV : FONT_HIT_NONE;
-        if (ui_rect_hit(g.next, x, y)) return leaf + 1 < leaves ? FONT_HIT_NEXT : FONT_HIT_NONE;
+        const int turn = tr_pager_hit(g.pager_y, x, y);
+        if (turn < 0) return leaf > 0 ? FONT_HIT_PREV : FONT_HIT_NONE;
+        if (turn > 0) return leaf + 1 < leaves ? FONT_HIT_NEXT : FONT_HIT_NONE;
     }
 
-    const int first = leaf * g.per_page;
-    for (int row = 0; row < g.per_page; row++) {
-        const int index = first + row;
-        if (index >= n) break;
-        if (ui_rect_hit(font_item_rect(&g, row), x, y)) return index;
-    }
-    return FONT_HIT_NONE;
+    if (y < g.list_y) return FONT_HIT_NONE;
+    const int row = (y - g.list_y) / g.item_h;
+    if (row >= g.per_page) return FONT_HIT_NONE;
+    const int index = leaf * g.per_page + row;
+    return index < n ? index : FONT_HIT_NONE;
 }
 
 static app_redraw_t pick(int index) {
@@ -405,6 +394,13 @@ static void font_on_exit(app_ctx_t* ctx) {
 }
 
 static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
+    // 标签栏：点设置也回设置首页（本页是设置的子页）。/ Tab bar: tapping Settings also goes to the settings home (this
+    // page sits under Settings).
+    const int tab = tr_tab_hit(touch->x, touch->y);
+    if (tab >= 0) {
+        ctx->request_app = tr_nav_tab_app(tab);
+        return APP_REDRAW_NONE;
+    }
     if (!ttf_font_ready()) return APP_REDRAW_NONE;
     const int hit = hit_test(touch->x, touch->y, ctx->leaf);
     if (hit == FONT_HIT_PREV) {
@@ -415,13 +411,15 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
         ctx->leaf++;
         return APP_REDRAW_PAGE;
     }
-    if (hit == FONT_HIT_WGHT) {
-        s_wght_i = (s_wght_i + 1) % FONT_WGHT_N;
+    if (hit <= FONT_HIT_WGHT) {
+        const int i = FONT_HIT_WGHT - hit;
+        if (i == s_wght_i) return APP_REDRAW_NONE;
+        s_wght_i = i;
         bench_reset();
         return APP_REDRAW_FULL;
     }
-    // Treader：底栏只剩“返回设置”。/ Treader: the bar holds only "Back to Settings".
-    if (hit == FONT_HIT_COLD) { ctx->request_return = true; return APP_REDRAW_NONE; }
+    // 点页头回设置（原来底栏的“返回设置”）。/ The header goes back to Settings (the old "Back to Settings" bar).
+    if (hit == FONT_HIT_BACK) { ctx->request_return = true; return APP_REDRAW_NONE; }
     if (hit < 0) return APP_REDRAW_NONE;
     return pick(hit);
 }
@@ -438,6 +436,7 @@ const app_desc_t app_font_pick = {
     .title = N_("字体"),
     .detail = N_("选择阅读和界面字体"),
     .enter_full = true,
+    .tab_nav = true,
     .render = render,
     .on_enter = on_enter,
     .on_exit = font_on_exit,

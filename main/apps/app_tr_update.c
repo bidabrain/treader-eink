@@ -14,6 +14,12 @@
  * firmware boots. If the new app fails to boot, the bootloader rolls back (see app_main). Opened from
  * "About Treader"; not in the menu.
  *
+ * Metro 样式：页头写“设置”，点页头返回；当前版本、运行位置、电量是列表项，“在线升级”“TF 卡升级”两段用灰色小
+ * 标题；确认是从顶上落下的白条（主要操作黑底在左，“取消”在右），下面的列表压暗。
+ * Metro style: the header names "settings" and a tap on it goes back; version, slot and battery are list items, the
+ * "online upgrade" and "TF card upgrade" sections carry small gray captions; confirmations are a band dropping from
+ * the top (the main action filled on the left, "cancel" on the right) over the dimmed list.
+ *
  * 冻结：TF 卡里的文件只在用户确认后写；在线升级在用户点“下载并升级”后下载完自动写，同版本重装要多确认一次
  * （2.0 起没有带内置服务器的本地版本，那一条确认去掉）；只有线上版本号更大才提示升级；电量低于 30% 且没充电时拒绝；只收 ESP32-S3 的 Read_Pico
  * 镜像；写入在 on_tick 里分块做，本页停留期间不锁屏、不自动睡眠；离开本页就停下下载。
@@ -56,15 +62,15 @@
 #define CHUNKS_PER_TICK 8
 #define MERGED_APP_OFFSET 0x10000
 #define MIN_BATTERY 30
-// 长度随显示大小放大。按钮行不低于屏幕下沿；放大后 TF 卡文件行收紧一点，多放一行。/ Lengths scale with the display
-// size. The button row never goes past the screen bottom; at larger sizes TF file rows are a little tighter so one
-// more fits.
-#define ONLINE_Y TR_S(466)
-#define TF_TITLE_Y TR_S(646)
-#define LIST_TOP TR_S(700)
+// 长度随显示大小放大。版本、位置、电量三行矮一些（值在名字右边），给下面两段留地方；放大后 TF 卡文件行收紧一点，
+// 多放一行。/ Lengths scale with the display size. The version, slot and battery rows are short (the value right of
+// the name) to leave room for the two sections below; at larger sizes TF file rows are a little tighter so one more
+// fits.
+#define INFO_H TR_S(76)
+#define ONLINE_Y (TR_HEAD_BOTTOM + 3 * INFO_H + TR_S(56))
+#define TF_TITLE_Y (ONLINE_Y + TR_S(180))
+#define LIST_TOP (TF_TITLE_Y + TR_S(54))
 #define ROW_H (ui_scale_pct == 100 ? 120 : TR_S(108))
-#define BTN_H TR_S(84)
-#define BTN_Y (TR_S(980) < TR_H - BTN_H - TR_S(40) ? TR_S(980) : TR_H - BTN_H - TR_S(40))
 #define SHA_KEEP 8   // NVS 里记升级包 ELF 摘要的前几个字节 / Leading ELF digest bytes kept in NVS
 #define OTA_NVS_NS "tr_ota"
 
@@ -86,18 +92,6 @@ typedef struct {
 } fw_file_t;
 
 #define ONLINE_BTN ((EpdRect){TR_W - TR_MARGIN - TR_S(250), ONLINE_Y - TR_S(6), TR_S(250), TR_S(72)})
-
-// 两个并排按钮的宽：放大后不超过半行。/ Width of the two side-by-side buttons: at larger sizes at most half a row.
-static int btn_w(void) {
-    const int half = (TR_W - 2 * TR_MARGIN - TR_S(24)) / 2;
-    return TR_S(290) < half ? TR_S(290) : half;
-}
-
-static void draw_buttons(uint8_t* fb, const char* right) {
-    const int w = btn_w();
-    tr_pill(fb, (EpdRect){TR_MARGIN, BTN_Y, w, BTN_H}, T("取消"), false, TR_S(32));
-    tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - w, BTN_Y, w, BTN_H}, right, true, TR_S(32));
-}
 
 // 第 i 个文件行是否完整在屏幕里。/ Whether file row i fits on screen.
 static bool row_fits(int i) { return LIST_TOP + (i + 1) * ROW_H <= TR_H - 20; }
@@ -500,21 +494,18 @@ void tr_update_boot_cleanup(void) {
 /* ---- 绘制 / Drawing ---- */
 
 static void info_row(uint8_t* fb, int y, const char* label, const char* value) {
-    tr_text(fb, TR_MARGIN, y, TR_S(30), label, EPD_DRAW_ALIGN_LEFT, false);
-    char v[96];
-    snprintf(v, sizeof(v), "%s", value);
-    // 右边的值用名字剩下的宽度。/ The value takes the width the label leaves.
-    const int room = TR_W - 2 * TR_MARGIN - (ttf_text_width_px(TR_S(30), label) + TR_S(24) > TR_S(170)
-                                                   ? ttf_text_width_px(TR_S(30), label) + TR_S(24) : TR_S(170));
-    const int px = tr_fit_shrink(v, TR_S(28), room);
-    tr_text(fb, TR_W - TR_MARGIN, y + TR_S(2) + (TR_S(28) - px) / 2, px, v, EPD_DRAW_ALIGN_RIGHT, false);
-    tr_hline(fb, y + TR_S(54), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+    tr_item(fb, y, INFO_H, label, value, TR_W - TR_MARGIN, false, false);
 }
 
+// 写入中和完成后回不去，页头不写上一层。/ No way back while writing or after it, so the header names no level above.
 static void draw_header(uint8_t* fb, bool back) {
     tr_status_bar(fb);
-    if (back) tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T("系统升级"), EPD_DRAW_ALIGN_LEFT, true);
+    tr_header(fb, back ? T("设置") : NULL, T("系统升级"));
+}
+
+// Metro 段落小标题：小号粗体灰字。/ Metro section caption: small bold gray text.
+static void caption(uint8_t* fb, int y, const char* text) {
+    tr_text_on(fb, TR_MARGIN, y, TR_S(24), text, EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY, UI_GRAY_WHITE);
 }
 
 static const char* online_button(void) {
@@ -529,7 +520,7 @@ static const char* online_button(void) {
 }
 
 static void draw_online(uint8_t* fb) {
-    tr_text(fb, TR_MARGIN, ONLINE_Y + TR_S(4), TR_S(32), T("在线升级"), EPD_DRAW_ALIGN_LEFT, true);
+    caption(fb, ONLINE_Y + TR_S(16), T("在线升级"));
     const char* button = online_button();
     if (button) tr_pill(fb, ONLINE_BTN, button, s_on == O_AVAILABLE, TR_S(28));
     char line[128];
@@ -559,13 +550,9 @@ static void draw_online(uint8_t* fb) {
     }
     const int line_px = tr_fit_shrink(line, TR_S(26), TR_W - 2 * TR_MARGIN);
     tr_text(fb, TR_MARGIN, ONLINE_Y + TR_S(62) + (TR_S(26) - line_px) / 2, line_px, line, EPD_DRAW_ALIGN_LEFT, false);
-    if (note) {
-        char n[128];
-        snprintf(n, sizeof(n), "%s", note);
-        tr_fit(n, TR_S(24), TR_W - 2 * TR_MARGIN);
-        tr_text(fb, TR_MARGIN, ONLINE_Y + TR_S(106), TR_S(24), n, EPD_DRAW_ALIGN_LEFT, false);
-    }
-    tr_hline(fb, TF_TITLE_Y - TR_S(20), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+    // 说明放大后一行放不下就折成两行（下载和检查时没有说明，局部刷新不碰第二行）。/ Scaled up, a note that does
+    // not fit folds into two lines (there is no note while downloading or checking, so area updates miss nothing).
+    if (note) tr_wrap(fb, TR_MARGIN, ONLINE_Y + TR_S(106), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(30), note, 2);
 }
 
 static void draw_list(uint8_t* fb) {
@@ -574,16 +561,16 @@ static void draw_list(uint8_t* fb) {
     const esp_partition_t* running = esp_ota_get_running_partition();
     char line[96];
     snprintf(line, sizeof(line), T("%s（%s %s）"), app->version, app->date, app->time);
-    info_row(fb, TR_S(190), T("当前版本"), line);
-    info_row(fb, TR_S(266), T("运行位置"), running ? running->label : "—");
+    info_row(fb, TR_HEAD_BOTTOM, T("当前版本"), line);
+    info_row(fb, TR_HEAD_BOTTOM + INFO_H, T("运行位置"), running ? running->label : "—");
     int pct;
     bool ok = battery_ok(&pct);
     if (pct >= 0) snprintf(line, sizeof(line), "%d%%%s", pct, ok ? "" : T(" · 低于 30%，请先充电"));
     else snprintf(line, sizeof(line), T("未知"));
-    info_row(fb, TR_S(342), T("电量"), line);
-    if (s_msg[0]) tr_text(fb, TR_MARGIN, TR_S(410), TR_S(28), s_msg, EPD_DRAW_ALIGN_LEFT, true);
+    info_row(fb, TR_HEAD_BOTTOM + 2 * INFO_H, T("电量"), line);
+    if (s_msg[0]) tr_text(fb, TR_MARGIN, TR_HEAD_BOTTOM + 3 * INFO_H + TR_S(4), TR_S(28), s_msg, EPD_DRAW_ALIGN_LEFT, true);
     draw_online(fb);
-    tr_text(fb, TR_MARGIN, TF_TITLE_Y, TR_S(32), T("TF 卡升级"), EPD_DRAW_ALIGN_LEFT, true);
+    caption(fb, TF_TITLE_Y, T("TF 卡升级"));
     if (!s_target) {
         tr_wrap(fb, TR_MARGIN, LIST_TOP, TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(46),
                 T("当前分区表不支持 TF 卡升级。请先用电脑或网页刷机做一次“完整安装”。"), 3);
@@ -598,47 +585,68 @@ static void draw_list(uint8_t* fb) {
         const fw_file_t* fw = &s_files[i];
         const int y = LIST_TOP + i * ROW_H;
         if (!row_fits(i)) break;
-        snprintf(line, sizeof(line), "%s", fw->name);
-        tr_fit(line, TR_S(32), TR_W - 2 * TR_MARGIN);
-        tr_text(fb, TR_MARGIN, y + TR_S(12), TR_S(32), line, EPD_DRAW_ALIGN_LEFT, !fw->problem);
+        // 不能用的文件名字变灰，原因写在下面。/ An unusable file has a gray name with the reason below.
         if (fw->problem) snprintf(line, sizeof(line), "%s", fw->problem);
         else snprintf(line, sizeof(line), T("版本 %s · %s · %.1f MB%s"), fw->version, fw->date, fw->app_size / 1048576.0,
                       strcmp(fw->version, app->version) ? "" : T(" · 与当前相同"));
-        tr_fit(line, TR_S(26), TR_W - 2 * TR_MARGIN);
-        if (fw->problem) tr_text(fb, TR_MARGIN, y + TR_S(60), TR_S(26), line, EPD_DRAW_ALIGN_LEFT, false);
-        else tr_text_dim(fb, TR_MARGIN, y + TR_S(60), TR_S(26), line, EPD_DRAW_ALIGN_LEFT);
-        tr_hline(fb, y + ROW_H - 4, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+        tr_item(fb, y, ROW_H, fw->name, line, TR_W - TR_MARGIN, false, fw->problem != NULL);
     }
 }
 
-static void draw_confirm(uint8_t* fb) {
-    draw_header(fb, true);
-    const fw_file_t* fw = s_fw;
-    char line[160];
-    snprintf(line, sizeof(line), T("升级到 %s？"), fw->version);
-    tr_text(fb, TR_MARGIN, TR_S(200), TR_S(44), line, EPD_DRAW_ALIGN_LEFT, true);
-    snprintf(line, sizeof(line), T("文件：%s（%s %s）"), fw->name, fw->date, fw->time);
-    tr_wrap(fb, TR_MARGIN, TR_S(284), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42), line, 2);
-    tr_wrap(fb, TR_MARGIN, TR_S(400), TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(48),
-            T("写入约 1 分钟，期间不要拔 TF 卡。完成后自动重启。设置、阅读进度和 TF 卡上的书都会保留。"
-            "新固件启动失败时会自动退回当前版本。"), 6);
-    draw_buttons(fb, T("开始升级"));
+/* ---- 确认条 / Confirmation band ---- */
+
+// 从顶上落下的确认条：问一句，两段说明，下面主要操作（黑底，在左）和“取消”；列表压暗。fb 为 NULL 时只量，
+// 返回按钮的上沿，band_h 写整条的高度。
+// The confirmation band dropping from the top: one question, two paragraphs, then the main action (filled, left) and
+// "cancel"; the list below is dimmed. A NULL fb only measures; returns the buttons' top and writes the band height.
+#define ASK_W (TR_W - 2 * TR_MARGIN)
+#define ASK_PX TR_S(28)
+#define ASK_LH TR_S(42)
+
+static const char* write_note(void) {
+    return T("写入约 1 分钟，期间不要拔 TF 卡。完成后自动重启。设置、阅读进度和 TF 卡上的书都会保留。"
+             "新固件启动失败时会自动退回当前版本。");
 }
 
-static void draw_ota_confirm(uint8_t* fb) {
-    draw_header(fb, true);
-    char line[160];
-    if (s_reinstall) snprintf(line, sizeof(line), T("重新安装 %s？"), s_info.version);
-    else snprintf(line, sizeof(line), T("升级到 %s？"), s_info.version);
-    tr_text(fb, TR_MARGIN, TR_S(200), TR_S(44), line, EPD_DRAW_ALIGN_LEFT, true);
-    int y = TR_S(290);
-    if (s_reinstall)
-        y += TR_S(48) * tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(48),
-                                T("会装上 GitHub 上这个版本号的最新构建，替换当前固件。"), 3) + TR_S(24);
-    snprintf(line, sizeof(line), T("先下载 %.1f MB 到 TF 卡 update 文件夹，校验通过后自动写入并重启。网络断了可以接着下。"),
-             s_info.size / 1048576.0);
-    tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(48), line, 4);
-    draw_buttons(fb, T("开始"));
+static int ask_band(uint8_t* fb, int* band_h) {
+    const bool online = s_view == V_OTA_CONFIRM;
+    char title[160], first[400], second[600];
+    if (online) {
+        if (s_reinstall) snprintf(title, sizeof(title), T("重新安装 %s？"), s_info.version);
+        else snprintf(title, sizeof(title), T("升级到 %s？"), s_info.version);
+        snprintf(first, sizeof(first), "%s", s_reinstall ? T("会装上 GitHub 上这个版本号的最新构建，替换当前固件。") : "");
+        snprintf(second, sizeof(second),
+                 T("先下载 %.1f MB 到 TF 卡 update 文件夹，校验通过后自动写入并重启。网络断了可以接着下。"),
+                 s_info.size / 1048576.0);
+    } else {
+        snprintf(title, sizeof(title), T("升级到 %s？"), s_fw->version);
+        snprintf(first, sizeof(first), T("文件：%s（%s %s）"), s_fw->name, s_fw->date, s_fw->time);
+        snprintf(second, sizeof(second), "%s", write_note());
+    }
+    const int n1 = first[0] ? tr_wrap(NULL, TR_MARGIN, 0, ASK_W, ASK_PX, ASK_LH, first, 3) : 0;
+    const int n2 = tr_wrap(NULL, TR_MARGIN, 0, ASK_W, ASK_PX, ASK_LH, second, 6);
+    const int top = TR_S(96);
+    const int y1 = top + TR_S(80), y2 = y1 + (n1 ? n1 * ASK_LH + TR_S(14) : 0);
+    const int btn_y = y2 + n2 * ASK_LH + TR_S(30);
+    const int h = btn_y + TR_BUTTON_H + TR_S(40);
+    if (band_h) *band_h = h;
+    if (!fb) return btn_y;
+    for (int y = h; y < TR_H; y += 2)
+        for (int x = (y / 2) % 2; x < TR_W; x += 2) epd_draw_pixel(x, y, 0x80, fb);
+    tr_band(fb, h);
+    // 问句按粗体量（加粗的补上的韩文更宽），放不下就缩小。/ The question is measured in bold (the fallback Hangul
+    // widens in bold) and shrinks when it does not fit.
+    const int old = ttf_get_weight();
+    ttf_set_weight(800);
+    const int tpx = tr_fit_shrink(title, TR_S(44), ASK_W);
+    ttf_set_weight(old);
+    tr_text(fb, TR_MARGIN, top + (TR_S(44) - tpx) / 2, tpx, title, EPD_DRAW_ALIGN_LEFT, true);
+    if (n1) tr_wrap(fb, TR_MARGIN, y1, ASK_W, ASK_PX, ASK_LH, first, 3);
+    tr_wrap(fb, TR_MARGIN, y2, ASK_W, ASK_PX, ASK_LH, second, 6);
+    const char* labels[2] = {online ? T("开始") : T("开始升级"), T("取消")};
+    const bool filled[2] = {true, false};
+    tr_buttons(fb, btn_y, labels, filled, 2);
+    return btn_y;
 }
 
 static void draw_writing(uint8_t* fb) {
@@ -656,7 +664,7 @@ static void draw_writing(uint8_t* fb) {
 
 static void draw_done(uint8_t* fb) {
     draw_header(fb, false);
-    tr_text(fb, TR_W / 2, TR_S(520), TR_S(40), T("升级完成，正在重启…"), EPD_DRAW_ALIGN_CENTER, true);
+    tr_text(fb, TR_MARGIN, TR_S(520), TR_S(40), T("升级完成，正在重启…"), EPD_DRAW_ALIGN_LEFT, true);
 }
 
 static void render(app_ctx_t* ctx, uint8_t* fb) {
@@ -664,8 +672,11 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     ui_clear_page(fb);
     switch (s_view) {
     case V_LIST: draw_list(fb); break;
-    case V_CONFIRM: draw_confirm(fb); break;
-    case V_OTA_CONFIRM: draw_ota_confirm(fb); break;
+    case V_CONFIRM:
+    case V_OTA_CONFIRM:
+        draw_list(fb);
+        ask_band(fb, NULL);
+        break;
     case V_WRITING: draw_writing(fb); break;
     case V_DONE: draw_done(fb); break;
     }
@@ -696,16 +707,18 @@ static app_redraw_t touch_online(void) {
 static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const int x = touch->x, y = touch->y;
     if (s_view == V_WRITING || s_view == V_DONE) return APP_REDRAW_NONE;
-    if (y < TR_S(160) && x < TR_S(120)) {
-        if (s_view == V_CONFIRM || s_view == V_OTA_CONFIRM) { s_view = V_LIST; return APP_REDRAW_PAGE; }
+    if (s_view == V_LIST && tr_header_hit((uint16_t)x, (uint16_t)y)) {
         ctx->request_app = &app_tr_settings;
         return APP_REDRAW_NONE;
     }
     if (s_view == V_CONFIRM || s_view == V_OTA_CONFIRM) {
-        if (y < BTN_Y || y >= BTN_Y + BTN_H) return APP_REDRAW_NONE;
+        // 条下面（压暗的列表）和“取消”都是取消。/ The dimmed list below the band and "cancel" both cancel.
+        int band_h;
+        const int b = tr_buttons_hit(ask_band(NULL, &band_h), 2, (uint16_t)x, (uint16_t)y);
+        if (b < 0 && y < band_h) return APP_REDRAW_NONE;
         const bool online = s_view == V_OTA_CONFIRM;
         s_view = V_LIST;
-        if (x < TR_W / 2) return APP_REDRAW_PAGE;
+        if (b != 0) return APP_REDRAW_PAGE;
         if (online) {
             if (can_download()) begin_job(true);
             return APP_REDRAW_PAGE;

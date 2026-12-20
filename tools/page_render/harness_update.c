@@ -27,6 +27,21 @@ static void shot(const char* name) {
     hr_shot(name);
 }
 
+// 确认条压在列表上：先整页画好，再只记下确认条自己的文字（条下面压暗的列表不算压字）。
+// The confirmation band over the list: draw the whole page, then record only the band's own text (the dimmed list
+// under it does not count as overlap).
+static void shot_band(const char* name) {
+    static uint8_t keep[TR_W * TR_H / 2];
+    app_ctx_t ctx = {.fb = hr_fb};
+    render(&ctx, hr_fb);
+    memcpy(keep, hr_fb, sizeof(keep));
+    hr_begin();
+    memcpy(hr_fb, keep, sizeof(keep));
+    hr_no_bar_check();
+    ask_band(hr_fb, NULL);
+    hr_shot(name);
+}
+
 static void file(int i, const char* name, const char* version, const char* problem) {
     memset(&s_mock[i], 0, sizeof(s_mock[i]));
     snprintf(s_mock[i].name, sizeof(s_mock[i].name), "%s", name);
@@ -88,11 +103,11 @@ void hr_scenes(void) {
     s_target = &s_next;
     s_fw = &s_mock[0];
     s_view = V_CONFIRM;
-    shot("confirm");
+    shot_band("confirm");
     s_view = V_OTA_CONFIRM;
     s_reinstall = true;
     s_builtin = true;
-    shot("ota_confirm");
+    shot_band("ota_confirm");
     s_view = V_WRITING;
     s_done = 1000000;
     s_fw = &s_mock[0];

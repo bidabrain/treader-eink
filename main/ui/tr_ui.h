@@ -104,6 +104,12 @@ void tr_logo_size(bool horizontal, int* w, int* h);
 /// 把 logo 画在 (x, y) 左上角，背景透明，按不透明度和底色混合。/ Draw the logo with its top-left at (x, y); the
 /// background is transparent and edges blend with the fill underneath.
 void tr_logo(uint8_t* fb, bool horizontal, int x, int y);
+/// 锁屏左上角的小号横版 logo（原图缩一半）。floating 为假时按原图的灰度画在白底上；为真时和锁屏悬浮文字一样：
+/// 整个 logo 用 ink 一种颜色，外面一圈 halo 色描边，壁纸深浅都看得清。返回占的高度。/ The small horizontal logo for
+/// the lock screen's top-left corner (half size). Without floating it keeps the original grays on white; with floating
+/// it looks like the lock screen's floating text: the whole logo in the one ink color with a halo outline, readable on
+/// light and dark wallpapers. Returns the height used.
+int tr_logo_lock(uint8_t* fb, int x, int y, bool floating, uint8_t ink, uint8_t halo);
 /// 顶部状态栏：时间（未对时则不显示）与电量。/ Status bar: time (hidden until set) and battery.
 void tr_status_bar(uint8_t* fb);
 /// 页标题（大号粗体）。/ Page title (large bold).
@@ -116,6 +122,64 @@ void tr_title_fit(uint8_t* fb, const char* title, int right);
 void tr_hill_arcs(uint8_t* fb, int y);
 /// 单选圆点：选中是实心点外加一圈。/ Radio button: a ring, with a solid dot when selected.
 void tr_radio(uint8_t* fb, int cx, int cy, bool on);
+
+/* ---- Metro 风格 / Metro style ---- */
+
+/// Metro 页头：上面一行小号粗体灰字写所在位置（前面带 ‹），下面一行超大细体标题。
+/// Metro header: a small bold gray line naming where the page sits (led by ‹), then a huge light title.
+/// 标题字号只跟显示大小长一半（64 已经够大，全跟着长会挤掉内容）。/ The title grows only half as much as the display
+/// size (64 is already large; growing fully would push content out).
+#define TR_HEAD_CRUMB_Y TR_S(84)
+#define TR_HEAD_TITLE_PX ((64 + TR_S(64)) / 2)
+#define TR_HEAD_TITLE_Y (TR_HEAD_CRUMB_Y + TR_S(30))
+/// 页头下面内容开始的位置。/ Where content starts under the header.
+#define TR_HEAD_BOTTOM (TR_HEAD_TITLE_Y + TR_HEAD_TITLE_PX + TR_S(28))
+/// Metro 列表项：名字 38，下面一行灰色的值 26；没有值时名字竖直居中。/ Metro list item: a 38 px name with the gray
+/// value on the line below; without a value the name is centered.
+#define TR_ITEM_H TR_S(104)
+#define TR_ITEM_PX TR_S(38)
+#define TR_ITEM_SUB_PX TR_S(26)
+/// 没选中的选项文字的灰度。/ Gray for options that are not selected.
+#define TR_GRAY_UNSELECTED 0x88
+/// 细体字重（页头标题）。/ Light weight (header titles).
+#define TR_LIGHT_WEIGHT 300
+/// Metro 按钮的高度和描边宽度。/ Metro button height and frame width.
+#define TR_BUTTON_H TR_S(84)
+#define TR_BUTTON_PX TR_S(30)
+/// 底部按钮的上沿：有标签栏时在它上方，没有时贴屏幕底。/ Top of the bottom buttons: above the tab bar, or near the
+/// screen bottom without one.
+#define TR_BOTTOM_BUTTON_Y(tabs) ((tabs) ? TR_TABS_Y - TR_S(32) - TR_BUTTON_H : TR_H - TR_S(40) - TR_BUTTON_H)
+
+/// 细体字。/ Light-weight text.
+void tr_text_light(uint8_t* fb, int x, int y_top, int px, const char* text, enum EpdFontFlags align);
+/// 画 Metro 页头；crumb 为空时只画标题。标题放不下时缩小字号。/ Draw the Metro header; with no crumb only the title.
+/// A title that does not fit shrinks.
+void tr_header(uint8_t* fb, const char* crumb, const char* title);
+/// 点在页头范围内（返回上一层的热区）。/ Whether a touch falls in the header (the back zone).
+bool tr_header_hit(uint16_t x, uint16_t y);
+/// 列表项，y 是上沿、h 是高度；value 可空；right 是名字和值能用到的右边界。dim 时名字变灰（没选中的单选项）。
+/// A list item with its top at y and height h; value may be empty; right bounds the name and value. dim grays the name
+/// (an unselected choice).
+void tr_item(uint8_t* fb, int y, int h, const char* label, const char* value, int right, bool bold, bool dim);
+/// 从 top 到 bottom 排 n 项时每项的高度：放得下用 TR_ITEM_H，放不下就压矮（矮到放不下第二行时值挪到名字右边）。
+/// Item height for n items between top and bottom: TR_ITEM_H when they fit, else shorter (too short for the second
+/// line, the value moves to the right of the name).
+int tr_items_h(int top, int bottom, int n);
+/// 方形开关，右边缘在 right，竖直中线在 cy。/ Square switch with its right edge at right and its middle at cy.
+void tr_switch(uint8_t* fb, int right, int cy, bool on);
+/// 开关的宽度（排右侧文字时让出位置）。/ Switch width (to keep text clear of it).
+int tr_switch_width(void);
+/// 细线圆圈键，圆心 (cx, cy)，半径 r；label 非空时写在圈里。/ Thin outline circle key at (cx, cy) with radius r; label,
+/// if any, sits inside.
+void tr_ring(uint8_t* fb, int cx, int cy, int r, const char* label);
+/// 从顶上落下的整条确认框：白底，底边一条粗黑线，返回内容开始的 y。h 是整条的高度。
+/// A confirmation band dropping from the top: white with a thick black bottom edge; h is the band height. Returns
+/// where content starts.
+int tr_band(uint8_t* fb, int h);
+/// 屏幕底部一排等宽按钮（Metro 方框，filled 的是黑底）。/ A row of equal-width Metro buttons at y; filled ones are black.
+void tr_buttons(uint8_t* fb, int y, const char* const* labels, const bool* filled, int n);
+/// 一排等宽按钮里命中的那个，未命中 -1。/ Hit button in such a row, or -1.
+int tr_buttons_hit(int y, int n, uint16_t x, uint16_t y_touch);
 
 /// 功能名和图标。/ Feature label and icon.
 const char* tr_tab_label(tr_tab_t tab);
@@ -149,16 +213,17 @@ void tr_progress(uint8_t* fb, int x, int y, int w, int pct);
 /// A small badge capsule, right edge at right and top at y; filled is black with white text, else a dark gray outline
 /// with black text (correct under DU area updates too). Returns its width.
 int tr_badge(uint8_t* fb, int right, int y, const char* label, bool filled, int px);
-/// 胶囊按钮。filled 为黑底白字，否则深灰描边。/ Pill button; filled = black with white text, else a dark outline.
+/// Metro 按钮（名字沿用）：直角方框，filled 为黑底白字，否则黑色粗描边。/ Metro button (the name stays): a square box;
+/// filled = black with white text, else a thick black frame.
 void tr_pill(uint8_t* fb, EpdRect r, const char* label, bool filled, int px);
 /// 番茄页“书架 / 书城”分段按钮的位置。/ Where the Tomato "shelf / store" segment sits.
 #define TR_SEGMENT_RECT (EpdRect){TR_MARGIN, TR_S(160), TR_W - 2 * TR_MARGIN, TR_S(64)}
-/// 分段按钮（Material 3）：描边胶囊，选中段灰底加勾、粗体。/ Material 3 segmented button: outlined capsule; the active
-/// segment gets a gray fill, a check mark and bold text.
+/// Metro 选项排：每段一个字，选中的粗黑加下划线，其余灰色；热区和以前的分段按钮一样等分。/ Metro option row: one label
+/// per cell, the active one bold black and underlined, the rest gray; hit cells split evenly as before.
 void tr_segment(uint8_t* fb, EpdRect r, const char* const* labels, int n, int active);
 /// 命中的段，未命中返回 -1。/ Hit segment, or -1.
 int tr_segment_hit(EpdRect r, int n, uint16_t x, uint16_t y);
-/// 分页指示：两侧灰底圆钮，中间“1 / 5”。/ Pager: gray round buttons either side of "1 / 5".
+/// 分页指示：两侧细线圆圈键，中间“1 / 5”。/ Pager: thin outline circles either side of "1 / 5".
 void tr_pager(uint8_t* fb, int y, int page, int pages);
 /// 后面还能再拉、总页数未定时的分页指示：“3 / 5+”，只有一页也画。/ Pager when more can still be fetched and the total
 /// is open: "3 / 5+", drawn even for a single page.

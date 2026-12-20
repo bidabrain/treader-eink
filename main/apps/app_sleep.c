@@ -9,11 +9,19 @@
  * from this page. The three lock choices go to NVS; sleep.c runs them on
  * a power-key lock.
  *
- * 冻结：底栏试睡 / 读取走 ui_bar_rect；拿起默认关；浅睡 350mg/3 拍；
- * 说明栏随模式变；KEY3 走主循环菜单把手。
- * Frozen: try-sleep / read use ui_bar_rect; pickup defaults off; light sleep
- * is 350mg / 3 samples; description follows the mode. KEY3 is the loop menu handle.
+ * 冻结：试睡 / 读取是标签栏上方一排 Metro 按钮（tr_buttons）；锁屏后三档是 tr_segment，唤醒源是不带框的
+ * 列表项加方形开关，放不下时按键一行先省掉；拿起默认关；浅睡 350mg/3 拍；说明随模式变；KEY3 走主循环切功能。
+ * 决策变更（2026-12-20）：原来底栏走 ui_bar_rect、右下角有菜单把手；用户选定所有页面统一成 Metro 风格，
+ * 本页改成状态栏、Metro 页头（点页头返回）和底部标签栏。
+ * Frozen: try-sleep / read are a row of Metro buttons above the tab bar (tr_buttons); the three lock modes are a
+ * tr_segment and the wake sources are frameless list items with square switches, the key row dropped first when space
+ * runs out; pickup defaults off; light sleep is 350mg / 3 samples; the description follows the mode; KEY3 goes to the
+ * next feature via the loop.
+ * Decision change (2026-12-20): the bar used ui_bar_rect with a corner menu handle; the user chose to unify every page
+ * in the Metro style, so this page now has the status bar, a Metro header (tap it to go back) and the tab bar.
  */
+
+#include <stdio.h>
 
 #include "app.h"
 #include "app_touch.h"
@@ -23,8 +31,9 @@
 #include "sleep.h"
 #include "treader_net.h"
 #include "tr_pin.h"
+#include "tr_nav.h"
+#include "tr_ui.h"
 #include "ui_kit.h"
-#include "ui_menu.h"
 #include "tr_i18n.h"
 
 extern const app_desc_t app_sleep;
@@ -34,9 +43,13 @@ extern const app_desc_t app_sleep;
 #define SLEEP_TITLE T("睡眠与唤醒")
 #define SLEEP_POLL_MS 1500
 // 随显示大小放大。/ Scales with the display size.
-#define SLEEP_CHIP_H UI_S(56)
-#define SLEEP_CHIP_GAP UI_S(8)
-#define SLEEP_CHIP_COLS 4
+#define SLEEP_LABEL_PX TR_S(24)
+#define SLEEP_SEG_H TR_S(56)
+#define SLEEP_NOTE_PX TR_S(26)
+#define SLEEP_BTN_Y TR_BOTTOM_BUTTON_Y(true)
+// 唤醒源一行最矮多高（方形开关要放得下）。/ Shortest wake-source row (the square switch must fit).
+#define SLEEP_ROW_MIN TR_S(60)
+#define SLEEP_WAKE_ALL 4
 
 #define SLEEP_HIT_NONE (-1)
 #define SLEEP_HIT_LIGHT 0
@@ -45,16 +58,21 @@ extern const app_desc_t app_sleep;
 #define SLEEP_HIT_TRY 10
 #define SLEEP_HIT_READ 11
 #define SLEEP_HIT_PICKUP 12
+#define SLEEP_HIT_BACK 13
 
+// 从上往下：“锁屏后”和三档、说明、“唤醒源”和上次/开机一行、唤醒源各行、底部按钮。
+// Top to bottom: "after lock" with the three modes, the note, "wake sources" with the last/boot line, the wake rows,
+// the bottom buttons.
 typedef struct {
-    int wake_y;
-    int chip_y;
     int lock_y;
-    int mode_y;
-    int desc_y;
-    EpdRect pickup;
-    EpdRect try_btn;
-    EpdRect read_btn;
+    EpdRect seg;
+    int note_y;
+    bool note_en;     // 英文说明那一行放不放得下 / Whether the English note line fits
+    int wake_y;
+    int last_y;
+    int rows_y;
+    int row_h;
+    int rows;         // 4 行带按键，3 行省掉按键 / 4 rows with the key, 3 without it
 } sleep_geom_t;
 
 typedef struct {
@@ -71,59 +89,34 @@ static int64_t s_last_poll_ms;
 static const char* const k_mode_btn[] = {
     N_("浅睡"), N_("深睡"), N_("关机"),
 };
-static const int k_mode_ids[] = {
-    SLEEP_HIT_LIGHT, SLEEP_HIT_DEEP, SLEEP_HIT_OFF,
-};
 static const char* const k_chip_btn[] = {
     N_("按键"), N_("拿起"), N_("闹钟"), N_("来电开机"),
 };
 static const char* const k_bar_btn[] = { N_("试睡"), N_("读取") };
 
-static EpdRect sleep_chip_rect(int i, int y) {
-    const int w = (ui_content_width() - (SLEEP_CHIP_COLS - 1) * SLEEP_CHIP_GAP)
-        / SLEEP_CHIP_COLS;
-    return (EpdRect){
-        .x = UI_MARGIN + i * (w + SLEEP_CHIP_GAP),
-        .y = y,
-        .width = w,
-        .height = SLEEP_CHIP_H,
-    };
-}
-
 static sleep_geom_t sleep_geom(void) {
-    const int wake_y = UI_CONTENT_TOP;
-    const int chip_y = wake_y + UI_SEC_HEAD + 2 * UI_ROW_H_SM + UI_GAP;
-    const int lock_y = chip_y + SLEEP_CHIP_H + UI_SECTION_GAP;
-    const int mode_y = lock_y + UI_SEC_HEAD;
-    return (sleep_geom_t){
-        .wake_y = wake_y,
-        .chip_y = chip_y,
-        .lock_y = lock_y,
-        .mode_y = mode_y,
-        .desc_y = mode_y + UI_BTN_H + UI_SECTION_GAP,
-        .pickup = sleep_chip_rect(1, chip_y),
-        .try_btn = ui_bar_rect(0, 2),
-        .read_btn = ui_bar_rect(1, 2),
-    };
+    sleep_geom_t g;
+    g.lock_y = TR_HEAD_BOTTOM;
+    g.seg = (EpdRect){TR_MARGIN, g.lock_y + TR_S(30), TR_W - 2 * TR_MARGIN, SLEEP_SEG_H};
+    g.note_y = g.seg.y + g.seg.height + TR_S(10);
+    const int bottom = SLEEP_BTN_Y - TR_S(12);
+    // 说明下面固定的部分：间距、“唤醒源”、上次/开机一行。/ The fixed part under the note: gap, "wake sources", the
+    // last/boot line.
+    const int fixed = TR_S(34) + TR_S(14) + TR_S(30) + TR_S(36);
+    // 先保证唤醒源四行都放得下，剩下的地方够才画英文说明。/ All four wake rows come first; the English note line is
+    // drawn only when room is left.
+    g.note_en = bottom - (g.note_y + fixed + TR_S(32)) >= SLEEP_WAKE_ALL * TR_S(72);
+    g.wake_y = g.note_y + TR_S(34) + (g.note_en ? TR_S(32) : 0) + TR_S(14);
+    g.last_y = g.wake_y + TR_S(30);
+    g.rows_y = g.last_y + TR_S(36);
+    g.rows = bottom - g.rows_y >= SLEEP_WAKE_ALL * SLEEP_ROW_MIN ? SLEEP_WAKE_ALL : SLEEP_WAKE_ALL - 1;
+    g.row_h = tr_items_h(g.rows_y, bottom, g.rows);
+    return g;
 }
 
-static void sleep_draw_btn(uint8_t* framebuffer, EpdRect rect, const char* label, bool on) {
-    ui_draw_choice_round_rect(framebuffer, rect, UI_BTN_RADIUS, on);
-    ui_text_vc(
-        framebuffer, rect.x + rect.width / 2, rect.y + rect.height / 2,
-        UI_PX_LABEL_SM, label, EPD_DRAW_ALIGN_CENTER, false
-    );
-}
-
-static void sleep_draw_grid(
-    uint8_t* framebuffer, int cols, int y0, const char* const* labels, const bool* on
-) {
-    for (int i = 0; i < cols; i++) {
-        sleep_draw_btn(
-            framebuffer, ui_grid_rect(i, cols, 0, y0, UI_BTN_H),
-            T(labels[i]), on != NULL && on[i]
-        );
-    }
+// 小号粗体灰字的分组名。/ A group name in small bold gray.
+static void sleep_label(uint8_t* fb, int y, const char* text) {
+    tr_text_on(fb, TR_MARGIN, y, SLEEP_LABEL_PX, text, EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY, UI_GRAY_WHITE);
 }
 
 static bool sleep_pickup_on(void) {
@@ -189,18 +182,6 @@ static void sleep_notice_text(app_sleep_mode_t mode, const char** zh, const char
     }
 }
 
-static void draw_wake_chips(uint8_t* framebuffer, int y) {
-    const bool on[] = {
-        true,
-        sleep_pickup_on(),
-        s_ui.pmu_ok && s_ui.alarm_mode != 0,
-        s_ui.pmu_ok && s_ui.wake_on_charge != 0,
-    };
-    for (int i = 0; i < SLEEP_CHIP_COLS; i++) {
-        ui_draw_chip(framebuffer, sleep_chip_rect(i, y), T(k_chip_btn[i]), on[i]);
-    }
-}
-
 static uint8_t shown_boot(void) {
     if (s_ui.pmu_ok && s_ui.wake_reason != 0) return s_ui.wake_reason;
     return app_settings_last_boot();
@@ -254,6 +235,16 @@ static void sleep_show_notice(app_ctx_t* ctx, app_sleep_mode_t mode) {
     guard_draw_result(ctx->hl, update_display_full(ctx->hl));
 }
 
+// 唤醒源一行：名字，下面灰字写开或关（行矮时省掉），方形开关在右边。拿起不能用时变灰。
+// One wake-source row: the name with on or off in gray below (left out when the row is short) and the square switch
+// on the right. Pickup grays out when it is unavailable.
+static void sleep_wake_row(uint8_t* fb, int y, int h, const char* name, bool on, const char* on_text, bool dim) {
+    const bool two = h >= TR_ITEM_PX + TR_ITEM_SUB_PX + TR_S(30);
+    tr_item(fb, y, h, name, two ? (on ? on_text : T("关")) : "", TR_W - TR_MARGIN - tr_switch_width() - TR_S(24),
+            false, dim);
+    tr_switch(fb, TR_W - TR_MARGIN, y + h / 2, on);
+}
+
 static void draw_sleep_page(uint8_t* framebuffer) {
     const sleep_geom_t g = sleep_geom();
     const app_sleep_mode_t mode = app_settings_sleep_mode();
@@ -263,54 +254,53 @@ static void draw_sleep_page(uint8_t* framebuffer) {
     sleep_mode_note(mode, pickup, &note_zh, &note_en);
 
     ui_clear_page(framebuffer);
-    ui_draw_header(
-        framebuffer, SLEEP_TITLE,
-        s_ui.pmu_ok ? T(app_sleep.detail) : T("CW32 无应答")
-    );
+    tr_status_bar(framebuffer);
+    tr_header(framebuffer, T("电源与设备"), SLEEP_TITLE);
+    // PMU 没应答时写在页头小字那一行的右边。/ A silent PMU is reported right on the header's small line.
+    if (!s_ui.pmu_ok)
+        tr_text_dim(framebuffer, TR_W - TR_MARGIN, TR_HEAD_CRUMB_Y, SLEEP_LABEL_PX, T("CW32 无应答"),
+                    EPD_DRAW_ALIGN_RIGHT);
 
-    uint8_t boot = shown_boot();
-    int y = ui_draw_section(framebuffer, g.wake_y, T("唤醒源"));
-    y = ui_draw_row2(
-        framebuffer, y, T("上次"), last_text(),
-        T("开机"), boot != 0 ? boot_text(boot) : "-"
-    );
-    ui_draw_row2(
-        framebuffer, y, T("闹钟"),
-        s_ui.pmu_ok && s_ui.alarm_mode != 0 ? T("已设") : T("关"),
-        T("来电开机"),
-        s_ui.pmu_ok && s_ui.wake_on_charge != 0 ? T("开") : T("关")
-    );
-    draw_wake_chips(framebuffer, g.chip_y);
+    sleep_label(framebuffer, g.lock_y, T("锁屏后"));
+    const char* modes[3] = {T(k_mode_btn[0]), T(k_mode_btn[1]), T(k_mode_btn[2])};
+    tr_segment(framebuffer, g.seg, modes, 3, (int)mode);
+    tr_text_dim(framebuffer, TR_MARGIN, g.note_y, SLEEP_NOTE_PX, note_zh, EPD_DRAW_ALIGN_LEFT);
+    if (g.note_en)
+        tr_text_dim(framebuffer, TR_MARGIN, g.note_y + TR_S(34), TR_S(22), note_en, EPD_DRAW_ALIGN_LEFT);
 
-    ui_draw_section(framebuffer, g.lock_y, T("锁屏后"));
-    bool mode_on[] = {
-        mode == APP_SLEEP_LIGHT,
-        mode == APP_SLEEP_DEEP,
-        mode == APP_SLEEP_OFF,
-    };
-    sleep_draw_grid(framebuffer, 3, g.mode_y, k_mode_btn, mode_on);
+    sleep_label(framebuffer, g.wake_y, T("唤醒源"));
+    const uint8_t boot = shown_boot();
+    char last[128];
+    snprintf(last, sizeof(last), "%s %s  ·  %s %s", T("上次"), last_text(), T("开机"), boot != 0 ? boot_text(boot) : "-");
+    const int last_px = tr_fit_shrink(last, SLEEP_NOTE_PX, TR_W - 2 * TR_MARGIN);
+    tr_text_dim(framebuffer, TR_MARGIN, g.last_y + (SLEEP_NOTE_PX - last_px) / 2, last_px, last, EPD_DRAW_ALIGN_LEFT);
 
-    int y_desc = ui_draw_section(framebuffer, g.desc_y, T("说明"));
-    ui_text(
-        framebuffer, UI_MARGIN, y_desc, UI_PX_BODY, note_zh,
-        EPD_DRAW_ALIGN_LEFT, false
-    );
-    ui_text(
-        framebuffer, UI_MARGIN, y_desc + UI_PX_BODY + UI_S(10), UI_PX_CAPTION, note_en,
-        EPD_DRAW_ALIGN_LEFT, false
-    );
+    // 按键唤醒一直开着；放不下时这一行先省掉。/ Key wake is always on; this row is the first to go when space runs out.
+    int y = g.rows_y;
+    if (g.rows == SLEEP_WAKE_ALL) {
+        sleep_wake_row(framebuffer, y, g.row_h, T(k_chip_btn[0]), true, T("开"), false);
+        y += g.row_h;
+    }
+    sleep_wake_row(framebuffer, y, g.row_h, T(k_chip_btn[1]), sleep_pickup_on(), T("开"), !s_ui.pickup_ok);
+    y += g.row_h;
+    sleep_wake_row(framebuffer, y, g.row_h, T(k_chip_btn[2]), s_ui.pmu_ok && s_ui.alarm_mode != 0, T("已设"), false);
+    y += g.row_h;
+    sleep_wake_row(framebuffer, y, g.row_h, T(k_chip_btn[3]), s_ui.pmu_ok && s_ui.wake_on_charge != 0, T("开"), false);
 
-    ui_draw_button(framebuffer, g.try_btn, T(k_bar_btn[0]), false);
-    ui_draw_button(framebuffer, g.read_btn, T(k_bar_btn[1]), false);
-    ui_draw_menu_handle(framebuffer, false);
+    const char* bar[2] = {T(k_bar_btn[0]), T(k_bar_btn[1])};
+    tr_buttons(framebuffer, SLEEP_BTN_Y, bar, NULL, 2);
+    tr_tab_bar(framebuffer, TR_TAB_SETTINGS);
 }
 
 static int sleep_hit_test(const sleep_geom_t* g, uint16_t x, uint16_t y) {
-    if (ui_rect_hit(g->pickup, x, y)) return SLEEP_HIT_PICKUP;
-    int hit = ui_grid_hit(x, y, 3, 1, g->mode_y, UI_BTN_H, k_mode_ids);
-    if (hit >= 0) return hit;
-    if (ui_rect_hit(g->try_btn, x, y)) return SLEEP_HIT_TRY;
-    if (ui_rect_hit(g->read_btn, x, y)) return SLEEP_HIT_READ;
+    if (tr_header_hit(x, y)) return SLEEP_HIT_BACK;
+    const int seg = tr_segment_hit(g->seg, 3, x, y);
+    if (seg >= 0) return SLEEP_HIT_LIGHT + seg;
+    const int pickup_y = g->rows_y + (g->rows == SLEEP_WAKE_ALL ? g->row_h : 0);
+    if (y >= pickup_y && y < pickup_y + g->row_h) return SLEEP_HIT_PICKUP;
+    const int b = tr_buttons_hit(SLEEP_BTN_Y, 2, x, y);
+    if (b == 0) return SLEEP_HIT_TRY;
+    if (b == 1) return SLEEP_HIT_READ;
     return SLEEP_HIT_NONE;
 }
 
@@ -356,6 +346,9 @@ static app_redraw_t sleep_on_hit(app_ctx_t* ctx, int hit) {
         case SLEEP_HIT_READ:
             sleep_reload(ctx);
             return APP_REDRAW_PAGE;
+        case SLEEP_HIT_BACK:
+            ctx->request_return = true;
+            return APP_REDRAW_NONE;
         case SLEEP_HIT_TRY:
             sleep_try(ctx);
             sleep_reload(ctx);
@@ -376,10 +369,18 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
 
 static EpdRect area_hint(app_ctx_t* ctx) {
     (void)ctx;
-    return ui_content_refresh_area();
+    // 状态栏以下、标签栏以上。/ Below the status bar and above the tab bar.
+    return (EpdRect){0, TR_S(70), TR_W, TR_TABS_Y - TR_S(70)};
 }
 
 static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
+    // 标签栏：点设置也回设置首页（本页是设置的子页）。/ Tab bar: tapping Settings also goes to the settings home (this
+    // page sits under Settings).
+    const int tab = tr_tab_hit(touch->x, touch->y);
+    if (tab >= 0) {
+        ctx->request_app = tr_nav_tab_app(tab);
+        return APP_REDRAW_NONE;
+    }
     const sleep_geom_t g = sleep_geom();
     return sleep_on_hit(ctx, sleep_hit_test(&g, touch->x, touch->y));
 }
@@ -400,6 +401,7 @@ const app_desc_t app_sleep = {
     .title = N_("睡眠与唤醒"),
     .detail = N_("试睡与锁屏"),
     .enter_full = true,
+    .tab_nav = true,
     .render = render,
     .on_enter = on_enter,
     .on_touch = on_touch,

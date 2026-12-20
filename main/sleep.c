@@ -14,6 +14,7 @@
 #include "app.h"
 #include "display.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "esp_private/sleep_cpu.h"
 #include "esp_timer.h"
 #include "settings.h"
@@ -99,6 +100,21 @@ static void lock_face_leave(EpdiyHighlevelState* hl, int64_t* ignore_until_ms) {
         *ignore_until_ms = esp_timer_get_time() / 1000 + APP_LOCK_IGNORE_BOOT_MS;
     }
     ESP_LOGI(TAG, "unlocked");
+}
+
+void app_power_off_now(EpdiyHighlevelState* hl, int64_t* ignore_until_ms) {
+    lock_face_show(hl, true);
+    ESP_LOGI(TAG, "power off from settings");
+    ESP_LOGW(TAG, "power off failed: %s, light sleep", esp_err_to_name(app_enter_host_sleep(APP_SLEEP_OFF)));
+    epd_poweroff();
+    app_light_sleep_wait(true);
+    lock_face_leave(hl, ignore_until_ms);
+}
+
+void app_restart_now(void) {
+    ESP_LOGI(TAG, "restart from settings");
+    (void)tr_board_sd_sync();
+    esp_restart();
 }
 
 void enter_lock_and_sleep(EpdiyHighlevelState* hl, int64_t* ignore_until_ms) {

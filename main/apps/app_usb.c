@@ -10,6 +10,12 @@
  * three keys and the PMU, so the power key does not lock, idle sleep is off, and there is no tab bar or menu).
  * "End transfer", or 3 s after the cable is pulled, restarts the device to recover.
  *
+ * Metro 样式：说明页页头写“传书”（点页头返回），步骤和“开始后”的注意事项是不带底色的文字，按钮在屏幕底部；
+ * 没弹出就结束时，确认是从顶上落下的白条，下面的传输页压暗。
+ * Metro style: the intro header names "transfer" (a tap on it goes back), the steps and the "once started" notes are
+ * plain text with no fill, and the button sits at the screen bottom; ending before an eject asks in a band dropping
+ * from the top over the dimmed transfer view.
+ *
  * 冻结：结束一律重启，不做原地恢复；电脑没弹出时结束要先确认；后台在联网时不允许开始。
  * Frozen: ending always restarts, never an in-place recovery; ending before the computer ejects asks first; no start
  * while the background network job runs.
@@ -34,14 +40,10 @@
 
 #define TAG "app_usb"
 #define CW (TR_W - 2 * TR_MARGIN)
-// 长度随显示大小放大；放大后说明页不画装饰图标、间距收紧，按钮离底边近一些，每一屏仍放得下。
-// Lengths scale with the display size; larger sizes drop the intro's decorative icon, tighten gaps and move the button
-// closer to the bottom so every view still fits.
+// 长度随显示大小放大；放大后间距收紧、读数行变矮，每一屏仍放得下。/ Lengths scale with the display size; larger
+// sizes tighten gaps and shorten the meter rows so every view still fits.
 #define BIG (ui_scale_pct > 100)
 #define BUTTON_RECT button_rect()
-#define DIALOG_RECT dialog_geom(NULL, NULL, NULL)
-#define BACK_BTN back_btn()
-#define FORCE_BTN force_btn()
 #define METER_TOP run_geo().meter_top
 #define METER_H run_geo().meter_h
 #define RUN_TIP_LH TR_S(40)
@@ -63,9 +65,9 @@ static int64_t s_intro_ms;            // 开始前页面最近一次被碰 / Las
 
 /* ---- 小工具 / Helpers ---- */
 
+// 底部一个整宽按钮（这一页没有标签栏）。/ One full-width button at the bottom (this page has no tab bar).
 static EpdRect button_rect(void) {
-    const int h = TR_S(96);
-    return (EpdRect){TR_MARGIN, TR_H - (BIG ? TR_S(40) : 160) - h, CW, h};
+    return (EpdRect){TR_MARGIN, TR_BOTTOM_BUTTON_Y(false), CW, TR_BUTTON_H};
 }
 
 // 按 tr_wrap 的断行规则数行数（不限行）。/ Count lines with tr_wrap's breaking rule (no line limit).
@@ -78,41 +80,31 @@ static int count_lines(const char* text, int px, int w) {
     return n;
 }
 
-// 确认框：放大后说明可能多一行，框跟着长高、保持上下居中。/ Confirm dialog: scaled up the text may take another
-// line, so the box grows and stays centred.
 // 一行文字放进 width 的字号，最小 20。/ The font size that fits one line into width, down to 20.
 static int fit_px(const char* text, int px, int width) {
     while (px > 20 && ttf_text_width_px(px, text) > width) px -= 2;
     return px;
 }
 
-static EpdRect dialog_geom(int* text_lines, EpdRect* back, EpdRect* force) {
-    // 放大后对话框用满内容宽度。/ Scaled up, the dialog takes the full content width.
-    const int w = BIG ? CW : TR_W - 140, pad = TR_S(36);
-    int lines = count_lines(DIALOG_TEXT, TR_S(28), w - 2 * pad);
-    if (lines < 3) lines = 3;
-    if (lines > 4) lines = 4;
-    const int btn_off = TR_S(108) + lines * TR_S(42) + TR_S(44);
-    const int h = btn_off + TR_S(84) + TR_S(38);
-    const EpdRect d = {(TR_W - w) / 2, 420 - (h - 400) / 2, w, h};
-    const int bw = (w - 2 * pad - TR_S(12)) / 2;
-    if (text_lines) *text_lines = lines;
-    if (back) *back = (EpdRect){d.x + pad, d.y + btn_off, bw, TR_S(84)};
-    if (force) *force = (EpdRect){d.x + d.width - pad - bw, d.y + btn_off, bw, TR_S(84)};
-    return d;
+// 同上，按粗体量（加粗的字更宽，尤其是补上的韩文）。/ As above, measured in bold (bold text is wider, the
+// fallback Hangul above all).
+static int fit_bold_px(const char* text, int px, int width) {
+    const int old = ttf_get_weight();
+    ttf_set_weight(800);   // tr_text 最粗一档的粗体 / tr_text's heaviest bold
+    px = fit_px(text, px, width);
+    ttf_set_weight(old);
+    return px;
 }
 
-static EpdRect back_btn(void) {
-    EpdRect r;
-    dialog_geom(NULL, &r, NULL);
-    return r;
+// 确认条：说明的行数定出按钮的位置和整条的高度。/ The confirmation band: the text's line count sets the buttons'
+// position and the band height.
+static int confirm_lines(void) {
+    int lines = count_lines(DIALOG_TEXT, TR_S(28), CW);
+    if (lines < 1) lines = 1;
+    return lines > 4 ? 4 : lines;
 }
-
-static EpdRect force_btn(void) {
-    EpdRect r;
-    dialog_geom(NULL, NULL, &r);
-    return r;
-}
+static int confirm_btn_y(void) { return TR_S(96) + TR_S(80) + confirm_lines() * TR_S(42) + TR_S(30); }
+static int confirm_h(void) { return confirm_btn_y() + TR_BUTTON_H + TR_S(40); }
 
 // 在底色上逐行排字，项目符号的续行缩到符号后面；fb 为空只数行。
 // Wrap text on a filled background; bullet continuation lines indent past the bullet. A NULL fb only counts lines.
@@ -133,8 +125,9 @@ static int wrap_on(uint8_t* fb, int x, int y, int w, int px, int line_h, const c
     return n;
 }
 
-// 居中的一句，放不下就折成两行；返回行数。/ A centred line that folds into two when it does not fit; returns lines.
-static int center_text(uint8_t* fb, int y, int px, int line_h, const char* text, bool dim) {
+// 靠左的一句，放不下就折成两行；返回行数。/ A left-aligned line that folds into two when it does not fit; returns
+// lines.
+static int fold_text(uint8_t* fb, int y, int px, int line_h, const char* text, bool dim) {
     char line[160];
     const char* p = text;
     int n = 0;
@@ -143,8 +136,8 @@ static int center_text(uint8_t* fb, int y, int px, int line_h, const char* text,
         const size_t k = take < sizeof(line) - 1 ? take : sizeof(line) - 1;
         memcpy(line, p, k);
         line[k] = 0;
-        if (dim) tr_text_dim(fb, TR_W / 2, y + n * line_h, px, line, EPD_DRAW_ALIGN_CENTER);
-        else tr_text(fb, TR_W / 2, y + n * line_h, px, line, EPD_DRAW_ALIGN_CENTER, true);
+        if (dim) tr_text_dim(fb, TR_MARGIN, y + n * line_h, px, line, EPD_DRAW_ALIGN_LEFT);
+        else tr_text(fb, TR_MARGIN, y + n * line_h, px, line, EPD_DRAW_ALIGN_LEFT, true);
         p += take;
     }
     return n;
@@ -163,24 +156,6 @@ static bool card_ready(uint64_t* free_bytes) {
     return ok;
 }
 
-// USB 图标：竖杆、三叉、方块和圆点（按 ui.html 里的 i-usb 画）。/ USB glyph: shaft, fork, square and dots.
-static void draw_usb_icon(uint8_t* fb, int cx, int top, int size) {
-    const int s = TR_S(size / 40);
-    const int x = cx - TR_S(size) / 2;
-    for (int d = -s; d <= s; d++) {
-        epd_draw_line(x + 20 * s + d, top + 4 * s, x + 20 * s + d, top + 30 * s, UI_GRAY_BLACK, fb);
-        epd_draw_line(x + 15 * s, top + 9 * s + d, x + 20 * s, top + 4 * s + d, UI_GRAY_BLACK, fb);
-        epd_draw_line(x + 25 * s, top + 9 * s + d, x + 20 * s, top + 4 * s + d, UI_GRAY_BLACK, fb);
-        epd_draw_line(x + 20 * s, top + 22 * s + d, x + 12 * s, top + 17 * s + d, UI_GRAY_BLACK, fb);
-        epd_draw_line(x + 12 * s + d, top + 17 * s, x + 12 * s + d, top + 12 * s, UI_GRAY_BLACK, fb);
-        epd_draw_line(x + 20 * s, top + 26 * s + d, x + 28 * s, top + 21 * s + d, UI_GRAY_BLACK, fb);
-        epd_draw_line(x + 28 * s + d, top + 21 * s, x + 28 * s + d, top + 17 * s, UI_GRAY_BLACK, fb);
-    }
-    epd_fill_rect((EpdRect){x + 25 * s, top + 13 * s, 6 * s, 5 * s}, UI_GRAY_BLACK, fb);
-    epd_fill_circle(x + 12 * s, top + 11 * s, 3 * s, UI_GRAY_BLACK, fb);
-    epd_fill_circle(x + 20 * s, top + 33 * s, 4 * s, UI_GRAY_BLACK, fb);
-}
-
 /* ---- 绘制 / Drawing ---- */
 
 // 说明页的字号比例：一般跟显示大小；放大后一屏放不下时每次退 5%，最低 100%。只影响这一页的文字和间距。
@@ -195,41 +170,33 @@ static int is_(int v) { return s_ipct == 100 ? v : (v * s_ipct + 50) / 100; }
 static int intro_body(uint8_t* fb, const char* tail) {
     static const char* const STEPS[4] = {N_("用数据线连上电脑"), N_("点“开始”，电脑上出现 U 盘"), N_("拷完在电脑上“弹出”这个 U 盘"),
                                          N_("回到设备点“结束传输”")};
-    int y = BIG ? TR_S(158) : 350;   // 起点跟标题走，不随页内比例缩 / The start follows the title, not the page scale
+    int y = TR_HEAD_BOTTOM;   // 起点跟页头走，不随页内比例缩 / The start follows the header, not the page scale
     for (int i = 0; i < 4; i++) {
+        // Metro：步骤号是粗体数字，不画圆底。/ Metro: the step number is a bold figure with no circle behind it.
         if (fb) {
-            epd_fill_circle(TR_MARGIN + IS(21), y + IS(21), IS(21), UI_GRAY_BLACK, fb);
             char n[4];
             snprintf(n, sizeof(n), "%d", i + 1);
-            tr_text_inv(fb, TR_MARGIN + IS(21), y + IS(6), IS(24), n, EPD_DRAW_ALIGN_CENTER, true);
+            tr_text(fb, TR_MARGIN, y + IS(2), IS(28), n, EPD_DRAW_ALIGN_LEFT, true);
         }
-        const int lines = tr_wrap(fb, TR_MARGIN + IS(58), y + IS(2), CW - IS(58), IS(28), IS(36), T(STEPS[i]), 2);
+        const int lines = tr_wrap(fb, TR_MARGIN + IS(40), y + IS(2), CW - IS(40), IS(28), IS(36), T(STEPS[i]), 2);
         y += IS(46) + (lines - 1) * IS(36);
     }
-    // 注意事项放在浅灰填充卡片里（说明页整页刷新）；放大后一条可能折两行，卡片跟着长高。
-    // The notes sit on a light gray filled card (the intro refreshes as a whole page); scaled up a note may take two
-    // lines and the card grows with it.
+    // 注意事项：灰色小标题下面是不带底色的几条；放大后一条可能折两行。/ The notes: plain lines under a small gray
+    // caption; scaled up a note may take two lines.
     static const char* const NOTES[4] = {N_("开始后："), N_("· 设备其他功能全部暂停，只显示传输页"), N_("· 换成内置字体，结束后自动换回"),
                                          N_("· Wi-Fi 和后台联网都会停掉")};
-    const int pad = IS(26), inner = CW - 2 * pad, lh = IS(42);
-    int note_lines = 0;
-    for (int i = 0; i < 4; i++) note_lines += wrap_on(NULL, 0, 0, inner, IS(28), lh, T(NOTES[i]), i == 0, 0);
-    const EpdRect w = {TR_MARGIN, y + (BIG ? IS(16) : 46), CW, IS(20) + note_lines * lh + IS(22)};
-    if (fb) {
-        ui_fill_round_rect(fb, w, IS(24), TR_GRAY_SURFACE);
-        for (int i = 0, ny = w.y + IS(20); i < 4; i++)
-            ny += lh * wrap_on(fb, w.x + pad, ny, inner, IS(28), lh, T(NOTES[i]), i == 0, TR_GRAY_SURFACE);
-    }
-    const int ty = w.y + w.height + (BIG ? IS(16) : 46);
+    const int lh = IS(40);
+    y += BIG ? IS(16) : IS(24);
+    if (fb) tr_text_on(fb, TR_MARGIN, y, IS(24), T(NOTES[0]), EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY, UI_GRAY_WHITE);
+    y += IS(40);
+    for (int i = 1; i < 4; i++) y += lh * wrap_on(fb, TR_MARGIN, y, CW, IS(28), lh, T(NOTES[i]), false, UI_GRAY_WHITE);
+    const int ty = y + (BIG ? IS(16) : IS(24));
     return ty + tr_wrap(fb, TR_MARGIN, ty, CW, IS(24), IS(36), tail, BIG ? 4 : 3) * IS(36);
 }
 
 static void draw_intro(uint8_t* fb) {
     tr_status_bar(fb);
-    tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_S(96), TR_S(100), TR_S(36), T("USB 传书"), EPD_DRAW_ALIGN_LEFT, true);
-    // 放大后去掉装饰图标，给文字让地方。/ Larger sizes drop the decorative icon to make room for text.
-    if (!BIG) draw_usb_icon(fb, TR_W / 2, 190, 120);
+    tr_header(fb, T("传书"), T("USB 传书"));
     uint64_t free_bytes = 0;
     const bool card = card_ready(&free_bytes);
     char line[200], size[24];
@@ -245,12 +212,13 @@ static void draw_intro(uint8_t* fb) {
     intro_body(fb, tail);
     s_ipct = 100;
     if (card) {
-        tr_pill(fb, b, T("开始"), true, TR_S(34));
+        tr_pill(fb, b, T("开始"), true, TR_BUTTON_PX);
     } else {
-        ui_draw_round_rect(fb, b, b.height / 2, TR_GRAY_LINE);
+        // 点不了的按钮：浅灰直角框，灰字。/ A button that cannot be used: a light gray square frame with gray text.
+        for (int t = 0; t < 2; t++) epd_draw_rect(ui_inset_rect(b, t), TR_GRAY_LINE, fb);
         const char* none = T("没有 TF 卡");
-        const int px = fit_px(none, TR_S(34), b.width - TR_S(48));
-        tr_text(fb, TR_W / 2, b.y + TR_S(30) + (TR_S(34) - px) / 2, px, none, EPD_DRAW_ALIGN_CENTER, false);
+        const int px = fit_px(none, TR_BUTTON_PX, b.width - TR_S(48));
+        tr_text_dim(fb, TR_W / 2, b.y + (b.height - px) / 2 - 2, px, none, EPD_DRAW_ALIGN_CENTER);
     }
 }
 
@@ -259,27 +227,24 @@ static const char* run_tip(void) {
            T("拷完先在电脑上“弹出”U 盘（Windows 右下角“安全删除硬件”，Mac 拖到废纸篓或点“推出”），再点下面的按钮。");
 }
 
-// 传输页的竖向排布。正常档用原坐标；放大后底部说明贴着按钮往上排，放不下就去掉图标、读数行变矮。
-// Vertical layout of the transfer view. Normal size keeps the original coordinates; scaled up, the bottom note
-// stacks up from the button, and when that does not fit the icon goes and the meter rows get shorter.
+// 传输页的竖向排布：页头下面是状态大字和一句说明，再下面三行读数（Metro 列表项），底部说明紧跟读数；
+// 放大后放不下时说明贴着按钮往上排，读数行变矮（值挪到名字右边）。
+// Vertical layout of the transfer view: the large status and a line under the header, then three meter rows (Metro
+// items), the bottom note right after them; scaled up, when that does not fit the note stacks up from the button and
+// the meter rows get shorter (the value moves right of the name).
 typedef struct {
-    bool icon;
     int big_y, meter_top, meter_h, tip_y;
 } run_geo_t;
 
 static run_geo_t run_geo(void) {
-    if (!BIG) return (run_geo_t){true, 370, 520, TR_S(80), 800};
-    run_geo_t g = {true, TR_S(296), TR_S(420), TR_S(80), 0};
-    const int lines = tr_wrap(NULL, TR_MARGIN, 0, CW, TR_S(26), RUN_TIP_LH, run_tip(), 4);
+    run_geo_t g = {TR_HEAD_BOTTOM, TR_HEAD_BOTTOM + TR_S(140), TR_ITEM_H, 0};
+    const int lines = tr_wrap(NULL, TR_MARGIN, 0, CW, TR_S(26), RUN_TIP_LH, run_tip(), BIG ? 4 : 3);
     g.tip_y = BUTTON_RECT.y - TR_S(16) - lines * RUN_TIP_LH;
     const int natural = g.meter_top + 3 * g.meter_h + TR_S(24);
     if (natural <= g.tip_y) {
         g.tip_y = natural;
         return g;
     }
-    g.icon = false;
-    g.big_y = TR_S(150);
-    g.meter_top = g.big_y + TR_S(140);
     const int fit = (g.tip_y - TR_S(12) - g.meter_top) / 3;
     if (fit < g.meter_h) g.meter_h = fit;
     return g;
@@ -297,19 +262,15 @@ static void draw_meters(uint8_t* fb) {
     for (int i = 0; i < 3; i++) {
         const int y = METER_TOP + i * METER_H;
         epd_fill_rect((EpdRect){0, y, TR_W, METER_H}, UI_GRAY_WHITE, fb);
-        const int ty = y + (METER_H - TR_S(40)) / 2;   // 100% 时是 20 / 20 at 100%
-        tr_text(fb, TR_MARGIN, ty, TR_S(30), labels[i], EPD_DRAW_ALIGN_LEFT, false);
-        tr_text(fb, TR_W - TR_MARGIN, ty, TR_S(30), values[i], EPD_DRAW_ALIGN_RIGHT, true);
-        tr_hline(fb, y + METER_H - 2, TR_MARGIN, CW, true);
+        tr_item(fb, y, METER_H, labels[i], values[i], TR_W - TR_MARGIN, false, false);
     }
 }
 
 static void draw_run(uint8_t* fb) {
     tr_status_bar(fb);
-    tr_title(fb, T("USB 传书中"));
-    // 放大后图标、状态和读数靠得紧一些。/ Scaled up, the icon, status and meters sit closer together.
+    // 传输中回不去别处，页头不写上一层。/ Nothing to go back to during a transfer, so the header names no level above.
+    tr_header(fb, NULL, T("USB 传书中"));
     const run_geo_t g = run_geo();
-    if (g.icon) draw_usb_icon(fb, TR_W / 2, BIG ? TR_S(150) : 200, 140);
     const int big_y = g.big_y;
     const bool gone = s_st.state == TR_USB_GONE;
     const char* big = s_failed ? T("USB 没能启动") :
@@ -318,45 +279,44 @@ static void draw_run(uint8_t* fb) {
                       s_st.state == TR_USB_CONNECTED ? T("已连接电脑") :
                       s_power ? T("电脑暂停了 U 盘") : T("数据线已拔下");
     // 大字一行放不下就缩小字号，不折行。/ The large line shrinks instead of wrapping.
-    const int big_px = fit_px(big, TR_S(40), CW);
-    center_text(fb, big_y + (TR_S(40) - big_px) / 2, big_px, TR_S(48), big, false);
+    const int big_px = fit_bold_px(big, TR_S(40), CW);
+    fold_text(fb, big_y + (TR_S(40) - big_px) / 2, big_px, TR_S(48), big, false);
     const char* sub = s_failed ? s_msg :
                       s_st.ejected ? T("点下面的按钮恢复设备") :
                       s_st.state == TR_USB_WAITING ? T("用数据线连上电脑，电脑上会出现 U 盘") :
                       s_st.state == TR_USB_CONNECTED ? T("在电脑上打开新出现的 U 盘") :
                       s_power ? T("电脑可能在睡眠或省电，等它恢复") : T("马上自动结束…");
-    center_text(fb, big_y + TR_S(60), TR_S(28), TR_S(36), sub, true);
+    fold_text(fb, big_y + TR_S(60), TR_S(28), TR_S(36), sub, true);
     (void)gone;
     if (!s_failed) draw_meters(fb);
     tr_wrap(fb, TR_MARGIN, g.tip_y, CW, TR_S(26), RUN_TIP_LH, run_tip(), BIG ? 4 : 3);
-    tr_pill(fb, BUTTON_RECT, T("结束传输"), s_failed || s_st.ejected || s_st.state == TR_USB_WAITING, TR_S(34));
+    tr_pill(fb, BUTTON_RECT, T("结束传输"), s_failed || s_st.ejected || s_st.state == TR_USB_WAITING, TR_BUTTON_PX);
 }
 
-static void draw_confirm(uint8_t* fb) {
-    draw_run(fb);
-    // Material 3 对话框：白底大圆角、深灰细框。/ Material 3 dialog: white, large radius, thin dark outline.
-    int lines;
-    EpdRect back, force;
-    const EpdRect d = dialog_geom(&lines, &back, &force);
-    epd_fill_rect(d, UI_GRAY_WHITE, fb);
-    ui_draw_round_rect(fb, d, TR_S(28), TR_GRAY_OUTLINE);
-    ui_draw_round_rect(fb, ui_inset_rect(d, 1), TR_S(28) - 1, TR_GRAY_OUTLINE);
-    // 标题和按钮字放不下时缩小字号。/ The title and button labels shrink when they do not fit.
+// 确认条：从顶上落下，问一句、说明，下面“仍然结束”（黑底，在左）和“返回”；传输页压暗。
+// The confirmation band drops from the top with the question and the note, then "end anyway" (filled, left) and
+// "back"; the transfer view below is dimmed.
+static void draw_confirm_band(uint8_t* fb) {
+    const int h = confirm_h();
+    for (int y = h; y < TR_H; y += 2)
+        for (int x = (y / 2) % 2; x < TR_W; x += 2) epd_draw_pixel(x, y, 0x80, fb);
+    const int y = tr_band(fb, h);
+    // 问句放不下时缩小字号。/ The question shrinks when it does not fit.
     const char* title = T("电脑还没弹出 U 盘");
-    const int title_px = fit_px(title, TR_S(36), d.width - 2 * TR_S(36));
-    tr_text(fb, TR_W / 2, d.y + TR_S(40) + (TR_S(36) - title_px) / 2, title_px, title, EPD_DRAW_ALIGN_CENTER, true);
-    tr_wrap(fb, d.x + TR_S(36), d.y + TR_S(108), d.width - 2 * TR_S(36), TR_S(28), TR_S(42), DIALOG_TEXT, lines);
-    const int a = fit_px(T("返回"), TR_S(30), back.width - TR_S(32));
-    const int b = fit_px(T("仍然结束"), TR_S(30), force.width - TR_S(32));
-    const int px = a < b ? a : b;
-    tr_pill(fb, back, T("返回"), false, px);
-    tr_pill(fb, force, T("仍然结束"), true, px);
+    const int title_px = fit_bold_px(title, TR_S(44), CW);
+    tr_text(fb, TR_MARGIN, y + (TR_S(44) - title_px) / 2, title_px, title, EPD_DRAW_ALIGN_LEFT, true);
+    tr_wrap(fb, TR_MARGIN, y + TR_S(80), CW, TR_S(28), TR_S(42), DIALOG_TEXT, confirm_lines());
+    const char* labels[2] = {T("仍然结束"), T("返回")};
+    const bool filled[2] = {true, false};
+    tr_buttons(fb, confirm_btn_y(), labels, filled, 2);
 }
 
 static void draw_restart(uint8_t* fb) {
-    tr_text(fb, TR_W / 2, TR_S(470), TR_S(44), T("正在恢复…"), EPD_DRAW_ALIGN_CENTER, true);
-    const int n = center_text(fb, TR_S(550), TR_S(28), TR_S(36), RESTART_SUB, true);
-    tr_text_dim(fb, TR_W / 2, TR_S(594) + (n - 1) * TR_S(36), TR_S(28), T("约 5 秒"), EPD_DRAW_ALIGN_CENTER);
+    // 没有上一层，页头只有标题。/ No level above; the header is the title alone.
+    tr_header(fb, NULL, T("正在恢复…"));
+    const int n = fold_text(fb, TR_HEAD_BOTTOM, TR_S(28), TR_S(36), RESTART_SUB, true);
+    tr_text_dim(fb, TR_MARGIN, TR_HEAD_BOTTOM + TR_S(44) + (n - 1) * TR_S(36), TR_S(28), T("约 5 秒"),
+                EPD_DRAW_ALIGN_LEFT);
 }
 
 static void render(app_ctx_t* ctx, uint8_t* fb) {
@@ -365,7 +325,10 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     switch (s_view) {
     case V_INTRO: draw_intro(fb); break;
     case V_RUN: draw_run(fb); break;
-    case V_CONFIRM: draw_confirm(fb); break;
+    case V_CONFIRM:
+        draw_run(fb);
+        draw_confirm_band(fb);
+        break;
     case V_RESTART: draw_restart(fb); break;
     }
 }
@@ -425,15 +388,19 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     switch (s_view) {
     case V_INTRO:
         s_intro_ms = ctx->now_ms;
-        if (y < TR_S(160) && x < TR_S(160)) return leave(ctx);
+        if (tr_header_hit(x, y)) return leave(ctx);
         if (ui_rect_hit(BUTTON_RECT, x, y)) return start();
         return APP_REDRAW_NONE;
     case V_RUN:
         return ui_rect_hit(BUTTON_RECT, x, y) ? ask_finish(ctx) : APP_REDRAW_NONE;
     case V_CONFIRM:
-        if (ui_rect_hit(FORCE_BTN, x, y)) return finish(ctx);
-        if (ui_rect_hit(BACK_BTN, x, y) || !ui_rect_hit(DIALOG_RECT, x, y)) { s_view = V_RUN; return APP_REDRAW_PAGE; }
+    {
+        // 条下面（压暗的传输页）和“返回”回到传输页。/ The dimmed view below the band and "back" return to it.
+        const int b = tr_buttons_hit(confirm_btn_y(), 2, x, y);
+        if (b == 0) return finish(ctx);
+        if (b == 1 || y >= confirm_h()) { s_view = V_RUN; return APP_REDRAW_PAGE; }
         return APP_REDRAW_NONE;
+    }
     default:
         return APP_REDRAW_NONE;
     }

@@ -17,6 +17,21 @@ static void shot(const char* name) {
     hr_shot(name);
 }
 
+// 确认条压在页面上：先整页画好，再只记下确认条自己的文字（条下面压暗的页面不算压字）。
+// The confirmation band over the page: draw the whole page, then record only the band's own text (the dimmed page
+// under it does not count as overlap).
+static void shot_ask(const char* name) {
+    static uint8_t keep[TR_W * TR_H / 2];
+    app_ctx_t ctx = {.fb = hr_fb};
+    render(&ctx, hr_fb);
+    memcpy(keep, hr_fb, sizeof(keep));
+    hr_begin();
+    memcpy(hr_fb, keep, sizeof(keep));
+    hr_no_bar_check();
+    draw_ask(hr_fb);
+    hr_shot(name);
+}
+
 void hr_scenes(void) {
     // 64 GB 卡，用了三分之一。/ A 64 GB card, a third used.
     memset(&s_info, 0, sizeof(s_info));
@@ -30,7 +45,7 @@ void hr_scenes(void) {
     // 已点过一次“清空并格式化”。/ "Erase" already tapped once.
     s_view = V_ASK;
     s_armed = true;
-    shot("ui57");
+    shot_ask("ui57");
     s_armed = false;
     s_view = V_INFO;
 }

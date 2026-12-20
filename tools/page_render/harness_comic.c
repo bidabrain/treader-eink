@@ -85,6 +85,30 @@ static void shot(const char* name, bool fit) {
     hr_shot(name);
 }
 
+// 工具条和删除确认条盖在页面上：下面被盖住或压暗的页面另有镜头。这里整页画好留底，清掉排版记录，只把上面这层再画一遍，
+// 检查查的是这一层自己。改动前的代码没有这些函数，基线照旧整页查。
+// The toolbar and the delete band lie over the page, which has its own shots. Draw the whole page, keep it, clear the
+// layout records and draw only the layer again so the checks cover the layer itself. The pre-change code lacks these
+// functions; the baseline checks the whole page as before.
+static void shot_layer(const char* name, bool fit, void (*draw)(uint8_t*)) {
+#ifdef HR_BASELINE
+    (void)draw;
+    shot(name, fit);
+#else
+    app_ctx_t ctx = {.fb = hr_fb};
+    render(&ctx, hr_fb);
+    const size_t n = (size_t)epd_width() * epd_height() / 2;
+    uint8_t* saved = malloc(n);
+    memcpy(saved, hr_fb, n);
+    hr_begin();
+    memcpy(hr_fb, saved, n);
+    free(saved);
+    draw(hr_fb);
+    if (fit) hr_allow_fit();
+    hr_shot(name);
+#endif
+}
+
 void hr_scenes(void) {
     setup();
     s_view = V_SHELF;
@@ -119,13 +143,13 @@ void hr_scenes(void) {
     s_toolbar = true;
     s_auto_level = 4;
     snprintf(s_message, sizeof(s_message), HR_T("已经是最后一话"));
-    shot("toolbar_series", true);
+    shot_layer("toolbar_series", true, draw_toolbar);
     s_vol_index = -1;
     s_series = -1;
     s_rtl = false;
     s_auto_level = 0;
     s_message[0] = 0;
-    shot("toolbar_single", true);
+    shot_layer("toolbar_single", true, draw_toolbar);
     s_toolbar = false;
     s_buf[0] = (pagebuf_t){.idx = 0, .failed = true};
     shot("reader_failed", true);
@@ -144,5 +168,5 @@ void hr_scenes(void) {
     snprintf(s_detail_info[1], sizeof(s_detail_info[1]), "看到第 122 / 186 页");
     s_confirm_delete = true;
     snprintf(s_message, sizeof(s_message), HR_T("删除没有完成，检查 TF 卡"));
-    shot("detail_single", true);
+    shot_layer("detail_single", true, draw_delete_ask);
 }

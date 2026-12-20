@@ -37,6 +37,7 @@
 #include "read_pico_transfer.h"
 #include "settings.h"
 #include "tr_kbd.h"
+#include "sleep.h"
 #include "tr_lock.h"
 #include "tr_nav.h"
 #include "tr_time.h"
@@ -51,19 +52,21 @@
 
 // 长度都随显示大小放大（TR_S）；表里的 y 是正常档的值，用的时候再换算。/ Lengths scale with the display size
 // (TR_S); y values in the tables are normal-size values, scaled where used.
-#define CAT_TOP TR_S(170)
-#define CAT_H TR_S(136)
-#define ROW_H TR_S(72)
-#define ROWS_TOP TR_S(190)
+// 二级页按 Metro：页头下面一项一行，名字下面是灰色的值，没有分隔线和箭头。/ Sub-pages follow Metro: one item per
+// row under the header, the gray value below the name, no dividers or chevrons.
+#define CAT_TOP TR_HEAD_BOTTOM
+#define CAT_H TR_ITEM_H
+#define ROWS_TOP TR_HEAD_BOTTOM
+#define ROWS_BOTTOM (TR_TABS_Y - TR_S(16))
 // 设置首页：大标题下一行一项，图标、名字、箭头；底下留出弧线的位置。/ Settings home: one item per row under the
 // large title (icon, name, chevron), with room for the arcs at the bottom.
 #define HOME_TOP TR_S(184)
 #define HOME_ROW_H TR_S(92)
 #define HOME_BOTTOM (TR_TABS_Y - TR_S(56))
-// 显示与阅读：行高、字都比其他二级页大。/ Display & reading: taller rows and larger text than other sub-pages.
-#define DISP_TOP TR_S(186)
-#define DISP_ROW_H TR_S(100)
-#define BACK_RECT (EpdRect){0, TR_S(70), 320, TR_S(90)}
+// 点页头返回。/ A tap on the header goes back.
+#define BACK_RECT (EpdRect){0, TR_S(70), TR_W, TR_HEAD_BOTTOM - TR_S(80)}
+// 电源与设备底部的重启、关机。/ Restart and power off at the bottom of Power & device.
+#define POWER_BTN_Y TR_BOTTOM_BUTTON_Y(true)
 
 extern const app_desc_t app_font_pick;
 extern const app_desc_t app_lang;
@@ -167,6 +170,11 @@ static tr_net_proxy_t s_px;
 static char s_px_user[40];
 static bool s_px_user_set;
 static char s_message[112];
+// 电源与设备里点了重启或关机，正在问要不要。/ Restart or power off was tapped in Power & device and is being confirmed.
+typedef enum { POWER_ASK_NONE, POWER_ASK_RESTART, POWER_ASK_OFF } power_ask_t;
+static power_ask_t s_power_ask;
+static void draw_power_buttons(uint8_t* fb);
+static void draw_power_ask(uint8_t* fb);
 EXT_RAM_BSS_ATTR static tr_kbd_t s_kbd;
 
 /* ---- 数据 / Data ---- */
@@ -257,19 +265,25 @@ static bool make_room(void) {
 
 /* ---- 绘制 / Drawing ---- */
 
-// 二级页页头：返回、标题，下面一条通栏细线。/ Sub-page header: back, the title and a full-width hairline below.
-static void draw_back_title(uint8_t* fb, const char* title) {
-    tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), title, EPD_DRAW_ALIGN_LEFT, true);
-    tr_hline(fb, TR_S(158), 0, TR_W, true);
+// 二级页的上一层，写在页头的小字里。/ The level above a sub-page, named in the header's small line.
+static const char* page_crumb(void) {
+    switch (s_page) {
+    case P_ABOUT: case P_TIME: return T("电源与设备");
+    case P_TZ: case P_TSET: return T("时间与时区");
+    case P_TURN: return T("显示与阅读");
+    default: return T("设置");
+    }
 }
 
-// 提示放在标题右边；标题随显示大小变宽，提示的宽度跟着让。/ The message sits right of the title; as the title
-// grows with the display size, the message width yields.
+// Metro 页头：上一层的小字，下面是大号细体标题。/ Metro header: the level above in small type, the large light title
+// below.
+static void draw_back_title(uint8_t* fb, const char* title) { tr_header(fb, page_crumb(), title); }
+
+// 提示放在页头小字那一行的右边，长了折两行。/ The message sits right on the header's small line, wrapping to two.
 static void draw_message(uint8_t* fb) {
     if (s_message[0])
-        tr_message(fb, TR_W - TR_MARGIN, TR_S(104), TR_S(92), TR_W - TR_MARGIN - TR_S(284), TR_S(26), s_message,
-                   EPD_DRAW_ALIGN_RIGHT, false);
+        tr_message(fb, TR_W - TR_MARGIN, TR_HEAD_CRUMB_Y - TR_S(2), TR_HEAD_CRUMB_Y - TR_S(16), TR_W / 2, TR_S(26),
+                   s_message, EPD_DRAW_ALIGN_RIGHT, false);
 }
 
 static void draw_cat(uint8_t* fb, int y, int h, tr_icon_t icon, const char* name, const char* summary, bool last);
@@ -322,20 +336,11 @@ static void draw_home(uint8_t* fb) {
 // 一行大分类（首页和传书页共用）。h 比标准行矮时内容整体上移居中。/ One large category row (home and the
 // transfer page share it). When h is below the standard height the content moves up to stay centred.
 static void draw_cat(uint8_t* fb, int y, int h, tr_icon_t icon, const char* name, const char* summary, bool last) {
-    // Material 3 列表项：图标放在浅灰圆底上，摘要和箭头用深灰（这几页整页刷新）。/ Material 3 list item: the icon
-    // on a light gray circle, summary and chevron in dark gray (these pages refresh as whole pages).
-    const int top = y + (h - CAT_H) / 2;
-    const EpdRect box = {TR_MARGIN, top + TR_S(30), TR_S(76), TR_S(76)};
-    ui_fill_round_rect(fb, box, TR_S(38), TR_GRAY_SURFACE);
-    tr_icon_on(fb, icon, box.x + TR_S(38), box.y + TR_S(38), UI_GRAY_BLACK, TR_GRAY_SURFACE);
-    const int tx = TR_MARGIN + TR_S(104);
-    tr_text(fb, tx, top + TR_S(24), TR_S(34), name, EPD_DRAW_ALIGN_LEFT, true);
-    char sum[200];
-    snprintf(sum, sizeof(sum), "%s", summary);
-    tr_fit(sum, TR_S(26), TR_W - TR_MARGIN - tx - TR_S(40));
-    tr_text_dim(fb, tx, top + TR_S(78), TR_S(26), sum, EPD_DRAW_ALIGN_LEFT);
-    tr_text_dim(fb, TR_W - TR_MARGIN, top + TR_S(46), TR_S(34), "›", EPD_DRAW_ALIGN_RIGHT);
-    if (!last) tr_hline(fb, y + h - 2, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+    // Metro 列表项：大字名字，下面一行灰色摘要；不画图标、箭头和分隔线。/ Metro list item: the name in large type
+    // with a gray summary below; no icon, chevron or divider.
+    (void)icon;
+    (void)last;
+    tr_item(fb, y, h, name, summary, TR_W - TR_MARGIN, false, false);
 }
 
 static void draw_transfer(uint8_t* fb) {
@@ -349,30 +354,22 @@ static void draw_transfer(uint8_t* fb) {
     if (usb)
         draw_cat(fb, CAT_TOP + CAT_H, CAT_H, TR_ICON_USB, T("USB 传书"),
                  tr_net_busy() ? T("后台正在联网，完成后再用") : T("连电脑当 U 盘，拷大文件更方便"), true);
-    tr_wrap(fb, TR_MARGIN, CAT_TOP + 2 * CAT_H + TR_S(28), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(36),
+    tr_wrap(fb, TR_MARGIN, CAT_TOP + 2 * CAT_H + TR_S(28), TR_W - 2 * TR_MARGIN, TR_S(26), TR_S(38),
             T("Wi-Fi 传书一边传一边能用设备，只收书、字体和漫画；USB 传书整张卡都能管理，但传输期间设备暂停，结束后重启恢复。"), 4);
 }
 
-// Material 3 开关：开是黑轨道加白圆钮；关是深灰描边轨道加小一圈的深灰圆钮。深灰在 DU 下按黑处理。
-// Material 3 switch: on is a black track with a white knob; off is an outlined dark gray track with a smaller dark
-// gray knob. Dark gray reads as black under DU.
-static void draw_switch(uint8_t* fb, int right, int y, bool on) {
-    const int w = TR_S(100), h = TR_S(54), rad = h / 2;
-    const EpdRect r = {right - w, y, w, h};
-    if (on) {
-        ui_fill_round_rect(fb, r, rad, UI_GRAY_BLACK);
-        epd_fill_circle(r.x + r.width - rad, y + rad, TR_S(19), UI_GRAY_WHITE, fb);
-    } else {
-        ui_draw_round_rect(fb, r, rad, TR_GRAY_OUTLINE);
-        ui_draw_round_rect(fb, ui_inset_rect(r, 1), rad - 1, TR_GRAY_OUTLINE);
-        epd_fill_circle(r.x + rad, y + rad, TR_S(13), TR_GRAY_OUTLINE, fb);
-    }
+// 列表下面的说明：只画到标签栏上方放得下的行数。/ The note under a list: only as many lines as fit above the tab bar.
+static void draw_note(uint8_t* fb, int y, const char* text) {
+    int lines = (ROWS_BOTTOM - y) / TR_S(38);
+    if (lines > 5) lines = 5;
+    if (lines > 0) tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(26), TR_S(38), text, lines);
 }
 
-// 显示与阅读的行高：放不下时压低。/ Display & reading row height, shortened when the rows do not fit.
-static int disp_row_h(void) {
-    const int n = COUNT(DISPLAY_ROWS), room = TR_TABS_Y - TR_S(16) - DISP_TOP;
-    return DISP_TOP + n * DISP_ROW_H <= TR_TABS_Y - TR_S(16) ? DISP_ROW_H : room / n;
+// 各二级页列表的行高：放不下时压低。电源与设备底下要留出重启、关机按钮。/ Row height of each sub-page list,
+// shortened when it does not fit; Power & device leaves room for the restart and power-off buttons.
+static int rows_h(int n) {
+    const int bottom = s_page == P_POWER ? POWER_BTN_Y - TR_S(12) : ROWS_BOTTOM;
+    return tr_items_h(ROWS_TOP, bottom, n);
 }
 
 // 值后面的“ ›”去掉，箭头另画。/ Drop the trailing " ›" from a value; the chevron is drawn on its own.
@@ -383,57 +380,48 @@ static void strip_chevron(char* v) {
     v[n] = 0;
 }
 
-// 从 top 起每行高 h；big 是显示与阅读的大行（字大一号，箭头单独画）。/ Rows from top, h each; big is the
-// display page's large row (a size larger, chevron drawn on its own).
-static void draw_rows(uint8_t* fb, const row_t* rows, int n, int top, int h, bool big) {
-    const int lpx = big ? TR_S(34) : TR_S(32), vpx = TR_S(28);
+// 从 top 起每行高 h：名字下面一行灰色的值；开关项的值写开或关，方形开关在右边。
+// Rows from top, h each: the gray value under the name; a switch row says on or off, with the square switch on the
+// right.
+static void draw_rows(uint8_t* fb, const row_t* rows, int n, int top, int h) {
     for (int i = 0; i < n; i++) {
         const row_t* r = &rows[i];
         const int y = top + i * h;
-        if (r->section) tr_text_dim(fb, TR_MARGIN, y - TR_S(36), TR_S(26), T(r->section), EPD_DRAW_ALIGN_LEFT);
-        tr_text(fb, TR_MARGIN, y + (h - lpx) / 2 - TR_S(2), lpx, T(r->label), EPD_DRAW_ALIGN_LEFT, false);
-        if (r->id == R_TAUTO) {
-            draw_switch(fb, TR_W - TR_MARGIN, y + (h - TR_S(54)) / 2, app_settings_time_auto());
-        } else if (r->id == R_TAROT) {
-            draw_switch(fb, TR_W - TR_MARGIN, y + (h - TR_S(54)) / 2, app_settings_tarot());
-        } else if (r->id == R_PX_ON) {
-            draw_switch(fb, TR_W - TR_MARGIN, y + (h - TR_S(54)) / 2, s_px.on);
+        int sw = -1;
+        if (r->id == R_TAUTO) sw = app_settings_time_auto();
+        else if (r->id == R_TAROT) sw = app_settings_tarot();
+        else if (r->id == R_PX_ON) sw = s_px.on;
+        char value[160];
+        if (sw >= 0) {
+            // 行矮到值要挪到右边时，开关自己就说明了开关，不再写“开 / 关”。/ When the row is too short for a second
+            // line, the switch speaks for itself and "on / off" is left out.
+            const bool two = h >= TR_ITEM_PX + TR_ITEM_SUB_PX + TR_S(30);
+            snprintf(value, sizeof(value), "%s", !two ? "" : sw ? T("开") : T("关"));
+            tr_item(fb, y, h, T(r->label), value, TR_W - TR_MARGIN - tr_switch_width() - TR_S(24), false, false);
+            tr_switch(fb, TR_W - TR_MARGIN, y + h / 2, sw);
         } else {
-            // 右边的值让开左边的名字（正常档至少留 220）。/ The value keeps clear of the label (220 at least).
-            char value[160];
             row_value(r->id, value, sizeof(value));
-            int label = ttf_text_width_px(lpx, T(r->label)) + TR_S(28);
-            if (label < 220) label = 220;
-            int right = TR_W - TR_MARGIN;
-            if (big) {
-                strip_chevron(value);
-                draw_chevron(fb, y, h);
-                right -= TR_S(36);
-            }
-            tr_fit(value, vpx, right - TR_MARGIN - label);
-            tr_text_dim(fb, right, y + (h - vpx) / 2, vpx, value, EPD_DRAW_ALIGN_RIGHT);
+            strip_chevron(value);
+            tr_item(fb, y, h, T(r->label), value, TR_W - TR_MARGIN, false, false);
         }
-        const bool last = i + 1 == n || rows[i + 1].section;
-        if (!last) tr_hline(fb, y + h - 2, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     }
 }
 
 static void draw_edit(uint8_t* fb) {
-    tr_text(fb, TR_MARGIN, TR_S(96), TR_S(44), "‹", EPD_DRAW_ALIGN_LEFT, false);
-    tr_text(fb, TR_MARGIN + TR_S(56), TR_S(100), TR_S(36), T(EDIT[s_edit].title), EPD_DRAW_ALIGN_LEFT, true);
+    tr_header(fb, T("代理"), T(EDIT[s_edit].title));
     // 键盘随显示大小往上长；两行提示放不下时，输入框变矮、提示行距收紧，整体贴着键盘往上排。
     // The keyboard grows upward with the display size; when two hint lines no longer fit, the field gets shorter and
     // the hint tighter, stacked up from the keyboard.
     // 还放不下（键盘不再跟着放大，标题却变大）就只留一行提示。/ When that still does not fit (the keyboard stops
     // growing while the title keeps growing), the hint keeps one line.
-    int fy = TR_S(176), fh = TR_S(84), hy = TR_S(286), lh = TR_S(36), hint_lines = 2;
+    int fy = TR_HEAD_BOTTOM, fh = TR_S(84), hy = TR_HEAD_BOTTOM + TR_S(110), lh = TR_S(36), hint_lines = 2;
     const int room = TR_KBD_TOP - TR_S(6);
     if (hy + 2 * lh > room) {
         lh = TR_S(26) + TR_S(6);
         hy = room - 2 * lh;
         fh = TR_S(76);
         fy = hy - TR_S(16) - fh;
-        if (fy < TR_S(100) + TR_S(52)) {
+        if (fy < TR_HEAD_BOTTOM) {
             hint_lines = 1;
             hy = room - lh;
             fy = hy - TR_S(16) - fh;
@@ -443,8 +431,8 @@ static void draw_edit(uint8_t* fb) {
     // 输入框保持白底（打字时按 DU 局部刷新），框线用深灰。/ The field stays white (typing refreshes by DU); its
     // frame is dark gray.
     EpdRect f = {TR_MARGIN, fy, TR_W - 2 * TR_MARGIN, fh};
-    ui_draw_round_rect(fb, f, TR_S(14), TR_GRAY_OUTLINE);
-    ui_draw_round_rect(fb, ui_inset_rect(f, 1), TR_S(14) - 1, TR_GRAY_OUTLINE);
+    // Metro 输入框：直角黑框。/ Metro text field: a square black frame.
+    for (int t = 0; t < 3; t++) epd_draw_rect(ui_inset_rect(f, t), UI_GRAY_BLACK, fb);
     const bool secret = s_edit == E_PX_PASS;
     char shown[TR_KBD_TEXT_MAX];
     if (secret) {
@@ -475,7 +463,7 @@ static void draw_edit(uint8_t* fb) {
 #define ABOUT_PAGES 3
 static int s_about_page;
 #define ABOUT_PAGER_Y (TR_H - TR_S(110))
-#define ABOUT_INTRO_Y TR_S(256)
+#define ABOUT_INTRO_Y (TR_HEAD_BOTTOM + TR_S(20))
 #define ABOUT_INTRO_LH TR_S(38)
 #define ABOUT_INTRO_LINES 6
 #define ABOUT_ROW_H about_row_h()
@@ -523,18 +511,19 @@ static const char* const CREDITS[] = {
 };
 
 static void about_row(uint8_t* fb, int y, const char* label, const char* value) {
+    // Metro：左边名字，右边灰色的值，不画分隔线（这几行比列表项矮，排在简介下面）。/ Metro: the name left and the
+    // gray value right, no divider (these rows are shorter than list items and sit under the introduction).
     const int off = (ABOUT_ROW_H - TR_S(38)) / 2;   // 100% 时是 16 / 16 at 100%
-    tr_text(fb, TR_MARGIN, y + off, TR_S(30), label, EPD_DRAW_ALIGN_LEFT, false);
+    tr_text(fb, TR_MARGIN, y + off - TR_S(2), TR_S(32), label, EPD_DRAW_ALIGN_LEFT, false);
     // 右边的值用名字剩下的宽度；放不下先缩小字号（最小 22），再截断。/ The value takes the width the label leaves;
     // when it does not fit, shrink the size first (down to 22), then cut.
-    const int room = TR_W - 2 * TR_MARGIN - ttf_text_width_px(TR_S(30), label) - TR_S(24);
-    int px = TR_S(28);
+    const int room = TR_W - 2 * TR_MARGIN - ttf_text_width_px(TR_S(32), label) - TR_S(24);
+    int px = TR_S(26);
     while (px > TR_S(22) && ttf_text_width_px(px, value) > room) px -= TR_S(2);
     char v[96];
     snprintf(v, sizeof(v), "%s", value);
     tr_fit(v, px, room);
     tr_text_dim(fb, TR_W - TR_MARGIN, y + off + TR_S(2) + (TR_S(28) - px) / 2, px, v, EPD_DRAW_ALIGN_RIGHT);
-    tr_hline(fb, y + ABOUT_ROW_H - 1, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
 }
 
 static void draw_about_intro(uint8_t* fb) {
@@ -544,10 +533,9 @@ static void draw_about_intro(uint8_t* fb) {
     // title; the bitmap has a transparent margin, so it moves left a little to line the book up with the text.
     int lw, lh;
     tr_logo_size(true, &lw, &lh);
-    tr_logo(fb, true, TR_MARGIN - 12, ABOUT_INTRO_Y - TR_S(24) - lh);
+    tr_logo(fb, true, TR_MARGIN - 12, ABOUT_INTRO_Y - TR_S(20) - lh);
     tr_wrap(fb, TR_MARGIN, ABOUT_INTRO_Y, TR_W - 2 * TR_MARGIN, TR_S(28), ABOUT_INTRO_LH, ABOUT_INTRO,
             ABOUT_INTRO_LINES);
-    tr_hline(fb, ABOUT_VERSION_Y - 1, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     snprintf(line, sizeof(line), T("%.20s · TF 卡升级 ›"), app->version);
     about_row(fb, ABOUT_VERSION_Y, T("版本"), line);
     snprintf(line, sizeof(line), "%s %s UTC", app->date, app->time);
@@ -559,10 +547,9 @@ static void draw_about_intro(uint8_t* fb) {
 }
 
 static void draw_about_site(uint8_t* fb) {
-    tr_text(fb, TR_MARGIN, TR_S(184), TR_S(40), T("项目网站"), EPD_DRAW_ALIGN_LEFT, true);
     const char* site = about_site() + 8;   // 不写 https:// / Without https://
-    tr_wrap(fb, TR_MARGIN, TR_S(244), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(38), site, 2);
-    const int qy = TR_S(330);
+    tr_wrap(fb, TR_MARGIN, TR_HEAD_BOTTOM, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(38), site, 2);
+    const int qy = TR_HEAD_BOTTOM + TR_S(86);
     const char* scan = T("手机扫码打开：功能介绍、截图、在浏览器里刷机和升级说明。");
     const char* repo = "github.com/bidabrain/treader-eink";
     const int scan_lines = tr_wrap(NULL, TR_MARGIN, 0, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40), scan, 2);
@@ -577,7 +564,6 @@ static void draw_about_site(uint8_t* fb) {
     int y = qy + side + TR_S(24);
     y += tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40), scan, 2) * TR_S(40);
     y += TR_S(24);
-    tr_hline(fb, y, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     tr_text(fb, TR_MARGIN, y + TR_S(20), TR_S(30), T("源码"), EPD_DRAW_ALIGN_LEFT, false);
     char v[64];
     snprintf(v, sizeof(v), "%s", repo);
@@ -598,8 +584,6 @@ static int credits_list(uint8_t* fb, int y, int step) {
 }
 
 static void draw_credits(uint8_t* fb, int y) {
-    tr_text(fb, TR_MARGIN, y, TR_S(40), T("开源致谢"), EPD_DRAW_ALIGN_LEFT, true);
-    y += TR_S(64);
     const char* note = T("非官方固件，与 MindReset 没有隶属关系。各组件按各自许可使用，详见项目仓库。");
     // 放大后一条放不下就折成两行，不截断；整页碰到翻页按钮时条目间距收到和行距一样。
     // At larger sizes a credit that does not fit wraps instead of being cut; when the page reaches the pager, the
@@ -613,11 +597,19 @@ static void draw_credits(uint8_t* fb, int y) {
 }
 
 static void draw_about(uint8_t* fb) {
-    draw_back_title(fb, T("关于 Treader"));
+    // 第一页用横版 logo 当标题；后两页的标题是这一页的内容名，小字写“关于 Treader”。/ The first page uses the
+    // horizontal logo as its title; the other two are titled by their content, with "About Treader" in the small line.
     tr_pager(fb, ABOUT_PAGER_Y, s_about_page, ABOUT_PAGES);
-    if (s_about_page == 1) draw_about_site(fb);
-    else if (s_about_page == 2) draw_credits(fb, TR_S(184));
-    else draw_about_intro(fb);
+    if (s_about_page == 1) {
+        tr_header(fb, T("关于 Treader"), T("项目网站"));
+        draw_about_site(fb);
+    } else if (s_about_page == 2) {
+        tr_header(fb, T("关于 Treader"), T("开源致谢"));
+        draw_credits(fb, TR_HEAD_BOTTOM);
+    } else {
+        tr_header(fb, page_crumb(), NULL);
+        draw_about_intro(fb);
+    }
 }
 
 // 翻到网站页前编好二维码（render 里不编码）。/ Encode the QR before showing the site page (render never encodes).
@@ -634,7 +626,7 @@ static void about_turn(int page) {
 #define TSET_COLS 5
 #define TSET_COL_W tset_col_w()
 #define TSET_GAP ((TR_W - 2 * TR_MARGIN - TSET_COLS * TSET_COL_W) / (TSET_COLS - 1))
-#define TSET_LABEL_Y TR_S(200)
+#define TSET_LABEL_Y TR_HEAD_BOTTOM
 #define TSET_UP_Y tset_geo().up
 #define TSET_BTN_H tset_geo().btn
 #define TSET_VALUE_Y tset_geo().value
@@ -642,8 +634,8 @@ static void about_turn(int page) {
 #define TSET_SAVE (EpdRect){TR_MARGIN, tset_geo().save, TR_W - 2 * TR_MARGIN, TR_S(88)}
 #define TSET_HINT_LH TR_S(36)
 // 时区列表：行高随显示大小放大，放不下时分页。/ Zone list: row height scales; pages when it does not fit.
-#define TZ_TOP TR_S(170)
-#define TZ_ROW_H TR_S(60)
+#define TZ_TOP TR_HEAD_BOTTOM
+#define TZ_ROW_H TR_S(64)
 #define TZ_PAGER_Y (TR_TABS_Y - TR_S(84))
 
 static int s_tset[TSET_COLS];   // 年、月、日、时、分 / Year, month, day, hour, minute
@@ -712,16 +704,17 @@ static EpdRect tset_col(int k, int y, int h) {
 static void draw_time_page(uint8_t* fb) {
     draw_back_title(fb, T("时间与时区"));
     draw_message(fb);
-    draw_rows(fb, TIME_ROWS, COUNT(TIME_ROWS), ROWS_TOP, ROW_H, false);
-    tr_wrap(fb, TR_MARGIN, TR_S(440), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(36),
-            T("自动校时开着时，设备每次联网（传书、在线升级等）都会顺便对一次时，按上面的时区显示。关掉后只用手动设置的时间。"
-            "时间存在电源芯片的时钟里，断电也继续走。"), 5);
+    const int h = rows_h(COUNT(TIME_ROWS));
+    draw_rows(fb, TIME_ROWS, COUNT(TIME_ROWS), ROWS_TOP, h);
+    draw_note(fb, ROWS_TOP + COUNT(TIME_ROWS) * h + TR_S(24),
+              T("自动校时开着时，设备每次联网（传书、在线升级等）都会顺便对一次时，按上面的时区显示。关掉后只用手动设置的时间。"
+              "时间存在电源芯片的时钟里，断电也继续走。"));
 }
 
 // 翻页区域：每个选项左边一块小屏示意，浅灰上一页、深灰下一页、白色开工具条。
 // Turn zones: each option has a small screen sketch on the left; light gray is back, dark gray forward, white the
 // toolbar.
-#define TURN_TOP TR_S(170)
+#define TURN_TOP TR_HEAD_BOTTOM
 // 三个选项按 206 的行高排；放大后放不下就平分标签栏以上的高度，示意图跟着缩。/ Three options at a 206 row height;
 // when a larger size does not fit, they share the height above the tab bar and the sketch shrinks with them.
 #define TURN_OPT_H turn_opt_h()
@@ -770,10 +763,12 @@ static void draw_turn_page(uint8_t* fb) {
     for (int i = 0; i < APP_TURN_ZONES; i++) {
         const int y = TURN_TOP + i * TURN_OPT_H, sy = y + (TURN_OPT_H - TURN_SKETCH_H) / 2;
         draw_turn_sketch(fb, TR_MARGIN, sy, i);
-        tr_text(fb, tx, sy + TR_S(6), TR_S(32), T(TURN_NAMES[i]), EPD_DRAW_ALIGN_LEFT, i == cur);
-        if (i == cur) tr_text(fb, TR_W - TR_MARGIN, sy + TR_S(10), TR_S(26), T("当前"), EPD_DRAW_ALIGN_RIGHT, true);
-        tr_wrap(fb, tx, sy + TR_S(56), tw, TR_S(24), TR_S(34), T(TURN_NOTES[i]), 3);
-        if (i + 1 < APP_TURN_ZONES) tr_hline(fb, y + TURN_OPT_H - 2, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+        // Metro 单选：选中的粗黑加“当前”，其余灰色。/ Metro choice: the selected one bold black with "current",
+        // the rest gray.
+        tr_text_on(fb, tx, sy + TR_S(4), TR_S(36), T(TURN_NAMES[i]), EPD_DRAW_ALIGN_LEFT, i == cur,
+                   i == cur ? UI_GRAY_BLACK : TR_GRAY_UNSELECTED, UI_GRAY_WHITE);
+        if (i == cur) tr_text(fb, TR_W - TR_MARGIN, sy + TR_S(12), TR_S(26), T("当前"), EPD_DRAW_ALIGN_RIGHT, true);
+        tr_wrap(fb, tx, sy + TR_S(60), tw, TR_S(24), TR_S(34), T(TURN_NOTES[i]), 3);
     }
 }
 
@@ -785,13 +780,13 @@ static void draw_tz_page(uint8_t* fb) {
         const int i = s_tz_page * per + k;
         if (i >= n) break;
         const int y = TZ_TOP + k * h;
-        tr_text(fb, TR_MARGIN, y + (h - TR_S(30)) / 2 - TR_S(2), TR_S(30), app_settings_tz_name((uint8_t)i),
+        // Metro 单选：选中的粗黑，其余常规。/ Metro choice: the selected one bold black, the rest regular.
+        tr_text(fb, TR_MARGIN, y + (h - TR_S(32)) / 2 - TR_S(4), TR_S(32), app_settings_tz_name((uint8_t)i),
                 EPD_DRAW_ALIGN_LEFT, i == cur);
         char right[32];
         snprintf(right, sizeof(right), "%s%s", app_settings_tz_offset((uint8_t)i), i == cur ? T(" · 当前") : "");
         if (i == cur) tr_text(fb, TR_W - TR_MARGIN, y + (h - TR_S(26)) / 2, TR_S(26), right, EPD_DRAW_ALIGN_RIGHT, true);
         else tr_text_dim(fb, TR_W - TR_MARGIN, y + (h - TR_S(26)) / 2, TR_S(26), right, EPD_DRAW_ALIGN_RIGHT);
-        if (i + 1 < n && k + 1 < per) tr_hline(fb, y + h - 2, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     }
     tr_pager(fb, TZ_PAGER_Y, s_tz_page, tz_pages());
 }
@@ -868,20 +863,21 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     case P_PROXY:
         draw_back_title(fb, T("代理"));
         draw_message(fb);
-        draw_rows(fb, PROXY_ROWS, COUNT(PROXY_ROWS), ROWS_TOP, ROW_H, false);
-        tr_wrap(fb, TR_MARGIN, TR_S(572), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(36),
-                T("打开后，固件升级的联网经这台局域网代理；"
-                "局域网里的地址直连，校时不走代理。"), 5);
+        draw_rows(fb, PROXY_ROWS, COUNT(PROXY_ROWS), ROWS_TOP, rows_h(COUNT(PROXY_ROWS)));
+        draw_note(fb, ROWS_TOP + COUNT(PROXY_ROWS) * rows_h(COUNT(PROXY_ROWS)) + TR_S(24),
+                  T("打开后，固件升级的联网经这台局域网代理；"
+                  "局域网里的地址直连，校时不走代理。"));
         break;
     case P_DISPLAY:
         draw_back_title(fb, T("显示与阅读"));
-        draw_rows(fb, DISPLAY_ROWS, COUNT(DISPLAY_ROWS), DISP_TOP, disp_row_h(), true);
+        draw_rows(fb, DISPLAY_ROWS, COUNT(DISPLAY_ROWS), ROWS_TOP, rows_h(COUNT(DISPLAY_ROWS)));
         break;
     case P_TRANSFER: draw_transfer(fb); break;
     case P_POWER:
         draw_back_title(fb, T("电源与设备"));
         draw_message(fb);
-        draw_rows(fb, POWER_ROWS, COUNT(POWER_ROWS), ROWS_TOP, ROW_H, false);
+        draw_rows(fb, POWER_ROWS, COUNT(POWER_ROWS), ROWS_TOP, rows_h(COUNT(POWER_ROWS)));
+        draw_power_buttons(fb);
         break;
     case P_ABOUT: draw_about(fb); return;
     case P_TIME: draw_time_page(fb); break;
@@ -890,6 +886,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     case P_TURN: draw_turn_page(fb); break;
     }
     tr_tab_bar(fb, TR_TAB_SETTINGS);
+    if (s_power_ask) draw_power_ask(fb);
 }
 
 /* ---- 编辑 / Editing ---- */
@@ -953,6 +950,60 @@ static app_redraw_t touch_edit(app_ctx_t* ctx, uint16_t x, uint16_t y) {
     default:
         return finish_edit();
     }
+}
+
+/* ---- 重启与关机 / Restart and power off ---- */
+
+// 电源与设备底部两个按钮；板子关不了机就只有重启。返回按钮个数。/ The two buttons at the bottom of Power & device;
+// a board that cannot power off shows restart only. Returns the button count.
+static int power_buttons(const char** labels, bool* filled) {
+    int n = 0;
+    if (labels) labels[n] = T("重启");
+    if (filled) filled[n] = false;
+    n++;
+    if (tr_board_caps() & TR_BOARD_CAP_POWER_OFF) {
+        if (labels) labels[n] = T("关机");
+        if (filled) filled[n] = false;
+        n++;
+    }
+    return n;
+}
+
+static void draw_power_buttons(uint8_t* fb) {
+    const char* labels[2];
+    bool filled[2];
+    const int n = power_buttons(labels, filled);
+    tr_buttons(fb, POWER_BTN_Y, labels, filled, n);
+}
+
+// 确认条：从顶上落下，问一句，下面“重启 / 关机”和“取消”。/ The confirmation band drops from the top with one
+// question and "restart / power off" plus "cancel".
+#define POWER_ASK_H TR_S(460)
+#define POWER_ASK_BTN_Y (POWER_ASK_H - TR_S(40) - TR_BUTTON_H)
+
+static void draw_power_ask(uint8_t* fb) {
+    const bool off = s_power_ask == POWER_ASK_OFF;
+    // 下面的页面压暗，只是提示它点不到。/ Dim the page underneath to show it is out of reach.
+    for (int y = POWER_ASK_H; y < TR_H; y += 2)
+        for (int x = (y / 2) % 2; x < TR_W; x += 2) epd_draw_pixel(x, y, 0x80, fb);
+    int y = tr_band(fb, POWER_ASK_H);
+    tr_text(fb, TR_MARGIN, y, TR_S(44), off ? T("关机？") : T("重启？"), EPD_DRAW_ALIGN_LEFT, true);
+    tr_wrap(fb, TR_MARGIN, y + TR_S(80), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42),
+            off ? T("阅读进度都已保存。长按电源键开机。") : T("阅读进度都已保存，重启大约需要十秒。"), 3);
+    const char* labels[2] = {off ? T("关机") : T("重启"), T("取消")};
+    const bool filled[2] = {true, false};
+    tr_buttons(fb, POWER_ASK_BTN_Y, labels, filled, 2);
+}
+
+static app_redraw_t touch_power_ask(app_ctx_t* ctx, uint16_t x, uint16_t y) {
+    const int b = tr_buttons_hit(POWER_ASK_BTN_Y, 2, x, y);
+    const power_ask_t what = s_power_ask;
+    s_power_ask = POWER_ASK_NONE;
+    if (b != 0) return APP_REDRAW_PAGE;
+    if (what == POWER_ASK_RESTART) app_restart_now();
+    app_power_off_now(ctx->hl, NULL);
+    // 板子关不了机时走的是浅睡，醒来回到这一页。/ A board that cannot power off took a light sleep; back on this page.
+    return APP_REDRAW_FULL;
 }
 
 /* ---- 触摸 / Touch ---- */
@@ -1118,6 +1169,7 @@ static app_redraw_t touch_row(app_ctx_t* ctx, int id) {
 
 static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const uint16_t x = touch->x, y = touch->y;
+    if (s_power_ask) return touch_power_ask(ctx, x, y);
     if (s_edit != E_NONE) return touch_edit(ctx, x, y);
     if (s_page == P_ABOUT) {
         if (ui_rect_hit(BACK_RECT, x, y)) return go_back();
@@ -1136,10 +1188,18 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     int id = -1;
     switch (s_page) {
     case P_TRANSFER: return touch_transfer(ctx, y);
-    case P_PROXY: id = row_hit(PROXY_ROWS, COUNT(PROXY_ROWS), y, ROWS_TOP, ROW_H); break;
-    case P_DISPLAY: id = row_hit(DISPLAY_ROWS, COUNT(DISPLAY_ROWS), y, DISP_TOP, disp_row_h()); break;
-    case P_POWER: id = row_hit(POWER_ROWS, COUNT(POWER_ROWS), y, ROWS_TOP, ROW_H); break;
-    case P_TIME: id = row_hit(TIME_ROWS, COUNT(TIME_ROWS), y, ROWS_TOP, ROW_H); break;
+    case P_PROXY: id = row_hit(PROXY_ROWS, COUNT(PROXY_ROWS), y, ROWS_TOP, rows_h(COUNT(PROXY_ROWS))); break;
+    case P_DISPLAY: id = row_hit(DISPLAY_ROWS, COUNT(DISPLAY_ROWS), y, ROWS_TOP, rows_h(COUNT(DISPLAY_ROWS))); break;
+    case P_POWER: {
+        const int b = tr_buttons_hit(POWER_BTN_Y, power_buttons(NULL, NULL), x, y);
+        if (b >= 0) {
+            s_power_ask = b == 0 ? POWER_ASK_RESTART : POWER_ASK_OFF;
+            return APP_REDRAW_PAGE;
+        }
+        id = row_hit(POWER_ROWS, COUNT(POWER_ROWS), y, ROWS_TOP, rows_h(COUNT(POWER_ROWS)));
+        break;
+    }
+    case P_TIME: id = row_hit(TIME_ROWS, COUNT(TIME_ROWS), y, ROWS_TOP, rows_h(COUNT(TIME_ROWS))); break;
     case P_TSET: return touch_tset(x, y);
     case P_TURN: {
         if (y < TURN_TOP || y >= TURN_TOP + APP_TURN_ZONES * TURN_OPT_H) return APP_REDRAW_NONE;
@@ -1173,6 +1233,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
 static app_redraw_t on_key(app_ctx_t* ctx, int key) {
     (void)ctx;
     if (key != UI_KEY_1) return APP_REDRAW_NONE;
+    if (s_power_ask) { s_power_ask = POWER_ASK_NONE; return APP_REDRAW_PAGE; }
     if (s_edit != E_NONE) { s_edit = E_NONE; memset(&s_kbd, 0, sizeof(s_kbd)); return APP_REDRAW_PAGE; }
     return s_page == P_HOME ? APP_REDRAW_NONE : go_back();
 }
@@ -1184,6 +1245,7 @@ void app_tr_settings_request_transfer(void) { s_open_transfer = true; }
 static void on_enter(app_ctx_t* ctx) {
     (void)ctx;
     s_edit = E_NONE;
+    s_power_ask = POWER_ASK_NONE;
     s_page = s_open_transfer ? P_TRANSFER : P_HOME;
     s_open_transfer = false;
     s_message[0] = 0;
