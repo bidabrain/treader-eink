@@ -19,7 +19,7 @@
 
 > Treader is a local e-paper reading firmware for the Read Pico (ESP32-S3, 4.7" 16-gray panel), with a beta for the Metalio E-Ink4-Plus: a TXT/EPUB/MOBI library, CBZ comics, Wi-Fi and USB transfer, lock wallpapers with a daily tarot, and online upgrades. It is built on MindReset's Read Pico demo firmware. See [README.en.md](README.en.md) for the English documentation.
 
-> **Treader 2.0 只做本地阅读。** 1.x 里的番茄小说、书城、微信读书、小红书、微博、X、虎扑、WEBTOON、验证器和 WebDAV 同步在 2.0 里都去掉了，联网内容由另一个项目 TreaderOS 承担。1.x 归档在 [`treader-1.x`](https://github.com/bidabrain/treader-eink/tree/treader-1.x) 分支（最后一版 1.2.21）；1.x 设备的在线升级停在 1.2.21，不会自动换成 2.0。2.0.0 还在开发中，尚未发布。
+> **Treader 2.0 只做本地阅读。** 1.x 里的番茄小说、书城、微信读书、小红书、微博、X、虎扑、WEBTOON、验证器和 WebDAV 同步在 2.0 里都去掉了，联网内容由另一个项目 TreaderOS 承担。1.x 归档在 [`treader-1.x`](https://github.com/bidabrain/treader-eink/tree/treader-1.x) 分支（最后一版 1.2.21）；1.x 设备的在线升级停在 1.2.21，不会自动换成 2.0。
 
 > ⚠️ 非官方固件，与 MindReset 没有隶属关系。刷机前请备份原固件。
 

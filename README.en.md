@@ -19,7 +19,7 @@ It is based on MindReset's official [Read Pico demo firmware](https://github.com
 
 > One firmware carries a Chinese, English and Korean UI.
 
-> **Treader 2.0 is about local reading only.** The 1.x features Tomato novels, the Store, WeRead, RedNote, Weibo, X, Hupu, WEBTOON, the Authenticator and WebDAV sync are gone in 2.0; online content is covered by the separate TreaderOS project. 1.x is archived on the [`treader-1.x`](https://github.com/bidabrain/treader-eink/tree/treader-1.x) branch (last release 1.2.21); online updates on 1.x devices stay at 1.2.21 and never move to 2.0 on their own. 2.0.0 is still in development and not released yet.
+> **Treader 2.0 is about local reading only.** The 1.x features Tomato novels, the Store, WeRead, RedNote, Weibo, X, Hupu, WEBTOON, the Authenticator and WebDAV sync are gone in 2.0; online content is covered by the separate TreaderOS project. 1.x is archived on the [`treader-1.x`](https://github.com/bidabrain/treader-eink/tree/treader-1.x) branch (last release 1.2.21); online updates on 1.x devices stay at 1.2.21 and never move to 2.0 on their own.
 
 > ⚠️ Unofficial firmware, not affiliated with MindReset. Back up the original firmware before flashing.
 

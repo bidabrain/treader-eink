@@ -19,7 +19,7 @@ MindReset 공식 [Read Pico 예제 펌웨어](https://github.com/MindReset/read_
 
 > 펌웨어 하나에 중국어, English, 한국어 세 가지 화면 언어가 들어 있습니다.
 
-> **Treader 2.0은 로컬 독서만 다룹니다.** 1.x에 있던 토마토 소설, 서점, WeRead(微信读书), RedNote(小红书), 웨이보, X, Hupu, WEBTOON, 인증기, WebDAV 동기화는 2.0에서 모두 빠졌고, 온라인 콘텐츠는 별도 프로젝트인 TreaderOS가 맡습니다. 1.x는 [`treader-1.x`](https://github.com/bidabrain/treader-eink/tree/treader-1.x) 브랜치에 보관되어 있습니다(마지막 릴리스 1.2.21). 1.x 기기의 온라인 업데이트는 1.2.21에 머물며 2.0으로 자동으로 넘어가지 않습니다. 2.0.0은 아직 개발 중이며 출시되지 않았습니다.
+> **Treader 2.0은 로컬 독서만 다룹니다.** 1.x에 있던 토마토 소설, 서점, WeRead(微信读书), RedNote(小红书), 웨이보, X, Hupu, WEBTOON, 인증기, WebDAV 동기화는 2.0에서 모두 빠졌고, 온라인 콘텐츠는 별도 프로젝트인 TreaderOS가 맡습니다. 1.x는 [`treader-1.x`](https://github.com/bidabrain/treader-eink/tree/treader-1.x) 브랜치에 보관되어 있습니다(마지막 릴리스 1.2.21). 1.x 기기의 온라인 업데이트는 1.2.21에 머물며 2.0으로 자동으로 넘어가지 않습니다.
 
 > ⚠️ 비공식 펌웨어이며 MindReset과 관계가 없습니다. 플래싱 전에 원래 펌웨어를 백업하세요.
 
