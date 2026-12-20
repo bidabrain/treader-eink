@@ -55,6 +55,9 @@ esp_err_t read_pico_sd_take_for_usb(void** out);
 /// Mount generation: changes on mount, unmount or detected card invalidation. Caches use it to tell whether the card
 /// changed.
 uint32_t read_pico_sd_generation(void);
+/// 挂着的卡在 FatFs 里的盘号（拼成 "N:/books" 直接用 f_opendir），没挂载时 -1。/ The mounted card's FatFs drive
+/// number (for "N:/books" with f_opendir), or -1 when unmounted.
+int read_pico_sd_fat_drive(void);
 
 #ifdef __cplusplus
 }

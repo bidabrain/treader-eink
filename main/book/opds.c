@@ -388,20 +388,24 @@ static uint8_t acq_format(const char* type) {
     if (!strncasecmp(type, "application/x-mobipocket-ebook", 30)) return OPDS_FMT_MOBI;
     if (!strncasecmp(type, "application/x-mobi8-ebook", 25) || !strncasecmp(type, "application/vnd.amazon.mobi8-ebook", 34))
         return OPDS_FMT_AZW3;
+    if (!strncasecmp(type, "application/vnd.comicbook+zip", 29) || !strncasecmp(type, "application/x-cbz", 17))
+        return OPDS_FMT_CBZ;
     return 0;
 }
 
 const char* opds_fmt_name(uint8_t fmt) {
-    return fmt == OPDS_FMT_TXT ? "TXT" : fmt == OPDS_FMT_AZW3 ? "AZW3" : fmt == OPDS_FMT_MOBI ? "MOBI" : "EPUB";
+    return fmt == OPDS_FMT_TXT ? "TXT" : fmt == OPDS_FMT_AZW3 ? "AZW3" : fmt == OPDS_FMT_MOBI ? "MOBI" :
+           fmt == OPDS_FMT_CBZ ? "CBZ" : "EPUB";
 }
 
 const char* opds_fmt_ext(uint8_t fmt) {
-    return fmt == OPDS_FMT_TXT ? ".txt" : fmt == OPDS_FMT_AZW3 ? ".azw3" : fmt == OPDS_FMT_MOBI ? ".mobi" : ".epub";
+    return fmt == OPDS_FMT_TXT ? ".txt" : fmt == OPDS_FMT_AZW3 ? ".azw3" : fmt == OPDS_FMT_MOBI ? ".mobi" :
+           fmt == OPDS_FMT_CBZ ? ".cbz" : ".epub";
 }
 
 // 下载格式的先后：EPUB、AZW3、MOBI、TXT。/ Download format order: EPUB, AZW3, MOBI, TXT.
 static int fmt_rank(uint8_t fmt) {
-    return fmt == OPDS_FMT_EPUB ? 0 : fmt == OPDS_FMT_AZW3 ? 1 : fmt == OPDS_FMT_MOBI ? 2 : 3;
+    return fmt == OPDS_FMT_EPUB ? 0 : fmt == OPDS_FMT_AZW3 ? 1 : fmt == OPDS_FMT_MOBI ? 2 : fmt == OPDS_FMT_TXT ? 3 : 4;
 }
 
 static bool acquisition_rel(const char* rel) {

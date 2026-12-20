@@ -723,7 +723,29 @@ esp_err_t book_epub_load_objects(book_epub_t *book, size_t i, html_text_t *text,
     if (!base) return ESP_ERR_NOT_SUPPORTED;
     size_t used = 0, count = 0;
     for (size_t b = 0; b < text->count; ++b) {
-        const blk_t *block = &text->blocks[b];
+        blk_t *block = &text->blocks[b];
+        // 单独占一段的图也按顺序解好，翻到就显示；原文件超过 BOOK_BLOCK_IMAGE_MAX 的留占位框，点开再看。
+        // Images on a paragraph of their own decode in order too and show when reached; a source file over
+        // BOOK_BLOCK_IMAGE_MAX keeps its placeholder and opens on a tap.
+        if (block->image_src && *block->image_src && !block->image) {
+            if (count == max_count || used >= budget) return ESP_OK;
+            ++count;
+            char path[EPUB_PATH_CAP];
+            char *data; size_t size;
+            if (resolve_path(base, block->image_src, path) &&
+                load_entry_limit(book, zip_find(book->zip, path), &data, &size, BOOK_BLOCK_IMAGE_MAX) == ESP_OK) {
+                uint8_t *pixels = NULL; uint16_t w = 0, h = 0;
+                const bool ok = book_image_decode_fit((const uint8_t*)data, size, box_w, box_h, false, &pixels, &w, &h);
+                free(data);
+                if (ok && used + (size_t)w * h > budget) { free(pixels); return ESP_OK; }
+                if (ok) {
+                    used += (size_t)w * h;
+                    block->image = pixels;
+                    block->image_width = w;
+                    block->image_height = h;
+                }
+            }
+        }
         for (uint32_t r = 0; block->runs && r < block->run_count; ++r) {
             html_obj_t *obj = block->runs[r].obj;
             if (!obj || obj->pixels || !obj->src || !*obj->src) continue;

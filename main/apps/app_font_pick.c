@@ -33,6 +33,9 @@
 // 随显示大小放大。/ Scales with the display size.
 #define FONT_NAV_H UI_S(56)
 #define FONT_MIN_LIST 2
+// 预览至少留几行；字体多时先少放预览，让整张列表（含内置字体）一页放下。/ Preview lines kept at least; with many
+// fonts the preview shrinks first so the whole list, the built-in font included, fits on one page.
+#define FONT_SAMPLE_MIN 3
 #define FONT_SCORE_ROWS 2
 #define FONT_WGHT_W UI_S(96)
 #define FONT_WGHT_H UI_S(44)
@@ -156,8 +159,12 @@ static font_geom_t font_geom(void) {
             per = rows_for(budget - UI_GAP - FONT_NAV_H);
             paged = leaf_count(per) > 1;
         }
-        if (!paged || per >= FONT_MIN_LIST || sample_n <= 1) break;
-        sample_n--;
+        if (!paged) break;
+        if (sample_n > FONT_SAMPLE_MIN || (per < FONT_MIN_LIST && sample_n > 1)) {
+            sample_n--;
+            continue;
+        }
+        break;
     }
 
     const int list_h = UI_SEC_HEAD + per * FONT_ROW_H + (per - 1) * UI_GAP;

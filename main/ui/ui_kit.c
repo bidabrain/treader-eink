@@ -18,7 +18,7 @@
 
 int ui_scale_pct = 100;
 
-void ui_set_scale(int pct) { ui_scale_pct = pct == 115 || pct == 130 ? pct : 100; }
+void ui_set_scale(int pct) { ui_scale_pct = pct == 115 || pct == 130 || pct == 145 ? pct : 100; }
 
 #define UI_SEL_INSET 4
 #define UI_SEL_RING 3
@@ -1150,7 +1150,25 @@ static const uint8_t GRAY_BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 
 
 void ui_draw_gray(uint8_t* framebuffer, int x, int y, int w, int h, const uint8_t* px, bool border) {
     if (!px) return;
-    for (int yy = 0; yy < h; yy++) {
+    if (epd_get_rotation() == EPD_ROT_INVERTED_PORTRAIT) {
+        // 按帧缓冲的顺序写（界面一列是帧缓冲同一行），不跨行跳着写 PSRAM；结果和逐点画相同。/ Write in framebuffer
+        // order (a UI column is one framebuffer row) instead of striding across rows in PSRAM; same result as per pixel.
+        const int pw = epd_width(), ph = epd_height();
+        for (int xx = 0; xx < w; xx++) {
+            const int ux = x + xx;
+            if (ux < 0 || ux >= ph) continue;
+            uint8_t* row = framebuffer + (size_t)(ph - 1 - ux) * (size_t)(pw / 2);
+            for (int yy = 0; yy < h; yy++) {
+                const int py = y + yy;
+                if (py < 0) continue;
+                if (py >= pw) break;
+                uint32_t q = (px[(size_t)yy * w + xx] * 15u + (GRAY_BAYER[yy & 3][xx & 3] * 255u + 128u) / 16u) / 255u;
+                if (q > 15) q = 15;
+                uint8_t* b = row + py / 2;
+                *b = (py & 1) ? (uint8_t)((*b & 0x0F) | (q << 4)) : (uint8_t)((*b & 0xF0) | q);
+            }
+        }
+    } else for (int yy = 0; yy < h; yy++) {
         const uint8_t* row = px + (size_t)yy * w;
         for (int xx = 0; xx < w; xx++) {
             uint32_t q = (row[xx] * 15u + (GRAY_BAYER[yy & 3][xx & 3] * 255u + 128u) / 16u) / 255u;

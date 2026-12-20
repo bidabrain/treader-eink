@@ -186,6 +186,10 @@ static int s_vol_index = -1;           // 在系列里第几话，单本为 -1 /
 static bool s_toolbar;
 static int s_turns;
 static pagebuf_t s_buf[2];             // [0] 当前页，[1] 预解码的下一页 / [0] current, [1] prefetched next
+// 预读时把下一页的图先画成整屏帧（抖动、转屏幕格式都在这一步），翻页时只拷一次内存。/ The prefetch also draws the
+// next page's image into a whole frame (dithering and the panel format done there), so a turn is one memory copy.
+static uint8_t* s_pre;
+static int s_pre_idx = -1;
 // 自动翻页：档位、计时起点、到最后一页停下。/ Auto turn: level, countdown start, stopped at the very end.
 static int s_auto_level;
 static int64_t s_auto_ms;
@@ -272,9 +276,16 @@ static void page_free(pagebuf_t* b);
 
 // 内存紧张时：放掉封面缓存和预解码的下一页（都能重做）。/ When memory runs short: drop the covers and the prefetched
 // next page (both rebuild).
+static void pre_drop(void) {
+    heap_caps_free(s_pre);
+    s_pre = NULL;
+    s_pre_idx = -1;
+}
+
 static void comic_reclaim(void) {
     covers_release();
     page_free(&s_buf[1]);
+    pre_drop();
 }
 
 static cover_t* cover_find(const char* key) {
@@ -489,6 +500,9 @@ static void draw_series_stack(uint8_t* fb, int x, int y, int w, int h) {
 static void draw_shelf(uint8_t* fb) {
     tr_title(fb, T("漫画"));
     tr_icon(fb, TR_ICON_IMPORT, IMPORT_X + 20, TR_S(116), false);
+    // 网上书源（和书库同一份书源设置，CBZ 下到 comics/）。/ Online sources (the same list as the library; CBZ goes to
+    // comics/).
+    tr_icon(fb, TR_ICON_SOURCE, IMPORT_X + 20 - TR_S(72), TR_S(116), false);
     char line[96];
     snprintf(line, sizeof(line), T("%d 部 · %s"), s_count, s_sort_name ? T("按名字") : T("按最近"));
     tr_text_dim(fb, TR_MARGIN, TR_S(156), TR_S(28), line, EPD_DRAW_ALIGN_LEFT);
@@ -723,6 +737,7 @@ static void page_free(pagebuf_t* b) {
 }
 
 static void reader_close(void) {
+    pre_drop();
     page_free(&s_buf[0]);
     page_free(&s_buf[1]);
     zip_close(s_zip);
@@ -992,7 +1007,8 @@ static app_redraw_t turn_right(void) { return turn(s_rtl ? -1 : 1); }
 
 static void draw_reader(uint8_t* fb) {
     const pagebuf_t* b = &s_buf[0];
-    if (b->px) ui_draw_gray(fb, (AREA_W - b->w) / 2, (AREA_H - b->h) / 2, b->w, b->h, b->px, false);
+    if (b->px && s_pre && s_pre_idx == b->idx) memcpy(fb, s_pre, (size_t)epd_width() * epd_height() / 2);
+    else if (b->px) ui_draw_gray(fb, (AREA_W - b->w) / 2, (AREA_H - b->h) / 2, b->w, b->h, b->px, false);
     else tr_wrap(fb, TR_MARGIN, TR_S(520), TR_W - 2 * TR_MARGIN, TR_S(32), TR_S(48), T("这一页设备解不了（渐进式 JPEG 太大，或格式不支持）。用传书网页重新上传这部漫画会自动转换。左右翻页继续。"), BIG ? 6 : 4);
     char label[200];
     snprintf(label, sizeof(label), "%d / %d", s_cur + 1, s_page_count);
@@ -1166,8 +1182,17 @@ static app_redraw_t open_entry(int i) {
     return reader_open(s_shelf[i].path, s_shelf[i].path, -1, -1) ? APP_REDRAW_FULL : APP_REDRAW_PAGE;
 }
 
+// 网上书源页（app_opds.c）。/ The online sources page (app_opds.c).
+extern const app_desc_t app_opds;
+void app_opds_open_for_comics(void);
+
 static app_redraw_t tap_shelf(app_ctx_t* ctx, uint16_t x, uint16_t y) {
     if (tr_nav_touch(ctx, x, y, TR_TAB_COMIC)) return APP_REDRAW_NONE;
+    if (y >= TR_S(86) && y < TR_S(150) && x >= IMPORT_X - 10 - TR_S(72) && x < IMPORT_X - 10) {
+        app_opds_open_for_comics();
+        ctx->request_app = &app_opds;
+        return APP_REDRAW_NONE;
+    }
     if (y >= TR_S(86) && y < TR_S(150) && x >= IMPORT_X - 10) {
         // 先到“设置 › 传书”选 Wi-Fi 还是 USB。/ Go to Settings > Transfer to pick Wi-Fi or USB.
         app_tr_settings_request_transfer();
@@ -1426,6 +1451,17 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
         if (s_toolbar || !s_zip) return APP_REDRAW_NONE;
         const int want = s_cur + 1;
         if (want < s_page_count && s_buf[1].idx != want) decode_page(&s_buf[1], want);
+        // 解好了就接着画成整屏帧。/ Once decoded, draw it into a whole frame.
+        const pagebuf_t* nb = &s_buf[1];
+        if (nb->px && nb->idx == want && s_pre_idx != want) {
+            const size_t bytes = (size_t)epd_width() * epd_height() / 2;
+            if (!s_pre) s_pre = heap_caps_malloc(bytes, PSRAM_CAPS);
+            if (s_pre) {
+                ui_clear_page(s_pre);
+                ui_draw_gray(s_pre, (AREA_W - nb->w) / 2, (AREA_H - nb->h) / 2, nb->w, nb->h, nb->px, false);
+                s_pre_idx = want;
+            }
+        }
         return APP_REDRAW_NONE;
     }
     auto_turn_set_active(false);

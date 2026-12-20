@@ -94,7 +94,7 @@ void app_settings_set_auto_turn(bool comic, uint8_t level);
 #define APP_DISPLAY_SIZES 3
 uint8_t app_settings_display_size(void);
 void app_settings_set_display_size(uint8_t level);
-/// 这一档的百分比（100 / 115 / 130）和名字。/ The level's percentage (100 / 115 / 130) and name.
+/// 这一档的百分比（115 / 130 / 145）和名字。/ The level's percentage (115 / 130 / 145) and name.
 int app_settings_display_pct(void);
 const char* app_settings_display_label(uint8_t level);
 

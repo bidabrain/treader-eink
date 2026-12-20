@@ -434,11 +434,11 @@ int main(int argc, char** argv) {
 #endif
     signal(SIGSEGV, on_crash);
     signal(SIGBUS, on_crash);
-    static const int scales[] = {100, 115, 130};
+    static const int scales[] = {100, 115, 130, 145};
 #if defined(HR_BASELINE) || defined(HR_DEMO)
     const int scale_n = 1;
 #else
-    const int scale_n = 3;
+    const int scale_n = 4;
 #endif
     for (int i = 0; i < scale_n; i++) {
         ui_set_scale(scales[i]);

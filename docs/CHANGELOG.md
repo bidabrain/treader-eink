@@ -39,6 +39,20 @@ User-visible changes by date and author; Git retains implementation history. See
   About Treader has three pages: the 2.0 introduction, version and device entries; the project site (URL and QR code in the UI language, scan with a phone) and the source address; open-source credits.
 - 阅读首页的继续阅读和最近阅读把书和漫画按打开的先后混排；漫画显示系列名和封面（第一张图），点了直接接着看那一话。
   Continue reading and the recent covers on the reading home now mix books and comics in the order they were opened; a comic shows its series name and cover (its first image), and a tap resumes that episode.
+- 显示大小三档整体上移一档：正常 115%、大 130%、特大 145%，原来的“正常”100% 取消；已经选过的档位跟着上移。
+  The three display sizes move up one step: normal 115%, large 130%, larger 145%; the old 100% normal is gone and a saved choice moves up with it.
+- 开机（包括软睡唤醒）的等待页改成按界面语言画的 Treader 页，不再是官方固件那张只有中文的图。
+  The boot page (also on waking from soft sleep) is now a Treader page in the UI language instead of the original Chinese-only image.
+- EPUB、MOBI、AZW3 里单独占一段的插图翻到就显示，不用再点；原文件超过 1 MB，或一章里的图超过 1.5 MB 像素时，后面的仍是占位框，点开看。
+  Paragraph images in EPUB, MOBI and AZW3 now show as soon as the page appears; sources over 1 MB, or images past 1.5 MB of pixels in a chapter, keep a placeholder that opens on a tap.
+- 漫画翻页更快：预读下一页时就画成整屏，翻页只拷一次内存；画灰度图按屏幕内存顺序写。
+  Comic page turns are faster: the prefetch draws the next page as a whole frame, so a turn is one memory copy, and gray images are written in the panel's memory order.
+- 书库扫描 TF 卡一次读完整个文件夹，不再逐本查文件信息，书多时进书库快很多。
+  The library reads the whole TF card folder in one pass instead of looking up each book, so it opens much faster with many books.
+- 字体页优先把所有字体放在一页（少放几行预览），内置字体一进来就看得到。
+  The font page keeps every font on one page (showing fewer preview lines), so the built-in font is always visible.
+- 阅读工具条的“菜单”回阅读首页，不再跳到漫画。
+  The reading toolbar's Menu goes to the reading home instead of jumping to comics.
 - 界面上的长句换行不再把英文单词从中间拆开，逗号句号不放在行首。
   Wrapped UI text no longer splits English words, and commas and full stops never start a line.
 - 设置 › 电源与设备 › 文件管理：按文件夹浏览整张 TF 卡，改名、删除（两次确认）、新建文件夹；系统文件夹只能看，正在读的书和字体不能删。

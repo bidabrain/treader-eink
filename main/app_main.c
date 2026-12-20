@@ -29,6 +29,7 @@
 #include "read_pico_pmu.h"
 #include "settings.h"
 #include "sleep.h"
+#include "tr_i18n.h"
 #include "tr_ui.h"
 #include "tr_wifi.h"
 #include "ttf_font.h"
@@ -39,8 +40,6 @@ static const char* TAG = "read_pico";
 
 extern const uint8_t lock_4bpp_bin_start[] asm("_binary_lock_4bpp_bin_start");
 extern const uint8_t lock_4bpp_bin_end[] asm("_binary_lock_4bpp_bin_end");
-extern const uint8_t loading_4bpp_bin_start[] asm("_binary_loading_4bpp_bin_start");
-extern const uint8_t loading_4bpp_bin_end[] asm("_binary_loading_4bpp_bin_end");
 
 // 已标定则开机读一次喂给 epdiy。未标定先用板级默认出开机图，随后拦住进标定页。
 // Load VCOM once when set. Otherwise keep the board default for the splash,
@@ -58,19 +57,23 @@ static bool resolve_vcom_at_boot(void) {
     return false;
 }
 
-// 开机图和锁屏图是预先转好的 4bpp 全屏位图，尺寸对不上说明资源和面板不匹配。
-// Splash and lock images are pre-baked 4bpp full-frames. A size mismatch
-// means the assets do not match the panel.
+// 锁屏图是预先转好的 4bpp 全屏位图，尺寸对不上说明资源和面板不匹配。
+// The lock image is a pre-baked 4bpp full frame. A size mismatch means the asset does not match the panel.
 static bool images_match_panel(void) {
     size_t lock_size = (size_t)(lock_4bpp_bin_end - lock_4bpp_bin_start);
-    size_t loading_size = (size_t)(loading_4bpp_bin_end - loading_4bpp_bin_start);
     size_t expected = (size_t)epd_width() * epd_height() / 2;
-    if (lock_size == expected && loading_size == expected) return true;
-    ESP_LOGE(
-        TAG, "Image size mismatch: lock %u loading %u expected %u",
-        (unsigned)lock_size, (unsigned)loading_size, (unsigned)expected
-    );
+    if (lock_size == expected) return true;
+    ESP_LOGE(TAG, "Image size mismatch: lock %u expected %u", (unsigned)lock_size, (unsigned)expected);
     return false;
+}
+
+// 开机页（软睡唤醒也是开机）：用内置字体按界面语言画，卡上的字体之后再加载。
+// The boot page (waking from soft sleep is a boot too): drawn with the built-in font in the UI language; the card
+// font loads afterwards.
+static void draw_boot_page(uint8_t* fb) {
+    const int mid = TR_H / 2;
+    tr_text(fb, TR_W / 2, mid - TR_S(70), TR_S(72), "Treader", EPD_DRAW_ALIGN_CENTER, true);
+    tr_text_dim(fb, TR_W / 2, mid + TR_S(30), TR_S(30), T("正在启动…"), EPD_DRAW_ALIGN_CENTER);
 }
 
 // 选界面语言的页（apps/app_lang.c）。/ The UI language page (apps/app_lang.c).
@@ -93,17 +96,21 @@ void app_main(void) {
     EpdiyHighlevelState hl = hw.hl;
     uint8_t* framebuffer = hw.framebuffer;
 
+    // 字体加载前先定好文字深浅，加载时就用这一档的字重。/ Set text darkness before fonts load so they start at
+    // this level's weight.
+    tr_text_depth_apply(app_settings_text_depth());
+    ttf_font_open_builtin();
+
     epd_poweron();
     read_pico_i2c_census_take();
     epd_clear();
     epd_hl_set_all_white(&hl);
-    ui_draw_full_image(framebuffer, loading_4bpp_bin_start);
+    draw_boot_page(framebuffer);
     update_display_from_white(&hl);
 
-    // 字体加载前先定好文字深浅，加载时就用这一档的字重。/ Set text darkness before fonts load so they start at
-    // this level's weight.
-    tr_text_depth_apply(app_settings_text_depth());
-    ttf_font_init();
+    // 再换成设置里的字体；打不开时留着内置字体。/ Then switch to the chosen font; the built-in one stays if it fails.
+    const char* font = app_settings_font_path();
+    if (!ttf_font_path_is_builtin(font)) ttf_font_open(font);
 
     if (!hw.touch_ready) {
         ESP_LOGE(TAG, "No touch controller, UI cannot run");

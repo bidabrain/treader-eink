@@ -36,10 +36,12 @@ esp_err_t book_epub_load_image(book_epub_t *book, size_t index, const char *refe
 /// (SIZE_MAX outside the spine); with a #fragment the element's plain text goes into text and ESP_OK returns, without
 /// a fragment or when it is missing ESP_ERR_NOT_FOUND; external links return ESP_ERR_NOT_SUPPORTED.
 esp_err_t book_epub_link(book_epub_t *book, size_t index, const char *href, char *text, size_t cap, size_t *chapter);
-/// 解出章节里的图片对象（行内图、浮动图）：每张装进 box_w×box_h、不放大；解够 max_count 张或像素总数到 budget 就停，
-/// 剩下的保持没有像素。解不出的跳过。/ Decode a chapter's image objects (inline and floated): each fits box_w x box_h
-/// without enlarging; stops after max_count images or budget pixels in all, leaving the rest without pixels. Images
-/// that fail to decode are skipped.
+/// 按正文顺序解出章节里的图（行内图、浮动图、单独占一段的图）：每张装进 box_w×box_h、不放大；解够 max_count 张或像素
+/// 总数到 budget 就停，剩下的保持没有像素（单独占一段的画占位框）。解不出的、原文件超过 BOOK_BLOCK_IMAGE_MAX 的单独
+/// 一段图跳过。/ Decode a chapter's images in text order (inline, floated and on a paragraph of their own): each fits
+/// box_w x box_h without enlarging; stops after max_count images or budget pixels in all, leaving the rest without
+/// pixels (paragraph images draw a placeholder). Images that fail to decode, and paragraph images whose source is over
+/// BOOK_BLOCK_IMAGE_MAX, are skipped.
 esp_err_t book_epub_load_objects(book_epub_t *book, size_t index, html_text_t *text, unsigned box_w, unsigned box_h,
                                  size_t budget, size_t max_count);
 uint32_t book_epub_total_bytes(const book_epub_t *book);

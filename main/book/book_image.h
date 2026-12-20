@@ -25,5 +25,9 @@ bool book_image_decode(const uint8_t* data, size_t len, size_t budget,
 /// the image fits inside box_w x box_h keeping its aspect; with cover true it is the smallest size filling box_w x box_h
 /// (the caller crops the center), falling back to fitting inside the box above max(box area, 648x1000). Neither enlarges
 /// the source: a smaller source comes back at its own size for the caller to enlarge. Otherwise as book_image_decode.
+/// 正文里单独占一段的图，原文件超过这么大就不在排版前解，留占位框点开看。/ An image on a paragraph of its own whose
+/// source file is larger than this is not decoded before layout; it keeps a placeholder that opens on a tap.
+#define BOOK_BLOCK_IMAGE_MAX (1024u * 1024u)
+
 bool book_image_decode_fit(const uint8_t* data, size_t len, unsigned box_w, unsigned box_h, bool cover,
                            uint8_t** pixels, uint16_t* width, uint16_t* height);

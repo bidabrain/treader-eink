@@ -385,7 +385,9 @@ void app_settings_set_book_shake(bool on) {
 
 /* ---- 显示大小 / Display size ---- */
 
-static const int DISPLAY_PCT[APP_DISPLAY_SIZES] = {100, 115, 130};
+// 存的是档位序号，上移一档后旧设备的“正常”自动变成 115%。/ The stored value is the level index, so an existing
+// device's "normal" becomes 115% after the shift.
+static const int DISPLAY_PCT[APP_DISPLAY_SIZES] = {115, 130, 145};
 static const char* const DISPLAY_LABEL[APP_DISPLAY_SIZES] = {N_("正常"), N_("大"), N_("特大")};
 
 uint8_t app_settings_display_size(void) { return s_display; }

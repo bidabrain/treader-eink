@@ -27,6 +27,7 @@
 
 #include "app.h"
 #include "book_store.h"
+#include "comic_store.h"
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -52,6 +53,7 @@
 // 一页目录最多读多少字节，下载的书最大多少。/ Most bytes read for one catalog page, and the largest book.
 #define FEED_MAX (1024 * 1024)
 #define BOOK_MAX (200u * 1024 * 1024)
+#define COMIC_MAX (1024u * 1024 * 1024)   // 一话 CBZ 可以很大 / A comic CBZ can be large
 #define DEPTH_MAX 8
 
 #define LIST_Y TR_S(200)
@@ -77,7 +79,10 @@ EXT_RAM_BSS_ATTR static char s_stack[DEPTH_MAX][OPDS_URL_MAX];   // 走过的目
 EXT_RAM_BSS_ATTR static char s_pending[OPDS_URL_MAX];            // 正在读的地址 / Address being read
 EXT_RAM_BSS_ATTR static tr_kbd_t s_kbd;
 static int s_src_n, s_cur, s_form_idx, s_depth, s_page, s_entry;
-static bool s_src_err, s_armed, s_push, s_from_settings, s_open_sources;
+static bool s_src_err, s_armed, s_push, s_open_sources, s_open_comics;
+// 从哪儿进来的，离开时回哪儿。/ Where the page was opened from, to return there.
+static enum { FROM_LIBRARY, FROM_SETTINGS, FROM_COMICS } s_from;
+static bool s_saved_comic;   // 刚下载的是漫画 / The last download was a comic
 static view_t s_view, s_wait_from;
 static field_t s_field;
 static wait_t s_wait;
@@ -233,6 +238,12 @@ static void start_save(int acq) {
         return;
     }
     const char* ext = opds_fmt_ext(e->acq[acq].fmt);
+    // 书存书库，CBZ 存漫画文件夹（没有就建）。/ Books go to the library, CBZ to the comics folder (created if missing).
+    const bool comic = e->acq[acq].fmt == OPDS_FMT_CBZ;
+    if (comic) {
+        mkdir(COMIC_ROOT, 0775);
+        snprintf(root.path, sizeof(root.path), "%s", COMIC_ROOT);
+    }
     char base[96], path[BOOK_STORE_PATH_MAX];
     safe_name(e->title, base, sizeof(base));
     struct stat st;
@@ -244,8 +255,10 @@ static void start_save(int acq) {
     }
     const size_t limit = book_store_file_limit(&root);
     const opds_source_t* s = cur_src();
-    if (start_failed(tr_net_start_save(e->acq[acq].href, s->user, s->pass, path, limit && limit < BOOK_MAX ? limit : BOOK_MAX)))
+    const size_t cap = comic ? COMIC_MAX : BOOK_MAX;
+    if (start_failed(tr_net_start_save(e->acq[acq].href, s->user, s->pass, path, limit && limit < cap ? limit : cap)))
         return;
+    s_saved_comic = comic;
     const char* slash = strrchr(path, '/');
     copy(s_save_name, sizeof(s_save_name), slash ? slash + 1 : path);
     go_wait(W_SAVE);
@@ -272,7 +285,7 @@ static void finish_wait(const tr_net_status_t* st) {
     }
     if (w == W_SAVE) {
         book_store_notify_changed();
-        snprintf(s_msg, sizeof(s_msg), T("已下载到书库：%s"), s_save_name);
+        snprintf(s_msg, sizeof(s_msg), s_saved_comic ? T("已下载到漫画：%s") : T("已下载到书库：%s"), s_save_name);
         return;
     }
     uint8_t* data = NULL;
@@ -607,7 +620,8 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
 /* ---- 事件 / Events ---- */
 
 static app_redraw_t leave(app_ctx_t* ctx) {
-    ctx->request_app = s_from_settings ? &app_tr_settings : tr_nav_tab_app(TR_TAB_LIBRARY);
+    ctx->request_app = s_from == FROM_SETTINGS ? &app_tr_settings
+                     : tr_nav_tab_app(s_from == FROM_COMICS ? TR_TAB_COMIC : TR_TAB_LIBRARY);
     return APP_REDRAW_NONE;
 }
 
@@ -774,11 +788,12 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
 }
 
 void app_opds_open_sources(void) { s_open_sources = true; }
+void app_opds_open_for_comics(void) { s_open_comics = true; }
 
 static void on_enter(app_ctx_t* ctx) {
     (void)ctx;
-    s_from_settings = s_open_sources;
-    s_open_sources = false;
+    s_from = s_open_sources ? FROM_SETTINGS : s_open_comics ? FROM_COMICS : FROM_LIBRARY;
+    s_open_sources = s_open_comics = false;
     s_view = V_SOURCES;
     s_wait = W_NONE;
     s_msg[0] = 0;

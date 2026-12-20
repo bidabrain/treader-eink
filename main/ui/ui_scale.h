@@ -9,9 +9,12 @@
  * size". At 100% UI_S(v) returns v unchanged, so the normal size matches the old screens pixel for pixel. Side margins
  * and hairlines do not scale, so content keeps its width.
  *
- * 冻结：只有三档 100 / 115 / 130；主循环按当前页设置（fixed_scale 的页始终 100）。阅读正文字号、漫画和图片按原样；
+ * 冻结：设置里三档是 115 / 130 / 145（正常、大、特大）；100 只给 fixed_scale 的出厂、演示页。原来三档是 100 / 115 / 130，
+ * 真机上 100 的字太小，整体上移一档。主循环按当前页设置。阅读正文字号、漫画和图片按原样；
  * 阅读页的页脚和工具条会放大，所以正文版心略矮、每页少一两行。
- * Frozen: only 100 / 115 / 130; the loop sets it per page (fixed_scale pages always 100). The reading font size,
+ * Frozen: the three settings levels are 115 / 130 / 145 (normal, large, larger); 100 is only for fixed_scale factory
+ * and demo pages. The levels used to be 100 / 115 / 130; text at 100 was too small on the device, so all moved up one
+ * step. The loop sets it per page. The reading font size,
  * comics and images stay as they are; the reader's footer and toolbars scale, so the text area is slightly shorter
  * and a page may hold a line or two less.
  */
@@ -24,7 +27,8 @@ extern "C" {
 /// 当前百分比，只由 ui_set_scale 改。/ Current percentage; only ui_set_scale changes it.
 extern int ui_scale_pct;
 
-/// 设置显示大小（100、115、130，其他值按 100）。/ Set the display size (100, 115, 130; anything else means 100).
+/// 设置显示大小（100、115、130、145，其他值按 100）。/ Set the display size (100, 115, 130, 145; anything else means
+/// 100).
 void ui_set_scale(int pct);
 
 /// 按显示大小换算一个长度，四舍五入。/ Scale a length by the display size, rounded.

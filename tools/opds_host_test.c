@@ -83,6 +83,9 @@ static const char BOOKS[] =
     "<entry><title>Xhtml</title><content type='xhtml'><div xmlns='http://www.w3.org/1999/xhtml'><p>One</p> "
     "<p>two &amp; three</p></div></content>"
     "<link rel=\"http://opds-spec.org/acquisition\" href=\"k.kepub.epub\" type=\"application/kepub+zip\"/></entry>"
+    "<entry><title>Comic 01</title>"
+    "<link rel='http://opds-spec.org/acquisition' href='/api/v1/books/7/file' type='application/vnd.comicbook+zip'/>"
+    "<link rel='http://opds-spec.org/acquisition' href='/x.cbz' type='application/x-cbz'/></entry>"
     "</feed>";
 
 static void test_books(void) {
@@ -90,7 +93,7 @@ static void test_books(void) {
     parse(BOOKS, "http://192.168.1.5:8080/opds/books", &f);
     assert(!strcmp(f.title, "Books <new>"));
     assert(f.search_template && !strcmp(f.search, "http://192.168.1.5:8080/search?q={searchTerms}&p={startPage?}"));
-    assert(f.count == 2);
+    assert(f.count == 3);
     const opds_entry_t* e = &f.entries[0];
     assert(!strcmp(e->title, "Alice's Adventures \xe2\x80\x94 1"));
     assert(!strcmp(e->author, "Lewis Carroll"));
@@ -104,6 +107,12 @@ static void test_books(void) {
     e = &f.entries[1];
     assert(!strcmp(e->title, "Xhtml") && !strcmp(e->summary, "One two & three"));
     assert(e->acq_count == 1 && !strcmp(e->acq[0].href, "http://192.168.1.5:8080/opds/k.kepub.epub"));
+    // 漫画书源的 CBZ：两种类型名都认，同一格式只留第一个。/ Comic servers' CBZ: both type names count, the first
+    // link of a format is kept.
+    e = &f.entries[2];
+    assert(e->acq_count == 1 && e->acq[0].fmt == OPDS_FMT_CBZ);
+    assert(!strcmp(e->acq[0].href, "http://192.168.1.5:8080/api/v1/books/7/file"));
+    assert(!strcmp(opds_fmt_ext(e->acq[0].fmt), ".cbz") && !strcmp(opds_fmt_name(e->acq[0].fmt), "CBZ"));
     opds_feed_free(&f);
 
     char url[OPDS_URL_MAX];

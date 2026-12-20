@@ -7,10 +7,12 @@
  * English: OPDS 1.x catalogs (Atom XML): parsing, resolving relative links, building search addresses, and the text
  * format of the source list. No networking, files or UI, so it runs in host tests.
  *
- * 冻结：只认能直接下载的 EPUB 和 TXT（acquisition 和 acquisition/open-access），借阅、购买、PDF 之类不列下载；
- * 不解析外部实体；一页最多 OPDS_ENTRY_MAX 条，多的丢掉并标出来。OPDS 2（JSON）不支持。
- * Frozen: only directly downloadable EPUB and TXT (acquisition and acquisition/open-access) are offered; borrowing,
- * buying, PDF and the like are not; no external entities; at most OPDS_ENTRY_MAX entries a page, the rest dropped and
+ * 冻结：只认能直接下载的 EPUB、AZW3、MOBI、TXT 和漫画 CBZ（acquisition 和 acquisition/open-access），借阅、购买、
+ * PDF 之类不列下载；不解析外部实体；一页最多 OPDS_ENTRY_MAX 条，多的丢掉并标出来。OPDS 2（JSON）不支持。CBZ 是后加的：
+ * 书库和漫画共用同一份书源，漫画书源（Komga、Kavita 等）给的是 CBZ。
+ * Frozen: only directly downloadable EPUB, AZW3, MOBI, TXT and comic CBZ (acquisition and acquisition/open-access)
+ * are offered; borrowing, buying, PDF and the like are not; CBZ came later because the library and comics share one
+ * source list and comic servers (Komga, Kavita and the like) serve CBZ; no external entities; at most OPDS_ENTRY_MAX entries a page, the rest dropped and
  * flagged. OPDS 2 (JSON) is not supported.
  */
 #pragma once
@@ -30,11 +32,12 @@ typedef enum {
     OPDS_FMT_TXT,       ///< 纯文本 / Plain text
     OPDS_FMT_AZW3,      ///< AZW3（KF8）/ AZW3 (KF8)
     OPDS_FMT_MOBI,      ///< 旧版 MOBI / Old MOBI
+    OPDS_FMT_CBZ,       ///< 漫画 CBZ，存到 comics/ / Comic CBZ, saved under comics/
 } opds_fmt_t;
 
-/// 格式名（EPUB、TXT、AZW3、MOBI）。/ Format name (EPUB, TXT, AZW3, MOBI).
+/// 格式名（EPUB、TXT、AZW3、MOBI、CBZ）。/ Format name (EPUB, TXT, AZW3, MOBI, CBZ).
 const char* opds_fmt_name(uint8_t fmt);
-/// 存盘扩展名（.epub、.txt、.azw3、.mobi）。/ File extension for saving (.epub, .txt, .azw3, .mobi).
+/// 存盘扩展名（.epub、.txt、.azw3、.mobi、.cbz）。/ File extension for saving (.epub, .txt, .azw3, .mobi, .cbz).
 const char* opds_fmt_ext(uint8_t fmt);
 
 /// 一个下载链接。/ One download link.

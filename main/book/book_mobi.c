@@ -983,7 +983,29 @@ esp_err_t book_mobi_load_objects(book_mobi_t *b, size_t i, html_text_t *text, un
     if (!b || i >= b->count || !text || !box_w || !box_h) return ESP_ERR_INVALID_ARG;
     size_t used = 0, count = 0;
     for (size_t k = 0; k < text->count; ++k) {
-        const blk_t *block = &text->blocks[k];
+        blk_t *block = &text->blocks[k];
+        // 单独占一段的图也按顺序解好；原图记录超过 BOOK_BLOCK_IMAGE_MAX 的留占位框。/ Images on a paragraph of their
+        // own decode in order too; a record over BOOK_BLOCK_IMAGE_MAX keeps its placeholder.
+        if (block->image_src && *block->image_src && !block->image) {
+            if (count == max_count || used >= budget) return ESP_OK;
+            ++count;
+            const uint32_t rec = resource_of(b, block->image_src);
+            uint32_t n = 0;
+            uint8_t *d = rec == NONE ? NULL : rec_read(b, rec, &n);
+            if (d && n <= BOOK_BLOCK_IMAGE_MAX) {
+                uint8_t *px = NULL;
+                uint16_t w = 0, h = 0;
+                const bool ok = book_image_decode_fit(d, n, box_w, box_h, false, &px, &w, &h);
+                if (ok && used + (size_t)w * h > budget) { free(px); free(d); return ESP_OK; }
+                if (ok) {
+                    used += (size_t)w * h;
+                    block->image = px;
+                    block->image_width = w;
+                    block->image_height = h;
+                }
+            }
+            free(d);
+        }
         for (uint32_t r = 0; block->runs && r < block->run_count; ++r) {
             html_obj_t *obj = block->runs[r].obj;
             if (!obj || obj->pixels || !obj->src || !*obj->src || (block->runs[r].flags & HTML_RUN_LINK)) continue;

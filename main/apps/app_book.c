@@ -93,6 +93,7 @@
 #include "e0470_epaper_waveform.h"
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
+#include "ff.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -1543,9 +1544,9 @@ static bool load_chapter(app_ctx_t* ctx, size_t chapter, size_t offset, bool las
     html_text_t loaded = {0};
     PERF_T0(t_load);
     esp_err_t err = book_chapter_load_blocks(chapter, &loaded);
-    // 正文里的小图和浮动图在排版前解好：一章最多 48 张、1.5 MB 像素，超了的画成框。
-    // Inline and floated images decode before layout: at most 48 per chapter and 1.5 MB of pixels; the rest draw as
-    // boxes.
+    // 正文里的图（行内、浮动、单独一段）在排版前按顺序解好：一章最多 48 张、1.5 MB 像素，超了的画成框，点开再看。
+    // Images in the text (inline, floated, on a paragraph of their own) decode in order before layout: at most 48 per
+    // chapter and 1.5 MB of pixels; the rest draw as boxes that open on a tap.
     if (err == ESP_OK) {
         const EpdRect body = body_rect();
         book_chapter_load_objects(chapter, &loaded, (unsigned)body.width, (unsigned)body.height, 1536u * 1024u, 48);
@@ -1741,6 +1742,65 @@ static void refresh_continue(void) {
     s_continue[0] = 0;
     if (book_progress_recent(&last, 1) == 1) copy_text(s_continue, sizeof(s_continue), last.path);
 }
+// 列一个书目录：TF 卡用 FatFs 的 f_readdir 一次拿到名字、大小和是否文件夹，不再逐本 stat（FAT 上每次 stat 都从目录
+// 开头找，书一多总耗时按平方涨）；内置存储或拿不到盘号时退回 readdir + stat。
+// Lists a book folder: on the TF card FatFs f_readdir yields name, size and the folder flag in one pass instead of a
+// stat per book (each FAT stat searches from the folder start, so the total grows with the square of the count); the
+// internal storage, or no drive number, falls back to readdir + stat.
+typedef struct {
+    bool fat;
+    FF_DIR fdir;
+    FILINFO info;
+    DIR* dir;
+    bool stat_failed;   // 退回路径里有文件 stat 失败（跳过它接着列）/ A stat failed on the fallback path (skipped)
+    const char* root;
+    char path[300];
+} lister_t;
+
+static bool lister_open(lister_t* ls, const book_store_root_t* root) {
+    memset(ls, 0, sizeof(*ls));
+    ls->root = root->path;
+    const int drive = root->is_flash ? -1 : read_pico_sd_fat_drive();
+    const char* sub = strncmp(root->path, "/sdcard", 7) == 0 ? root->path + 7 : NULL;
+    if (drive >= 0 && sub) {
+        char fp[64];
+        snprintf(fp, sizeof(fp), "%d:%s", drive, sub[0] ? sub : "/");
+        if (f_opendir(&ls->fdir, fp) == FR_OK) { ls->fat = true; return true; }
+    }
+    ls->dir = opendir(root->path);
+    return ls->dir != NULL;
+}
+
+// 1 一个文件，0 读完，-1 读错。/ 1 for a file, 0 at the end, -1 on a read error.
+static int lister_next(lister_t* ls, const char** name, uint64_t* size) {
+    for (;;) {
+        if (ls->fat) {
+            if (f_readdir(&ls->fdir, &ls->info) != FR_OK) return -1;
+            if (!ls->info.fname[0]) return 0;
+            if (ls->info.fattrib & (AM_DIR | AM_HID | AM_SYS)) continue;
+            *name = ls->info.fname;
+            *size = ls->info.fsize;
+            return 1;
+        }
+        errno = 0;
+        struct dirent* ent = readdir(ls->dir);
+        if (!ent) return errno ? -1 : 0;
+        int len = snprintf(ls->path, sizeof(ls->path), "%s/%s", ls->root, ent->d_name);
+        if (len < 0 || (size_t)len >= sizeof(ls->path)) { *name = ent->d_name; *size = UINT64_MAX; return 1; }
+        struct stat st;
+        if (stat(ls->path, &st) != 0) { ls->stat_failed = true; continue; }
+        if (!S_ISREG(st.st_mode) || st.st_size < 0) continue;
+        *name = ent->d_name;
+        *size = (uint64_t)st.st_size;
+        return 1;
+    }
+}
+
+static void lister_close(lister_t* ls) {
+    if (ls->fat) f_closedir(&ls->fdir);
+    else if (ls->dir) closedir(ls->dir);
+}
+
 static void scan_shelf(app_ctx_t* ctx) {
     refresh_continue();
     s_count = 0;
@@ -1758,26 +1818,24 @@ static void scan_shelf(app_ctx_t* ctx) {
         char capacity[64];
         snprintf(capacity, sizeof(capacity), "%s%s %.1f MB", i ? " · " : "", roots[i].is_flash ? T("内置余") : T("TF余"), book_store_free_bytes(&roots[i]) / 1048576.0);
         strncat(s_storage, capacity, sizeof(s_storage) - strlen(s_storage) - 1);
-        DIR* dir = opendir(roots[i].path);
-        if (!dir) { unreadable = true; continue; }
-        struct dirent* ent;
+        lister_t ls;
+        if (!lister_open(&ls, &roots[i])) { unreadable = true; continue; }
+        const char* ent_name;
+        uint64_t ent_size;
         for (;;) {
-            errno = 0;
-            ent = readdir(dir);
-            if (!ent) { if (errno) unreadable = true; break; }
-            if (!book_format_is_book(ent->d_name)) continue;
+            const int got = lister_next(&ls, &ent_name, &ent_size);
+            if (got < 0) unreadable = true;
+            if (got <= 0) break;
+            if (!book_format_is_book(ent_name)) continue;
             shelf_entry_t candidate = {0};
             shelf_entry_t* item = &candidate;
-            int len = snprintf(item->path, sizeof(item->path), "%s/%s", roots[i].path, ent->d_name);
-            if (len < 0 || (size_t)len >= sizeof(item->path) || strlen(ent->d_name) >= sizeof(item->name)) { skipped = true; continue; }
-            struct stat st;
-            if (stat(item->path, &st) != 0) { unreadable = true; continue; }
-            if (!S_ISREG(st.st_mode)) continue;
-            if (st.st_size < 0 || (uint64_t)st.st_size > UINT32_MAX) { skipped = true; continue; }
+            int len = snprintf(item->path, sizeof(item->path), "%s/%s", roots[i].path, ent_name);
+            if (len < 0 || (size_t)len >= sizeof(item->path) || strlen(ent_name) >= sizeof(item->name)) { skipped = true; continue; }
+            if (ent_size > UINT32_MAX) { skipped = true; continue; }
             if (!shelf_reserve()) { truncated = true; break; }
-            copy_text(item->name, sizeof(item->name), ent->d_name);
+            copy_text(item->name, sizeof(item->name), ent_name);
             item->search_match = read_pico_search_match(item->name, s_query);
-            item->size = st.st_size;
+            item->size = (uint32_t)ent_size;
             item->is_flash = roots[i].is_flash;
             book_progress_t p;
             item->has_progress = book_progress_load(item->path, item->size, &p);
@@ -1785,7 +1843,8 @@ static void scan_shelf(app_ctx_t* ctx) {
             item->recent = item->has_progress ? p.last_open_s : 0;
             s_shelf[s_count++] = candidate;
         }
-        closedir(dir);
+        if (ls.stat_failed) unreadable = true;
+        lister_close(&ls);
     }
     // 同路径重新出现也先完成旧清理，避免新阅读进度被后续重试擦掉。
     // Finish old cleanup even if the path reappears, before new reading can create progress.
@@ -2129,7 +2188,14 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
                 invalidate_prep();
                 if (i == 0) { save_progress(); s_view = TOC; ctx->leaf = toc_leaf(); }
                 else if (i == 1 || i == 2) return resize_text(ctx, i == 1 ? -1 : 1);
-                else if (i == 3) { save_progress(); s_toolbar = false; ctx->request_menu = true; return APP_REDRAW_NONE; }
+                // 菜单回阅读首页（有底栏，能去任何功能），和中键一样；不是切到下一个功能。/ Menu goes to the reading home (its
+                // tab bar reaches every feature), like the home key; it does not step to the next feature.
+                else if (i == 3) {
+                    save_progress();
+                    s_toolbar = false;
+                    ctx->request_app = tr_nav_tab_app(TR_TAB_HOME);
+                    return APP_REDRAW_NONE;
+                }
                 else if (i == 4) { s_typeset = true; return APP_REDRAW_PAGE; }
                 else if (i == 7 || i == 8) {
                     s_auto_level = auto_turn_step(s_auto_level, i == 7 ? -1 : 1);

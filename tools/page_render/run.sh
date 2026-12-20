@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Treader contributors
 # SPDX-License-Identifier: Apache-2.0
-# 在仓库根运行：用真实页面代码在电脑上画正常 / 大 / 特大三档，写到 build/page-render/<页>/*.png 并打印检查结果。
+# 在仓库根运行：用真实页面代码在电脑上画 100%（出厂、演示页和 compare.sh 的基线）和正常 / 大 / 特大三档（115 / 130 / 145），写到 build/page-render/<页>/*.png 并打印检查结果。
 # 用法：tools/page_render/run.sh [页名…]（默认全部 harness）。在 gcc 容器里跑：
 #   docker run --rm -v "$PWD:/w" -w /w gcc:14 bash tools/page_render/run.sh all
 # SRC_ROOT 指向另一份源码时（compare.sh 用）画那份代码；OUT 改输出目录。每个页面用自己的目标文件目录，可以同时跑。

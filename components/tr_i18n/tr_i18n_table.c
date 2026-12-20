@@ -728,6 +728,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"左→右", {"L→R", "왼→오"}},
     {"左右", {"Left/right", "좌우"}},
     {"已下载到书库：%s", {"Downloaded to library: %s", "서재에 받았어요: %s"}},
+    {"已下载到漫画：%s", {"Downloaded to comics: %s", "만화에 받았어요: %s"}},
     {"已下载好，但电量低于 30%，充电后再点升级", {"Downloaded, but battery is below 30%. Charge, then tap Update", "다운로드했지만 배터리가 30% 미만이에요. 충전 후 업데이트를 눌러요"}},
     {"已下载过，校验通过", {"Already downloaded, verified", "이미 받았고 검증을 통과했어요"}},
     {"已保存", {"Saved", "저장됨"}},
@@ -1067,6 +1068,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"正在准备传书…", {"Preparing transfer…", "전송 준비 중…"}},
     {"正在加载和排版…", {"Loading and laying out…", "불러와서 레이아웃 중…"}},
     {"正在加载图片…", {"Loading image…", "이미지를 불러오는 중…"}},
+    {"正在启动…", {"Starting…", "시작하는 중…"}},
     {"正在处理图片，请稍候…", {"Processing image, please wait…", "이미지 처리 중이에요. 잠시 기다려요…"}},
     {"正在恢复…", {"Restoring…", "복원 중…"}},
     {"正在打开网页服务…", {"Starting web service…", "웹 서비스 여는 중…"}},
@@ -1496,4 +1498,4 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"；所选可重试", {"; selected ones can be retried", "; 선택한 항목은 재시도 가능"}},
 };
 
-const int TR_I18N_COUNT = 1484;
+const int TR_I18N_COUNT = 1486;

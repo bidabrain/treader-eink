@@ -16,6 +16,8 @@
 
 #include "driver/sdmmc_host.h"
 #include "esp_log.h"
+#include "ff.h"
+#include "diskio_sdmmc.h"
 #include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -146,6 +148,12 @@ static esp_err_t mount_card(bool format_if_failed) {
         s_generation++;
     }
     return err;
+}
+
+int read_pico_sd_fat_drive(void) {
+    if (card == NULL) return -1;
+    const BYTE pdrv = ff_diskio_get_pdrv_card(card);
+    return pdrv == 0xFF ? -1 : pdrv;
 }
 
 static void close_card(void) {
