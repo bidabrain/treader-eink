@@ -48,6 +48,14 @@
  * reading statistics), making four features; KEY3 cycles reading → library → comics → settings → reading, and a
  * return with no origin and the home key both go to the reading home. Reason: the home shows the statistics and the
  * library stays a shelf.
+ * Treader 2.0 修订（2026-12-20，用户要求）：三键统一。左键只管返回，中键短按回阅读首页、长按刷新，右键在四个标签页的第一层
+ * 循环切换（书库和漫画书架也是，不再拿来翻屏），阅读时翻下一页。书库、漫画仍是 owns_keys 页，按这个约定自己处理。原因：同一个键各页
+ * 意思不同，书库的右键切不到漫画。
+ * Treader 2.0 revision (2026-12-20, user request): uniform keys. Left only goes back, the middle key goes to the
+ * reading home on a short press and refreshes on a hold, and right cycles the four tabs on their first level (the
+ * library and comic shelves too, no longer paging them) and turns to the next page while reading. The library and
+ * comics stay owns_keys pages and follow this themselves. Reason: one key meant different things on different
+ * pages, and right in the library could not reach comics.
  * Treader 修订（2026-11-28，用户要求）：触摸改从 app_touch 读。刷屏期间点的那一下由采样任务排着，下一轮按顺序回放，手势和按键
  * 按住多久按那一帧读到的时间算；切页、整页重画、锁屏之后排着的丢掉。原因：刷屏时抬手又点的第二下以前整个丢掉。
  * Treader revision (2026-11-28, user request): touch now comes from app_touch. A tap made during a present is queued by

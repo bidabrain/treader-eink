@@ -5,11 +5,13 @@
  * 图书书架、阅读、目录与页内进度；文件解析和排版由book模块负责。
  * Book shelf, reader, TOC and progress; book modules own parsing and pagination.
  *
- * 冻结：Phase4b统一手势入口并接管三键为上页/工具条/下页；工具条保留强刷，长按中键或把手打开演示菜单。屏幕翻页在抬起提交，不画按下态。
+ * 冻结：Phase4b统一手势入口并接管三键；工具条保留强刷。
+ * 冻结（Treader 2.0，2026-12-20 用户要求改）：三键统一为左键只管返回、中键回阅读首页、右键阅读时下一页、目录里下一屏、书架上切到下一个
+ * 功能。原来是上页/工具条/下页，书架上右键翻屏，导致书库切不到漫画、同一个键各页意思不同。工具条改由点屏幕中间打开。屏幕翻页在抬起提交，不画按下态。
  * 晃动实验默认关，只翻下一页；离页关闭AOI2并休眠。render只绘图。
  * 预渲染回调返回前收齐，避免菜单/锁屏绕过页内TTF锁。
  * 普通翻页正文与页脚分区刷新；页脚只驱动变化像素，整屏强刷仍清全屏。
- * 中键按下切工具条，持续按住500ms返回演示菜单（用户新增快捷出口）。
+ * 中键短按回阅读首页，长按 500ms 由主循环整屏刷新。
  * 用户授权基础管理：长按书架先看完整详情，清进度与删文件分别确认；失败保留待重试记录，不自动回收其他书进度。
  * 用户修订：单本管理为书架弹窗；管理页用于批量操作。分页和排序保留勾选，筛选/应用搜索及重扫清除勾选。
  * 失败进度仅按变更路径失效；删除后的清理重试保留到本次开机结束，不随切页释放。
@@ -23,11 +25,15 @@
  * 用户修订：图片点击后才加载，预览返回不改变正文分页；只缓存当前章节最近查看的一幅图，已读重复位置不冒充全书首次位置。
  * Treader 2.0 修订：番茄、微信读书和书城从书库里去掉（2.0 只做本地阅读，联网内容交给 TreaderOS），书库右上角不再有“书城”，
  * 筛选条没有更新胶囊，来源胶囊只剩“全部 / 本地”，详情里没有“检查这本更新”。
- * Frozen: Phase4b uses the shared gesture entry and owns previous/tools/next keys; the toolbar keeps full refresh and the middle-key hold or handle opens the demo menu. Screen turns commit on release without pressed decoration.
+ * Frozen: Phase4b uses the shared gesture entry and owns the three keys; the toolbar keeps full refresh.
+ * Frozen (Treader 2.0, changed 2026-12-20 at the user's request): the keys are uniform: left only goes back, the middle
+ * key goes to the reading home, right is the next page while reading, the next screen in the TOC and the next feature
+ * on the shelf. They were previous/toolbar/next with right paging the shelf, so the library could not reach comics and
+ * one key meant different things on different pages. The toolbar now opens by tapping the middle of the screen. Screen turns commit on release without pressed decoration.
  * Shake is experimental, off by default, forward only; exit disables AOI2 and sleeps it. Render only paints.
  * Join preparation before returning callbacks so menus/lock cannot race the page-local TTF lock.
  * Ordinary turns refresh body and footer separately; the footer drives changed pixels only, while full refresh still clears the whole screen.
- * Middle-key press toggles tools; holding for 500ms opens the demo menu, as requested.
+ * A short middle-key press goes to the reading home; the loop does the full refresh on a 500 ms hold.
  * User-authorized management shows full details before separate clear/delete confirmations; retain failed saves for retry without pruning other books.
  * User revision: single-book actions use a shelf dialog; full management is for batches. Paging/sorting preserve selection; filtering/applied search and rescanning clear it.
  * Invalidate failed progress only for changed paths; retain deletion cleanup retries across page exits for this boot.
@@ -2673,29 +2679,46 @@ static app_redraw_t on_key(app_ctx_t* ctx, int key) {
     }
     if (s_view == SEARCH) { if (key == UI_KEY_1) { search_finish(ctx, false); return APP_REDRAW_PAGE; } return APP_REDRAW_NONE; }
     if (s_batch_confirm) { if (key == UI_KEY_1) { s_batch_confirm = false; return APP_REDRAW_PAGE; } return APP_REDRAW_NONE; }
+    // 三键统一：左键只管返回，中键回阅读首页，右键阅读时翻下一页、目录里翻下一屏、书架上切到下一个功能。
+    // The keys are uniform: left only goes back, the middle key goes to the reading home, and right turns to the next
+    // page while reading, the next screen in the TOC, and the next feature on the shelf.
     if (key == UI_KEY_2) {
-        if (s_view == BULK) s_view = SHELF;
-        else if (s_view == READING) {
-            s_toolbar = !s_toolbar;
-            s_typeset = false;
-            invalidate_prep();
-        } else if (s_view == TOC && s_text) {
-            s_view = READING;
-            s_toolbar = false;
-        } else {
-            // 中键（home）回阅读首页；书架停在原来那页。阅读时它开关工具条。
-            // The home key goes to the reading home; the shelf keeps its page. While reading it toggles the toolbar.
-            ctx->request_app = app_home_page();
-            return APP_REDRAW_NONE;
-        }
-        return APP_REDRAW_PAGE;
+        if (s_view == READING || s_view == TOC) save_progress();
+        s_toolbar = false;
+        s_typeset = false;
+        ctx->request_app = app_home_page();
+        return APP_REDRAW_NONE;
     }
-    if (key != UI_KEY_1 && key != UI_KEY_3) return APP_REDRAW_NONE;
-    int dir = key == UI_KEY_1 ? -1 : 1;
-    if (s_view == READING) return turn_page(ctx, dir);
-    int next = ctx->leaf + dir;
-    if (next < 0 || next >= leaves()) return APP_REDRAW_NONE;
-    ctx->leaf = next;
+    if (key == UI_KEY_1) {
+        if (s_view == READING) {
+            if (s_typeset || s_toolbar) {
+                s_typeset = false;
+                s_toolbar = false;
+                invalidate_prep();
+                return APP_REDRAW_PAGE;
+            }
+            save_progress();
+            free_book();
+            s_view = SHELF;
+            scan_shelf(ctx);
+            return APP_REDRAW_PAGE;
+        }
+        if (s_view == TOC) {
+            if (s_text) { s_view = READING; s_toolbar = false; }
+            else { s_view = SHELF; ctx->leaf = 0; }
+            return APP_REDRAW_PAGE;
+        }
+        if (s_view == BULK) { s_view = SHELF; return APP_REDRAW_PAGE; }
+        return APP_REDRAW_NONE;
+    }
+    if (key != UI_KEY_3) return APP_REDRAW_NONE;
+    if (s_view == READING) return turn_page(ctx, 1);
+    if (s_view == SHELF) {
+        ctx->request_menu = true;
+        return APP_REDRAW_NONE;
+    }
+    if (ctx->leaf + 1 >= leaves()) return APP_REDRAW_NONE;
+    ctx->leaf++;
     return APP_REDRAW_PAGE;
 }
 static app_redraw_t on_tick(app_ctx_t* ctx) {

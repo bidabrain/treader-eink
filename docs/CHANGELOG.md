@@ -5,6 +5,8 @@ User-visible changes by date and author; Git retains implementation history. See
 
 ## Treader 2.0.0（开发中，未发布 / in development, not released）
 
+- 三个按键统一：左键只管返回（阅读时退出到书架），中键短按回阅读首页、长按整屏刷新，右键在阅读首页、书库、漫画、设置四个标签之间循环切换，阅读时翻下一页。阅读工具条改由点屏幕中间打开。修好书库里按右键切不到漫画。/ The three keys are uniform: left only goes back (leaving the reader for the shelf), the middle key goes to the Reading home on a short press and refreshes the screen on a hold, and right cycles the Reading, Library, Comics and Settings tabs and turns to the next page while reading. The reading toolbar opens by tapping the middle of the screen. Right in the library now reaches Comics.
+
 - 显示大小调到 130%、145% 时，设置、传书、USB 传书、漫画、壁纸、TF 卡、书库、书源和在线升级等页面不再超出屏幕或互相压住：长文字先缩小再截断，间距按剩下的空间收紧；首页的时钟不随显示大小放大，放大后也显示最近阅读。关机画面在 logo 下面写“已关机”。/ At the 130% and 145% display sizes, Settings, transfer, USB transfer, comics, wallpapers, the TF card, the library, online sources and online update no longer run off the screen or overlap: long text shrinks before it is cut and gaps tighten to the room left; the home clock no longer grows with the display size, so recent books still show. The power-off screen says “Powered off” under the logo.
 
 - 新 logo：书形格架加 “treader 2.0” 字标。开机和关机画面用竖版，软睡唤醒和关于页用横版；README 和网站也换上，深色模式有浅色版。/ New logo: the book lattice with a “treader” wordmark and a superscript 2.0. Boot and power-off show the vertical version, soft-sleep wake and About the horizontal one; the README and site use it too, with a light version for dark mode.

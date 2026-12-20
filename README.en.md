@@ -228,9 +228,9 @@ Three touch keys below the screen, plus the power key on the side:
 
 | Key | Most pages | While reading |
 | --- | --- | --- |
-| Left | Back one level | Previous page |
-| Middle (home) | Short press returns to the Reading home; **hold 0.5 s for a full-screen refresh** (clears ghosting) | Short press toggles the reading toolbar; hold for a full-screen refresh |
-| Right | Goes to the next feature (Reading → Library → Comics → Settings → Reading) | Next page |
+| Left | Back one level (does nothing on the first level of the four tabs) | Leaves the reader for the shelf or comic list; closes the toolbar first when it is open |
+| Middle (home) | Short press returns to the Reading home; **hold 0.5 s for a full-screen refresh** (clears ghosting) | Same (progress is saved first); tap the middle of the screen for the toolbar |
+| Right | On the Reading home, the shelf, the comic shelf and Settings home, cycles the four tabs (Reading → Library → Comics → Settings → Reading); the next screen in the contents and episode lists | Next page (swipe or tap the screen for the previous one) |
 | Power | Short press locks the screen (choose light sleep, deep sleep or power off in Settings → Power & device → Sleep & lock; the auto-lock time and the 4-digit lock passcode are on the same page). If it won't wake, hold for 10 seconds to force power off, then hold about 1 second to power on | Same as left |
 
 On the Reading home, a short press on the middle key does a full-screen refresh; on the System update and device self-test pages a short press also only refreshes, so it never interrupts an operation in progress.

@@ -970,6 +970,23 @@ static void leave_reader(void) {
     }
 }
 
+static void open_detail(const char* path, const char* name, bool series, view_t back);
+
+// 退出阅读：系列里的一话回话列表，单本回它的详情。/ Leave the reader: a series episode returns to the episode list,
+// a single book to its details.
+static app_redraw_t reader_back(void) {
+    save_progress(true);
+    if (s_vol_index >= 0) { leave_reader(); return APP_REDRAW_FULL; }
+    char name[COMIC_NAME_MAX];
+    snprintf(name, sizeof(name), "%.120s", s_book_title);
+    char path[COMIC_PATH_MAX];
+    snprintf(path, sizeof(path), "%s", s_book);
+    reader_close();
+    scan();
+    open_detail(path, name, false, V_SHELF);
+    return APP_REDRAW_FULL;
+}
+
 static app_redraw_t step_redraw(void) {
     return ++s_turns % FULL_EVERY == 0 ? APP_REDRAW_FULL : APP_REDRAW_PAGE;
 }
@@ -1286,19 +1303,7 @@ static app_redraw_t tap_reader(uint16_t x, uint16_t y) {
     }
     if (y >= TOOL_Y - TR_S(10) && y < TOOL_Y + TR_S(100)) {
         const int col = (x - TR_MARGIN) * 3 / (TR_W - 2 * TR_MARGIN);
-        if (col == 0) {
-            save_progress(true);
-            if (s_vol_index >= 0) { leave_reader(); return APP_REDRAW_FULL; }
-            const view_t back = V_SHELF;
-            char name[COMIC_NAME_MAX];
-            snprintf(name, sizeof(name), "%.120s", s_book_title);
-            char path[COMIC_PATH_MAX];
-            snprintf(path, sizeof(path), "%s", s_book);
-            reader_close();
-            scan();
-            open_detail(path, name, false, back);
-            return APP_REDRAW_FULL;
-        }
+        if (col == 0) return reader_back();
         if (col == 1) return toggle_direction();
         if (col == 2) {
             leave_reader();
@@ -1380,27 +1385,33 @@ static app_redraw_t on_gesture(app_ctx_t* ctx, const ui_gesture_event_t* ev) {
 static app_redraw_t on_key(app_ctx_t* ctx, int key) {
     s_auto_ms = ctx->now_ms;
     s_auto_done = false;
-    if (s_view == V_READ) {
-        if (key == UI_KEY_2) { s_toolbar = !s_toolbar; s_message[0] = 0; return APP_REDRAW_PAGE; }
-        if (s_toolbar) {
-            if (key == UI_KEY_1) { s_toolbar = false; return APP_REDRAW_PAGE; }
-            if (key == UI_KEY_3) { s_toolbar = false; save_progress(true); ctx->request_menu = true; return APP_REDRAW_NONE; }
-            return APP_REDRAW_NONE;
-        }
-        s_message[0] = 0;
-        if (key == UI_KEY_1) return turn_left();
-        if (key == UI_KEY_3) return turn_right();
-        return APP_REDRAW_NONE;
-    }
+    // 三键统一：左键只管返回，中键回阅读首页，右键看漫画时翻下一页（按阅读方向）、话列表翻下一屏、书架上切到下一个功能。
+    // The keys are uniform: left only goes back, the middle key goes to the reading home, and right turns to the next
+    // page while reading (in reading order), the next screen in the episode list, and the next feature on the shelf.
     if (key == UI_KEY_2) {
+        if (s_view == V_READ) save_progress(true);
+        s_toolbar = false;
         // 中键回主页（阅读首页）。/ The home key returns to the reading home.
         ctx->request_app = app_home_page();
         return APP_REDRAW_NONE;
     }
-    if (s_view == V_DETAIL) return key == UI_KEY_1 ? detail_back() : APP_REDRAW_NONE;
-    if (s_view == V_SERIES && key == UI_KEY_1 && s_vol_page == 0) { s_view = V_SHELF; return APP_REDRAW_PAGE; }
-    if (key == UI_KEY_3 && s_view == V_SHELF && s_page + 1 >= shelf_pages()) { ctx->request_menu = true; return APP_REDRAW_NONE; }
-    return list_turn(key == UI_KEY_1 ? -1 : 1);
+    if (s_view == V_READ) {
+        s_message[0] = 0;
+        if (key == UI_KEY_1) {
+            if (s_toolbar) { s_toolbar = false; return APP_REDRAW_PAGE; }
+            return reader_back();
+        }
+        if (key == UI_KEY_3) { s_toolbar = false; return turn(1); }
+        return APP_REDRAW_NONE;
+    }
+    if (key == UI_KEY_1) {
+        if (s_view == V_DETAIL) return detail_back();
+        if (s_view == V_SERIES) { s_view = V_SHELF; return APP_REDRAW_PAGE; }
+        return APP_REDRAW_NONE;
+    }
+    if (key != UI_KEY_3 || s_view == V_DETAIL) return APP_REDRAW_NONE;
+    if (s_view == V_SHELF) { ctx->request_menu = true; return APP_REDRAW_NONE; }
+    return list_turn(1);
 }
 
 /* ---- 生命周期 / Lifecycle ---- */
