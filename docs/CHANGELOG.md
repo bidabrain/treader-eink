@@ -3,7 +3,7 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
-## 下一版（开发中 / in development）
+## Treader 2.0.1
 
 - 阅读首页、设置首页和语言页去掉那两道很细的淡灰弧线：在墨水屏上太淡，看着像屏幕裂了。/ The two faint gray arcs are gone from the reading home, the settings home and the language page: on e-ink they were too faint and looked like a cracked screen.
 
