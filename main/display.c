@@ -15,10 +15,9 @@
 #include <stdint.h>
 
 #include "app_config.h"
-#include "e0470_epaper_waveform.h"
 #include "esp_log.h"
 #include "esp_timer.h"
-#include "read_pico_board.h"
+#include "tr_board.h"
 #include "treader_net.h"
 
 static const char* TAG = "read_pico";
@@ -48,13 +47,13 @@ static int64_t drive_retry_ms;
 void rails_keepalive(void) {
     const int64_t now_ms = esp_timer_get_time() / 1000;
     rails_deadline_ms = now_ms + RAILS_IDLE_TIMEOUT_MS;
-    drive_retry_ms = read_pico_epd_release_drive() ? 0 : now_ms + 50;
+    drive_retry_ms = tr_board_epd_release_drive() ? 0 : now_ms + 50;
 }
 
 void rails_idle_check(int64_t now_ms) {
     // I2C 偶发失败：每 50 ms 再撤一次驱动。/ Transient I2C failure: retry the drive release every 50 ms.
     if (drive_retry_ms != 0 && now_ms >= drive_retry_ms) {
-        drive_retry_ms = read_pico_epd_release_drive() ? 0 : now_ms + 50;
+        drive_retry_ms = tr_board_epd_release_drive() ? 0 : now_ms + 50;
     }
     if (rails_deadline_ms != 0 && now_ms >= rails_deadline_ms) {
         rails_deadline_ms = 0;
@@ -63,18 +62,15 @@ void rails_idle_check(int64_t now_ms) {
     }
 }
 
-// 20 相完整/原厂 DU 按厂家时序走 FULL；只有触摸笔迹用的 8 帧跟随 DU 走 FAST。
-// 20-phase full / vendor DU uses FULL timing; the 8-frame FOLLOW DU used for ink trails uses FAST.
+// 每次推屏前让板子按波形和模式调扫描时序（小纸 Pico：跟随 DU 走快扫描，其余按厂家时序）。
+// Before every update the board sets the scan timing for the waveform and mode (Read Pico: fast scan for FOLLOW DU,
+// vendor timing otherwise).
 static void use_scan_for(const EpdWaveform* waveform, enum EpdDrawMode mode) {
-    const bool fast = (mode & 0xF) == MODE_DU && waveform == &E0470_FOLLOW_WAVEFORM;
-    read_pico_epd_use_scan(fast ? READ_PICO_EPD_SCAN_FAST : READ_PICO_EPD_SCAN_FULL);
-    // 高层刷新保持整屏扫描；两条63行可用队列在第127行入队前启动。
-    // High-level updates scan the full panel; two 63-slot queues start before line 127 is enqueued.
     // 后台联网时 TLS 和 Wi-Fi 缓冲都在 PSRAM，和喂行抢带宽，按大量 I/O 处理（书城边下封面边刷屏时实测欠载）。
     // While the background is online, TLS and Wi-Fi buffers in PSRAM compete with line feeding, so treat it as bulk
     // I/O (the bookstore underran while fetching covers during a refresh).
     const bool busy = s_bulk_io || tr_net_busy();
-    epd_lcd_set_prefill_lines(busy ? 127 : (fast ? 64 : 32));
+    tr_board_epd_prepare(waveform, mode, busy);
 }
 
 // 自上次 GC16 以来的差分刷（DU/GL16）次数。
@@ -96,7 +92,7 @@ static enum EpdDrawError hl_update(
     const EpdRect* area
 ) {
     full = full || (mode & 0xF) == MODE_GL16;
-    if (waveform != &E0470_FOLLOW_WAVEFORM) {
+    if (waveform != tr_board_follow_waveform()) {
         if ((mode & 0xF) == MODE_GC16) {
             s_soft_refreshes = 0;
         } else if (APP_GC16_EVERY > 0 && ++s_soft_refreshes >= APP_GC16_EVERY) {
@@ -126,9 +122,9 @@ static enum EpdDrawError hl_update(
 enum EpdDrawError update_display_mode(
     EpdiyHighlevelState* hl, enum EpdDrawMode mode
 ) {
-    use_scan_for(&E0470_WAVEFORM, mode);
+    use_scan_for(tr_board_waveform(), mode);
     epd_poweron();
-    enum EpdDrawError result = hl_update(hl, &E0470_WAVEFORM, mode, false, NULL);
+    enum EpdDrawError result = hl_update(hl, tr_board_waveform(), mode, false, NULL);
     rails_keepalive();
     return result;
 }
@@ -140,14 +136,14 @@ enum EpdDrawError update_display_from_white_with(
     epd_poweron();
     epd_hl_waveform(hl, waveform);
     enum EpdDrawError result = epd_hl_update_screen_from_white(hl, mode, 25);
-    epd_hl_waveform(hl, &E0470_WAVEFORM);
+    epd_hl_waveform(hl, tr_board_waveform());
     s_soft_refreshes = 0;
     rails_keepalive();
     return result;
 }
 
 enum EpdDrawError update_display_from_white(EpdiyHighlevelState* hl) {
-    return update_display_from_white_with(hl, &E0470_WAVEFORM, MODE_GC16);
+    return update_display_from_white_with(hl, tr_board_waveform(), MODE_GC16);
 }
 
 enum EpdDrawError update_display_white(EpdiyHighlevelState* hl) {
@@ -168,9 +164,9 @@ bool display_take_white_exit(void) {
 }
 
 enum EpdDrawError update_display_full(EpdiyHighlevelState* hl) {
-    use_scan_for(&E0470_WAVEFORM, MODE_GC16);
+    use_scan_for(tr_board_waveform(), MODE_GC16);
     epd_poweron();
-    enum EpdDrawError result = hl_update(hl, &E0470_WAVEFORM, MODE_GC16, true, NULL);
+    enum EpdDrawError result = hl_update(hl, tr_board_waveform(), MODE_GC16, true, NULL);
     rails_keepalive();
     return result;
 }
@@ -184,7 +180,7 @@ enum EpdDrawError update_display_with(
     epd_poweron();
     epd_hl_waveform(hl, waveform);
     enum EpdDrawError result = hl_update(hl, waveform, mode, false, NULL);
-    epd_hl_waveform(hl, &E0470_WAVEFORM);
+    epd_hl_waveform(hl, tr_board_waveform());
     rails_keepalive();
     return result;
 }
@@ -197,22 +193,20 @@ enum EpdDrawError update_display_area_with(
     epd_poweron();
     epd_hl_waveform(hl, waveform);
     enum EpdDrawError result = hl_update(hl, waveform, mode, false, &area);
-    epd_hl_waveform(hl, &E0470_WAVEFORM);
+    epd_hl_waveform(hl, tr_board_waveform());
     rails_keepalive();
     return result;
 }
 
-// 供数不足时的兜底：把频率退回安全值，整屏白一次，让后面的差分刷有干净参考帧。
-// Underrun fallback: drop to the safe clock and wipe the panel white so later differentials have a clean reference.
-static int s_pclk_mhz = DISPLAY_PCLK_DEFAULT_MHZ;
-
-int display_pclk_mhz(void) { return s_pclk_mhz; }
+// 供数不足时的兜底：让板子把频率退回安全值，整屏白一次，让后面的差分刷有干净参考帧。
+// Underrun fallback: the board drops to the safe clock, then wipe the panel white so later differentials have a clean
+// reference.
+int display_pclk_mhz(void) { return tr_board_epd_pclk_mhz(); }
 
 void guard_draw_result(EpdiyHighlevelState* hl, enum EpdDrawError result) {
     if (!(result & EPD_DRAW_EMPTY_LINE_QUEUE)) return;
-    s_pclk_mhz = DISPLAY_PCLK_SAFE_MHZ;
-    read_pico_epd_set_pclk(DISPLAY_PCLK_SAFE_MHZ);
-    use_scan_for(&E0470_WAVEFORM, MODE_GC16);
+    const int pclk_mhz = tr_board_epd_underrun();
+    use_scan_for(tr_board_waveform(), MODE_GC16);
     epd_poweron();
     epd_clear();
     // 清物理屏后仅重置旧帧基准，保留目标页；否则局部刷新会留下整页白屏。
@@ -220,5 +214,5 @@ void guard_draw_result(EpdiyHighlevelState* hl, enum EpdDrawError result) {
     epd_hl_update_screen_from_white(hl, MODE_GC16, 25);
     s_soft_refreshes = 0;
     rails_keepalive();
-    ESP_LOGW(TAG, "line queue underrun, pclk back to %d MHz", DISPLAY_PCLK_SAFE_MHZ);
+    ESP_LOGW(TAG, "line queue underrun, pclk back to %d MHz", pclk_mhz);
 }

@@ -17,7 +17,7 @@ bool tr_lock_wallpaper_get(char* out, size_t cap) {
     snprintf(out, cap, "/sdcard/wallpapers/sunset-over-the-lake-2026.jpg");
     return true;
 }
-esp_err_t read_pico_sd_get_info(read_pico_sd_info_t* info) {
+esp_err_t HR_SD_GET_INFO(HR_SD_INFO* info) {
     memset(info, 0, sizeof(*info));
     info->present = info->mounted = true;
     info->capacity_bytes = 31914983424ull;

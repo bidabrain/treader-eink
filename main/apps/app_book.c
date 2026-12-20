@@ -96,7 +96,6 @@
 #include "book_format.h"
 #include "book_store.h"
 #include "display.h"
-#include "e0470_epaper_waveform.h"
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "ff.h"
@@ -105,8 +104,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
-#include "read_pico_init.h"
-#include "read_pico_sd.h"
+#include "tr_board.h"
 #include "read_pico_search.h"
 #include "settings.h"
 #include "tr_kbd.h"
@@ -263,14 +261,12 @@ static uint32_t s_file_size;
 static int s_px, s_turns, s_unsaved;
 static int64_t s_poll_ms, s_last_turn_ms, s_size_settle_ms, s_sensor_ms;
 static bool s_shake_enabled, s_sensor_on;
-static bool s_sensor_saved;
-static sc7a20h_sensor_config_t s_sensor_config;
 static book_shake_gate_t s_shake;
 static EpdRect s_area;
 static enum EpdDrawMode s_mode = MODE_GL16;
 // 本次局刷用的波形表；快速翻页换成 8 灰阶表，刷完复原。/ Waveform for this area push; fast turns use the 8-gray
-// table and it resets after the push.
-static const EpdWaveform* s_wave = &E0470_WAVEFORM;
+// table and it resets after the push. NULL = the board's everyday table.
+static const EpdWaveform* s_wave;
 static bool s_full;
 static bool s_reader_split;
 static int s_pressed_control = -1;
@@ -1325,11 +1321,11 @@ static bool present(app_ctx_t* ctx, app_redraw_t redraw) {
     enum EpdDrawError err;
     if (redraw == APP_REDRAW_FULL || s_full) err = update_display_full(ctx->hl);
     else if (redraw == APP_REDRAW_AREA) {
-        err = update_display_area_with(ctx->hl, s_wave, s_mode, s_area);
+        err = update_display_area_with(ctx->hl, s_wave ? s_wave : tr_board_waveform(), s_mode, s_area);
         if (s_reader_split) {
             // 页码即时更新；百分比不变时轨道像素不变，DU不会擦掉整条轨道。
             // Page numbers stay current; unchanged percentages leave the track unchanged, so DU never wipes the whole track.
-            err = (enum EpdDrawError)(err | update_display_area_with(ctx->hl, &E0470_FOLLOW_WAVEFORM,
+            err = (enum EpdDrawError)(err | update_display_area_with(ctx->hl, tr_board_follow_waveform(),
                                                                      MODE_DU, footer_rect()));
             ESP_LOGI(TAG, "reader regions body_h=%d footer=diff pct=%u", s_area.height, percent(s_page));
         }
@@ -1348,7 +1344,7 @@ static bool present(app_ctx_t* ctx, app_redraw_t redraw) {
     s_full = false;
     s_reader_split = false;
     s_mode = MODE_GL16;
-    s_wave = &E0470_WAVEFORM;
+    s_wave = tr_board_waveform();
     return true;
 }
 static app_redraw_t paint_reading(app_ctx_t* ctx, enum EpdDrawMode mode) {
@@ -1365,7 +1361,8 @@ static app_redraw_t paint_reading(app_ctx_t* ctx, enum EpdDrawMode mode) {
         // 快速档：正文和页脚一次刷完，用 8 灰阶 GL16。/ Fast: body and footer in one pass with the 8-gray GL16.
         s_area = (EpdRect){0, 0, UI_LOCK_WIDTH, UI_LOCK_HEIGHT};
         s_reader_split = false;
-        s_wave = &E0470_GRAY8_WAVEFORM;
+        // 板子没有 8 灰阶表就用日常的。/ Boards without an 8-gray table use the everyday one.
+        s_wave = tr_board_gray8_waveform() ? tr_board_gray8_waveform() : tr_board_waveform();
     } else {
         s_area = reader_area();
         s_reader_split = true;
@@ -1379,7 +1376,7 @@ static void loading_detail(app_ctx_t* ctx, const char* text, const char* detail)
     ui_text(ctx->fb, r.x, r.y, UI_PX_CAPTION, text, EPD_DRAW_ALIGN_LEFT, false);
     if (detail) ui_text(ctx->fb, r.x, r.y + TR_S(36), UI_PX_CAPTION, detail, EPD_DRAW_ALIGN_LEFT, false);
     unlock_draw();
-    guard_draw_result(ctx->hl, update_display_area_with(ctx->hl, &E0470_WAVEFORM, MODE_DU, r));
+    guard_draw_result(ctx->hl, update_display_area_with(ctx->hl, tr_board_waveform(), MODE_DU, r));
 }
 // 打开大图：block_index 是图片块，SIZE_MAX - 1 表示正文里的图片对象 src（每次重新解码）。/ Open the image view:
 // block_index is an image block, or SIZE_MAX - 1 for the in-text image object src (decoded each time).
@@ -1614,8 +1611,8 @@ static bool open_book(app_ctx_t* ctx, const char* path) {
     // 封面缩略图约 1 MB PSRAM，读书时让给排版。/ Thumbnails hold ~1 MB of PSRAM; give it to layout while reading.
     book_cover_release();
     if (!strncmp(path, "/sdcard/", 8)) {
-        read_pico_sd_info_t sd = {0};
-        read_pico_sd_get_info(&sd);
+        tr_sd_info_t sd = {0};
+        tr_board_sd_get_info(&sd);
         if (!sd.present || !sd.mounted) {
             copy_text(s_message, sizeof(s_message), T("TF 卡不可用，请重新挂载后打开"));
             return false;
@@ -1772,7 +1769,7 @@ typedef struct {
 static bool lister_open(lister_t* ls, const book_store_root_t* root) {
     memset(ls, 0, sizeof(*ls));
     ls->root = root->path;
-    const int drive = root->is_flash ? -1 : read_pico_sd_fat_drive();
+    const int drive = root->is_flash ? -1 : tr_board_sd_fat_drive();
     const char* sub = strncmp(root->path, "/sdcard", 7) == 0 ? root->path + 7 : NULL;
     if (drive >= 0 && sub) {
         char fp[64];
@@ -1948,29 +1945,13 @@ static void manage_apply(app_ctx_t* ctx) {
 static void sensor_set(app_ctx_t* ctx, bool on) {
     memset(&s_shake, 0, sizeof(s_shake));
     if (!ctx->sensor_ready) return;
+    // 传感器的配置、保存和还原都在板子里（小纸 Pico 见 boards/read-pico/components/board/board.c）。
+    // Configuring, saving and restoring the sensor is the board's job (Read Pico: see
+    // boards/read-pico/components/board/board.c).
     if (on) {
-        if (!s_sensor_saved) {
-            s_sensor_config = *sc7a20h_get_config(ctx->acc);
-            s_sensor_saved = true;
-        }
-        sc7a20h_sensor_config_t config = s_sensor_config;
-        config.odr = SC7A20H_ODR_100;
-        config.fs = SC7A20H_FS_2G;
-        s_sensor_on = sc7a20h_apply_config(ctx->acc, &config) == ESP_OK &&
-            sc7a20h_activity_config(ctx->acc, BOOK_SHAKE_THS_MG, BOOK_SHAKE_DUR) == ESP_OK;
-        if (!s_sensor_on) {
-            sc7a20h_aoi_cfg_t off = {0};
-            sc7a20h_aoi_config(ctx->acc, SC7A20H_AOI2, &off);
-            sc7a20h_apply_config(ctx->acc, &s_sensor_config);
-            s_sensor_saved = false;
-            read_pico_sensor_sleep(ctx->acc);
-        }
+        s_sensor_on = tr_board_shake_start(BOOK_SHAKE_THS_MG, BOOK_SHAKE_DUR);
     } else {
-        sc7a20h_aoi_cfg_t off = {0};
-        sc7a20h_aoi_config(ctx->acc, SC7A20H_AOI2, &off);
-        if (s_sensor_saved) sc7a20h_apply_config(ctx->acc, &s_sensor_config);
-        s_sensor_saved = false;
-        read_pico_sensor_sleep(ctx->acc);
+        tr_board_shake_stop();
         s_sensor_on = false;
     }
 }
@@ -2389,7 +2370,7 @@ static void on_enter(app_ctx_t* ctx) {
     book_cover_drop_pending();
     copy_text(s_storage, sizeof(s_storage), T("正在检测存储…"));
     copy_text(s_message, sizeof(s_message), T("正在扫描图书…"));
-    read_pico_sd_start_probe();
+    tr_board_sd_start_probe();
     s_shake_enabled = app_settings_book_shake();
     if (s_shake_enabled) sensor_set(ctx, true);
 }
@@ -2748,8 +2729,8 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
     }
     if (s_scan_pending && ctx->now_ms - s_poll_ms >= 500) {
         s_poll_ms = ctx->now_ms;
-        read_pico_sd_info_t info = {0};
-        if (read_pico_sd_get_info(&info) == ESP_ERR_NOT_FINISHED) return APP_REDRAW_NONE;
+        tr_sd_info_t info = {0};
+        if (tr_board_sd_get_info(&info) == ESP_ERR_NOT_FINISHED) return APP_REDRAW_NONE;
         s_scan_pending = false;
         scan_shelf(ctx);
         if (s_open_request[0]) {
@@ -2815,12 +2796,12 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
         return APP_REDRAW_PAGE;
     if (s_shake_enabled && s_sensor_on && ctx->now_ms - s_sensor_ms >= 40) {
         s_sensor_ms = ctx->now_ms;
-        if (!sc7a20h_powered(ctx->acc)) sensor_set(ctx, true);
-        sc7a20h_events_t ev;
-        if (sc7a20h_read_events(ctx->acc, &ev) == ESP_OK) {
+        if (!tr_board_shake_armed()) sensor_set(ctx, true);
+        const int shaken = tr_board_shake_read();
+        if (shaken >= 0) {
             bool suppressed = s_view != READING || s_image_open || s_note_open || s_toolbar || s_clear_confirm ||
                               (ctx->touch && ctx->touch->touched) || ctx->now_ms - s_last_turn_ms < 800;
-            if (book_shake_feed(&s_shake, ev.aoi2_src & 0x40, suppressed, ctx->now_ms)) return turn_page(ctx, 1);
+            if (book_shake_feed(&s_shake, shaken > 0, suppressed, ctx->now_ms)) return turn_page(ctx, 1);
         }
     }
     return APP_REDRAW_NONE;

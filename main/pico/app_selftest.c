@@ -111,7 +111,7 @@ static void st_on_exit(app_ctx_t* ctx) {
     app_lock_ignore_for(APP_LOCK_IGNORE_SELFTEST_MS);
 }
 
-static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
+static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     (void)ctx;
     const st_geom_t g = st_geom();
     if (ui_rect_hit(g.probe, touch->x, touch->y)) {

@@ -4,7 +4,7 @@
 
 ## 小纸 Pico：366076 2050 mAh（`read-pico-366076-ocv.csv`）
 
-小纸按电池电压查这张表显示电量（`components/read_pico_pmu/read_pico_battery.c` 里的表和它一致，改一处要两处一起改）。
+小纸按电池电压查这张表显示电量（`boards/read-pico/components/read_pico_pmu/read_pico_battery.c` 里的表和它一致，改一处要两处一起改）。
 
 **来源**：同型号两颗电芯在 25 °C 下的 0.2C（约 410 mA）充放电测试：先放空，恒流恒压充满，静置 5 分钟，再恒流放到
 3.0 V。两颗容量 2220 / 2145 mAh，曲线几乎重合，取平均。
@@ -24,7 +24,7 @@
 ## Read Pico: 366076 2050 mAh (`read-pico-366076-ocv.csv`)
 
 Read Pico shows its battery level by looking the battery voltage up in this table (the table in
-`components/read_pico_pmu/read_pico_battery.c` matches it; change both together).
+`boards/read-pico/components/read_pico_pmu/read_pico_battery.c` matches it; change both together).
 
 **Source**: 0.2C (about 410 mA) charge/discharge tests at 25 °C on two cells of the same model: discharged empty,
 CC-CV charged to full, rested 5 minutes, then CC discharged to 3.0 V. Capacities 2220 / 2145 mAh; the curves nearly

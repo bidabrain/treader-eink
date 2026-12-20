@@ -16,12 +16,12 @@
 #include "book_progress.h"
 #include "book_store.h"
 #include "nvs.h"
-#include "read_pico_sd.h"
+#include "tr_board.h"
 
 /* ---- 替身 / Stand-ins ---- */
 
 static uint32_t s_gen = 1;
-uint32_t read_pico_sd_generation(void) { return s_gen; }
+uint32_t tr_board_sd_generation(void) { return s_gen; }
 
 typedef struct { char key[16]; unsigned char data[512]; size_t len; } nvs_rec_t;
 static nvs_rec_t nvs_recs[8];

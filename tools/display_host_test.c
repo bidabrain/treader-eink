@@ -2,8 +2,9 @@
  * SPDX-FileCopyrightText: 2026 mindreset
  * SPDX-License-Identifier: Apache-2.0
  *
- * 真实 display.c 欠载恢复回归；仅模拟硬件与高层 framebuffer 边界。
- * Regression for real display.c underrun recovery, mocking hardware and high-level framebuffer boundaries only.
+ * 真实 display.c 欠载恢复回归（连同小纸 Pico 的 board/panel.c）；仅模拟硬件与高层 framebuffer 边界。
+ * Regression for real display.c underrun recovery (with Read Pico's board/panel.c), mocking hardware and high-level
+ * framebuffer boundaries only.
  * 冻结：目标画面不得丢失；白色基准只作用于后缓冲。
  * Frozen: Preserve the requested picture; the white baseline affects only the back buffer.
  */
@@ -12,15 +13,17 @@
 #include <string.h>
 #include "display.h"
 #include "e0470_epaper_waveform.h"
+#include "read_pico_epd_timing.h"
 
 #define FB_BYTES 128
-const EpdWaveform E0470_WAVEFORM = {0}, E0470_FOLLOW_WAVEFORM = {1};
+const EpdWaveform E0470_WAVEFORM = {0}, E0470_FOLLOW_WAVEFORM = {1}, E0470_GRAY8_WAVEFORM = {2};
 static uint8_t target[FB_BYTES], presented[FB_BYTES];
-static int clocks, powerons, clears, draws, full_draws, safe_clock, prefill;
+static int clocks, powerons, clears, draws, full_draws, safe_clock = 18, prefill;
 static bool white_baseline, correct_target_at_draw;
 
 void read_pico_epd_set_pclk(int mhz) { ++clocks; safe_clock = mhz; }
-void read_pico_epd_use_scan(read_pico_epd_scan_t scan) { assert(scan == READ_PICO_EPD_SCAN_FULL); }
+int read_pico_epd_pclk_mhz(void) { return safe_clock; }
+void read_pico_epd_use_scan(read_pico_epd_scan_profile_t scan) { assert(scan == READ_PICO_EPD_SCAN_FULL); }
 void epd_lcd_set_prefill_lines(int lines) { prefill = lines; }
 void epd_poweron(void) { ++powerons; }
 void epd_poweroff(void) {}
@@ -77,7 +80,7 @@ int main(void) {
         assert(correct_target_at_draw && !memcmp(presented, target, FB_BYTES));
         assert(white_baseline && full_draws == 1 && draws == 1);
         assert(!memcmp(back, target, FB_BYTES));
-        assert(clocks == 1 && safe_clock == DISPLAY_PCLK_SAFE_MHZ && display_pclk_mhz() == DISPLAY_PCLK_SAFE_MHZ);
+        assert(clocks == 1 && safe_clock == READ_PICO_EPD_PCLK_MIN_MHZ && display_pclk_mhz() == READ_PICO_EPD_PCLK_MIN_MHZ);
         assert(powerons == 1 && clears == 1 && prefill == (bulk ? 127 : 32));
     }
     puts("display underrun: front retained, white back baseline, full GC16 recovery and bulk prefill passed");

@@ -1,7 +1,9 @@
+# 硬件只经板级接口 tr_board（实现是这块板的 board 组件）。/ Hardware only through the board interface tr_board
+# (implemented by this board's board component).
 set(main_requires
-    read_pico
+    tr_board
+    board
     read_pico_transfer
-    read_pico_usb
     read_pico_search
     read_pico_wifi_vault
     treader_net
@@ -9,9 +11,7 @@ set(main_requires
     pinyin_ime
     hangul_ime
     espressif__qrcode
-    continuous_du
-    e0470_epaper_waveform
-    read_pico_pmu
+    epdiy
     fatfs
     wear_levelling
     bootloader_support
@@ -27,6 +27,25 @@ set(main_requires
     mbedtls
     esp_wifi
 )
+# 小纸 Pico 自己的出厂和设备页（main/pico/：关于本机、设备自检、出厂 VCOM 标定）直接用它的板级头文件，只在这块板上编；
+# 别的板编 board_pages_none.c（没有这些页）。/ Read Pico's own factory and device pages (main/pico/: the device page,
+# the self-test and factory VCOM calibration) use its board headers directly and build on that board only; other
+# boards build board_pages_none.c (no such pages).
+idf_build_get_property(treader_board TREADER_BOARD)
+if(treader_board STREQUAL "read-pico")
+    set(board_srcs
+        "pico/pico_pages.c"
+        "pico/app_home.c"
+        "pico/app_selftest.c"
+        "pico/pmu_selftest.c"
+        "pico/vcom_setup.c"
+    )
+    set(board_dirs "pico")
+    list(APPEND main_requires read_pico read_pico_pmu e0470_epaper_waveform cst836u sc7a20h)
+else()
+    set(board_srcs "board_pages_none.c")
+    set(board_dirs)
+endif()
 idf_component_register(
     SRCS
         "app_main.c"
@@ -62,7 +81,6 @@ idf_component_register(
         "apps/tr_pin.c"
         "apps/tr_lock.c"
         "apps/tr_tarot.c"
-        "apps/app_home.c"
         "apps/app_book.c"
         "apps/app_transfer.c"
         "apps/app_usb.c"
@@ -92,12 +110,10 @@ idf_component_register(
         "book/text_enc.c"
         "apps/app_font_pick.c"
         "apps/app_sleep.c"
-        "apps/app_selftest.c"
         "font/ttf_font.c"
-        "factory/pmu_selftest.c"
-        "factory/vcom_setup.c"
+        ${board_srcs}
     REQUIRES ${main_requires}
-    INCLUDE_DIRS "." "app" "apps" "font" "ui" "factory" "book"
+    INCLUDE_DIRS "." "app" "apps" "font" "ui" "book" ${board_dirs}
     EMBED_FILES
         "assets/lock_4bpp.bin"
         "assets/logo_v.bin"

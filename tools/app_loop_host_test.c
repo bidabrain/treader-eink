@@ -32,7 +32,7 @@ static int64_t time_offset, time_step;
 static bool media_test, sd_font, saved_sd_font;
 static bool mounted_steps[32];
 static int media_lost, builtin_opens, font_opens, probes, loss_step;
-int E0470_WAVEFORM;
+const void* tr_board_waveform(void) {return NULL;}
 int ui_scale_pct = 100;
 void ui_set_scale(int pct) { ui_scale_pct = pct; }
 // 采样任务替身：页面回调里“刷屏”期间按这张表读触摸。/ Sampling-task stand-in: touch read from this table while a page
@@ -42,19 +42,16 @@ static busy_t busy[8];
 static int busy_n, busy_i, busy_pause, busy_done;
 static int64_t busy_cost_us;
 static bool in_sampler;
-int cst836u_read(void* h, cst836u_touch_t* t) {
-    (void)h;
+esp_err_t tr_board_touch_read(tr_touch_t* t) {
     sample_t s = samples[step];
     if (in_sampler) s = (sample_t){ busy[busy_i].x, busy[busy_i].y, busy[busy_i].count, 0 };
-    *t = (cst836u_touch_t){ .touched=s.count>0, .count=s.count, .x=s.x, .y=s.y };
+    *t = (tr_touch_t){ .touched=s.count>0, .count=s.count, .x=s.x, .y=s.y };
     t->points[0].active=s.count>0;
     return s.error;
 }
-int cst836u_get_info(void* h,cst836u_info_t* i) {(void)h;(void)i;return 0;}
 const char* esp_err_to_name(int e) {(void)e;return "test";}
 int64_t esp_timer_get_time(void) {return time_offset+(int64_t)(step+1)*time_step;}
 void vTaskDelay(int ms) {(void)ms;if (++step>=sample_count) longjmp(done,1);}
-bool continuous_du_init(void) {return true;}
 void guard_draw_result(EpdiyHighlevelState* h,enum EpdDrawError e) {(void)h;assert(e==0);}
 enum EpdDrawError update_display_area_with(EpdiyHighlevelState*h,const void*w,int m,EpdRect a) {(void)h;(void)w;(void)m;(void)a;return 0;}
 enum EpdDrawError update_display_full(EpdiyHighlevelState*h) {(void)h;fulls++;return 0;}
@@ -62,9 +59,9 @@ enum EpdDrawError update_display_mode(EpdiyHighlevelState*h,int m) {(void)h;(voi
 enum EpdDrawError update_display_white(EpdiyHighlevelState*h) {(void)h;return 0;}
 bool display_take_white_exit(void) {return false;}
 void rails_idle_check(int64_t n) {(void)n;}
-bool read_pico_pmu_ready(void) {return lock_due;}
-bool read_pico_pmu_take_key_short(void) {return true;}
-void enter_lock_and_sleep(EpdiyHighlevelState*h,int64_t*t,void*a) {(void)h;(void)t;(void)a;lock_due=false;locks++;time_offset+=1000000;}
+uint32_t tr_board_caps(void) {return lock_due ? TR_BOARD_CAP_POWER_KEY : 0;}
+bool tr_board_take_power_key(void) {return true;}
+void enter_lock_and_sleep(EpdiyHighlevelState*h,int64_t*t) {(void)h;(void)t;lock_due=false;locks++;time_offset+=1000000;}
 bool app_lock_powers_down(void) {return powers_down;}
 const char* app_settings_font_path(void) {return "builtin";}
 int app_settings_display_pct(void) {return 100;}
@@ -76,19 +73,19 @@ bool ttf_font_sd_suspended(void) {return false;}
 const char* ttf_font_path(void) {return "other";}
 int ttf_font_open(const char*p) {(void)p;font_opens++;sd_font=true;return 0;}
 int ttf_font_open_builtin(void) {assert(media_lost>0);builtin_opens++;sd_font=font_due=false;return 0;}
-int read_pico_sd_get_info(read_pico_sd_info_t*i) {
+esp_err_t tr_board_sd_get_info(tr_sd_info_t*i) {
     i->mounted=media_test?mounted_steps[step]:font_due;i->present=i->mounted;
     return media_test&&!i->mounted?ESP_ERR_INVALID_STATE:0;
 }
-void read_pico_sd_start_probe(void) {probes++;}
-esp_err_t read_pico_sd_check(void) {return ESP_OK;}
-esp_err_t read_pico_sd_remount(void) {return ESP_OK;}
+esp_err_t tr_board_sd_start_probe(void) {probes++;return ESP_OK;}
+esp_err_t tr_board_sd_check(void) {return ESP_OK;}
+esp_err_t tr_board_sd_remount(void) {return ESP_OK;}
 void book_cover_release(void) {}
 void pinyin_ime_unload(void) {}
 bool tr_net_busy(void) {return false;}
 void tr_net_cancel(void) {}
 bool tr_net_stop(int t) {(void)t;stops++;return true;}
-void tr_pin_gate(EpdiyHighlevelState* h, cst836u_handle_t tp, sc7a20h_handle_t a, int64_t* i) {(void)h;(void)tp;(void)a;(void)i;}
+void tr_pin_gate(EpdiyHighlevelState* h, int64_t* i) {(void)h;(void)i;}
 void tr_update_boot_cleanup(void) {}
 void tr_time_restore(void) {}
 bool auto_turn_active(void) {return false;}
@@ -121,13 +118,13 @@ static void run_busy(void) {
     if (busy_pause == 2) app_touch_resume();
     const int64_t base = esp_timer_get_time() / 1000;
     in_sampler = true;
-    for (busy_i = 0; busy_i < busy_n; busy_i++) app_touch_test_sample(&busy, base + busy[busy_i].ms);
+    for (busy_i = 0; busy_i < busy_n; busy_i++) app_touch_test_sample(base + busy[busy_i].ms);
     in_sampler = false;
     if (busy_pause == 1) app_touch_resume();
     time_offset += busy_cost_us;
 }
 static void add_busy(int x,int y,int count,int64_t ms) {busy[busy_n++]=(busy_t){x,y,count,ms};}
-static app_redraw_t touch(app_ctx_t*c,const cst836u_touch_t*t) {
+static app_redraw_t touch(app_ctx_t*c,const tr_touch_t*t) {
     (void)t;touch_calls++;assert(c->pressed&&c->consumed);
     run_busy();
     if(request_on_touch)c->request_app=&second;

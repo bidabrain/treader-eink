@@ -10,7 +10,7 @@
 const char* hr_page = "usb";
 
 static bool s_card = true;
-esp_err_t read_pico_sd_get_info(read_pico_sd_info_t* info) {
+esp_err_t HR_SD_GET_INFO(HR_SD_INFO* info) {
     memset(info, 0, sizeof(*info));
     info->present = info->mounted = s_card;
     info->free_bytes = 12ull * 1024 * 1024 * 1024 + 345678901ull;

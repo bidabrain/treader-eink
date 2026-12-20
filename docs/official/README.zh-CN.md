@@ -46,7 +46,7 @@
 
 ## 编译与烧写
 
-需要 ESP-IDF v6.1。`components/read_pico/read_pico_flash_hpm.c` 依赖 v6 才提供的
+需要 ESP-IDF v6.1。`boards/read-pico/components/read_pico/read_pico_flash_hpm.c` 依赖 v6 才提供的
 `esp_flash_chips/spi_flash_override.h`。
 
 ```sh
@@ -102,15 +102,19 @@ main/
   apps/             每个演示页一个文件，只导出 app_desc_t
   ui/               ui_kit 绘制原语与布局常量、ui_menu 两层菜单
   font/             stb_truetype 字形缓存
-  factory/          设备功能自检与出厂 VCOM 标定
+  pico/             小纸 Pico 的概览、设备功能自检与出厂 VCOM 标定
 components/
-  read_pico/        板级 BSP：I2C、EPD 板定义与扫描时序、TF 卡、蜂鸣器、flash HPM
-  read_pico_pmu/    CW32L010 协议主机端
+  tr_board/         板级接口：main 只经它碰硬件
+drivers/
   epdiy/            墨水屏渲染，裁剪至 LCD 外设路径
   continuous_du/    连续 DU：跨多轮累积相位，用于跟手
   cst836u/ sc7a20h/ fca9555/ sy7636a/    芯片驱动
   e0470_epaper_waveform/                 面板波形表与裁剪函数
   pwm_audio/        LEDC PWM 音频，蜂鸣器底层之一
+boards/read-pico/components/
+  board/            板级接口的小纸 Pico 实现
+  read_pico/        板级 BSP：I2C、EPD 板定义与扫描时序、TF 卡、蜂鸣器、flash HPM
+  read_pico_pmu/    CW32L010 协议主机端
 assets/             图片素材（main/assets/*.bin 的来源）
 tools/              字体与图片转换脚本
 ```
@@ -157,13 +161,13 @@ AP 与已有 WiFi 均提供传书网页二维码；热点页可切换连接 WiFi
 - 固件本体：Apache-2.0，见 [LICENSE](../../LICENSE)。
 - [epdiy](https://github.com/vroland/epdiy)：墨水屏时序与渲染。本仓库为按本板
   LCD 路径裁剪的 fork，LGPL-3.0-or-later，改动清单见
-  [components/epdiy/LICENSE](../../components/epdiy/LICENSE)。
+  [drivers/epdiy/LICENSE](../../drivers/epdiy/LICENSE)。
 - [stb_truetype](https://github.com/nothings/stb)：字形光栅化，公共领域。
 - [pwm_audio](https://github.com/espressif/esp-iot-solution/tree/master/components/audio/pwm_audio)：
   Espressif LEDC PWM 音频。本仓库为裁剪副本，Apache-2.0，见
-  [components/pwm_audio/LICENSE](../../components/pwm_audio/LICENSE)。
+  [drivers/pwm_audio/LICENSE](../../drivers/pwm_audio/LICENSE)。
 - 面板波形表随本板附带，按现状提供，Apache-2.0，见
-  [components/e0470_epaper_waveform/LICENSE](../../components/e0470_epaper_waveform/LICENSE)。
+  [drivers/e0470_epaper_waveform/LICENSE](../../drivers/e0470_epaper_waveform/LICENSE)。
 - 内置字体 `main/assets/builtin.ttf` 由 `tools/gen_builtin_font.py` 从
   [ChillDuanSans](https://github.com/Warren2060/ChillDuanSans)（寒蝉端黑体，
   Warren2060，SIL OFL-1.1）可变字体子集化生成。完整原版字体和许可证随 `sdcard/fonts/` 提供；内置修改版名为 Read Pico UI。两者均适用 OFL-1.1，详见 [部署说明](../../sdcard/README.md)。

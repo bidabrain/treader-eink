@@ -18,9 +18,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "cst836u.h"
 #include "epd_highlevel.h"
-#include "sc7a20h.h"
 
 /// 键盘的结果。/ Keypad outcome.
 typedef enum {
@@ -35,10 +33,10 @@ typedef enum {
 /// A blocking full-screen keypad. title is the heading and hint the line under it; with cancel the bottom-left key
 /// reads "Cancel". Power-key presses before ignore_power_until_ms do not count (leftovers from waking). out receives
 /// the four digits and a terminating zero.
-tr_pin_result_t tr_pin_pad(EpdiyHighlevelState* hl, cst836u_handle_t tp, const char* title, const char* hint,
+tr_pin_result_t tr_pin_pad(EpdiyHighlevelState* hl, const char* title, const char* hint,
                            bool cancel, int timeout_ms, int64_t ignore_power_until_ms, char out[5]);
 
 /// 开机或解锁时的密码关：没开密码直接返回；过关才返回。不操作或按电源键就锁屏睡眠，醒来接着要密码。
 /// The PIN gate at boot or unlock: returns at once when no PIN is set, otherwise only after the right PIN. No input
 /// or the power key locks and sleeps, and waking asks again.
-void tr_pin_gate(EpdiyHighlevelState* hl, cst836u_handle_t tp, sc7a20h_handle_t acc, int64_t* ignore_until_ms);
+void tr_pin_gate(EpdiyHighlevelState* hl, int64_t* ignore_until_ms);

@@ -32,7 +32,7 @@ This document is for **first-time human developers and AI agents**. After readin
   1. 用户通过功能菜单逐项检查硬件（屏、触摸、传感器、电源、TF 卡、蜂鸣器）。
   2. 开发者以它的板级支持包（BSP）与芯片驱动为起点写自己的固件。
 - **不是**：通用阅读器产品固件。页面是"演示 + 自检"，不追求功能完备。
-- **许可**：主体 Apache-2.0；`components/epdiy` 为 LGPL-3.0-or-later（上游 epdiy v2.0.0 的裁剪 fork）；内置字体 ChillDuanSans 为 SIL OFL-1.1。复用/分发前看各组件 `LICENSE`。
+- **许可**：主体 Apache-2.0；`drivers/epdiy` 为 LGPL-3.0-or-later（上游 epdiy v2.0.0 的裁剪 fork）；内置字体 ChillDuanSans 为 SIL OFL-1.1。复用/分发前看各组件 `LICENSE`。
 - **仓库关系**：上游为 `MindReset/read_pico_firmware`。在 fork 上工作时把上游加为 `upstream` 远端；向上游提 PR 前请阅读 [CONTRIBUTING.md](../CONTRIBUTING.md)。
 - **配套生态**：Dot Open Platform <https://github.com/MindReset/dot_open_platform>。
 
@@ -74,9 +74,9 @@ This document is for **first-time human developers and AI agents**. After readin
 | **devcontainer**（[.devcontainer/](../.devcontainer/)） | `devcontainer.json` 里 `build.args.DOCKER_TAG` 钉 v6.1 | 否（Windows 下容器看不到 COM 口）；同上从宿主烧 | 想在容器里用 IDF 扩展 / 调试 | 启动踩坑已解决（§13），编译路径同 docker run |
 | **CI**（[.github/workflows/build.yml](../.github/workflows/build.yml)） | 容器 `espressif/idf:v6.1` | 否 | 编译产品配置并自动发布 Release（中文版和英文版） | 由 GitHub 跑 |
 
-**必须 v6.1**：`components/read_pico/read_pico_flash_hpm.c` 依赖 v6 才有的 `esp_flash_chips/spi_flash_override.h`；[dependencies.lock](../dependencies.lock) 记录 `idf 6.1.0`。
+**必须 v6.1**：`boards/read-pico/components/read_pico/read_pico_flash_hpm.c` 依赖 v6 才有的 `esp_flash_chips/spi_flash_override.h`；[dependencies.lock](../dependencies.lock) 记录 `idf 6.1.0`。
 
-**`latest` 不等于 v6.1**。实测 `espressif/idf:latest` 是 master 快照：编译在 `components/epdiy/src/output_lcd/lcd_driver.c` 报 `lcd_ll_select_clk_src` / `lcd_ll_set_group_clock_coeff` 参数类型不匹配，而且会把 `dependencies.lock` 里的 `idf` 版本改写成 `6.2.0`。看到这两个现象任何一个 = 你的 IDF 不是 v6.1。
+**`latest` 不等于 v6.1**。实测 `espressif/idf:latest` 是 master 快照：编译在 `drivers/epdiy/src/output_lcd/lcd_driver.c` 报 `lcd_ll_select_clk_src` / `lcd_ll_set_group_clock_coeff` 参数类型不匹配，而且会把 `dependencies.lock` 里的 `idf` 版本改写成 `6.2.0`。看到这两个现象任何一个 = 你的 IDF 不是 v6.1。
 
 ### 3.2 本机 Windows 安装
 
@@ -177,6 +177,8 @@ idf.py size                       # CI 也跑这一步
 
 `idf.py flash` 内部就是 `esptool write_flash @flash_args`，三段镜像各归其位。没有 idf.py 的宿主走 §3.4。
 
+不带 `-DBOARD` 编的就是小纸 Pico（`boards/read-pico/`）。按板型编、每块板一个构建目录：`python tools/build_board.py read-pico`（输出在 `build-read-pico/`），`--list` 列出板型；见 [BOARDS.md](BOARDS.md)。
+
 烧写会**覆盖**设备出厂应用固件，但按当前 `flash_args` 不会写入 NVS；睡眠模式 / 字体选择 / 自检结果会保留。VCOM 在 PMU 里，不受影响。分区表 [partitions_16M.csv](../partitions_16M.csv)（Treader）：nvs 0x9000/0x5000、phy_init 0xE000/0x1000、ota_0 0x10000/7 MB、ota_1 0x710000/7 MB、otadata 0xE10000/8 KB；官方原先的 factory + storage 布局已替换，见 [docs/TREADER.md](TREADER.md)。
 
 ### 4.2 CI 等价编译（只验证能不能编过）
@@ -189,12 +191,14 @@ idf.py size
 
 ### 4.3 两套 sdkconfig 的边界
 
+产品配置分两层：根目录 [sdkconfig.defaults](../sdkconfig.defaults) 是所有板共用的（PSRAM 分配、栈、FreeRTOS、FATFS、Wi-Fi、LWIP、mbedTLS、回滚），[boards/read-pico/sdkconfig.defaults](../boards/read-pico/sdkconfig.defaults) 叠在后面，是这块板的芯片、flash / PSRAM 时序、缓存、CPU、控制台和 USB 字符串。下表“产品默认”指两层合起来。
+
 | 文件 | 用途 | 关键差异 |
 | --- | --- | --- |
-| [sdkconfig.defaults](../sdkconfig.defaults) | **产品默认**，真机用 | flash 120 MHz + HPM（HPM_DC 关）、Octal PSRAM 120 MHz、`SPIRAM_TIMING_TUNING` 类温度调优 **保持关闭**（板上 Zbit 0x5E 不在 IDF 验证表里，开了会在 `do_system_init_fn` abort）、64 KB 数据缓存 / 64 B 行、CPU 240 MHz、USB Serial/JTAG 控制台、FreeRTOS 1000 Hz、性能优化 |
+| [sdkconfig.defaults](../sdkconfig.defaults) + [boards/read-pico/sdkconfig.defaults](../boards/read-pico/sdkconfig.defaults) | **产品默认**，真机用 | flash 120 MHz + HPM（HPM_DC 关）、Octal PSRAM 120 MHz、`SPIRAM_TIMING_TUNING` 类温度调优 **保持关闭**（板上 Zbit 0x5E 不在 IDF 验证表里，开了会在 `do_system_init_fn` abort）、64 KB 数据缓存 / 64 B 行、CPU 240 MHz、USB Serial/JTAG 控制台、FreeRTOS 1000 Hz、性能优化 |
 | [sdkconfig.ci](../sdkconfig.ci) | **仅编译检查** | PSRAM 80 MHz、无 120 MHz/HPM、`COMPILER_WARN_WRITE_STRINGS=y` |
 
-规则：不要把 CI 时序当产品默认；不要把 `sdkconfig.defaults` 用到别的硬件上；`sdkconfig`（生成物）永远不提交。
+规则：不要把 CI 时序当产品默认；不要把 `boards/read-pico/sdkconfig.defaults` 用到别的硬件上；`sdkconfig`（生成物）永远不提交。
 
 ### 4.4 生成物与忽略项
 
@@ -219,18 +223,19 @@ idf.py size
 | 字体渲染、TF 卡字体加载 | [main/font/ttf_font.h](../main/font/ttf_font.h) / `ttf_font.c` |
 | 重新生成内置字体子集 | [tools/gen_builtin_font.py](../tools/gen_builtin_font.py) → `main/assets/builtin.ttf`（扫描 UI 字串 + `main/font/charset.txt`，≤700 KB） |
 | 开机图 / 锁屏图 | 源图 `assets/image/*.png` → `main/assets/*_4bpp.bin`（4bpp，尺寸必须等于 w×h/2，`images_match_panel()` 会校验） |
-| 板级初始化、I2C 普查、EPD 扫描时序、TF 卡、蜂鸣器、flash HPM | [components/read_pico/](../components/read_pico/) |
-| PMU 协议（CW32L010） | [components/read_pico_pmu/](../components/read_pico_pmu/)；线格式 `include/read_pico_pmu_protocol.h`；给 LLM 的完整说明 `docs/llms-full_zh_cn.md` / `llms-full_en.md`；寄存器表 `docs/pmu_registers_*.json` |
-| 出厂自检 / VCOM 标定 | [main/factory/](../main/factory/) |
-| 面板波形 | [components/e0470_epaper_waveform/](../components/e0470_epaper_waveform/)（`waveforms/*.h` 是数据表，**勿手改**；改波形失去保修） |
-| 连续 DU | [components/continuous_du/](../components/continuous_du/) |
+| 板级接口（main 只经它碰硬件） | [components/tr_board/include/tr_board.h](../components/tr_board/include/tr_board.h)；小纸 Pico 的实现 [boards/read-pico/components/board/](../boards/read-pico/components/board/)；多板布局见 [BOARDS.md](BOARDS.md)；`python tools/check_board_includes.py` 查 main 有没有绕过它 |
+| 板级初始化、I2C 普查、EPD 扫描时序、TF 卡、蜂鸣器、flash HPM | [boards/read-pico/components/read_pico/](../boards/read-pico/components/read_pico/) |
+| PMU 协议（CW32L010） | [boards/read-pico/components/read_pico_pmu/](../boards/read-pico/components/read_pico_pmu/)；线格式 `include/read_pico_pmu_protocol.h`；给 LLM 的完整说明 `docs/llms-full_zh_cn.md` / `llms-full_en.md`；寄存器表 `docs/pmu_registers_*.json` |
+| 概览 / 出厂自检 / VCOM 标定（小纸 Pico 专用） | [main/pico/](../main/pico/) |
+| 面板波形 | [drivers/e0470_epaper_waveform/](../drivers/e0470_epaper_waveform/)（`waveforms/*.h` 是数据表，**勿手改**；改波形失去保修） |
+| 连续 DU | [drivers/continuous_du/](../drivers/continuous_du/) |
 | 蜂鸣器乐谱离线试听 | [tools/buzzer_score_wav.c](../tools/buzzer_score_wav.c)（宿主机 `cc` 编译，出 WAV） |
 
 ### 5.1 生成物 / 第三方文件：不要手改
 
 - `main/font/fallback.h`、`main/font/stb_truetype.h`
-- `components/e0470_epaper_waveform/waveforms/*.h`
-- `components/epdiy/**`（上游裁剪 fork，改动清单在其 LICENSE；**连注释整理都不要做**）
+- `drivers/e0470_epaper_waveform/waveforms/*.h`
+- `drivers/epdiy/**`（上游裁剪 fork，改动清单在其 LICENSE；**连注释整理都不要做**）
 - `main/assets/*.bin`、`main/assets/builtin.ttf`（用 tools 重新生成）
 
 ---
@@ -241,16 +246,16 @@ idf.py size
 
 ```mermaid
 flowchart TD
-  A[app_main] --> B["read_pico_init(&hw)<br/>I2C · EPD · 触摸 · 加速度 · PMU"]
+  A[app_main] --> B["tr_board_init(&hw)<br/>小纸 Pico：read_pico_init · I2C · EPD · 触摸 · 加速度 · PMU"]
   B --> C["app_settings_init()<br/>NVS ns=read_pico"]
-  C --> D["resolve_vcom_at_boot()<br/>PMU vcom_get ×3 → epd_set_vcom"]
-  D --> E["pmu_selftest_bind / boot_resume"]
+  C --> D["tr_board_vcom_load()<br/>PMU vcom_get ×3 → epd_set_vcom"]
+  D --> E["board_pages_bind / board_pages_resume<br/>（小纸 Pico：pmu_selftest）"]
   E --> F["images_match_panel() → epd_poweron<br/>I2C 普查 → 清屏 → 开机图"]
   F --> G["ttf_font_init() 内置字体"]
   G --> H{触摸就绪?}
   H -- 否 --> X["日志 No touch controller<br/>app_main return，停在开机图"]
-  H -- 是 --> I{pmu_ready 且 VCOM 未标定?}
-  I -- 是 --> J["vcom_setup_run()<br/>出厂标定拦截页"]
+  H -- 是 --> I{TR_BOARD_CAP_FACTORY_VCOM 且 VCOM 未标定?}
+  I -- 是 --> J["board_pages_vcom_gate()<br/>小纸 Pico：vcom_setup_run 出厂标定拦截页"]
   I -- 否 --> K["app_loop_run(first_app)<br/>自检续跑→自检页，否则→概览"]
   J --> K
 ```
@@ -296,7 +301,7 @@ flowchart TD
 ### 6.4 刷新策略（[main/app/app_config.h](../main/app/app_config.h) + [main/display.c](../main/display.c)）
 
 - 档位 `APP_REFRESH_PROFILE`：`BALANCED`（默认：页 GL16、定稿 GC16、动态 DU、每 14 次软刷强制一次 GC16 压灰底）或 `ALL_DU`（实验，只看速度）。
-- 波形（[components/e0470_epaper_waveform](../components/e0470_epaper_waveform/)）：`E0470_WAVEFORM`（裁剪 GC16 36 相 / GL16 37 相 + 阈值 DU）、`E0470_FULL_WAVEFORM`（48/48/DU 20）、`E0470_GRAY8_WAVEFORM`（30 相，约 360 ms）、`E0470_FOLLOW_WAVEFORM`（开机生成 8 帧，跟手数字用）。帧周期 11090 µs（约 90 Hz）。
+- 波形（[drivers/e0470_epaper_waveform](../drivers/e0470_epaper_waveform/)）：`E0470_WAVEFORM`（裁剪 GC16 36 相 / GL16 37 相 + 阈值 DU）、`E0470_FULL_WAVEFORM`（48/48/DU 20）、`E0470_GRAY8_WAVEFORM`（30 相，约 360 ms）、`E0470_FOLLOW_WAVEFORM`（开机生成 8 帧，跟手数字用）。帧周期 11090 µs（约 90 Hz）。
 - pclk：默认 18 MHz，安全 12，最大 24。`EPD_DRAW_EMPTY_LINE_QUEUE` 时自动降到 12 MHz 并刷白。
 - 术语（DU / GC16 / GL16 / 跟随 DU / 连续 DU / 跟手 / 定稿 / 把手）见 AGENTS.md 术语表，注释里不要再解释。
 
@@ -309,7 +314,7 @@ flowchart TD
 - 三种睡眠前都把常开 SYS_VDD 上的外设收口：触摸深睡、加速度计掉电、9555 的 MODE 拉低与 Port1 推高；关机/软睡另把 CW_INT 改输出低，避免关机期间 INT# 被拉住。
 - NVS 键（命名空间 `read_pico`）：`sleep`(u8)、`font`(str，空 = 内置)、`lwake`、`lboot`、`pickup`。自检结果在命名空间 `pmu_st` 键 `blob`（magic 0xAA）。
 
-### 6.6 PMU 协议要点（[components/read_pico_pmu](../components/read_pico_pmu/)）
+### 6.6 PMU 协议要点（[boards/read-pico/components/read_pico_pmu](../boards/read-pico/components/read_pico_pmu/)）
 
 - 64 字节帧，magic 0xA5，CRC16-CCITT-FALSE，`session_id = boot_id`，事件 FIFO 深 8。
 - 电源状态：OFF, POWERING_ON, BOOT_WAIT, RUNNING, SHUTDOWN_PENDING, RESETTING, DOWNLOAD_MODE, FAULT, SOFT_SLEEP。
@@ -325,20 +330,11 @@ flowchart TD
 
 | 页 | 文件 | 标志 | Frozen 摘要 |
 | --- | --- | --- | --- |
-| 概览 | `app_home.c` | enter_full | — |
-| 墨水屏刷新 | `app_refresh.c` | — | GC16 / DU / 灰阶梯子与耗时矩阵 |
-| 阅读测试 | `app_reading.c` | enter_full | 后台排版任务跑在 core 1、结果放 PSRAM |
-| 触摸 | `app_touch.c` | — | 连续 DU 跟手；TAP_SLEEP 10 s 进深睡演示 |
-| 加速度 / 诊断 | `app_axis.c`（两个 `app_desc_t` 共享 `.user`） | — | 默认不跟手，点"监听"才 DU；敲击 200 Hz；FIFO 默认存满即停 |
-| 电源与电池 | `app_power.c` | — | 不关轨；**不写 SY7636A 任何寄存器**；只读条 |
-| 电源管理协议 | `app_pmu.c` | — | 四视图 信息/事件/配置/动作；Off/Reset/DL 走主机路径；不做出厂复位/硬复位/软睡；VCOM 只读 |
-| 电源按键 | `app_key.c` | holds_pmu, enter_full | 本页独占 PMU 事件，短按不锁屏；进页 GL16 后只刷变化块 |
+| 概览（小纸 Pico） | `pico/app_home.c` | enter_full | — |
 | 睡眠与唤醒 | `app_sleep.c` | enter_full | 底栏走 `ui_bar_rect`；拿起唤醒默认关；浅睡 350 mg / 3 拍 |
-| TF 卡与蜂鸣器 | `app_sd.c` | — | 无字体走 `ui_draw_no_font_page`；格式化两次确认（**会清空卡**）；探测 A/B/1b/4k |
 | 字体 | `app_font_pick.c` | enter_full | 列表行高 `UI_BTN_H`；行数由剩余高度解出；换字体/字重整屏 GC16 |
-| 扩展口 | `app_ioe.c` | — | CFG/INV 只读；不拨 SY_EN / VCOM_EN / MODE / XOE；只允许脉冲 TP_RST |
-| 设备功能自检 | `app_selftest.c` | holds_pmu | 底栏只留探测/清空；不等闹钟、不目视灯、不断电续跑 |
-| （出厂）VCOM 标定 | `factory/vcom_setup.c` | 非菜单页 | 副标题不写范围；数字带只用 FOLLOW DU；三位合法自动进确认；不写 ESP NVS |
+| 设备功能自检（小纸 Pico） | `pico/app_selftest.c` | holds_pmu | 底栏只留探测/清空；不等闹钟、不目视灯、不断电续跑 |
+| （出厂）VCOM 标定 | `pico/vcom_setup.c` | 非菜单页 | 副标题不写范围；数字带只用 FOLLOW DU；三位合法自动进确认；不写 ESP NVS |
 
 ---
 
@@ -364,12 +360,12 @@ flowchart TD
 
 ### 8.4 读 PMU 数据 / 发命令
 
-用 `read_pico_pmu_*` API，不要自己拼 I2C 帧。对照 `components/read_pico_pmu/docs/llms-full_zh_cn.md` 查命令码与 ACK 语义。禁止：`vcom_set`（除 `vcom_setup.c`）、出厂复位、硬复位。
+页面经 `tr_board.h` 用 PMU 的能力；只有 `main/pico/` 和 `boards/read-pico/components/board/` 直接用 `read_pico_pmu_*` API，不要自己拼 I2C 帧。对照 `boards/read-pico/components/read_pico_pmu/docs/llms-full_zh_cn.md` 查命令码与 ACK 语义。禁止：`vcom_set`（除 `vcom_setup.c`）、出厂复位、硬复位。
 
 ### 8.5 波形 / 时序禁区
 
 - 不改 `waveforms/*.h`；要试新裁剪参数走 `e0470_waveform_trim.c` 的 API（默认 erase_max 11 / sat_cut 5 / white_sat_cut 0 / hold 3）。
-- 不改 `sdkconfig.defaults` 的 120 MHz 与 HPM 相关项；不开 `SPIRAM_TIMING_TUNING`。
+- 不改 `boards/read-pico/sdkconfig.defaults` 的 120 MHz 与 HPM 相关项；不开 `SPIRAM_TIMING_TUNING`。
 - pclk 只在 12–24 MHz 内调，且优先改 `display.c` 常量而不是散落调用。
 
 ### 8.6 换开机图 / 锁屏图
@@ -386,8 +382,8 @@ flowchart TD
 - [ ] 没有改任何 `冻结 / Frozen:` 段落覆盖的行为——或者先改了段落并说明理由。
 - [ ] 没有写 SY7636A 的 VCOM / VLDO / 放电 / 延时 / VCOMCTL。
 - [ ] 没有在 `vcom_setup.c` 以外调用 `read_pico_pmu_vcom_set`；没有把 VCOM 写进 NVS。
-- [ ] 没有碰 `components/epdiy/**`、`main/font/fallback.h`、`stb_truetype.h`、`waveforms/*.h`。
-- [ ] 没有动 `sdkconfig.defaults` 的 120 MHz / HPM / PSRAM 项。
+- [ ] 没有碰 `drivers/epdiy/**`、`main/font/fallback.h`、`stb_truetype.h`、`waveforms/*.h`。
+- [ ] 没有动 `boards/read-pico/sdkconfig.defaults` 的 120 MHz / HPM / PSRAM 项。
 - [ ] 没有改 UI 字面量或日志字符串（除非任务明确要求）。
 - [ ] `render()` 仍然纯。
 - [ ] 没有改 `app_loop.c` 来加页面功能。
@@ -543,7 +539,7 @@ Read AGENTS.md, then docs/ONBOARDING.md, then docs/HANDOFF.md. Do not duplicate 
 
 | 现象 | 原因 / 处理 |
 | --- | --- |
-| 编译在 `components/epdiy/src/output_lcd/lcd_driver.c` 报 `lcd_ll_select_clk_src` / `lcd_ll_set_group_clock_coeff` 参数不匹配 | IDF 不是 v6.1（多半是 `espressif/idf:latest`）。换 `v6.1` 镜像；不要去改 epdiy |
+| 编译在 `drivers/epdiy/src/output_lcd/lcd_driver.c` 报 `lcd_ll_select_clk_src` / `lcd_ll_set_group_clock_coeff` 参数不匹配 | IDF 不是 v6.1（多半是 `espressif/idf:latest`）。换 `v6.1` 镜像；不要去改 epdiy |
 | `spi_flash_override.h` 找不到 | IDF 不是 v6.x。`idf.py --version` |
 | 容器 build 后 `dependencies.lock` 变 `M` | `git diff --ignore-cr-at-eol` 为空 → 只是 EOL，`git checkout -- dependencies.lock`。若 `version: 6.1.0` 变成别的 → 镜像错了，回退并换 v6.1 |
 | `docker pull` 报 `TLS handshake timeout` / `failed to fetch oauth token` | Docker Hub 链路问题，配代理后重试 |

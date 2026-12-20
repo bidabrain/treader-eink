@@ -6,9 +6,9 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
-typedef struct { bool touched; uint8_t count; uint16_t x, y; } cst836u_touch_t;
+typedef struct { bool touched; uint8_t count; uint16_t x, y; } tr_touch_t;
 typedef struct {
     int64_t now_ms;
-    const cst836u_touch_t *touch;
+    const tr_touch_t *touch;
     bool pressed, released, consumed;
 } app_ctx_t;

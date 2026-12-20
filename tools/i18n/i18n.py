@@ -29,8 +29,8 @@ TSV = ROOT / "i18n" / "ui.tsv"
 TABLE_C = ROOT / "components" / "tr_i18n" / "tr_i18n_table.c"
 FONTS = [ROOT / "main" / "assets" / "builtin.ttf", ROOT / "main" / "assets" / "builtin_ko.ttf"]
 LANGS = ["en", "ko"]
-SCAN = ["main", "components/treader_net", "components/read_pico_transfer", "components/read_pico_usb",
-        "components/read_pico"]
+# 板子的组件（boards/*/components）也有界面文字。/ Board components (boards/*/components) carry UI text too.
+SCAN = ["main", "components/treader_net", "components/read_pico_transfer", "boards"]
 SKIP = ("fallback.h", "stb_truetype.h", "gbk_table.h", "/vendor/", "/build/")
 
 CALL = re.compile(r'(?<![\w])(?:T|N_)\(\s*((?:"(?:[^"\\\n]|\\.)*"\s*)+)[,)]')

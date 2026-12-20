@@ -48,7 +48,7 @@ AI エージェント向けのディレクトリ構成、`app_desc_t` の仕様�
 
 ## ビルドと書き込み
 
-ESP-IDF v6.1 が必要です。`components/read_pico/read_pico_flash_hpm.c` は、
+ESP-IDF v6.1 が必要です。`boards/read-pico/components/read_pico/read_pico_flash_hpm.c` は、
 v6 でのみ提供される `esp_flash_chips/spi_flash_override.h` に依存しています。
 
 ```sh
@@ -104,15 +104,19 @@ main/
   apps/             デモごとに 1 ファイル。app_desc_t のみを公開
   ui/               ui_kit の描画プリミティブとレイアウト定数、ui_menu の 2 階層メニュー
   font/             stb_truetype のグリフキャッシュ
-  factory/          デバイス機能テストと出荷時の VCOM 校正
+  pico/             Read Pico の概要、デバイス機能テストと出荷時の VCOM 校正
 components/
-  read_pico/        ボード BSP：I2C、EPD 定義と走査タイミング、TF カード、ブザー、flash HPM
-  read_pico_pmu/    CW32L010 プロトコルのホスト実装
+  tr_board/         ボードインターフェース。main はこれを通してのみハードウェアに触れる
+drivers/
   epdiy/            LCD ペリフェラル経路に限定した電子ペーパーレンダラー
   continuous_du/    複数回の走査にわたり位相を蓄積し、指の動きに追従する連続 DU
   cst836u/ sc7a20h/ fca9555/ sy7636a/    チップドライバー
   e0470_epaper_waveform/                 パネル波形テーブルとトリミング関数
   pwm_audio/        LEDC PWM オーディオ。ブザーのバックエンドのひとつ
+boards/read-pico/components/
+  board/            ボードインターフェースの Read Pico 実装
+  read_pico/        ボード BSP：I2C、EPD 定義と走査タイミング、TF カード、ブザー、flash HPM
+  read_pico_pmu/    CW32L010 プロトコルのホスト実装
 assets/             main/assets/*.bin の元画像
 tools/              フォントと画像の変換スクリプト
 ```
@@ -159,13 +163,13 @@ AP と既存 WiFi の両モードで転送ページの QR コードを表示し�
 - ファームウェア本体：Apache-2.0。[LICENSE](../../LICENSE) を参照してください。
 - [epdiy](https://github.com/vroland/epdiy)：電子ペーパーのタイミング制御と描画。
   本ボードの LCD 経路に合わせて機能を絞ったフォークです。LGPL-3.0-or-later。
-  変更内容は [components/epdiy/LICENSE](../../components/epdiy/LICENSE) に記載しています。
+  変更内容は [drivers/epdiy/LICENSE](../../drivers/epdiy/LICENSE) に記載しています。
 - [stb_truetype](https://github.com/nothings/stb)：グリフのラスタライズ。パブリックドメイン。
 - [pwm_audio](https://github.com/espressif/esp-iot-solution/tree/master/components/audio/pwm_audio)：
   Espressif の LEDC PWM オーディオ。機能を絞ったコピーを Apache-2.0 で使用しています。
-  [components/pwm_audio/LICENSE](../../components/pwm_audio/LICENSE) を参照してください。
+  [drivers/pwm_audio/LICENSE](../../drivers/pwm_audio/LICENSE) を参照してください。
 - パネル波形テーブルはボードに付属し、現状のまま Apache-2.0 で提供されます。
-  [components/e0470_epaper_waveform/LICENSE](../../components/e0470_epaper_waveform/LICENSE) を参照してください。
+  [drivers/e0470_epaper_waveform/LICENSE](../../drivers/e0470_epaper_waveform/LICENSE) を参照してください。
 - 内蔵フォント `main/assets/builtin.ttf` は、Warren2060 氏の可変フォント
   [ChillDuanSans](https://github.com/Warren2060/ChillDuanSans) を
   `tools/gen_builtin_font.py` でサブセット化したものです。未変更の完全版と原ライセンスは

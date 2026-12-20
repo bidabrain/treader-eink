@@ -30,7 +30,12 @@ __attribute__((weak)) void book_image_fill(const uint8_t* src, int sw, int sh, u
     for (int y = 0; y < dh; y++)
         for (int x = 0; x < dw; x++) dst[y * dw + x] = src[(y * sh / dh) * sw + x * sw / dw];
 }
-#include "read_pico_pmu.h"
+#if __has_include("tr_board.h")
+#include "board_pages.h"
+#include "tr_board.h"
+#else
+#include "read_pico_pmu.h"   // 改动前的代码（compare.sh 的基线）/ The pre-change code (compare.sh baseline)
+#endif
 #include "tr_ui.h"
 #include "ttf_font.h"
 #include "ui_kit.h"
@@ -179,10 +184,50 @@ enum EpdRotation epd_get_rotation(void) { return EPD_ROT_PORTRAIT; }
 
 /* ---- 其他替身 / Other shims ---- */
 
+#if __has_include("tr_board.h")
+// 板级接口替身：照小纸 Pico 回答（电量 82%、不在充电、硬件都在、TF 卡没插）；页面需要别的数据就自己定义。
+// Board interface stand-ins answering as Read Pico (82% battery, not charging, all hardware present, no TF card); a
+// page needing other data defines its own.
+int tr_board_battery_percent(void) { return 82; }
+__attribute__((weak)) bool tr_board_battery(int* percent, bool* charging) {
+    *percent = 82;
+    *charging = false;
+    return true;
+}
+__attribute__((weak)) bool tr_board_external_power(void) { return true; }
+__attribute__((weak)) uint32_t tr_board_caps(void) {
+    return TR_BOARD_CAP_POWER_KEY | TR_BOARD_CAP_RTC | TR_BOARD_CAP_ACCEL | TR_BOARD_CAP_SOFT_SLEEP |
+           TR_BOARD_CAP_POWER_OFF | TR_BOARD_CAP_USB_MSC | TR_BOARD_CAP_FACTORY_VCOM | TR_BOARD_CAP_POWER_STATUS;
+}
+__attribute__((weak)) esp_err_t tr_board_power_status(bool refresh, tr_board_power_status_t* out) {
+    (void)refresh;
+    *out = (tr_board_power_status_t){0};
+    return ESP_OK;
+}
+__attribute__((weak)) esp_err_t tr_board_sd_get_info(tr_sd_info_t* info) {
+    *info = (tr_sd_info_t){0};
+    return ESP_ERR_INVALID_STATE;
+}
+__attribute__((weak)) uint32_t tr_board_sd_generation(void) { return 0; }
+__attribute__((weak)) int tr_board_sd_fat_drive(void) { return -1; }
+__attribute__((weak)) void tr_board_usb_get_status(tr_usb_status_t* out) { *out = (tr_usb_status_t){0}; }
+// 波形表只当标识传给推屏替身。/ Waveforms only pass through to the present stand-ins as identities.
+__attribute__((weak)) const EpdWaveform* tr_board_waveform(void) { return NULL; }
+__attribute__((weak)) const EpdWaveform* tr_board_follow_waveform(void) { return NULL; }
+__attribute__((weak)) const EpdWaveform* tr_board_gray8_waveform(void) { return NULL; }
+__attribute__((weak)) int tr_board_key_hit(int x, int y) { return y >= 1300 && x < 480 ? x / 160 : -1; }
+__attribute__((weak)) bool tr_board_shake_armed(void) { return false; }
+__attribute__((weak)) int tr_board_shake_read(void) { return -1; }
+// 小纸 Pico 的设置 › 关于里有设备信息和设备自检两行。/ Read Pico's Settings › About has the device and self-test rows.
+static const app_desc_t s_board_page;
+__attribute__((weak)) const app_desc_t* board_pages_device(void) { return &s_board_page; }
+__attribute__((weak)) const app_desc_t* board_pages_selftest(void) { return &s_board_page; }
+#else
 static pmu_snapshot_t s_pmu = {.soc_permille = 820};
 bool read_pico_pmu_ready(void) { return true; }
 const pmu_snapshot_t* read_pico_pmu_get(void) { return &s_pmu; }
 int read_pico_pmu_battery_percent(void) { return (s_pmu.soc_permille + 5) / 10; }
+#endif
 // 状态栏的 Wi-Fi 名默认为空，原有截图不变；页面可以改 hr_wifi_name。/ The status-bar Wi-Fi name is empty by default so
 // existing shots stay the same; a page may set hr_wifi_name.
 char hr_wifi_name[33];

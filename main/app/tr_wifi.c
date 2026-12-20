@@ -23,7 +23,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "nvs.h"
-#include "read_pico_sd.h"
+#include "tr_board.h"
 #include "read_pico_transfer.h"
 #include "read_pico_wifi_vault.h"
 #include "treader_net.h"
@@ -49,8 +49,8 @@ static uint32_t now_or_zero(void) {
 }
 
 bool tr_wifi_card_ok(void) {
-    read_pico_sd_info_t info;
-    return read_pico_sd_get_info(&info) == ESP_OK && info.present && info.mounted;
+    tr_sd_info_t info;
+    return tr_board_sd_get_info(&info) == ESP_OK && info.present && info.mounted;
 }
 
 /* ---- 钥匙和文件 / Key and file ---- */

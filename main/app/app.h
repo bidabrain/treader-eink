@@ -22,11 +22,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "cst836u.h"
 #include "epd_highlevel.h"
 #include "epdiy.h"
 #include "app_config.h"
-#include "sc7a20h_lab.h"
+#include "tr_board.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -57,8 +56,7 @@ typedef struct ui_gesture_event_s ui_gesture_event_t;
 typedef struct {
     EpdiyHighlevelState* hl;
     uint8_t* fb;
-    sc7a20h_handle_t acc;
-    cst836u_handle_t tp;
+    /// 加速度计能用（晃动翻页、拿起唤醒）。/ The accelerometer works (shake turns, pickup wake).
     bool sensor_ready;
     /// 现在恒为 false：开机不再初始化连续 DU。/ Always false now: continuous DU is not set up at boot.
     bool continuous_ready;
@@ -69,8 +67,7 @@ typedef struct {
     int64_t input_ms;
     /// 去抖后的触摸快照：空槽已清零，抬手后保留最后一次坐标。
     /// / Debounced touch: empty slots cleared; last coords kept after lift.
-    const cst836u_touch_t* touch;
-    const cst836u_info_t* touch_info;
+    const tr_touch_t* touch;
     /// 本轮是不是按下沿 / 抬起沿，触摸页的跟随节流要用。
     /// / Press/release edge this tick. Touch tracking uses this to throttle.
     bool pressed;
@@ -134,7 +131,7 @@ struct app_desc_s {
     bool (*present)(app_ctx_t* ctx, app_redraw_t redraw);
     /// 设置后独占触摸派发，替代 on_touch。/ Exclusive gesture dispatch replaces on_touch.
     app_redraw_t (*on_gesture)(app_ctx_t* ctx, const ui_gesture_event_t* event);
-    app_redraw_t (*on_touch)(app_ctx_t* ctx, const cst836u_touch_t* touch);
+    app_redraw_t (*on_touch)(app_ctx_t* ctx, const tr_touch_t* touch);
     /// 默认只收 UI_KEY_1；owns_keys 页面在菜单外接收三键。
     /// / Only KEY1 normally; owns_keys pages receive all three keys outside the menu.
     app_redraw_t (*on_key)(app_ctx_t* ctx, int key);

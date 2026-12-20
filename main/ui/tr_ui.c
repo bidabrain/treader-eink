@@ -14,7 +14,7 @@
 #include <time.h>
 
 #include "book_cover.h"
-#include "read_pico_pmu.h"
+#include "tr_board.h"
 #include "tr_wifi.h"
 #include "ttf_font.h"
 #include "ui_kit.h"
@@ -301,7 +301,7 @@ void tr_status_bar(uint8_t* fb) {
     int right = TR_W - TR_MARGIN;
     // 电量按电池静置电压查表（和 TreaderOS 同一张），不用芯片的百分比。/ The level comes from the rest-voltage table
     // (the same as TreaderOS), not the chip's percentage.
-    const int pct = read_pico_pmu_battery_percent();
+    const int pct = tr_board_battery_percent();
     if (pct >= 0) {
         // 电池外框、正极帽和电量填充。/ Battery outline, terminal and fill.
         const int bw = TR_S(40), bh = TR_S(22), bx = TR_W - TR_MARGIN - TR_S(44), by = TR_STATUS_Y + TR_S(6);

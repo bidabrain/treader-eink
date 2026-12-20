@@ -8,10 +8,10 @@
  */
 
 #include "app_registry.h"
+#include "board_pages.h"
 #include "tr_ui.h"
 
 extern const app_desc_t app_tr_home;
-extern const app_desc_t app_selftest;
 
 // 功能清单（2026-11-21 起）在 tr_ui.c 的 TAB_LABELS / TAB_ICONS 和 tr_nav.c 的 tr_nav_tab_app 里；“全部”页和底部
 // 标签栏都从那里取。这里只留开机页和自检页。
@@ -24,6 +24,7 @@ const app_desc_t* app_home_page(void) {
     return &app_tr_home;
 }
 
+// 自检页由板子提供，没有就是 NULL。/ The self-test page comes from the board; NULL when it has none.
 const app_desc_t* app_selftest_page(void) {
-    return &app_selftest;
+    return board_pages_selftest();
 }

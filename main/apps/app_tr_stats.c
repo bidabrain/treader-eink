@@ -193,7 +193,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     draw_books(fb, y + TR_S(24));
 }
 
-static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
+static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     if (ui_rect_hit(BACK_RECT, touch->x, touch->y)) ctx->request_return = true;
     return APP_REDRAW_NONE;
 }

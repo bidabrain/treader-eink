@@ -10,6 +10,7 @@
 
 #include "ui_menu.h"
 
+#include "tr_board.h"
 #include "ui_kit.h"
 
 static EpdRect menu_btn_rect(void) {
@@ -46,13 +47,8 @@ bool ui_menu_handle_hit_test(uint16_t x, uint16_t y) {
     return ui_rect_hit(menu_btn_rect(), x, y);
 }
 
-// 按 UI_KEY_PITCH 均分，三个按键的中心（80/240/400）正好落在各段中点，
-// 手指偏一点也还在同一段里。
-// Split by UI_KEY_PITCH so the three key centers (80/240/400) sit at mid-segment;
-// a slight finger miss still lands in the same segment.
+// 三键在哪由板子定（小纸 Pico 在屏幕下方的触摸条里）。/ Where the three keys are is the board's call (on Read Pico,
+// in the touch strip below the display).
 int ui_key_hit_test(uint16_t x, uint16_t y) {
-    if (y < UI_KEY_AREA_TOP) return -1;
-    int index = (int)x / UI_KEY_PITCH;
-    if (index >= UI_KEY_COUNT) return -1;
-    return index;
+    return tr_board_key_hit(x, y);
 }

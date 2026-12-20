@@ -35,7 +35,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "page_cache.h"
-#include "read_pico_sd.h"
+#include "tr_board.h"
 #include "tr_i18n.h"
 #include "tr_kbd.h"
 #include "tr_lock.h"
@@ -499,7 +499,7 @@ static app_redraw_t list_touch(int x, int y) {
     return APP_REDRAW_PAGE;
 }
 
-static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
+static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const int x = touch->x, y = touch->y;
     if (s_view == V_EDIT) {
         if (y < TR_S(180) && x < 96) return back(ctx);

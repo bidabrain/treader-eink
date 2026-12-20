@@ -47,7 +47,7 @@
 #include "book_store.h"
 #include "book_progress.h"
 #include "display.h"
-#include "e0470_epaper_waveform.h"
+#include "tr_board.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "read_pico_transfer.h"
@@ -1158,7 +1158,7 @@ static bool present(app_ctx_t* ctx, app_redraw_t redraw) {
         return true;
     }
     if (redraw != APP_REDRAW_AREA) return false;
-    guard_draw_result(ctx->hl, update_display_area_with(ctx->hl, s_settle ? &E0470_WAVEFORM : &E0470_FOLLOW_WAVEFORM,
+    guard_draw_result(ctx->hl, update_display_area_with(ctx->hl, s_settle ? tr_board_waveform() : tr_board_follow_waveform(),
                       s_settle ? MODE_GL16 : MODE_DU, s_area));
     s_settle = false;
     return true;

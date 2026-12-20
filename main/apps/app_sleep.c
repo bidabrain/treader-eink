@@ -19,7 +19,6 @@
 #include "app_touch.h"
 #include "display.h"
 #include "esp_log.h"
-#include "read_pico_pmu.h"
 #include "settings.h"
 #include "sleep.h"
 #include "treader_net.h"
@@ -214,19 +213,21 @@ static const char* last_text(void) {
     return boot != 0 ? boot_text(boot) : "-";
 }
 
-static void sleep_sync_pmu(app_ctx_t* ctx) {
-    const pmu_snapshot_t* s = read_pico_pmu_get();
-    s_ui.pmu_ok = s->present && s->status_ok;
-    s_ui.wake_reason = s->wake_reason;
+// 开机原因、闹钟和来电开机由板子报（小纸 Pico 是 PMU）；板子没有就都当没有。/ The boot reason, alarm and power-on
+// on charge come from the board (the PMU on Read Pico); a board without them reports none.
+static void sleep_sync_pmu(app_ctx_t* ctx, const tr_board_power_status_t* s) {
+    s_ui.pmu_ok = s->ok;
+    s_ui.wake_reason = s->boot_reason;
     s_ui.alarm_mode = s->alarm_mode;
-    s_ui.wake_on_charge = s->config.wake_on_charge;
-    s_ui.pickup_ok = ctx->sensor_ready && ctx->acc != NULL;
+    s_ui.wake_on_charge = s->wake_on_charge;
+    s_ui.pickup_ok = ctx->sensor_ready;
     if (s_ui.pmu_ok) app_settings_set_last_boot(s_ui.wake_reason);
 }
 
 static void sleep_reload(app_ctx_t* ctx) {
-    read_pico_pmu_refresh();
-    sleep_sync_pmu(ctx);
+    tr_board_power_status_t s = {0};
+    (void)tr_board_power_status(true, &s);
+    sleep_sync_pmu(ctx, &s);
     s_last_poll_ms = ctx->now_ms;
 }
 
@@ -328,18 +329,22 @@ static void sleep_try(app_ctx_t* ctx) {
         ESP_LOGW(TAG, "host sleep failed: %s, light sleep", esp_err_to_name(app_enter_host_sleep(mode)));
     }
     epd_poweroff();
-    app_light_sleep_wait(s_ui.pickup_ok ? ctx->acc : NULL);
+    app_light_sleep_wait(s_ui.pickup_ok);
     app_lock_ignore_for(APP_LOCK_IGNORE_BOOT_MS);
     // 试睡醒来和真正锁屏一样要过锁屏密码。/ Waking from a trial sleep passes the lock PIN like a real lock.
-    tr_pin_gate(ctx->hl, ctx->tp, ctx->acc, NULL);
+    tr_pin_gate(ctx->hl, NULL);
     app_touch_resume();
 }
 
 static app_redraw_t sleep_on_hit(app_ctx_t* ctx, int hit) {
     switch (hit) {
-        case SLEEP_HIT_LIGHT:
         case SLEEP_HIT_DEEP:
         case SLEEP_HIT_OFF:
+            // 板子不能软睡或关机就不让选。/ Not selectable when the board cannot soft-sleep or power off.
+            if (!(tr_board_caps() & (hit == SLEEP_HIT_DEEP ? TR_BOARD_CAP_SOFT_SLEEP : TR_BOARD_CAP_POWER_OFF)))
+                return APP_REDRAW_NONE;
+            // fall through
+        case SLEEP_HIT_LIGHT:
             app_settings_set_sleep_mode((app_sleep_mode_t)hit);
             ESP_LOGI(TAG, "lock mode %s", app_sleep_mode_name((app_sleep_mode_t)hit));
             return APP_REDRAW_PAGE;
@@ -374,7 +379,7 @@ static EpdRect area_hint(app_ctx_t* ctx) {
     return ui_content_refresh_area();
 }
 
-static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
+static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const sleep_geom_t g = sleep_geom();
     return sleep_on_hit(ctx, sleep_hit_test(&g, touch->x, touch->y));
 }
@@ -382,9 +387,10 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
 static app_redraw_t on_tick(app_ctx_t* ctx) {
     if (ctx->now_ms - s_last_poll_ms < SLEEP_POLL_MS) return APP_REDRAW_NONE;
     s_last_poll_ms = ctx->now_ms;
-    if (read_pico_pmu_poll() != ESP_OK) return APP_REDRAW_NONE;
+    tr_board_power_status_t s = {0};
+    if (tr_board_power_status(false, &s) != ESP_OK) return APP_REDRAW_NONE;
     sleep_ui_t prev = s_ui;
-    sleep_sync_pmu(ctx);
+    sleep_sync_pmu(ctx, &s);
     if (sleep_ui_same(&s_ui, &prev)) return APP_REDRAW_NONE;
     draw_sleep_page(ctx->fb);
     return APP_REDRAW_AREA;

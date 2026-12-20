@@ -19,7 +19,7 @@
 #include "display.h"
 #include "esp_log.h"
 #include "esp_timer.h"
-#include "read_pico_sd.h"
+#include "tr_board.h"
 #include "settings.h"
 #include "ttf_font.h"
 #include "ui_kit.h"
@@ -301,8 +301,8 @@ static void draw_fonts(uint8_t* fb, const font_geom_t* g, int leaf) {
 
 static void draw_page(uint8_t* fb, int leaf, bool time_samples) {
     if (!ttf_font_ready()) {
-        read_pico_sd_info_t sd = { 0 };
-        read_pico_sd_get_info(&sd);
+        tr_sd_info_t sd = { 0 };
+        tr_board_sd_get_info(&sd);
         ui_draw_no_font_page(fb, sd.present, false);
         return;
     }
@@ -374,8 +374,8 @@ static app_redraw_t pick(int index) {
     } else {
         const ttf_font_item_t* item = ttf_font_item(index - 1);
         if (item == NULL) return APP_REDRAW_NONE;
-        read_pico_sd_info_t sd = {0};
-        read_pico_sd_get_info(&sd);
+        tr_sd_info_t sd = {0};
+        tr_board_sd_get_info(&sd);
         if (!sd.present || !sd.mounted) return APP_REDRAW_FULL;
         // 先打开，确认真的换上了再存；坏字体不写进设置，免得开机和换卡时反复重试它。
         // Open first and save only once it is really in use; a broken font never reaches the settings, so boot and
@@ -404,7 +404,7 @@ static void font_on_exit(app_ctx_t* ctx) {
     ttf_set_weight(ttf_base_weight());
 }
 
-static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
+static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     if (!ttf_font_ready()) return APP_REDRAW_NONE;
     const int hit = hit_test(touch->x, touch->y, ctx->leaf);
     if (hit == FONT_HIT_PREV) {

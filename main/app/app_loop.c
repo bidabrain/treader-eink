@@ -74,15 +74,11 @@
 #include "app_registry.h"
 #include "tr_nav.h"
 #include "display.h"
-#include "e0470_epaper_waveform.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "read_pico_board.h"
-#include "read_pico_pmu.h"
-#include "read_pico_sd.h"
 #include "settings.h"
 #include "sleep.h"
 #include "ttf_font.h"
@@ -93,6 +89,7 @@
 #include "pinyin_ime.h"
 #include "book_cover.h"
 #include "treader_net.h"
+#include "tr_board.h"
 #include "tr_pin.h"
 #include "tr_time.h"
 #include "tr_update.h"
@@ -135,7 +132,7 @@ void app_present(app_ctx_t* ctx, const app_desc_t* app, app_redraw_t redraw) {
                 ? app->area_hint(ctx)
                 : ui_content_refresh_area();
             result = update_display_area_with(
-                ctx->hl, &E0470_WAVEFORM, APP_DYNAMIC_REFRESH_MODE, area
+                ctx->hl, tr_board_waveform(), APP_DYNAMIC_REFRESH_MODE, area
             );
             break;
         }
@@ -203,11 +200,11 @@ static void switch_to(
 // 空槽常带着抬起事件或残留坐标，不能进页面看到的快照；抬手后保留最后一次位置。
 // Empty slots often carry lift events or stale coords; keep last position on lift.
 static void debounce_touch(
-    cst836u_touch_t* latest, const cst836u_touch_t* raw, bool released
+    tr_touch_t* latest, const tr_touch_t* raw, bool released
 ) {
     if (raw->touched) {
         *latest = *raw;
-        for (int i = 0; i < CST836U_MAX_POINTS; i++) {
+        for (int i = 0; i < TR_TOUCH_MAX_POINTS; i++) {
             if (!latest->points[i].active) {
                 memset(&latest->points[i], 0, sizeof(latest->points[i]));
             }
@@ -215,11 +212,10 @@ static void debounce_touch(
     } else if (released) {
         latest->touched = false;
         latest->count = 0;
-        for (int i = 0; i < CST836U_MAX_POINTS; i++) {
+        for (int i = 0; i < TR_TOUCH_MAX_POINTS; i++) {
             latest->points[i].active = false;
         }
     }
-    memcpy(latest->raw, raw->raw, sizeof(raw->raw));
 }
 
 // 每挂上一张卡加一；TF 卡字体在这一次挂载上加载失败过就不再反复重试（每次重试都会卸掉当前字体），换卡或重新挂载后
@@ -242,11 +238,11 @@ static bool try_load_saved_sd_font(bool allow_probe) {
         return false;
     }
 
-    read_pico_sd_info_t info;
-    esp_err_t err = read_pico_sd_get_info(&info);
+    tr_sd_info_t info;
+    esp_err_t err = tr_board_sd_get_info(&info);
     if (err == ESP_ERR_NOT_FINISHED) return false;
     if (!info.mounted) {
-        if (allow_probe && err == ESP_ERR_INVALID_STATE) read_pico_sd_start_probe();
+        if (allow_probe && err == ESP_ERR_INVALID_STATE) tr_board_sd_start_probe();
         return false;
     }
     if (ttf_font_open(path) == ESP_OK && !ttf_font_is_builtin()) return true;
@@ -266,8 +262,8 @@ static bool s_remount_pending;
 
 static bool poll_media(app_ctx_t* ctx, const app_desc_t* current,
                        bool* mounted, bool* invalidated) {
-    read_pico_sd_info_t info = {0};
-    esp_err_t err = read_pico_sd_get_info(&info);
+    tr_sd_info_t info = {0};
+    esp_err_t err = tr_board_sd_get_info(&info);
     if (err == ESP_ERR_NOT_FINISHED) return false;
     bool ready = err == ESP_OK && info.mounted;
     // 每次开机第一次见到卡挂好，清理在线升级下载过的升级包。/ First mounted card per boot: clean up the online
@@ -297,7 +293,7 @@ static bool poll_media(app_ctx_t* ctx, const app_desc_t* current,
         // 失效的卡要先确认没有使用者再重挂：页面已在丢卡时收尾，字体已切回内置。
         // Remount only with no users left: the page wound down at loss and the font is already built in.
         if (ttf_font_ready() && !ttf_font_is_builtin()) ttf_font_open_builtin();
-        if (read_pico_sd_remount() == ESP_ERR_NOT_FINISHED) s_remount_pending = true;
+        if (tr_board_sd_remount() == ESP_ERR_NOT_FINISHED) s_remount_pending = true;
         else s_remount_pending = false;
     }
     if (!info.present) s_remount_pending = false;
@@ -340,13 +336,13 @@ static void lock_and_resume(
     if (tr_net_busy()) ESP_LOGI(TAG, "lock: stopping background sync");
     if (!tr_net_stop(8000)) ESP_LOGW(TAG, "sync still running at lock");
     if (winds_down && current->on_exit != NULL) current->on_exit(ctx);
-    enter_lock_and_sleep(ctx->hl, &s_lock_ignore_until_ms, ctx->acc);
+    enter_lock_and_sleep(ctx->hl, &s_lock_ignore_until_ms);
     // 开了锁屏密码：过关之前不回任何页面。/ With a lock PIN set, no page returns before the gate is passed.
-    tr_pin_gate(ctx->hl, ctx->tp, ctx->acc, &s_lock_ignore_until_ms);
+    tr_pin_gate(ctx->hl, &s_lock_ignore_until_ms);
     // 锁屏期间可能换过卡（浅睡时检测脚的变化不会被看到）：先问一次卡，换过就按拔卡处理再重新挂载。
     // The card may have been swapped while locked (light sleep never sees the detect pin change): ask the card first;
     // a swap is handled like a removal and remounted.
-    read_pico_sd_check();
+    tr_board_sd_check();
     if (winds_down && current->on_enter != NULL) current->on_enter(ctx);
     ctx->now_ms = esp_timer_get_time() / 1000;
     poll_media(ctx, current, media_mounted, media_invalidated);
@@ -372,21 +368,16 @@ void app_loop_run(const app_loop_config_t* config) {
         ? config->first_app
         : app_home_page();
 
-    cst836u_info_t touch_info = { 0 };
-    cst836u_get_info(config->tp, &touch_info);
-    cst836u_touch_t latest = { 0 };
+    tr_touch_t latest = { 0 };
 
     app_ctx_t ctx = {
         .hl = config->hl,
         .fb = config->fb,
-        .acc = config->acc,
-        .tp = config->tp,
         .sensor_ready = config->sensor_ready,
         // 连续 DU 只给已删掉的触摸演示页用，开机不再申请它的 812 KB 状态表。/ Continuous DU only served the
         // removed touch demo page, so its 812 KB state table is no longer allocated at boot.
         .continuous_ready = false,
         .touch = &latest,
-        .touch_info = &touch_info,
     };
 
     bool was_touched = false;
@@ -412,14 +403,14 @@ void app_loop_run(const app_loop_config_t* config) {
     // 开机也要过锁屏密码（深睡、关机醒来都是重新开机）；过关之前不进任何页面。
     // Boot passes the lock PIN too (waking from deep sleep or power-off is a fresh boot); no page opens before it.
     apply_scale(current);
-    tr_pin_gate(ctx.hl, ctx.tp, ctx.acc, &s_lock_ignore_until_ms);
+    tr_pin_gate(ctx.hl, &s_lock_ignore_until_ms);
 
     if (current->on_enter != NULL) current->on_enter(&ctx);
     poll_media(&ctx, current, &media_mounted, &media_invalidated);
     // 首帧必须整屏 GC16：fb 里还是 app_main 画的开机图，DU 盖不掉。
     // First frame must be full GC16: fb still holds the splash; DU cannot cover it.
     app_present(&ctx, current, APP_REDRAW_FULL);
-    app_touch_start(config->tp);
+    app_touch_start();
     ESP_LOGI(TAG, "UI ready on %s", current->title);
 
     int64_t alive_ms = 0;
@@ -437,12 +428,12 @@ void app_loop_run(const app_loop_config_t* config) {
         // 设置页改了显示大小也在下一轮生效。/ A display-size change in settings applies from the next tick too.
         apply_scale(current);
         perf_loop_tick();
-        cst836u_touch_t touch = { 0 };
+        tr_touch_t touch = { 0 };
         // 主循环忙着的时候点的几下由采样任务排着，这里按顺序拿；in_ms 是那一帧读到的时间，手势和按键时长都按它算。
         // Taps made while the loop was busy were queued by the sampling task and come here in order; in_ms is when the
         // frame was read, and gestures and key hold times are measured with it.
         int64_t in_ms = 0;
-        esp_err_t err = app_touch_read(config->tp, &touch, &in_ms);
+        esp_err_t err = app_touch_read(&touch, &in_ms);
         ctx.input_ms = in_ms;
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "CST836U read failed: %s", esp_err_to_name(err));
@@ -471,7 +462,7 @@ void app_loop_run(const app_loop_config_t* config) {
             last_media_poll_ms = ctx.now_ms;
             if (ctx.now_ms - last_card_check_ms >= CARD_CHECK_INTERVAL_MS) {
                 last_card_check_ms = ctx.now_ms;
-                read_pico_sd_check();
+                tr_board_sd_check();
             }
             if (poll_media(&ctx, current, &media_mounted, &media_invalidated)) {
                 held_key = -1;
@@ -553,10 +544,10 @@ void app_loop_run(const app_loop_config_t* config) {
 
         // 电源键短按或空闲超时 = 锁屏。自检页要连着占用 PMU，这时不抢它的事件队列。
         // Short power-key press or idle timeout locks. A page that holds the PMU keeps its event queue.
-        if (read_pico_pmu_ready() && !current->holds_pmu
+        if ((tr_board_caps() & TR_BOARD_CAP_POWER_KEY) && !current->holds_pmu
             && ctx.now_ms - last_lock_poll_ms >= APP_LOCK_POLL_MS) {
             last_lock_poll_ms = ctx.now_ms;
-            if (read_pico_pmu_take_key_short()) {
+            if (tr_board_take_power_key()) {
                 if (ctx.now_ms < s_lock_ignore_until_ms) {
                     ESP_LOGI(TAG, "ignore boot KEY_SHORT");
                 } else {

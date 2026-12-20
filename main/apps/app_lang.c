@@ -57,7 +57,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     tr_hill_arcs(fb, TR_H - TR_S(90));
 }
 
-static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
+static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const uint16_t x = touch->x, y = touch->y;
     if (!s_first && ui_rect_hit(LANG_BACK_RECT, x, y)) {
         ctx->request_return = true;

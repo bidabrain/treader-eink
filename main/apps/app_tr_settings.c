@@ -29,10 +29,11 @@
 #include <time.h>
 
 #include "app.h"
+#include "board_pages.h"
 #include "tr_pin.h"
 #include "esp_app_desc.h"
 #include "esp_attr.h"
-#include "read_pico_sd.h"
+#include "tr_board.h"
 #include "read_pico_transfer.h"
 #include "settings.h"
 #include "tr_kbd.h"
@@ -70,8 +71,6 @@ extern const app_desc_t app_sleep;
 extern const app_desc_t app_transfer;
 void app_transfer_open_wifi(void);
 extern const app_desc_t app_usb;
-extern const app_desc_t app_home;
-extern const app_desc_t app_selftest;
 extern const app_desc_t app_tr_wall;
 extern const app_desc_t app_tr_card;
 extern const app_desc_t app_tr_files;
@@ -188,8 +187,8 @@ static void font_name(char* out, size_t cap) {
 }
 
 static void card_value(char* out, size_t cap) {
-    read_pico_sd_info_t info = {0};
-    esp_err_t err = read_pico_sd_get_info(&info);
+    tr_sd_info_t info = {0};
+    esp_err_t err = tr_board_sd_get_info(&info);
     if (err == ESP_OK && info.mounted) snprintf(out, cap, T("可用 %.1f GB"), info.free_bytes / 1073741824.0);
     else snprintf(out, cap, !info.present ? T("没有插卡") : T("需要处理"));
 }
@@ -344,9 +343,12 @@ static void draw_transfer(uint8_t* fb) {
     draw_message(fb);
     char wifi[80];
     snprintf(wifi, sizeof(wifi), T("手机或电脑浏览器上传%s%s"), s_wifi[0] ? " · " : "", s_wifi);
-    draw_cat(fb, CAT_TOP, CAT_H, TR_ICON_WIFI, T("Wi-Fi 传书"), wifi, false);
-    draw_cat(fb, CAT_TOP + CAT_H, CAT_H, TR_ICON_USB, T("USB 传书"),
-             tr_net_busy() ? T("后台正在联网，完成后再用") : T("连电脑当 U 盘，拷大文件更方便"), true);
+    // 板子没有 USB 传书就只留 Wi-Fi 一行。/ Only the Wi-Fi row when the board has no USB transfer.
+    const bool usb = tr_board_caps() & TR_BOARD_CAP_USB_MSC;
+    draw_cat(fb, CAT_TOP, CAT_H, TR_ICON_WIFI, T("Wi-Fi 传书"), wifi, !usb);
+    if (usb)
+        draw_cat(fb, CAT_TOP + CAT_H, CAT_H, TR_ICON_USB, T("USB 传书"),
+                 tr_net_busy() ? T("后台正在联网，完成后再用") : T("连电脑当 U 盘，拷大文件更方便"), true);
     tr_wrap(fb, TR_MARGIN, CAT_TOP + 2 * CAT_H + TR_S(28), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(36),
             T("Wi-Fi 传书一边传一边能用设备，只收书、字体和漫画；USB 传书整张卡都能管理，但传输期间设备暂停，结束后重启恢复。"), 4);
 }
@@ -550,8 +552,10 @@ static void draw_about_intro(uint8_t* fb) {
     about_row(fb, ABOUT_VERSION_Y, T("版本"), line);
     snprintf(line, sizeof(line), "%s %s UTC", app->date, app->time);
     about_row(fb, ABOUT_BUILD_Y, T("构建时间"), line);
-    about_row(fb, ABOUT_DEVICE_Y, T("设备信息"), T("电量、存储、芯片 ›"));
-    about_row(fb, ABOUT_TEST_Y, T("设备自检"), T("屏幕、触摸、电源 ›"));
+    // 设备信息和自检是板子自带的页，没有就不显示这两行。/ Device information and the self-test are the board's own
+    // pages; without them these rows are not shown.
+    if (board_pages_device()) about_row(fb, ABOUT_DEVICE_Y, T("设备信息"), T("电量、存储、芯片 ›"));
+    if (board_pages_selftest()) about_row(fb, ABOUT_TEST_Y, T("设备自检"), T("屏幕、触摸、电源 ›"));
 }
 
 static void draw_about_site(uint8_t* fb) {
@@ -1000,7 +1004,10 @@ static app_redraw_t touch_transfer(app_ctx_t* ctx, uint16_t y) {
     if (y < CAT_TOP || y >= CAT_TOP + 2 * CAT_H) return APP_REDRAW_NONE;
     // USB 传书页自己在“开始”时才让后台让路；只是进去看看不取消任何东西。/ The USB page makes room only on
     // "Start"; merely opening it cancels nothing.
-    if (y >= CAT_TOP + CAT_H) { ctx->request_app = &app_usb; return APP_REDRAW_NONE; }
+    if (y >= CAT_TOP + CAT_H) {
+        if (tr_board_caps() & TR_BOARD_CAP_USB_MSC) ctx->request_app = &app_usb;
+        return APP_REDRAW_NONE;
+    }
     if (!make_room()) return APP_REDRAW_PAGE;
     ctx->request_app = &app_transfer;
     return APP_REDRAW_NONE;
@@ -1012,7 +1019,7 @@ static app_redraw_t touch_transfer(app_ctx_t* ctx, uint16_t y) {
 static app_redraw_t touch_pin(app_ctx_t* ctx) {
     char a[5], b[5];
     if (app_settings_pin_enabled()) {
-        if (tr_pin_pad(ctx->hl, ctx->tp, T("关闭锁屏密码"), T("输入当前密码"), true, 60000, 0, a) != TR_PIN_ENTERED) {
+        if (tr_pin_pad(ctx->hl, T("关闭锁屏密码"), T("输入当前密码"), true, 60000, 0, a) != TR_PIN_ENTERED) {
             return APP_REDRAW_FULL;
         }
         const bool ok = app_settings_pin_check(a);
@@ -1022,10 +1029,10 @@ static app_redraw_t touch_pin(app_ctx_t* ctx) {
         else snprintf(s_message, sizeof(s_message), T("关闭失败，再试一次"));
         return APP_REDRAW_FULL;
     }
-    if (tr_pin_pad(ctx->hl, ctx->tp, T("设置锁屏密码"), T("输入 4 位数字"), true, 60000, 0, a) != TR_PIN_ENTERED) {
+    if (tr_pin_pad(ctx->hl, T("设置锁屏密码"), T("输入 4 位数字"), true, 60000, 0, a) != TR_PIN_ENTERED) {
         return APP_REDRAW_FULL;
     }
-    const tr_pin_result_t r = tr_pin_pad(ctx->hl, ctx->tp, T("设置锁屏密码"), T("再输一次确认"), true, 60000, 0, b);
+    const tr_pin_result_t r = tr_pin_pad(ctx->hl, T("设置锁屏密码"), T("再输一次确认"), true, 60000, 0, b);
     if (r == TR_PIN_ENTERED && !strcmp(a, b)) {
         snprintf(s_message, sizeof(s_message), "%s", app_settings_pin_set(a) == ESP_OK ?
                  T("已开启：开机和解锁都要输密码") : T("保存失败，再试一次"));
@@ -1109,7 +1116,7 @@ static app_redraw_t touch_row(app_ctx_t* ctx, int id) {
     }
 }
 
-static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
+static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const uint16_t x = touch->x, y = touch->y;
     if (s_edit != E_NONE) return touch_edit(ctx, x, y);
     if (s_page == P_ABOUT) {
@@ -1119,8 +1126,8 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
         if (s_about_page) return APP_REDRAW_NONE;
         const int vy = ABOUT_VERSION_Y, dy = vy + 2 * ABOUT_ROW_H, ty = dy + ABOUT_ROW_H;
         if (y >= vy && y < vy + ABOUT_ROW_H) ctx->request_app = &app_tr_update;
-        else if (y >= dy && y < ty) ctx->request_app = &app_home;
-        else if (y >= ty && y < ty + ABOUT_ROW_H) ctx->request_app = &app_selftest;
+        else if (y >= dy && y < ty) ctx->request_app = board_pages_device();
+        else if (y >= ty && y < ty + ABOUT_ROW_H) ctx->request_app = board_pages_selftest();
         return APP_REDRAW_NONE;
     }
     if (tr_nav_touch(ctx, x, y, TR_TAB_SETTINGS)) return APP_REDRAW_NONE;

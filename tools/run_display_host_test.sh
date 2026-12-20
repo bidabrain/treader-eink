@@ -7,6 +7,6 @@ cd "$(dirname "$0")/.."
 mkdir -p build/book-tests
 cc -std=c11 -Wall -Wextra -Werror -g -fsanitize=address,undefined \
     -ffunction-sections -fdata-sections -Wl,--gc-sections \
-    -Itools/display_host_stubs -Imain -Imain/app \
-    tools/display_host_test.c main/display.c -o build/book-tests/display
+    -Itools/display_host_stubs -Icomponents/tr_board/include -Imain -Imain/app \
+    tools/display_host_test.c main/display.c boards/read-pico/components/board/panel.c -o build/book-tests/display
 build/book-tests/display

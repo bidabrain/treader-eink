@@ -24,10 +24,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "pinyin_ime.h"
-#include "read_pico_pmu.h"
-#include "read_pico_pmu_protocol.h"
-#include "read_pico_sd.h"
-#include "read_pico_usb.h"
+#include "tr_board.h"
 #include "treader_net.h"
 #include "tr_ui.h"
 #include "ttf_font.h"
@@ -58,7 +55,7 @@ typedef enum { V_INTRO, V_RUN, V_CONFIRM, V_RESTART } view_t;
 static view_t s_view;
 static char s_msg[96];
 static bool s_failed;                 // 交卡或启动 USB 失败：只能重启 / Handover or USB start failed: restart only
-static read_pico_usb_status_t s_st;
+static tr_usb_status_t s_st;
 static int64_t s_poll_ms, s_restart_at;
 static bool s_power;                  // 有外部供电（USB 线还插着）/ External power present (cable still in)
 static bool s_was_busy;               // 上次画的“正在读写” / Whether "reading/writing" was last drawn
@@ -160,8 +157,8 @@ static void fmt_bytes(uint64_t n, char* out, size_t cap) {
 }
 
 static bool card_ready(uint64_t* free_bytes) {
-    read_pico_sd_info_t info = {0};
-    const bool ok = read_pico_sd_get_info(&info) == ESP_OK && info.mounted;
+    tr_sd_info_t info = {0};
+    const bool ok = tr_board_sd_get_info(&info) == ESP_OK && info.mounted;
     if (free_bytes) *free_bytes = info.free_bytes;
     return ok;
 }
@@ -314,25 +311,25 @@ static void draw_run(uint8_t* fb) {
     const run_geo_t g = run_geo();
     if (g.icon) draw_usb_icon(fb, TR_W / 2, BIG ? TR_S(150) : 200, 140);
     const int big_y = g.big_y;
-    const bool gone = s_st.state == READ_PICO_USB_GONE;
+    const bool gone = s_st.state == TR_USB_GONE;
     const char* big = s_failed ? T("USB 没能启动") :
                       s_st.ejected ? T("电脑已弹出，可以结束") :
-                      s_st.state == READ_PICO_USB_WAITING ? T("等待连接电脑…") :
-                      s_st.state == READ_PICO_USB_CONNECTED ? T("已连接电脑") :
+                      s_st.state == TR_USB_WAITING ? T("等待连接电脑…") :
+                      s_st.state == TR_USB_CONNECTED ? T("已连接电脑") :
                       s_power ? T("电脑暂停了 U 盘") : T("数据线已拔下");
     // 大字一行放不下就缩小字号，不折行。/ The large line shrinks instead of wrapping.
     const int big_px = fit_px(big, TR_S(40), CW);
     center_text(fb, big_y + (TR_S(40) - big_px) / 2, big_px, TR_S(48), big, false);
     const char* sub = s_failed ? s_msg :
                       s_st.ejected ? T("点下面的按钮恢复设备") :
-                      s_st.state == READ_PICO_USB_WAITING ? T("用数据线连上电脑，电脑上会出现 U 盘") :
-                      s_st.state == READ_PICO_USB_CONNECTED ? T("在电脑上打开新出现的 U 盘") :
+                      s_st.state == TR_USB_WAITING ? T("用数据线连上电脑，电脑上会出现 U 盘") :
+                      s_st.state == TR_USB_CONNECTED ? T("在电脑上打开新出现的 U 盘") :
                       s_power ? T("电脑可能在睡眠或省电，等它恢复") : T("马上自动结束…");
     center_text(fb, big_y + TR_S(60), TR_S(28), TR_S(36), sub, true);
     (void)gone;
     if (!s_failed) draw_meters(fb);
     tr_wrap(fb, TR_MARGIN, g.tip_y, CW, TR_S(26), RUN_TIP_LH, run_tip(), BIG ? 4 : 3);
-    tr_pill(fb, BUTTON_RECT, T("结束传输"), s_failed || s_st.ejected || s_st.state == READ_PICO_USB_WAITING, TR_S(34));
+    tr_pill(fb, BUTTON_RECT, T("结束传输"), s_failed || s_st.ejected || s_st.state == TR_USB_WAITING, TR_S(34));
 }
 
 static void draw_confirm(uint8_t* fb) {
@@ -387,13 +384,12 @@ static app_redraw_t start(void) {
     if (ttf_font_ready() && !ttf_font_is_builtin()) ttf_font_open_builtin();
     book_cover_release();
     pinyin_ime_unload();
-    void* card = NULL;
-    esp_err_t err = read_pico_sd_take_for_usb(&card);
+    esp_err_t err = tr_board_usb_take_card();
     if (err == ESP_ERR_NOT_FINISHED || err == ESP_ERR_NOT_FOUND) {
         snprintf(s_msg, sizeof(s_msg), err == ESP_ERR_NOT_FOUND ? T("没有 TF 卡。") : T("TF 卡正忙，稍后再试。"));
         return APP_REDRAW_PAGE;
     }
-    if (err == ESP_OK) err = read_pico_usb_start(card);
+    if (err == ESP_OK) err = tr_board_usb_start();
     s_view = V_RUN;
     s_failed = err != ESP_OK;
     if (s_failed) snprintf(s_msg, sizeof(s_msg), T("（%s）"), esp_err_to_name(err));
@@ -411,7 +407,7 @@ static app_redraw_t finish(app_ctx_t* ctx) {
 // 电脑还挂着 U 盘（没弹出，且连着或只是挂起）就先确认。/ Ask first while the computer may still hold the drive.
 static bool host_may_hold(void) {
     return !s_failed && !s_st.ejected &&
-           (s_st.state == READ_PICO_USB_CONNECTED || (s_st.state == READ_PICO_USB_GONE && s_power));
+           (s_st.state == TR_USB_CONNECTED || (s_st.state == TR_USB_GONE && s_power));
 }
 
 static app_redraw_t ask_finish(app_ctx_t* ctx) {
@@ -424,7 +420,7 @@ static app_redraw_t leave(app_ctx_t* ctx) {
     return APP_REDRAW_NONE;
 }
 
-static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
+static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const uint16_t x = touch->x, y = touch->y;
     switch (s_view) {
     case V_INTRO:
@@ -459,7 +455,7 @@ static EpdRect area_hint(app_ctx_t* ctx) {
 static app_redraw_t on_tick(app_ctx_t* ctx) {
     if (s_view == V_RESTART) {
         if (ctx->now_ms >= s_restart_at) {
-            read_pico_usb_stop();
+            tr_board_usb_stop();
             esp_restart();
         }
         return APP_REDRAW_NONE;
@@ -469,20 +465,15 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
     if (s_view == V_INTRO) return ctx->now_ms - s_intro_ms >= APP_AUTO_SLEEP_MS ? leave(ctx) : APP_REDRAW_NONE;
     if (s_failed || ctx->now_ms - s_poll_ms < POLL_MS) return APP_REDRAW_NONE;
     s_poll_ms = ctx->now_ms;
-    const read_pico_usb_status_t before = s_st;
+    const tr_usb_status_t before = s_st;
     const bool power_before = s_power;
-    read_pico_usb_get_status(&s_st);
+    tr_board_usb_get_status(&s_st);
     // 外部供电：本页占着 PMU，主循环不轮询，自己刷一次。读不到就当有电（不自动结束）。
     // External power: this page holds the PMU so the loop does not poll it; refresh here. Unknown counts as powered.
-    s_power = true;
-    if (read_pico_pmu_ready() && read_pico_pmu_refresh() == ESP_OK) {
-        const pmu_snapshot_t* p = read_pico_pmu_get();
-        if (p) s_power = p->charge_state == PMU_CHARGE_CHARGING || p->charge_state == PMU_CHARGE_FULL_INFERRED ||
-                         (p->flags & PMU_STATUS_CHARGING_ACTIVE);
-    }
+    s_power = tr_board_external_power();
     // 拔线（没有外部供电）或电脑已弹出后断开，3 秒后自动结束；只是挂起（还有电）就等。
     // Unplugged (no external power), or detached after an eject: end after 3 s. A mere suspend (still powered) waits.
-    if (s_st.state == READ_PICO_USB_GONE && (s_st.ejected || !s_power) && ctx->now_ms - s_st.gone_ms >= GONE_END_MS)
+    if (s_st.state == TR_USB_GONE && (s_st.ejected || !s_power) && ctx->now_ms - s_st.gone_ms >= GONE_END_MS)
         return finish(ctx);
     const bool changed = s_st.state != before.state || s_st.ejected != before.ejected || s_power != power_before;
     if (changed) {

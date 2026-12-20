@@ -10,16 +10,16 @@ Newcomers (human or agent): read [docs/ONBOARDING.md](docs/ONBOARDING.md). Takin
 
 ## 构建 / Build
 
-需要 ESP-IDF v6.1。`components/read_pico/read_pico_flash_hpm.c` 依赖 v6 才有的 `esp_flash_chips/spi_flash_override.h`。
+需要 ESP-IDF v6.1。`boards/read-pico/components/read_pico/read_pico_flash_hpm.c` 依赖 v6 才有的 `esp_flash_chips/spi_flash_override.h`。直接 `idf.py build` 编的是小纸 Pico；按板型编用 `python tools/build_board.py <板型>`（构建目录 `build-<板型>/`），见 [docs/BOARDS.md](docs/BOARDS.md)。
 
-Requires ESP-IDF v6.1. `components/read_pico/read_pico_flash_hpm.c` needs `esp_flash_chips/spi_flash_override.h` (v6 only).
+Requires ESP-IDF v6.1. `boards/read-pico/components/read_pico/read_pico_flash_hpm.c` needs `esp_flash_chips/spi_flash_override.h` (v6 only). A plain `idf.py build` builds Read Pico; build per board with `python tools/build_board.py <board>` (build directory `build-<board>/`); see docs/BOARDS.md.
 
 ```
 idf.py set-target esp32s3
 idf.py build
 ```
 
-- `sdkconfig.defaults`：真机 120 MHz flash / PSRAM 时序，依赖板上 Zbit 型号。/ Board timing for 120 MHz flash / PSRAM; depends on the Zbit part.
+- `sdkconfig.defaults`：所有板共用的配置；`boards/read-pico/sdkconfig.defaults` 叠在后面，是真机 120 MHz flash / PSRAM 时序（依赖板上 Zbit 型号）、芯片、缓存、CPU、控制台和 USB 字符串。/ Shared configuration; `boards/read-pico/sdkconfig.defaults` is applied on top with the board timing for 120 MHz flash / PSRAM (depends on the Zbit part), chip, cache, CPU, console and USB strings.
 - `sdkconfig.ci`：默认时序，只用来在没有这块 flash 的机器上检查能否编过。CI 编的是产品配置（`sdkconfig.defaults`），一个固件带中文、英文、韩文三种界面，固件改动后自动发布到 Release（`treader2-latest` 和每个新版本号的 `treader-v*`）。/ Default timing for compile checks without the board's flash. CI builds the product configuration (`sdkconfig.defaults`), one firmware with the Chinese, English and Korean UI, and publishes Releases after firmware changes (`treader2-latest`, plus `treader-v*` for each new version).
 
 不要在没有对应 flash 的机器上把 CI 配置当产品默认。/ Do not ship the CI timing as the product default.
@@ -38,20 +38,24 @@ PSRAM 占用诊断版：`idf.py -B build-diag -DTREADER_HEAP_DIAG=1 build`，每
 | `main/app/app_config.h` | 均衡 / ALL_DU 刷新档位。/ Refresh profile. |
 | `main/ui/` | `ui_scale.h` 显示大小（`UI_S`/`TR_S`）；`ui_kit` 排版常量与绘制原语；`tr_ui` 新风格控件与底部标签栏；`ui_menu` 只剩菜单把手和屏下三键区。页面互不引用。/ Shared drawing, the tab bar, and the handle / key strip; pages do not include each other. |
 | `main/font/` | stb_truetype 字形缓存。`fallback.h` 是生成位图，勿手改。/ Glyph cache. Do not edit `fallback.h` by hand. |
-| `main/factory/` | 设备功能自检与出厂 VCOM 标定。/ Device self-test and factory VCOM. |
+| `main/pico/` | 小纸 Pico 自己的页：概览（`app_home.c`）、设备功能自检（`app_selftest.c`、`pmu_selftest.c`）与出厂 VCOM 标定（`vcom_setup.c`），经 `pico_pages.c` 接到 `main/board_pages.h`；只在这块板上编，可以直接用板级头文件。别的板编 `main/board_pages_none.c`，设置 › 关于不显示这两行。/ Read Pico's own pages: the overview, device self-test and factory VCOM calibration, wired to `main/board_pages.h` by `pico_pages.c`; built on this board only and free to use its board headers. Other boards build `main/board_pages_none.c` and Settings › About hides those rows. |
 | `main/display.*` `sleep.*` `settings.*` | 刷屏封装、睡眠/锁屏、NVS 设置。/ Present helpers, sleep/lock, NVS. |
-| `components/read_pico/` | 板级 BSP：I2C、EPD 板定义与扫描时序、TF 卡、蜂鸣器、flash HPM。/ Board BSP. |
+| `components/tr_board/` | 板级接口 `tr_board.h`（只有头文件）：开机、墨水屏时序和波形、触摸、三键、电源键、电量、睡眠和下电、RTC、加速度计、TF 卡、USB 传书。`main/`（`main/pico/` 除外）只经它碰硬件，`tools/check_board_includes.py` 检查。缺的能力按“没有”回答，见 `tr_board_caps()`。/ The board interface `tr_board.h` (header only): bring-up, panel timing and waveforms, touch, keys, power key, battery, sleep and power-down, RTC, accelerometer, TF card, USB transfer. `main/` (except `main/pico/`) reaches hardware only through it, checked by `tools/check_board_includes.py`. A missing capability answers none; see `tr_board_caps()`. |
+| `boards/<板型>/` | 一块板一个目录：`board.cmake`（目标芯片）、`sdkconfig.defaults`（叠在根目录那份之后）、`components/`（板级组件和实现 `tr_board.h` 的 `board`）。`idf.py -DBOARD=<板型>` 或 `tools/build_board.py <板型>` 选板，默认 `read-pico`。见 [docs/BOARDS.md](docs/BOARDS.md)。/ One directory per board: `board.cmake` (target chip), `sdkconfig.defaults` (applied after the root one) and `components/` (board components plus `board`, which implements `tr_board.h`). Pick the board with `idf.py -DBOARD=<board>` or `tools/build_board.py <board>`; the default is `read-pico`. See docs/BOARDS.md. |
+| `boards/read-pico/components/board/` | 小纸 Pico 的 `tr_board.h`：`board.c`（开机、VCOM、触摸、PMU、RTC、晃动、TF 卡、USB）、`panel.c`（扫描时序、预填行数、撤驱动、降像素时钟）、`power.c`（浅睡、软睡、关机）、`keys.c`（屏下三键）。/ Read Pico's `tr_board.h`: `board.c` (bring-up, VCOM, touch, PMU, RTC, shake, TF card, USB), `panel.c` (scan timing, prefill, drive release, pixel clock fallback), `power.c` (light sleep, soft sleep, power-off), `keys.c` (the keys below the panel). |
+| `boards/read-pico/components/read_pico/` | 板级 BSP：I2C、EPD 板定义与扫描时序、TF 卡、蜂鸣器、flash HPM。/ Board BSP. |
 | `components/hangul_ime/` | 韩文两步式（두벌식）组字，键盘在 `main/ui/tr_kbd.c`；输入法跟界面语言走（中文：全拼 + 英文，韩文：韩文 + 英文，英文：只有英文），没有九键。主机测试 `tools/run_hangul_ime_host_test.sh`。/ Korean two-set composition; the keyboard is `main/ui/tr_kbd.c`, with input methods following the UI language (Chinese: pinyin + English, Korean: Korean + English, English: English only) and no T9. Host test `tools/run_hangul_ime_host_test.sh`. |
 | `components/read_pico_search/` | 离线拼音/首字母/英文书名匹配，设备和网页共用；字表由工具生成。/ Shared offline pinyin, initials and English matching with a generated table. |
 | `components/read_pico_wifi_vault/` | 保存的多个 Wi-Fi：列表和 TF 卡上的 AES-256-GCM 加密文件（PSA Crypto），钥匙由调用方给，不碰 NVS、SD 挂载和界面，主机测试 `tools/run_wifi_vault_host_test.sh`；设备侧在 `main/app/tr_wifi.c`。/ Several saved Wi-Fi networks: the list and its AES-256-GCM file on the TF card (PSA Crypto) under a caller-supplied key; no NVS, SD mounting or UI; host test `tools/run_wifi_vault_host_test.sh`; the device side is `main/app/tr_wifi.c`. |
 | `components/treader_net/` | 联网：用保存的 Wi-Fi 连网（`tr_net_try` 试连；连不上时经 `main/app/tr_wifi.c` 的回调换别的保存网络）、HTTP、局域网代理（SOCKS5 / HTTP，链接时包住 lwIP 的 `connect` / `getaddrinfo`）、SNTP 校时、在线升级（读 `treader2-latest` 发布，把升级包下载到 `/sdcard/update`）；同一时间只跑一个后台任务（优先级 4），页面只轮询状态。公开头文件 `include/treader_net.h`，接口前缀 `tr_net_*`；主机测试 `tools/run_proxy_host_test.sh`（`proxy.c`）。/ Networking: joining saved Wi-Fi (`tr_net_try` to try one; on failure a hook in `main/app/tr_wifi.c` tries other saved networks), HTTP, the LAN proxy (SOCKS5 / HTTP by wrapping lwIP `connect` / `getaddrinfo` at link time), SNTP time, and the online upgrade (reads the `treader2-latest` release and downloads the package to `/sdcard/update`); one background job at a time (priority 4), pages only poll the status. Public header `include/treader_net.h`, API prefix `tr_net_*`; host test `tools/run_proxy_host_test.sh` (`proxy.c`). |
-| `components/read_pico_usb/` | USB 传书：esp_tinyusb MSC 把 SD 卡交给电脑，报告连接、弹出和读写量。/ USB transfer: esp_tinyusb MSC exposes the SD card and reports connection, eject and bytes moved. |
-| `components/read_pico_pmu/` | CW32L010 协议主机端。线格式在 `read_pico_pmu_protocol.h`。/ PMU host. |
-| `components/epdiy/` | 上游裁剪 fork（LCD 路径）。改动清单在其 LICENSE。不要为注释去改它。/ Trimmed upstream fork. Leave it alone for comment work. |
-| `components/continuous_du/` | 连续 DU，触摸跟手。/ Continuous DU for finger tracking. |
-| `components/cst836u/` `sc7a20h/` `fca9555/` `sy7636a/` | 芯片驱动。/ Chip drivers. |
-| `components/e0470_epaper_waveform/` | 面板波形与裁剪。`waveforms/*.h` 是数据表。/ Panel waveforms. |
-| `components/pwm_audio/` | PWM 音频（蜂鸣器底层之一）。/ PWM audio helper. |
+| `boards/read-pico/components/read_pico_usb/` | USB 传书：esp_tinyusb MSC 把 SD 卡交给电脑，报告连接、弹出和读写量。/ USB transfer: esp_tinyusb MSC exposes the SD card and reports connection, eject and bytes moved. |
+| `boards/read-pico/components/read_pico_pmu/` | CW32L010 协议主机端。线格式在 `read_pico_pmu_protocol.h`。/ PMU host. |
+| `drivers/` | 芯片驱动，按板子用到的编进去（MINIMAL_BUILD）。/ Chip drivers, built in when a board uses them (MINIMAL_BUILD). |
+| `drivers/epdiy/` | 上游裁剪 fork（LCD 路径）。改动清单在其 LICENSE。不要为注释去改它。/ Trimmed upstream fork. Leave it alone for comment work. |
+| `drivers/continuous_du/` | 连续 DU，触摸跟手。/ Continuous DU for finger tracking. |
+| `drivers/cst836u/` `sc7a20h/` `fca9555/` `sy7636a/` | 芯片驱动。/ Chip drivers. |
+| `drivers/e0470_epaper_waveform/` | 面板波形与裁剪。`waveforms/*.h` 是数据表。/ Panel waveforms. |
+| `drivers/pwm_audio/` | PWM 音频（蜂鸣器底层之一）。/ PWM audio helper. |
 | `docs/CHANGELOG.md` | 按版本简述对用户可见的功能变化与修复。/ Brief user-visible changes and fixes by version. |
 | `components/tr_i18n/` `i18n/ui.tsv` `tools/i18n/i18n.py` | 界面多语言：源码里的中文界面文字写成 `T("中文")`（静态数组里用 `N_()` 标记、用的地方再 `T()`），运行时按 `tr_lang()` 换成英文或韩文，缺了退到英文再退到中文。对照表 `i18n/ui.tsv`（中文、英文、韩文三列），`i18n.py gen` 生成 `tr_i18n_table.c`。语言存 NVS `lang`，第一次开机先到选语言页（`app_lang.c`），之后在 设置 › 语言 改。内置字体没有韩文，`main/assets/builtin_ko.ttf`（`tools/gen_ko_font.py` 从源样圆体切出，OFL）在主字体缺韩文时补上。设备网页各语言一份（`upload.html` / `_en` / `_ko`，`wall_upload` 同样），按当前语言发。/ UI languages: Chinese UI text in the sources is written `T("中文")` (marked `N_()` in static arrays and passed through `T()` where used) and swapped at run time for English or Korean by `tr_lang()`, falling back to English and then Chinese. The table is `i18n/ui.tsv` (Chinese, English, Korean columns); `i18n.py gen` writes `tr_i18n_table.c`. The language is NVS `lang`; the first boot opens the language page (`app_lang.c`), later changed in Settings › Language. The built-in font has no Hangul; `main/assets/builtin_ko.ttf` (cut from Resource Han Rounded by `tools/gen_ko_font.py`, OFL) fills in when the main font lacks it. The device web pages have one copy per language (`upload.html` / `_en` / `_ko`, likewise `wall_upload`), served by the current language. |
 
@@ -73,25 +77,17 @@ One file, one `app_desc_t`.
 
 | 文件 / File | 演示 / Demo | 依赖 / Depends on |
 | --- | --- | --- |
-| `app_home.c` | 概览：I2C 普查、识别码、电池、构建时间。/ Overview. | `read_pico`, `read_pico_pmu` |
-| `app_refresh.c` | GC16 / DU / 灰阶梯子与耗时。/ Refresh matrix. | `epdiy`, `e0470_epaper_waveform` |
-| `app_reading.c` | 内置正文翻页。/ Reading demo. | `ttf_font` |
-| `app_axis.c` | 读数页 Live/Tap/Orient 与诊断页 Setup/Event/FIFO/Test。/ IMU pages. | `sc7a20h` |
-| `app_power.c` | 电池与 SY7636A 只读。/ Battery + rails. | `read_pico_pmu`, `sy7636a` |
-| `app_pmu.c` | CW32 协议五视图。/ Protocol views. | `read_pico_pmu` |
-| `app_key.c` | 电源键原始事件。/ Power-key events. | `read_pico_pmu` |
-| `app_sleep.c` | 浅睡 / 深睡 / 关机。/ Sleep modes. | `sleep`, `read_pico_pmu`, `sc7a20h` |
-| `app_sd.c` | TF 卡与蜂鸣器。/ Card + buzzer. | `read_pico_sd`, `read_pico_buzzer` |
+| `pico/app_home.c` | 概览（小纸 Pico）：I2C 普查、识别码、电池、构建时间。/ Overview (Read Pico). | `read_pico`, `read_pico_pmu` |
+| `app_sleep.c` | 浅睡 / 深睡 / 关机，板子不能软睡或关机就不让选。/ Sleep modes; unavailable ones are not selectable. | `sleep`, `tr_board` |
 | `app_font_pick.c` | 卡上 TTF 列表与字重。/ Font picker. | `ttf_font` |
-| `app_ioe.c` | FCA9555 Port-0。/ Expander pins. | `fca9555` |
-| `app_selftest.c` | 设备功能自检入口。/ Device self-test UI. | `pmu_selftest` |
+| `pico/app_selftest.c` | 设备功能自检入口（小纸 Pico）。/ Device self-test UI (Read Pico). | `pmu_selftest` |
 | `app_comic.c` | 我的漫画（本地 CBZ 封面网格）、系列话列表、一屏一页阅读与工具条；和书库分开，只读 TF 卡 `comics/`。/ Local CBZ comics shelf, series list, one-page reader and toolbar; separate from the library, reads `comics/` only. | `comic_store`, `zip_reader`, `book_image`, `book_cover` |
 | `app_book.c` | TXT / EPUB / MOBI / AZW3 书架、目录、字号与逐书进度（MOBI 解析在 `main/book/book_mobi.c`，主机测试 `tools/book_mobi_host_test.c`）；晃动翻页实验默认关。/ TXT / EPUB / MOBI / AZW3 shelf, TOC, size and per-book progress (MOBI parsing is `main/book/book_mobi.c`, host test `tools/book_mobi_host_test.c`); experimental shake defaults off. | `book_*`, `ttf_font` |
 | `app_tr_home.c` | 阅读首页（底栏第一格，开机和中键的去处）：大号时钟、继续阅读、阅读统计、最近阅读。/ The reading home (first tab; boot and the home key): large clock, continue reading, statistics, recent books. | `reading_stats`, `book_progress`, `book_cover` |
 | `app_tr_stats.c` | 阅读统计详情：累计、这一年的热力图、读得最久的书。/ Reading statistics details: totals, a year heatmap, the books read longest. | `reading_stats` |
 | `app_tr_files.c` | 文件管理（设置 › 电源与设备）：按文件夹浏览整张 TF 卡，改名、删除（两次确认）、新建文件夹；系统文件夹只读，在读的书和字体不能动。/ File manager (Settings › Power & device): browse the whole TF card by folder, rename, delete (two confirmations) and create folders; system folders are read-only and the open book and font are locked. | `book_progress`, `page_cache`, `comic_store`, `tr_kbd` |
 | `app_opds.c` | 网上书源（OPDS，书库右上角或设置 › 内容来源）：书源列表（加密存 TF 卡）、目录浏览、搜索、下载 EPUB / AZW3 / MOBI / TXT 到书库；解析在 `main/book/opds.c`，主机测试 `tools/opds_host_test.c`。/ Online sources (OPDS, from the library or Settings › Content sources): the source list (encrypted on the TF card), catalog browsing, search and EPUB / AZW3 / MOBI / TXT downloads into the library; parsing is `main/book/opds.c`, host test `tools/opds_host_test.c`. | `opds`, `treader_net`, `tr_wifi`, `book_store`, `tr_kbd` |
-| `app_usb.c` | USB 传书：开始前说明；开始后卸 TF 卡交给电脑当 U 盘，只显示这一页（接管三键、占 PMU、无标签栏）；结束一律重启。/ USB transfer: intro, then the TF card goes to the computer as a USB drive with only this page shown (owns keys and PMU, no tab bar); ending always restarts. | `read_pico_usb`, `read_pico_sd` |
+| `app_usb.c` | USB 传书：开始前说明；开始后卸 TF 卡交给电脑当 U 盘，只显示这一页（接管三键、占 PMU、无标签栏）；结束一律重启。板子没有 `TR_BOARD_CAP_USB_MSC` 时传书页不显示这一行。/ USB transfer: intro, then the TF card goes to the computer as a USB drive with only this page shown (owns keys and PMU, no tab bar); ending always restarts. Hidden from the transfer page without `TR_BOARD_CAP_USB_MSC`. | `tr_board` |
 | `app_transfer.c` | 设备热点/已有 WiFi 传 TXT/EPUB/MOBI/AZW3 与 TF 卡 TTF 字体，触屏/网页配网与热点二维码，离页停止；停留期间不计空闲自动休眠；停止按钮返回进入前的位置。选网页标出保存过的网络、点了直接连，密码页“保存这个网络”先连后存，“已保存的网络”页逐个忘记（保存列表在 `main/app/tr_wifi.c`）。从设置 › Wi-Fi 进来（`app_transfer_open_wifi`）直接到选网页，不开传书服务，用 `tr_net_try` 试连。/ AP/STA book and TF font upload with touchscreen/web provisioning and hotspot QR; stops on exit; idle auto-sleep does not run while the page is current; the stop button returns to the entry origin. The network list marks saved networks that join on a tap, the password view's "save this network" connects before saving, and the saved-networks view forgets them one by one (the saved list is `main/app/tr_wifi.c`). Opened from Settings › Wi-Fi (`app_transfer_open_wifi`) it goes straight to the network list without the transfer service and tries networks with `tr_net_try`. | `read_pico_transfer`, `book_store`, `tr_wifi`, `treader_net` |
 
 加页：在 `main/apps/` 新建文件，实现需要的回调，加进 `main/CMakeLists.txt`。要作为一个功能出现在底部标签栏，在 `tr_ui.h` 的 `tr_tab_t` 里加一项（标签名、图标在 `tr_ui.c`），在 `tr_nav.c` 的 `tr_nav_tab_app()` 映射到页面，KEY3 按 `tr_tab_t` 的顺序轮换；页面内的子页由所属功能页用 `request_app` 打开。不要改 `app_loop.c`。
@@ -165,9 +161,10 @@ A `冻结 / Frozen:` block is a decision, not a hint. Change the behavior only a
 
 - 面板 VCOM 存在 PMU 里。主机开机读一次，不写 ESP NVS，产品页不提供修改入口。标定页（`vcom_setup.c`）是未标定时的出厂拦住路径。/ VCOM lives in the PMU. Host reads once. No NVS copy. No product UI to edit it. `vcom_setup.c` is the factory gate when unset.
 - 不要写 SY7636A 的 VCOM / VLDO / 放电 / 延时 / VCOMCTL。电源页只读。/ Do not write SY7636A VCOM / VLDO / discharge / delay / VCOMCTL. Power page is read-only.
-- `sdkconfig.defaults` 的 120 MHz 时序依赖真机 Zbit flash。覆盖 HPM 表见 `read_pico_flash_hpm.c`。/ 120 MHz timing needs the onboard Zbit part. HPM override is `read_pico_flash_hpm.c`.
-- 不要改 `components/epdiy/**` 来“整理注释”。/ Do not touch `components/epdiy/**` for comment cleanup.
-- 不要手改 `main/font/fallback.h`、`main/font/stb_truetype.h`、`components/e0470_epaper_waveform/waveforms/*.h`。/ Do not hand-edit generated or vendored tables.
+- `boards/read-pico/sdkconfig.defaults` 的 120 MHz 时序依赖真机 Zbit flash。覆盖 HPM 表见 `read_pico_flash_hpm.c`。/ The 120 MHz timing in `boards/read-pico/sdkconfig.defaults` needs the onboard Zbit part. HPM override is `read_pico_flash_hpm.c`.
+- `main/`（`main/pico/` 除外）不直接包含板级或芯片驱动的头文件，只经 `tr_board.h`；`python tools/check_board_includes.py` 检查。/ `main/` (except `main/pico/`) includes no board or chip driver header directly, only `tr_board.h`; `python tools/check_board_includes.py` checks it.
+- 不要改 `drivers/epdiy/**` 来“整理注释”。/ Do not touch `drivers/epdiy/**` for comment cleanup.
+- 不要手改 `main/font/fallback.h`、`main/font/stb_truetype.h`、`drivers/e0470_epaper_waveform/waveforms/*.h`。/ Do not hand-edit generated or vendored tables.
 - 不改 UI 字面量或日志字符串，除非任务明确要求。/ Do not change UI strings or log text unless asked.
 - 加了或改了界面上的中文字符串：写成 `T("…")`（静态初始化里写 `N_("…")`，用的地方 `T()`），运行 `python tools/i18n/i18n.py extract`，在 `i18n/ui.tsv` 补上英文和韩文（简短，格式符个数顺序不变，字都要在内置字体里），再跑 `gen` 和 `check`（CI 也跑 `check`）；拿中文当解析键、写进文件名或发给服务器的字符串不要包 `T()`。改了设备网页，三种语言的 HTML 一起改。`tools/page_render/run.sh` 默认画中英韩三种语言，长文字在英文、韩文里要看一遍。韩文字表变了重跑 `tools/gen_ko_font.py`。产品名英文和韩文是“Read Pico”。/ After adding or changing UI Chinese strings: write `T("…")` (`N_("…")` in static initializers, `T()` where used), run `python tools/i18n/i18n.py extract`, fill the English and Korean in `i18n/ui.tsv` (short; same format specifiers in the same order; every character in the built-in fonts), then `gen` and `check` (CI runs `check` too); strings used as parsing keys, file names or server text stay outside `T()`. When changing a device web page, change its HTML in all three languages. `tools/page_render/run.sh` draws Chinese, English and Korean by default; look at long text in English and Korean. Rerun `tools/gen_ko_font.py` when the Korean characters change. The English and Korean product name is "Read Pico".
 - 界面长度（字号、行高、间距、图标、按钮）一律经 `TR_S()` / `UI_S()` 随显示大小放大，左右边距和细线除外；改页面后用 `tools/page_render`（`run.sh` 画 100% 和设置里的三档 115 / 130 / 145 并检查，`compare.sh` 确认 100% 逐像素不变）。/ UI lengths (font sizes, row heights, gaps, icons, buttons) go through `TR_S()` / `UI_S()` so they follow the display size, except side margins and hairlines; after changing a page, run `tools/page_render` (`run.sh` draws and checks 100% and the three settings sizes 115 / 130 / 145, `compare.sh` proves 100% is pixel-identical).

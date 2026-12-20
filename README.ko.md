@@ -296,6 +296,6 @@ RickyOS와 Take Easy는 모두 Read Pico 커뮤니티의 훌륭한 시스템입�
 
 ## 라이선스
 
-코드는 업스트림의 [Apache-2.0](LICENSE)을 따릅니다. `components/epdiy`는 LGPL-3.0, 글꼴은 SIL OFL-1.1이며, 서드파티 구성 요소는 각자의 라이선스를 따릅니다.
+코드는 업스트림의 [Apache-2.0](LICENSE)을 따릅니다. `drivers/epdiy`는 LGPL-3.0, 글꼴은 SIL OFL-1.1이며, 서드파티 구성 요소는 각자의 라이선스를 따릅니다.
 
 이 프로젝트는 개인 학습과 비상업적 용도로만 사용할 수 있습니다.

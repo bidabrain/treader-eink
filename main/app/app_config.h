@@ -38,7 +38,7 @@
 #define APP_DYNAMIC_REFRESH_MODE MODE_DU
 
 // 差分刷（DU/GL16）连续多少次后，下一次自动升为全像素 GC16 压掉累积的灰底。
-// 跟随 DU（E0470_FOLLOW_WAVEFORM）不计数也不升级。0 = 关闭。
+// 跟随 DU（tr_board_follow_waveform()）不计数也不升级。0 = 关闭。
 // After this many DU/GL16 updates, the next one is a full-pixel GC16.
 // FOLLOW DU does not count. 0 disables the upgrade.
 #define APP_GC16_EVERY 14

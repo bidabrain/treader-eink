@@ -39,8 +39,7 @@
 #include "esp_ota_ops.h"
 #include "esp_system.h"
 #include "nvs.h"
-#include "read_pico_pmu.h"
-#include "read_pico_sd.h"
+#include "tr_board.h"
 #include "treader_net.h"
 #include "tr_time.h"
 #include "tr_ui.h"
@@ -219,17 +218,17 @@ static void scan(void) {
 // 电量够不够：低于 30% 必须在充电。/ Enough battery: below 30% it must be charging.
 static bool battery_ok(int* pct) {
     *pct = -1;
-    if (!read_pico_pmu_ready()) return true;
-    const pmu_snapshot_t* pmu = read_pico_pmu_get();
-    if (!pmu) return true;
-    *pct = read_pico_pmu_battery_percent();
-    const bool charging = pmu->charge_state == PMU_CHARGE_CHARGING || pmu->charge_state == PMU_CHARGE_FULL_INFERRED;
+    bool charging = false;
+    if (!tr_board_battery(pct, &charging)) {
+        *pct = -1;
+        return true;
+    }
     return *pct >= MIN_BATTERY || charging;
 }
 
 static bool card_mounted(void) {
-    read_pico_sd_info_t info = {0};
-    return read_pico_sd_get_info(&info) == ESP_OK && info.mounted;
+    tr_sd_info_t info = {0};
+    return tr_board_sd_get_info(&info) == ESP_OK && info.mounted;
 }
 
 /* ---- 写入 / Writing ---- */
@@ -694,7 +693,7 @@ static app_redraw_t touch_online(void) {
     }
 }
 
-static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
+static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const int x = touch->x, y = touch->y;
     if (s_view == V_WRITING || s_view == V_DONE) return APP_REDRAW_NONE;
     if (y < TR_S(160) && x < TR_S(120)) {

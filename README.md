@@ -296,6 +296,6 @@ RickyOS 和 Take Easy 都是小纸 Pico 社区的优秀系统，Treader 只参�
 
 ## 许可
 
-代码沿用上游的 [Apache-2.0](LICENSE)；`components/epdiy` 为 LGPL-3.0；字体为 SIL OFL-1.1；第三方组件按各自许可。
+代码沿用上游的 [Apache-2.0](LICENSE)；`drivers/epdiy` 为 LGPL-3.0；字体为 SIL OFL-1.1；第三方组件按各自许可。
 
 本项目仅供个人学习与非商业用途。

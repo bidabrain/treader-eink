@@ -296,6 +296,6 @@ RickyOS and Take Easy are both excellent systems from the Read Pico community. T
 
 ## License
 
-The code follows upstream's [Apache-2.0](LICENSE); `components/epdiy` is LGPL-3.0; the font is SIL OFL-1.1; third-party components follow their own licenses.
+The code follows upstream's [Apache-2.0](LICENSE); `drivers/epdiy` is LGPL-3.0; the font is SIL OFL-1.1; third-party components follow their own licenses.
 
 This project is for personal study and non-commercial use only.

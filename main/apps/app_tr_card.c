@@ -21,7 +21,7 @@
 #include "book_cover.h"
 #include "esp_log.h"
 #include "pinyin_ime.h"
-#include "read_pico_sd.h"
+#include "tr_board.h"
 #include "tr_lock.h"
 #include "tr_time.h"
 #include "tr_ui.h"
@@ -46,7 +46,7 @@ static view_t s_view;
 static bool s_armed;          // 已经点过一次“清空并格式化” / "Erase" tapped once already
 static bool s_remounting;
 static char s_msg[96];
-static read_pico_sd_info_t s_info;
+static tr_sd_info_t s_info;
 static esp_err_t s_info_err;
 
 // Treader 在卡上用到的文件夹。/ Folders Treader uses on the card.
@@ -57,7 +57,7 @@ static const char* const DIRS[] = {
 
 static void refresh(void) {
     memset(&s_info, 0, sizeof(s_info));
-    s_info_err = read_pico_sd_get_info(&s_info);
+    s_info_err = tr_board_sd_get_info(&s_info);
 }
 
 static bool card_ok(void) {
@@ -204,7 +204,7 @@ static void do_format(void) {
     if (ttf_font_ready() && !ttf_font_is_builtin()) ttf_font_open_builtin();
     book_cover_release();
     pinyin_ime_unload();
-    esp_err_t err = read_pico_sd_format();
+    esp_err_t err = tr_board_sd_format();
     if (err == ESP_OK) {
         bool dirs = make_dirs();
         tr_lock_wallpaper_set(NULL);   // 原壁纸已被删除 / The old wallpaper is gone
@@ -219,7 +219,7 @@ static void do_format(void) {
 
 /* ---- 事件 / Events ---- */
 
-static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
+static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const int x = touch->x, y = touch->y;
     if (s_view == V_WORKING) return APP_REDRAW_NONE;
     if (y < TR_S(160) && x < TR_S(120)) {
@@ -246,7 +246,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
         if (ttf_font_ready() && !ttf_font_is_builtin()) ttf_font_open_builtin();
         book_cover_release();
         pinyin_ime_unload();
-        s_remounting = read_pico_sd_remount() == ESP_ERR_NOT_FINISHED;
+        s_remounting = tr_board_sd_remount() == ESP_ERR_NOT_FINISHED;
         snprintf(s_msg, sizeof(s_msg), s_remounting ? T("正在挂载…") : T("挂载失败"));
         refresh();
         return APP_REDRAW_PAGE;
@@ -272,7 +272,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
         return APP_REDRAW_FULL;
     }
     // 插拔卡或挂载结束时更新状态。/ Update when the card is inserted, removed or finishes mounting.
-    read_pico_sd_info_t before = s_info;
+    tr_sd_info_t before = s_info;
     esp_err_t before_err = s_info_err;
     refresh();
     if (s_remounting && s_info_err != ESP_ERR_NOT_FINISHED) {

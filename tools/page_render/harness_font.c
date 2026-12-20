@@ -12,7 +12,7 @@
 const char* hr_page = "font";
 
 esp_err_t nvs_open(const char* ns, nvs_open_mode_t m, nvs_handle_t* h) { (void)ns; (void)m; (void)h; return ESP_FAIL; }
-esp_err_t read_pico_sd_get_info(read_pico_sd_info_t* info) {
+esp_err_t HR_SD_GET_INFO(HR_SD_INFO* info) {
     memset(info, 0, sizeof(*info));
     info->present = info->mounted = true;
     return ESP_OK;

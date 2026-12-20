@@ -28,7 +28,7 @@
 #include "esp_log.h"
 #include "mem_reclaim.h"
 #include "nvs.h"
-#include "read_pico_pmu.h"
+#include "tr_board.h"
 #include "settings.h"
 #include "tr_tarot.h"
 #include "tr_ui.h"
@@ -78,7 +78,7 @@ void tr_lock_wallpaper_set(const char* path) {
 }
 
 static void prepare_battery(void) {
-    const int pct = read_pico_pmu_battery_percent();
+    const int pct = tr_board_battery_percent();
     if (pct >= 0) s_card.battery = pct;
 }
 

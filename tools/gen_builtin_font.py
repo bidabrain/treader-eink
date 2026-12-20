@@ -16,16 +16,15 @@ SCAN_DIRS = [
     ROOT / "main/app",
     ROOT / "main/apps",
     ROOT / "main/book",
-    ROOT / "main/factory",
+    ROOT / "main/pico",
     ROOT / "main/assets",
     ROOT / "main/app_main.c",
     ROOT / "main/display.c",
     ROOT / "main/sleep.c",
     ROOT / "main/settings.c",
-    ROOT / "components/sy7636a",
-    ROOT / "components/sc7a20h",
-    ROOT / "components/read_pico",
-    ROOT / "components/read_pico_pmu",
+    ROOT / "drivers/sy7636a",
+    ROOT / "drivers/sc7a20h",
+    ROOT / "boards",
     ROOT / "components/tomato",   # 番茄同步的状态文字会显示在界面上
 ]
 TEXT_SUFFIXES = {".md", ".txt"}

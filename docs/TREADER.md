@@ -92,7 +92,7 @@ TF 卡缓存包在 2.0 里都去掉了，联网内容由另一个项目 TreaderO
   - 点书源进入目录，一层层往下点，“‹”回上一层（重新读取，不缓存）；“回到首页”回书源首页。目录一页最多列 60 条，书源分页（`rel="next"`）时翻过本页最后一屏就读下一页。书源提供搜索（OpenSearch 描述或 `{searchTerms}` 模板）时有“搜索”按钮。
   - 点书看书名、作者、简介；只列能直接下载的 EPUB（含 kepub）、AZW3、MOBI 和 TXT，借阅、购买、PDF 等不列；格式多于两种时只给最靠前的两个（EPUB、AZW3、MOBI、TXT 的顺序）。下载走后台联网任务，先写 `.part`，完整了才改名放进 `books/`，书库自动刷新；同名书不覆盖，存成“书名 (2).epub”。单本最大 200 MB（也不超过书库的单文件上限），可以随时取消。
   - 只支持 OPDS 1.x（Atom XML），OPDS 2（JSON）的书源会提示“不是 OPDS 目录”。一页目录最多读 1 MB。
-- **电量**（2.0 起，`components/read_pico_pmu/read_pico_battery.c`）：状态栏、锁屏和升级前检查用的电量按电池静置电压查表（[docs/battery](battery/README.md)，同型号 366076 电芯实测，和 TreaderOS 同一张），不用电源芯片自己的百分比（它的表中低段偏高）。取最近 5 分钟里最高的电压躲开刷屏和联网时的跌落；不充电时只降不升，一次最多降一半差距；充电时扣掉约 80 mV 的抬升、最多显示 99%，芯片判断充满才到 100%。刚开机还没读到有效电压时先用芯片的百分比。演示页（概览）照旧显示芯片原始读数。
+- **电量**（2.0 起，`boards/read-pico/components/read_pico_pmu/read_pico_battery.c`）：状态栏、锁屏和升级前检查用的电量按电池静置电压查表（[docs/battery](battery/README.md)，同型号 366076 电芯实测，和 TreaderOS 同一张），不用电源芯片自己的百分比（它的表中低段偏高）。取最近 5 分钟里最高的电压躲开刷屏和联网时的跌落；不充电时只降不升，一次最多降一半差距；充电时扣掉约 80 mV 的抬升、最多显示 99%，芯片判断充满才到 100%。刚开机还没读到有效电压时先用芯片的百分比。演示页（概览）照旧显示芯片原始读数。
 - **TF 卡管理**：设置 → 电源与设备 → TF 卡。格式化要先点“清空并格式化”，再点一次“再点一次确认”；后台联网时不允许。
   格式化前切回内置字体、释放封面缓存和词库，格式化后建好 `books comics fonts ime wallpapers update` 并写一份 `README.txt`，
   清掉壁纸设置。字体和词库要从电脑重新复制。
@@ -300,7 +300,7 @@ TF 卡缓存包在 2.0 里都去掉了，联网内容由另一个项目 TreaderO
 
 ## USB 传书
 
-设置 → 传书 → USB 传书（书库右上角的传书按钮也先到“传书”这一页）。页面 `main/apps/app_usb.c`，U 盘部分 `components/read_pico_usb`（esp_tinyusb 的 MSC），卡的交接在 `read_pico_sd_take_for_usb()`。
+设置 → 传书 → USB 传书（书库右上角的传书按钮也先到“传书”这一页）。页面 `main/apps/app_usb.c`，U 盘部分 `boards/read-pico/components/read_pico_usb`（esp_tinyusb 的 MSC），页面经 `tr_board_usb_take_card()` / `tr_board_usb_start()` 用它，小纸 Pico 上卡的交接在 `read_pico_sd_take_for_usb()`（`boards/read-pico/components/board/board.c`）；板子没有 USB 传书（`TR_BOARD_CAP_USB_MSC`）时传书页不显示这一行。
 
 - **开始**：后台联网任务在跑时不允许。换成内置字体，放下封面缓存和词库，卸掉 TF 卡的文件系统，只初始化卡本身交给 USB。从这一刻起 USB 口是 U 盘，不再是调试串口；TF 卡的挂载、重挂、格式化一律拒绝，直到重启。
 - **传输中**：只有这一页。页面接管三键（中键不回书库、KEY3 不切功能）、占着 PMU（电源键不锁屏、不自动睡眠），没有标签栏。每秒显示电脑写入和读取了多少（链接器包住 `sdmmc_read_sectors` / `sdmmc_write_sectors` 计数）和连接状态：等待连接 / 已连接 / 电脑已弹出 / 已断开。电脑“弹出”时 esp_tinyusb 把卡挂回本机（`/usbmsc`，设备不用），据此认出弹出。
@@ -370,7 +370,7 @@ idf.py -p COM3 flash monitor
 
 ## 致谢与许可
 
-- 官方固件：MindReset，Apache-2.0；`components/epdiy` 为 LGPL-3.0；内置字体为 SIL OFL-1.1。
+- 官方固件：MindReset，Apache-2.0；`drivers/epdiy` 为 LGPL-3.0；内置字体为 SIL OFL-1.1。
 - 界面风格参考 [RickyOS](https://dot.mindreset.tech/docs/read_0/start/rickyos)（Ricky AI Studio）；锁屏壁纸、图片封面、网页刷机、TF 卡升级的思路参考 [Take Easy](https://take-easy.pages.dev/)。只借鉴设计与思路，未使用其代码。
 - 拼音引擎算法与 PICOIME1 词库格式改编自 [XH View OS For Pico](https://github.com/XHFO/XH-View-OS-For-Pico)（XH Lab，Apache-2.0），见 `components/pinyin_ime/NOTICE`。
 - 词库数据来自 jieba 0.42.1 与 pypinyin 0.55.0（MIT），见 `sdcard/ime/licenses/`。

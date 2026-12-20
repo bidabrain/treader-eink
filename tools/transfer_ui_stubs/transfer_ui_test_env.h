@@ -45,6 +45,8 @@ enum EpdDrawMode { MODE_DU,MODE_GL16,MODE_GC16 };
 #define MALLOC_CAP_INTERNAL 2
 static const int E0470_WAVEFORM = 0;
 static const int E0470_FOLLOW_WAVEFORM = 1;
+static inline const int* tr_board_waveform(void) { return &E0470_WAVEFORM; }
+static inline const int* tr_board_follow_waveform(void) { return &E0470_FOLLOW_WAVEFORM; }
 #define ESP_LOGI(tag,...) ((void)(tag))
 static inline const char* esp_err_to_name(int e) { (void)e; return "error"; }
 static inline int ui_content_width(void) { return 604; }

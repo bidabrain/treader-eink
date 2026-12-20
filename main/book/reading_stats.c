@@ -25,7 +25,7 @@
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
-#include "read_pico_sd.h"
+#include "tr_board.h"
 #ifdef ESP_PLATFORM
 #include "tr_time.h"
 #endif
@@ -223,7 +223,7 @@ static bool ensure_dir(void) {
 }
 
 static bool ensure_loaded(void) {
-    const uint32_t gen = read_pico_sd_generation();
+    const uint32_t gen = tr_board_sd_generation();
     if (s_loaded && gen == s_gen) return true;
     s_active = false;
     s_loaded = false;
@@ -355,7 +355,7 @@ void reading_stats_book_done(const char* path, time_t wall) {
 
 esp_err_t reading_stats_flush(void) {
     if (!s_dirty) return ESP_OK;
-    if (!s_loaded || read_pico_sd_generation() != s_gen) return ESP_ERR_INVALID_STATE;
+    if (!s_loaded || tr_board_sd_generation() != s_gen) return ESP_ERR_INVALID_STATE;
     if (!write_file()) {
         ESP_LOGW(TAG, "write %s/stats.bin failed", s_dir);
         return ESP_FAIL;

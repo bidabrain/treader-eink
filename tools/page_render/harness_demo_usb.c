@@ -9,7 +9,7 @@
 
 const char* hr_page = "demo_usb";
 
-esp_err_t read_pico_sd_get_info(read_pico_sd_info_t* info) {
+esp_err_t HR_SD_GET_INFO(HR_SD_INFO* info) {
     memset(info, 0, sizeof(*info));
     info->present = info->mounted = true;
     info->free_bytes = 21ull * 1024 * 1024 * 1024 + 612000000ull;

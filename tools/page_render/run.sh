@@ -17,8 +17,13 @@ SRC=${SRC_ROOT:-.}
 OUT=${OUT:-build/page-render}
 CJSON=$(dirname "$(find managed_components -name cJSON.h | head -1)")
 INC="-Itools/page_render/stubs -Itools/page_render -I$CJSON -I$SRC/main -I$SRC/main/app -I$SRC/main/ui -I$SRC/main/font \
--I$SRC/main/apps -I$SRC/main/book -I$SRC/main/factory -I$SRC/components/epdiy/src -I$SRC/components/epdiy/include"
-for d in "$SRC"/components/*/include managed_components/*/include; do INC="$INC -I$d"; done
+-I$SRC/main/apps -I$SRC/main/book -I$SRC/main/pico -I$SRC/main/factory"
+# 驱动在 drivers/、板子自己的组件在 boards/*/components/；更早的源码（compare.sh 的基线）全在 components/。
+# Drivers live in drivers/ and board components in boards/*/components/; older sources (compare.sh's baseline) keep
+# everything in components/.
+for d in "$SRC"/drivers/epdiy "$SRC"/components/epdiy; do [ -d "$d" ] && INC="$INC -I$d/src -I$d/include"; done
+for d in "$SRC"/components/*/include "$SRC"/drivers/*/include "$SRC"/boards/*/components/*/include \
+    managed_components/*/include; do [ -d "$d" ] && INC="$INC -I$d"; done
 CFLAGS="-std=gnu11 -O1 -g -w -fno-pie -no-pie -DPAGE_RENDER_HOST ${HR_EXTRA_CFLAGS:-}"
 COMMON="tools/page_render/page_render.c tools/page_render/baseline_stubs.c $SRC/main/ui/tr_ui.c $SRC/main/ui/ui_kit.c $SRC/main/ui/datamatrix.c \
 $SRC/main/font/ttf_font.c $SRC/main/settings.c"

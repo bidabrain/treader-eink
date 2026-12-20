@@ -19,43 +19,24 @@
 
 #include "app_loop.h"
 #include "app_registry.h"
+#include "board_pages.h"
 #include "display.h"
 #include "epd_highlevel.h"
 #include "epdiy.h"
 #include "esp_log.h"
-#include "pmu_selftest.h"
-#include "read_pico_board.h"
-#include "read_pico_init.h"
-#include "read_pico_pmu.h"
 #include "settings.h"
 #include "sleep.h"
+#include "tr_board.h"
 #include "tr_i18n.h"
 #include "tr_ui.h"
 #include "tr_wifi.h"
 #include "ttf_font.h"
 #include "ui_kit.h"
-#include "vcom_setup.h"
 
 static const char* TAG = "read_pico";
 
 extern const uint8_t lock_4bpp_bin_start[] asm("_binary_lock_4bpp_bin_start");
 extern const uint8_t lock_4bpp_bin_end[] asm("_binary_lock_4bpp_bin_end");
-
-// 已标定则开机读一次喂给 epdiy。未标定先用板级默认出开机图，随后拦住进标定页。
-// Load VCOM once when set. Otherwise keep the board default for the splash,
-// then gate into the setup page.
-static bool resolve_vcom_at_boot(void) {
-    int mv = 0;
-    for (int i = 0; i < 3; i++) {
-        if (read_pico_pmu_vcom_get(&mv) == ESP_OK) {
-            epd_set_vcom((uint16_t)mv);
-            ESP_LOGI(TAG, "panel VCOM loaded from PMU");
-            return true;
-        }
-    }
-    ESP_LOGW(TAG, "panel VCOM unset, keeping board default until setup");
-    return false;
-}
 
 // 锁屏图是预先转好的 4bpp 全屏位图，尺寸对不上说明资源和面板不匹配。
 // The lock image is a pre-baked 4bpp full frame. A size mismatch means the asset does not match the panel.
@@ -67,17 +48,15 @@ static bool images_match_panel(void) {
     return false;
 }
 
-// 开机页：用内置字体按界面语言画，卡上的字体之后再加载。开机用竖版 logo；软睡后按键唤醒（PMU 报按键开机、设置是
+// 开机页：用内置字体按界面语言画，卡上的字体之后再加载。开机用竖版 logo；软睡后按键唤醒（板子报按键开机、设置是
 // 软睡）用横版，提示“正在唤醒…”。关机后按键开机也报按键，所以设成软睡时偶尔会把开机当成唤醒，只差在画面上。
 // The boot page: drawn with the built-in font in the UI language; the card font loads afterwards. A boot shows the
-// vertical logo; a key wake after soft sleep (the PMU reports a key power-on and the setting is soft sleep) shows the
+// vertical logo; a key wake after soft sleep (the board reports a key power-on and the setting is soft sleep) shows the
 // horizontal one with "Waking up…". A key power-on after power off reports the same, so with soft sleep set a boot
 // may occasionally look like a wake; only the picture differs.
-static bool booting_from_soft_sleep(bool pmu_ready) {
-    if (!pmu_ready || app_settings_sleep_mode() != APP_SLEEP_DEEP) return false;
-    (void)read_pico_pmu_poll();
-    const pmu_snapshot_t* s = read_pico_pmu_get();
-    return s && s->wake_reason == 2;   // 2 = 按键开机 / key power-on
+static bool booting_from_soft_sleep(void) {
+    if (app_settings_sleep_mode() != APP_SLEEP_DEEP) return false;
+    return tr_board_boot_by_key();
 }
 
 static void draw_boot_page(uint8_t* fb, bool wake) {
@@ -93,16 +72,18 @@ static void draw_boot_page(uint8_t* fb, bool wake) {
 extern const app_desc_t app_lang;
 
 void app_main(void) {
-    read_pico_handle_t hw;
-    if (read_pico_init(&hw) != ESP_OK) return;
+    tr_board_hw_t hw;
+    if (tr_board_init(&hw) != ESP_OK) return;
     app_settings_init();
     // 多个保存的 Wi-Fi：注册联网的换网回调，记下当前网络名给状态栏。/ Several saved Wi-Fi networks: register the
     // network-switch hooks and remember the current name for the status bar.
     tr_wifi_init();
-    const bool vcom_ok = resolve_vcom_at_boot();
-    pmu_selftest_bind(hw.sensor);
-    app_sleep_bind(hw.touch, hw.sensor);
-    const bool st_resume = pmu_selftest_boot_resume();
+    // 已标定则开机读一次喂给 epdiy。未标定先用板级默认出开机图，随后拦住进标定页。
+    // Load VCOM once when set. Otherwise keep the board default for the splash, then gate into the setup page.
+    const bool vcom_ok = tr_board_vcom_load();
+    board_pages_bind();
+    app_sleep_bind();
+    const bool st_resume = board_pages_resume();
 
     if (!images_match_panel()) return;
 
@@ -115,10 +96,10 @@ void app_main(void) {
     ttf_font_open_builtin();
 
     epd_poweron();
-    read_pico_i2c_census_take();
+    tr_board_boot_rails_on();
     epd_clear();
     epd_hl_set_all_white(&hl);
-    draw_boot_page(framebuffer, booting_from_soft_sleep(hw.pmu_ready));
+    draw_boot_page(framebuffer, booting_from_soft_sleep());
     update_display_from_white(&hl);
 
     // 再换成设置里的字体；打不开时留着内置字体。/ Then switch to the chosen font; the built-in one stays if it fails.
@@ -130,8 +111,8 @@ void app_main(void) {
         return;
     }
 
-    if (hw.pmu_ready && !vcom_ok) {
-        vcom_setup_run(&hl, framebuffer, hw.touch);
+    if ((tr_board_caps() & TR_BOARD_CAP_FACTORY_VCOM) && !vcom_ok) {
+        board_pages_vcom_gate(&hl, framebuffer);
     }
 
     // Treader：屏幕、触摸都起来了才算这版固件可用；TF 卡升级后没走到这里就会在下次复位时退回旧版本。
@@ -149,9 +130,7 @@ void app_main(void) {
     app_loop_run(&(app_loop_config_t){
         .hl = &hl,
         .fb = framebuffer,
-        .acc = hw.sensor,
-        .tp = hw.touch,
-        .sensor_ready = hw.sensor_ready,
+        .sensor_ready = hw.accel_ready,
         // 自检跑到一半断电的话，重新上电直接回自检页接着跑；还没选过界面语言就先选语言。
         // Resume the self-test page if a power-cut interrupted it. With no UI language chosen yet, choose one first.
         .first_app = st_resume ? app_selftest_page() : !app_settings_lang_chosen() ? &app_lang : app_home_page(),

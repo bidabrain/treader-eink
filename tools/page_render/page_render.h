@@ -27,6 +27,22 @@
 #define HR_T(s) tr_tr(s)
 #endif
 
+/// TF 卡信息替身的名字：有板级接口（tr_board.h）的源码用 tr_board_sd_get_info，更早的（compare.sh 的基线）用小纸 Pico
+/// 的 read_pico_sd_get_info。/ The TF card info stand-in's name: sources with the board interface (tr_board.h) use
+/// tr_board_sd_get_info, older ones (compare.sh's baseline) Read Pico's read_pico_sd_get_info.
+#if __has_include("tr_board.h")
+#define HR_SD_GET_INFO tr_board_sd_get_info
+#define HR_SD_INFO tr_sd_info_t
+// USB 传书的状态沿用旧名，两份源码的 harness 写法一样。/ USB transfer states keep their old names so harnesses read the
+// same for both source trees.
+#define READ_PICO_USB_WAITING TR_USB_WAITING
+#define READ_PICO_USB_CONNECTED TR_USB_CONNECTED
+#define READ_PICO_USB_GONE TR_USB_GONE
+#else
+#define HR_SD_GET_INFO read_pico_sd_get_info
+#define HR_SD_INFO read_pico_sd_info_t
+#endif
+
 /// 当前的帧缓冲（设备格式：横屏 4bpp）。/ The current framebuffer (device layout: landscape 4bpp).
 extern uint8_t* hr_fb;
 

@@ -37,7 +37,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "nvs.h"
-#include "read_pico_sd.h"
+#include "tr_board.h"
 #ifdef ESP_PLATFORM
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -317,7 +317,7 @@ static void migrate(void) {
 // 用到前确保表是这张卡的；卡不在就读不到，返回 false。/ Make sure the table belongs to the mounted card; false
 // without a card.
 static bool ensure_loaded(void) {
-    const uint32_t gen = read_pico_sd_generation();
+    const uint32_t gen = tr_board_sd_generation();
     if (s_loaded && gen == s_gen) return true;
     table_clear();
     s_loaded = false;

@@ -29,7 +29,7 @@
 #include <unistd.h>
 #include "esp_log.h"
 #include "esp_vfs_fat.h"
-#include "read_pico_sd.h"
+#include "tr_board.h"
 #include "wear_levelling.h"
 
 static const char* TAG = "book_store";
@@ -52,8 +52,8 @@ static esp_err_t ensure_dir(const char* path) {
 }
 
 static bool sd_ready(void) {
-    read_pico_sd_info_t info = {0};
-    read_pico_sd_get_info(&info);
+    tr_sd_info_t info = {0};
+    tr_board_sd_get_info(&info);
     return info.present && info.mounted;
 }
 
@@ -86,8 +86,8 @@ esp_err_t book_store_roots(book_store_root_t out[2], int* n) {
             out[(*n)++] = (book_store_root_t){.path = "/sdcard/books", .is_flash = false};
         else s_roots_degraded = true;
     } else {
-        read_pico_sd_info_t info = {0};
-        read_pico_sd_get_info(&info);
+        tr_sd_info_t info = {0};
+        tr_board_sd_get_info(&info);
         if (info.present) s_roots_degraded = true;
     }
     // 不再加内置目录；没卡就是没有书架。/ No flash root any more; without a card there is no shelf.
@@ -98,8 +98,8 @@ esp_err_t book_store_upload_root(book_store_root_t* out) {
     if (out == NULL) return ESP_ERR_INVALID_ARG;
     memset(out, 0, sizeof(*out));
     if (!sd_ready()) {
-        read_pico_sd_info_t info = {0};
-        read_pico_sd_get_info(&info);
+        tr_sd_info_t info = {0};
+        tr_board_sd_get_info(&info);
         // 有卡但挂载失效时让用户显式重挂，不能悄悄改写内置目录。
         // Present but invalid media requires an explicit remount, not silent flash redirection.
         if (info.present) return ESP_ERR_INVALID_STATE;

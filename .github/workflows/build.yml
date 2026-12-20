@@ -1,8 +1,10 @@
-# 编译 Treader 固件：用真机的产品配置（sdkconfig.defaults，和设备上一样的 flash / PSRAM 时序），可以直接刷进小纸 Pico；
+# 编译 Treader 固件：用真机的产品配置（sdkconfig.defaults 加 boards/read-pico/sdkconfig.defaults，和设备上一样的 flash /
+# PSRAM 时序），可以直接刷进小纸 Pico；
 # main 上固件有改动就自动发布：
 #   - “最新构建”（tag treader2-latest）每次替换成这次的固件；
 #   - 版本号（CMakeLists.txt 的 PROJECT_VER）第一次出现时，另外发布一个固定的 treader-v<版本号>。
-# Build the Treader firmware with the product configuration (sdkconfig.defaults, the device's flash / PSRAM timing),
+# Build the Treader firmware with the product configuration (sdkconfig.defaults plus boards/read-pico/sdkconfig.defaults,
+# the device's flash / PSRAM timing),
 # ready to flash on a Read Pico. Every firmware
 # change on main publishes automatically: the rolling "latest build" (tag treader2-latest) is replaced each time, and a
 # permanent treader-v<version> release is added the first time a PROJECT_VER appears.
@@ -41,6 +43,8 @@ jobs:
           # glyphs missing from the built-in fonts and a stale table are errors.
           pip install -q fonttools
           python tools/i18n/i18n.py check
+          # main/ 只经板级接口 tr_board.h 碰硬件。/ main/ reaches hardware only through the board interface tr_board.h.
+          python tools/check_board_includes.py
           idf.py set-target esp32s3 2>&1 | tee configure.log
           idf.py build
 

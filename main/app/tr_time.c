@@ -12,9 +12,8 @@
 
 #include "esp_log.h"
 #include "nvs.h"
-#include "read_pico_pmu.h"
-#include "read_pico_pmu_protocol.h"
 #include "settings.h"
+#include "tr_board.h"
 #include "treader_net.h"
 
 #define TAG "tr_time"
@@ -97,11 +96,10 @@ bool tr_time_valid(void) {
     return time(NULL) > VALID_AFTER;
 }
 
+// 板子上的 RTC（小纸 Pico 在 PMU 里）；没有 RTC 返回 ESP_ERR_INVALID_STATE。/ The board's RTC (in the PMU on Read
+// Pico); ESP_ERR_INVALID_STATE without one.
 static esp_err_t push_to_pmu(void) {
-    if (!read_pico_pmu_ready()) return ESP_ERR_INVALID_STATE;
-    uint32_t now = (uint32_t)time(NULL);
-    uint8_t payload[4] = {(uint8_t)now, (uint8_t)(now >> 8), (uint8_t)(now >> 16), (uint8_t)(now >> 24)};
-    return read_pico_pmu_cmd(PMU_CMD_TIME_SYNC, payload, sizeof(payload));
+    return tr_board_rtc_set((int64_t)time(NULL));
 }
 
 esp_err_t tr_time_set_local(int year, int month, int day, int hour, int minute) {
@@ -131,11 +129,10 @@ static void drift_start(void) {
 void tr_time_restore(void) {
     tr_time_apply_settings();
     if (time(NULL) > VALID_AFTER) drift_start();
-    if (time(NULL) > VALID_AFTER || !read_pico_pmu_ready()) return;
-    if (read_pico_pmu_cmd(PMU_CMD_TIME_GET, NULL, 0) != ESP_OK) return;
-    const pmu_snapshot_t* s = read_pico_pmu_get();
-    if (!s || !s->time_synced || s->unix_sec < VALID_AFTER) return;
-    struct timeval tv = {.tv_sec = s->unix_sec};
+    if (time(NULL) > VALID_AFTER || !(tr_board_caps() & TR_BOARD_CAP_RTC)) return;
+    int64_t sec = 0;
+    if (!tr_board_rtc_get(&sec) || sec < VALID_AFTER) return;
+    struct timeval tv = {.tv_sec = (time_t)sec};
     settimeofday(&tv, NULL);
     ESP_LOGI(TAG, "restored from PMU RTC");
     drift_start();
@@ -144,6 +141,6 @@ void tr_time_restore(void) {
 void tr_time_poll(void) {
     if (!tr_net_take_time_synced()) return;
     drift_note(tr_net_last_time_fix_ms(), 0);
-    if (!read_pico_pmu_ready()) return;
+    if (!(tr_board_caps() & TR_BOARD_CAP_RTC)) return;
     ESP_LOGI(TAG, "PMU RTC sync: %s", esp_err_to_name(push_to_pmu()));
 }

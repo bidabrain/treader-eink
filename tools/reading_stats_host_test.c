@@ -18,7 +18,7 @@
 #include "reading_stats.h"
 
 static uint32_t s_gen = 1;
-uint32_t read_pico_sd_generation(void) { return s_gen; }
+uint32_t tr_board_sd_generation(void) { return s_gen; }
 
 static char s_dir[64];
 

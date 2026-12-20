@@ -407,7 +407,7 @@ static void on_enter(app_ctx_t* ctx) {
     mark_shown();
 }
 
-static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
+static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const uint16_t x = touch->x, y = touch->y;
     if (tr_nav_touch(ctx, x, y, TR_TAB_HOME)) return APP_REDRAW_NONE;
     if (ui_rect_hit(s_cont_rect, x, y)) {

@@ -69,7 +69,7 @@ static int esp_vfs_fat_sdcard_unmount(const char* p,sdmmc_card_t* c){(void)p;ass
 static int esp_vfs_fat_sdcard_format(const char* p,sdmmc_card_t* c){(void)p;(void)c;formats++;return 0;}
 static int mock_mkdir(const char* p,int mode){(void)p;(void)mode;return 0;}
 #define mkdir mock_mkdir
-#include "../../components/read_pico/read_pico_sd.c"
+#include "../../boards/read-pico/components/read_pico/read_pico_sd.c"
 static void finish_probe(void) {assert(pending);void(*f)(void*)=pending;pending=NULL;f(NULL);}
 static void* snapshot_reader(void* arg) {
     (void)arg;
@@ -131,6 +131,6 @@ int main(void) {
 (out / 'test.c').write_text(source, encoding='utf-8')
 subprocess.run(['cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror',
                 '-Wno-unused-variable', '-fsanitize=address,undefined', '-g', '-pthread',
-                '-I'+str(out), '-I'+str(root/'components/read_pico/include'),
+                '-I'+str(out), '-I'+str(root/'boards/read-pico/components/read_pico/include'),
                 str(out/'test.c'), '-o', str(out/'test')], check=True)
 subprocess.run([str(out/'test')], check=True)

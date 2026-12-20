@@ -22,12 +22,11 @@
 #include "app.h"
 #include "app_touch.h"
 #include "display.h"
-#include "e0470_epaper_waveform.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "read_pico_pmu.h"
+#include "tr_board.h"
 #include "settings.h"
 #include "sleep.h"
 #include "tr_ui.h"
@@ -119,7 +118,7 @@ static void draw_all(uint8_t* fb, const char* title, const char* hint, int n, bo
 }
 
 static void push_top(EpdiyHighlevelState* hl) {
-    guard_draw_result(hl, update_display_area_with(hl, &E0470_WAVEFORM, MODE_DU, TOP_AREA));
+    guard_draw_result(hl, update_display_area_with(hl, tr_board_waveform(), MODE_DU, TOP_AREA));
 }
 
 static int key_at(uint16_t x, uint16_t y, bool cancel) {
@@ -132,7 +131,7 @@ static int key_at(uint16_t x, uint16_t y, bool cancel) {
     return -1;
 }
 
-static tr_pin_result_t pad_run(EpdiyHighlevelState* hl, cst836u_handle_t tp, const char* title, const char* hint,
+static tr_pin_result_t pad_run(EpdiyHighlevelState* hl, const char* title, const char* hint,
                                bool cancel, int timeout_ms, int64_t ignore_power_until_ms, char out[5]) {
     uint8_t* fb = epd_hl_get_framebuffer(hl);
     int n = 0;
@@ -146,9 +145,9 @@ static tr_pin_result_t pad_run(EpdiyHighlevelState* hl, cst836u_handle_t tp, con
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         const int64_t now = esp_timer_get_time() / 1000;
         rails_idle_check(now);
-        if (read_pico_pmu_ready() && now - last_key_poll >= APP_LOCK_POLL_MS) {
+        if ((tr_board_caps() & TR_BOARD_CAP_POWER_KEY) && now - last_key_poll >= APP_LOCK_POLL_MS) {
             last_key_poll = now;
-            if (read_pico_pmu_take_key_short() && now >= ignore_power_until_ms) {
+            if (tr_board_take_power_key() && now >= ignore_power_until_ms) {
                 memset(out, 0, 5);
                 return TR_PIN_POWER;
             }
@@ -157,8 +156,8 @@ static tr_pin_result_t pad_run(EpdiyHighlevelState* hl, cst836u_handle_t tp, con
             memset(out, 0, 5);
             return TR_PIN_TIMEOUT;
         }
-        cst836u_touch_t t = {0};
-        if (cst836u_read(tp, &t) != ESP_OK) continue;
+        tr_touch_t t = {0};
+        if (tr_board_touch_read(&t) != ESP_OK) continue;
         const bool pressed = t.touched && !was;
         was = t.touched;
         if (!pressed) continue;
@@ -183,10 +182,10 @@ static tr_pin_result_t pad_run(EpdiyHighlevelState* hl, cst836u_handle_t tp, con
 
 // 键盘自己读触摸，期间不让采样任务替主循环排点击，回去时排着的也丢掉。/ The pad reads touch itself, so the sampling
 // task queues nothing for the loop meanwhile, and whatever was queued is dropped on the way back.
-tr_pin_result_t tr_pin_pad(EpdiyHighlevelState* hl, cst836u_handle_t tp, const char* title, const char* hint,
+tr_pin_result_t tr_pin_pad(EpdiyHighlevelState* hl, const char* title, const char* hint,
                            bool cancel, int timeout_ms, int64_t ignore_power_until_ms, char out[5]) {
     app_touch_pause();
-    const tr_pin_result_t r = pad_run(hl, tp, title, hint, cancel, timeout_ms, ignore_power_until_ms, out);
+    const tr_pin_result_t r = pad_run(hl, title, hint, cancel, timeout_ms, ignore_power_until_ms, out);
     app_touch_resume();
     return r;
 }
@@ -211,9 +210,9 @@ static bool wait_penalty(EpdiyHighlevelState* hl, int seconds, int64_t ignore_po
         const int64_t now = esp_timer_get_time() / 1000;
         if (now >= end) return false;
         rails_idle_check(now);
-        if (read_pico_pmu_ready() && now - last_key_poll >= APP_LOCK_POLL_MS) {
+        if ((tr_board_caps() & TR_BOARD_CAP_POWER_KEY) && now - last_key_poll >= APP_LOCK_POLL_MS) {
             last_key_poll = now;
-            if (read_pico_pmu_take_key_short() && now >= ignore_power_until_ms) return true;
+            if (tr_board_take_power_key() && now >= ignore_power_until_ms) return true;
         }
         // 每 5 秒更新一次剩余时间。/ Update the remaining time every 5 seconds.
         const int left = (int)((end - now + 999) / 1000);
@@ -230,14 +229,14 @@ static bool wait_penalty(EpdiyHighlevelState* hl, int seconds, int64_t ignore_po
             } else {
                 epd_fill_rect(area, UI_GRAY_WHITE, fb);
                 draw_locked(fb, line);
-                guard_draw_result(hl, update_display_area_with(hl, &E0470_WAVEFORM, MODE_DU, area));
+                guard_draw_result(hl, update_display_area_with(hl, tr_board_waveform(), MODE_DU, area));
             }
         }
         vTaskDelay(pdMS_TO_TICKS(200));
     }
 }
 
-void tr_pin_gate(EpdiyHighlevelState* hl, cst836u_handle_t tp, sc7a20h_handle_t acc, int64_t* ignore_until_ms) {
+void tr_pin_gate(EpdiyHighlevelState* hl, int64_t* ignore_until_ms) {
     if (!app_settings_pin_enabled()) return;
     // 输错次数从 NVS 读：关机再开不会清掉等待时间。/ Read the wrong-try count from NVS so power-cycling does not
     // clear the wait.
@@ -249,13 +248,13 @@ void tr_pin_gate(EpdiyHighlevelState* hl, cst836u_handle_t tp, sc7a20h_handle_t 
             int wait = (s_fails - FREE_TRIES + 1) * WAIT_STEP_S;
             if (wait > WAIT_MAX_S) wait = WAIT_MAX_S;
             if (wait_penalty(hl, wait, ignore)) {
-                enter_lock_and_sleep(hl, ignore_until_ms, acc);
+                enter_lock_and_sleep(hl, ignore_until_ms);
                 hint[0] = 0;
                 continue;
             }
         }
         char pin[5];
-        const tr_pin_result_t r = tr_pin_pad(hl, tp, T("输入密码解锁"), hint, false, GATE_TIMEOUT_MS, ignore, pin);
+        const tr_pin_result_t r = tr_pin_pad(hl, T("输入密码解锁"), hint, false, GATE_TIMEOUT_MS, ignore, pin);
         if (r == TR_PIN_ENTERED) {
             const bool ok = app_settings_pin_check(pin);
             memset(pin, 0, sizeof(pin));
@@ -275,6 +274,6 @@ void tr_pin_gate(EpdiyHighlevelState* hl, cst836u_handle_t tp, sc7a20h_handle_t 
         // 太久没输或按了电源键：回到锁屏睡眠，醒来再要密码。/ No input for long, or the power key: back to the
         // locked sleep; waking asks again.
         hint[0] = 0;
-        enter_lock_and_sleep(hl, ignore_until_ms, acc);
+        enter_lock_and_sleep(hl, ignore_until_ms);
     }
 }
