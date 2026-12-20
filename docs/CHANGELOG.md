@@ -3,6 +3,10 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## 下一版（开发中 / in development）
+
+- 阅读首页、设置首页和语言页去掉那两道很细的淡灰弧线：在墨水屏上太淡，看着像屏幕裂了。/ The two faint gray arcs are gone from the reading home, the settings home and the language page: on e-ink they were too faint and looked like a cracked screen.
+
 ## Treader 2.0.0
 
 - 支持第二块板子 Metalio E-Ink4-Plus（ESP32-S31，1216×684 屏）：开机、刷屏、触摸和边框三键、电源键、电量、时钟、TF 卡、浅睡、深睡和关机，板级代码来自 TreaderOS 的真机版本；音量键翻页、BOOT 键开关前光，设置 › 显示与阅读 › 前光 调亮度和冷暖，USB 传书（照 Metalio 官方固件），图片压暗一些免得淡色图看不清；这是测试版，还没在真机上全面实测：发布文件叫 treader-metalio-版本号-…，在线升级只认自己板子的包，刷机页先选设备，第一次刷之前先备份整片。/ A second board, the Metalio E-Ink4-Plus (ESP32-S31, 1216x684 panel): boot, refreshes, touch and the three bezel keys, the power key, battery, clock, TF card, light sleep, deep sleep and power-off, with board code from TreaderOS's hardware-tested version; the volume keys turn pages, the BOOT key switches the front light, Settings › Display & reading › Front light sets brightness and warmth, USB transfer follows the Metalio stock firmware, and pictures are darkened a little so pale ones stay visible; it is a beta, not yet fully tested on hardware: its release files are treader-metalio-<version>-…, the online upgrade takes only its own board's package, and the flasher asks for the device first, with a whole-flash backup before the first flash.

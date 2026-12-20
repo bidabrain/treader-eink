@@ -373,7 +373,6 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     tr_status_bar(fb);
     draw_header(fb);
     s_clock_rect = (EpdRect){0, CLOCK_Y, TR_W, CLOCK_H};
-    tr_hill_arcs(fb, CLOCK_Y + CLOCK_H + TR_S(10));
     draw_clock(fb);
     int y = CLOCK_Y + CLOCK_H + TR_S(6);
     // 一句话只在不挤掉最近阅读时画；去掉一句话还放不下就用紧凑排布。/ The tagline only when it does not push out

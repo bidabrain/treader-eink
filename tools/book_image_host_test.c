@@ -86,6 +86,7 @@ int main(int argc,char** argv) {
     {
         size_t len;uint8_t* data=read_file(argv[4],&len),*pixels=NULL;uint16_t w,h;
         assert(book_image_decode(data,len,1000000,&pixels,&w,&h) && w==648 && h==863);
+        free(pixels);pixels=NULL;
         assert(!book_image_decode_fit(data,len,0,10,true,&pixels,&w,&h) && !pixels && !w && !h);
         free(data);
     }

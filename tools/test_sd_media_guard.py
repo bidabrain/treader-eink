@@ -7,9 +7,11 @@ import subprocess
 root = Path(__file__).resolve().parents[1]
 out = root / 'build/sd-media-test'
 out.mkdir(parents=True, exist_ok=True)
+# 空头文件占位，类型和函数由下面的测试源码先行定义（含 FatFs 的 ff.h / diskio_sdmmc.h）。
+# Empty placeholder headers; the test source defines the types and functions first (FatFs ff.h / diskio_sdmmc.h too).
 for name in ('driver/sdmmc_host.h', 'esp_log.h', 'esp_vfs_fat.h',
              'freertos/FreeRTOS.h', 'freertos/task.h', 'read_pico_board.h',
-             'sdmmc_cmd.h', 'esp_err.h'):
+             'sdmmc_cmd.h', 'esp_err.h', 'ff.h', 'diskio_sdmmc.h'):
     p = out / name
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text('#pragma once\n', encoding='utf-8')
@@ -38,7 +40,7 @@ typedef int esp_err_t;
 #define SDMMC_SLOT_FLAG_INTERNAL_PULLUP 1
 #define SDMMC_HOST_DEFAULT() ((sdmmc_host_t){0})
 #define SDMMC_SLOT_CONFIG_DEFAULT() ((sdmmc_slot_config_t){0})
-typedef struct { int max_freq_khz; } sdmmc_host_t;
+typedef struct { int max_freq_khz, slot; esp_err_t (*init)(void); } sdmmc_host_t;
 typedef struct { int width,clk,cmd,d0,d1,d2,d3,cd,wp,flags; } sdmmc_slot_config_t;
 typedef struct { bool format_if_mount_failed; int max_files,allocation_unit_size; } esp_vfs_fat_sdmmc_mount_config_t;
 typedef struct { struct { char name[8]; } cid; struct { int capacity,sector_size; } csd; } sdmmc_card_t;
@@ -51,6 +53,12 @@ typedef int BaseType_t;
 #define pdMS_TO_TICKS(x) (x)
 #define ESP_LOGW(...) ((void)0)
 #define ESP_LOGI(...) ((void)0)
+// FatFs 盘号与裸卡初始化桩（USB 交接、CMD13 检查用）。/ FatFs drive number and bare-card init stubs (USB hand-over, CMD13 check).
+typedef unsigned char BYTE;
+static BYTE ff_diskio_get_pdrv_card(const sdmmc_card_t* c) {(void)c;return 0;}
+static esp_err_t sdmmc_get_status(sdmmc_card_t* c) {(void)c;return ESP_OK;}
+static esp_err_t sdmmc_host_init_slot(int s,const sdmmc_slot_config_t* c) {(void)s;(void)c;return ESP_OK;}
+static esp_err_t sdmmc_card_init(const sdmmc_host_t* h,sdmmc_card_t* c) {(void)h;(void)c;return ESP_OK;}
 static bool present=true, drop_during_mount=false;
 static int mounts, unmounts, formats;
 static sdmmc_card_t mock_card={.cid={"MOCK"},.csd={2048,512}};
@@ -115,7 +123,9 @@ int main(void) {
     assert(read_pico_sd_remount()==ESP_ERR_NOT_FINISHED);
     finish_probe();
     assert(read_pico_sd_get_info(&info)==ESP_OK);
+    assert(read_pico_sd_fat_drive()==0 && read_pico_sd_check()==ESP_OK);
     assert(read_pico_sd_sync()==ESP_OK);
+    assert(read_pico_sd_fat_drive()==-1);
     assert(read_pico_sd_get_info(&info)==ESP_ERR_INVALID_STATE && !info.mounted && !info.capacity_bytes);
     pthread_t reader;
     assert(pthread_create(&reader,NULL,snapshot_reader,NULL)==0);

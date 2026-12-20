@@ -1,7 +1,9 @@
-/*
- * SPDX-FileCopyrightText: 2026 mindreset
- * SPDX-License-Identifier: Apache-2.0
- * 中文：配网测试依赖入口。/ English: Dependency entry for provisioning tests.
- * 冻结：仅供测试。/ Frozen: Tests only.
- */
-#include "transfer_ui_test_env.h"
+/* 中文：配网界面测试替身：堆查询。
+ * English: Provisioning UI test stand-in: heap queries. */
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+#define MALLOC_CAP_8BIT (1 << 2)
+#define MALLOC_CAP_INTERNAL (1 << 11)
+#define MALLOC_CAP_SPIRAM (1 << 10)
+size_t heap_caps_get_free_size(uint32_t caps);

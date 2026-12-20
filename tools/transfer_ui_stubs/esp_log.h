@@ -1,7 +1,7 @@
-/*
- * SPDX-FileCopyrightText: 2026 mindreset
- * SPDX-License-Identifier: Apache-2.0
- * 中文：配网测试依赖入口。/ English: Dependency entry for provisioning tests.
- * 冻结：仅供测试。/ Frozen: Tests only.
- */
-#include "transfer_ui_test_env.h"
+/* 中文：配网界面测试替身：日志不输出。
+ * English: Provisioning UI test stand-in: logging prints nothing. */
+#pragma once
+#define ESP_LOGI(tag, ...) ((void)(tag))
+#define ESP_LOGW(tag, ...) ((void)(tag))
+#define ESP_LOGE(tag, ...) ((void)(tag))
+#define ESP_LOGD(tag, ...) ((void)(tag))

@@ -26,11 +26,20 @@ unit = r'''
 #include <stdlib.h>
 #include <limits.h>
 #include <math.h>
+#include <stdbool.h>
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
 static stbtt_fontinfo font_info;
+// 常规字重、没有可变字体字重表：不加粗。测试字符串里没有韩文，韩文回退一律不用。
+// Regular weight and no variable-weight table: no emboldening. The strings hold no Hangul, so the Korean fallback
+// never applies.
+static bool gvar_ready;
+static int current_weight = 400, intrinsic_weight = 400;
+static stbtt_fontinfo ko_info;
+static int ko_glyph(uint32_t codepoint) { (void)codepoint; return 0; }
 '''
-unit += function('decode_utf8') + '\n' + function('measure_width')
+for name in ['decode_utf8', 'glyph_index', 'bitmap_weight_strength', 'ko_bold_px', 'measure_width']:
+    unit += function(name) + '\n'
 unit += r'''
 int main(int argc,char** argv) {
     for(int a=1;a<argc;++a) {

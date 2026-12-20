@@ -524,17 +524,6 @@ void tr_title_fit(uint8_t* fb, const char* title, int right) {
     tr_text(fb, TR_MARGIN, TR_TITLE_Y + (TR_S(52) - px) / 2, px, title, EPD_DRAW_ALIGN_LEFT, true);
 }
 
-// 首页、设置、语言页共用，呼应设计稿。/ Shared by the home, settings and language pages, echoing the design.
-void tr_hill_arcs(uint8_t* fb, int y) {
-    const int x0 = TR_W * 9 / 20;
-    for (int x = x0; x < TR_W; x++) {
-        const float u = (float)(x - x0) / (float)(TR_W - x0);
-        const float s1 = sinf(u * 3.14159f), s2 = sinf((u * 0.8f + 0.2f) * 3.14159f);
-        epd_draw_pixel(x, y - (int)(s1 * s1 * TR_S(26)), TR_GRAY_LINE, fb);
-        if (u > 0.25f) epd_draw_pixel(x, y + TR_S(14) - (int)(s2 * s2 * TR_S(16)), 0xD8, fb);
-    }
-}
-
 /* ---- 图标 / Icons ---- */
 
 // 线宽 3 像素，特大档 4 像素。/ Strokes are 3 px wide, 4 px at the largest size.

@@ -8,28 +8,12 @@ typedef int esp_err_t;
 #define ESP_ERR_NOT_FINISHED 1
 #define ESP_ERR_INVALID_STATE 2
 const char* esp_err_to_name(int err);
-// 板级接口（tr_board.h）里主循环用到的部分。/ The part of the board interface (tr_board.h) the loop uses.
-#define TR_TOUCH_MAX_POINTS 2
-typedef struct { bool active; uint16_t x,y; } tr_touch_point_t;
-typedef struct { bool touched; uint8_t count; uint16_t x,y; tr_touch_point_t points[2]; } tr_touch_t;
-esp_err_t tr_board_touch_read(tr_touch_t*);
-#define TR_BOARD_CAP_POWER_KEY (1u << 0)
-uint32_t tr_board_caps(void);
-bool tr_board_take_power_key(void);
-const void* tr_board_waveform(void);
-typedef struct { bool mounted, present; } tr_sd_info_t;
-esp_err_t tr_board_sd_get_info(tr_sd_info_t*);
-esp_err_t tr_board_sd_start_probe(void);
-esp_err_t tr_board_sd_check(void);
-esp_err_t tr_board_sd_remount(void);
-int tr_board_key_hit(int x, int y);
 typedef struct { int unused; } EpdiyHighlevelState;
+typedef struct { int unused; } EpdWaveform;
 typedef struct { int x,y,width,height; } EpdRect;
 enum EpdDrawError { EPD_DRAW_SUCCESS };
 enum EpdFontFlags { EPD_DRAW_ALIGN_LEFT, EPD_DRAW_ALIGN_CENTER, EPD_DRAW_ALIGN_RIGHT };
-#define MODE_DU 1
-#define MODE_GL16 2
-#define MODE_GC16 3
+enum EpdDrawMode { MODE_DU = 1, MODE_GL16 = 2, MODE_GC16 = 3 };
 int64_t esp_timer_get_time(void);
 void vTaskDelay(int);
 #define pdMS_TO_TICKS(x) (x)
@@ -68,3 +52,9 @@ void tr_pin_gate(EpdiyHighlevelState* hl, int64_t* ignore_until_ms);
 void tr_update_boot_cleanup(void);
 bool ttf_font_sd_suspended(void);
 void tr_time_restore(void);
+void app_settings_frontlight(bool* on, int* brightness, int* warmth);
+void app_settings_set_frontlight(bool on, int brightness, int warmth);
+
+// 板级接口用真头文件（tr_board.h 替身转进去），接口一变这里跟着变，不再手抄。
+// The board interface is the real header (the tr_board.h stub forwards to it), so it tracks changes without hand copies.
+#include "tr_board.h"

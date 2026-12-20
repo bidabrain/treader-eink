@@ -29,6 +29,20 @@ def function(name):
         at += 1
     return text[start:at]
 
+# 抽取真实的结构体 typedef 和宏，跟着页面代码一起变。/ Extract the real struct typedefs and macros so they follow the page code.
+def typedef(name):
+    text = source.read_text(encoding="utf-8")
+    end = text.find("\n} " + name + ";")
+    start = text.rfind("\ntypedef struct {", 0, end)
+    assert end >= 0 and start >= 0, name
+    return text[start + 1:end + len(name) + 4]
+
+def define(name):
+    import re
+    found = re.search(r"^#define " + name + r"\b[^\n]*", source.read_text(encoding="utf-8"), re.M)
+    assert found, name
+    return found.group(0)
+
 unit = r'''
 #include <assert.h>
 #include <stdbool.h>
@@ -51,10 +65,21 @@ unit = r'''
 #define MALLOC_CAP_8BIT 2
 #define ESP_LOGI(...) ((void)0)
 typedef int esp_err_t;
-typedef struct {int leaf;bool request_menu;} app_ctx_t;
+// 界面文字原样返回，长度按 100% 显示大小。/ UI text passes through unchanged; lengths use the 100% display size.
+#define T(s) (s)
+#define N_(s) (s)
+#define TR_S(v) (v)
+#define TR_H 1216
+#define UI_LOCK_WIDTH 684
+#define UI_LOCK_HEIGHT 1216
+#define TR_BUTTON_H TR_S(84)
+typedef struct app_desc_s {int unused;} app_desc_t;
+static const app_desc_t test_home_page;
+static const app_desc_t* app_home_page(void){return &test_home_page;}
+typedef struct {int leaf;bool request_menu;const app_desc_t* request_app;int64_t now_ms;} app_ctx_t;
 typedef enum {APP_REDRAW_PAGE,APP_REDRAW_AREA,APP_REDRAW_NONE} app_redraw_t;
 typedef struct {int x,y,width,height;} EpdRect;
-static EpdRect ui_bar_rect(int i,int count){int width=(508-(count-1)*12)/count;return(EpdRect){40+i*(width+12),1096,width,96};}
+static EpdRect ui_bar_rect(int i,int count){int width=(604-(count-1)*12)/count;return(EpdRect){40+i*(width+12),1096,width,96};}
 static bool ui_rect_hit(EpdRect r,int x,int y){return x>=r.x&&x<r.x+r.width&&y>=r.y&&y<r.y+r.height;}
 typedef struct {char name[256],path[288];uint32_t size;bool is_flash,has_progress;uint8_t pct;uint32_t recent;bool selected,removed,search_match;} shelf_entry_t;
 #define BOOK_ROWS 7
@@ -63,6 +88,16 @@ static EpdRect ui_row_rect(int i,int count,int y,int height){EpdRect r=ui_bar_re
 static char s_query[65],s_search_draft[65],s_batch_message[128];
 static bool s_batch_confirm,s_batch_delete;
 static bool read_pico_search_match(const char* name,const char* query){return !*query||strstr(name,query)!=NULL;}
+// 搜索走共用键盘：打开时带上当前搜索词，测试直接改 text 当作用户输入。
+// Search goes through the shared keyboard: it opens with the current query and the test edits text as user input.
+#define TR_KBD_TEXT_MAX 128
+typedef struct {char text[TR_KBD_TEXT_MAX];} tr_kbd_t;
+static tr_kbd_t s_search_kbd;
+typedef enum {TR_LANG_ZH,TR_LANG_EN,TR_LANG_KO} tr_lang_t;
+static tr_lang_t test_lang;
+static bool test_kbd_native;
+static tr_lang_t tr_lang(void){return test_lang;}
+static void tr_kbd_open(tr_kbd_t* kbd,const char* initial,bool native,const char* go_label){memset(kbd,0,sizeof(*kbd));snprintf(kbd->text,sizeof(kbd->text),"%s",initial);test_kbd_native=native;assert(go_label);}
 static int book_chapter_count(void){return 1;}
 #define BOOK_TOC_ROWS 10
 static int s_filter;
@@ -89,6 +124,21 @@ static bool book_store_roots_degraded(void){return test_degraded;}
 static uint64_t book_store_free_bytes(const book_store_root_t* root){(void)root;return 1000000;}
 static int book_store_roots(book_store_root_t out[2],int* n){*n=test_root_count;memcpy(out,test_roots,sizeof(test_roots));return 0;}
 static bool book_progress_load(const char* p,uint32_t n,book_progress_t* out){(void)p;(void)n;*out=(book_progress_t){0};return false;}
+typedef struct {char path[288];uint32_t file_size,order;uint8_t pct;} book_progress_recent_t;
+static char s_continue[288],test_recent_path[288];
+static int book_progress_recent(book_progress_recent_t* out,int max){(void)max;if(!test_recent_path[0])return 0;*out=(book_progress_recent_t){0};strcpy(out->path,test_recent_path);return 1;}
+static bool book_format_is_book(const char* name){const char* dot=strrchr(name,'.');return dot&&(!strcasecmp(dot,".txt")||!strcasecmp(dot,".epub")||!strcasecmp(dot,".mobi")||!strcasecmp(dot,".azw3"));}
+// FatFs 打不开时列目录退回 readdir + stat，宿主上只走这条路。/ Without FatFs the lister falls back to readdir + stat, the only host path.
+typedef struct {int unused;} FF_DIR;
+typedef struct {char fname[256];uint8_t fattrib;uint64_t fsize;} FILINFO;
+#define FR_OK 0
+#define AM_DIR 0x10
+#define AM_HID 0x02
+#define AM_SYS 0x04
+static int tr_board_sd_fat_drive(void){return -1;}
+static int f_opendir(FF_DIR* d,const char* p){(void)d;(void)p;return 1;}
+static int f_readdir(FF_DIR* d,FILINFO* i){(void)d;(void)i;return 1;}
+static int f_closedir(FF_DIR* d){(void)d;return 0;}
 static void loading(app_ctx_t* ctx,const char* text){(void)ctx;(void)text;}
 typedef struct pending_progress {char path[288];book_progress_t value;bool dirty,progress_saved;book_progress_watch_t* watch;struct pending_progress* next;} pending_progress_t;
 static pending_progress_t* s_pending;
@@ -114,6 +164,29 @@ static uint16_t s_image_width,s_image_height;
 static size_t s_image_block=SIZE_MAX;
 static const char* s_image_error;
 static char s_image_origin[224];
+static bool s_zoom;
+static int s_zoom_cx,s_zoom_cy;
+static EpdRect s_image_area;
+static bool s_note_open;
+static size_t s_note_chapter=SIZE_MAX;
+static EpdRect s_note_go;
+static app_redraw_t follow_note(app_ctx_t* ctx){(void)ctx;s_note_open=false;return APP_REDRAW_PAGE;}
+static int s_auto_level;
+static int64_t s_auto_ms;
+static bool s_auto_done,s_typeset;
+typedef struct {uint8_t line,para,margin;bool indent,underline,keep_blank;} app_book_style_t;
+static app_book_style_t s_style;
+static void apply_style(void){}
+static app_book_style_t app_settings_book_style(void){return(app_book_style_t){.line=1,.para=1,.margin=1};}
+static int app_settings_auto_turn(bool write){(void)write;return 0;}
+static void auto_turn_set_active(bool on){(void)on;}
+static uint32_t reading_stats_wall(void){return 0;}
+static void reading_stats_pause(int64_t now,uint32_t wall){(void)now;(void)wall;}
+static void reading_stats_book_done(const char* path,uint32_t wall){(void)path;(void)wall;}
+static int test_cover_forgets,test_page_cache_forgets;
+static void book_cover_forget(const char* path){(void)path;++test_cover_forgets;}
+static void book_cover_drop_pending(void){}
+static void page_cache_forget(const char* path){(void)path;++test_page_cache_forgets;}
 static int test_image_loads,test_image_error;
 static int book_chapter_load_image(size_t chapter,const char* ref,uint8_t** pixels,uint16_t* width,uint16_t* height){(void)chapter;assert(ref);++test_image_loads;*pixels=NULL;*width=*height=0;if(test_image_error)return test_image_error;*pixels=malloc(4);assert(*pixels);*width=*height=2;return ESP_OK;}
 static int book_chapter_title(size_t chapter,char* out,size_t cap){snprintf(out,cap,"Fixture chapter %zu",chapter);return ESP_OK;}
@@ -146,7 +219,7 @@ static void* s_prep_task,*s_prep_done,*s_draw_lock,*s_next_fb;
 static void ensure_prep(void){}
 static int app_settings_book_px(void){return 48;}
 static bool app_settings_book_shake(void){return false;}
-static void read_pico_sd_start_probe(void){}
+static void tr_board_sd_start_probe(void){}
 static void sensor_set(app_ctx_t* ctx,bool on){(void)ctx;(void)on;}
 static void vTaskDelete(void* p){(void)p;}
 static void vSemaphoreDelete(void* p){(void)p;}
@@ -173,9 +246,23 @@ static char test_wrapped[512];
 static int ui_content_width(void){return 604;}
 static int ttf_text_width_px(int px,const char* text){int width=0;for(;*text;text++)if(((unsigned char)*text&0xc0)!=0x80)width+=px;return width;}
 static void ui_text(uint8_t* fb,int x,int y,int px,const char* text,int align,bool inv){(void)fb;(void)x;(void)y;(void)px;(void)align;(void)inv;assert(strlen(test_wrapped)+strlen(text)<sizeof(test_wrapped));strcat(test_wrapped,text);}
+// 后面抽出来的函数互相调用，先声明。/ The extracted functions call each other; declare them first.
+static void sort_shelf(app_ctx_t* ctx);
+static void scan_shelf(app_ctx_t* ctx);
+static int layout_name(uint8_t* fb,const char* name,int y,bool draw);
+static void refresh_continue(void);
+static int leaves(void);
+static app_redraw_t close_image(void);
 '''
-for name in ("copy_text", "shelf_matches", "compare_books", "sort_shelf", "shelf_reserve", "delete_retry_find", "delete_retry_reserve", "delete_retry_discard", "scan_shelf",
-             "pending_find", "pending_reserve", "pending_restore", "pending_discard", "pending_mark_latest", "pending_drop_invalidated", "pending_flush", "save_progress", "retry_progress", "layout_name", "manage_panel", "manage_rect", "batch_rect", "leaves", "selected_count", "clear_selection", "toggle_selection", "select_page", "search_keys", "search_begin", "refresh_search_matches", "search_finish", "search_action", "refresh_capacity", "manage_apply", "manage_action", "batch_apply", "batch_action", "resume_choice", "free_image", "close_image", "open_image", "gesture_event", "on_key", "draw_wrapped_name", "on_enter", "book_on_exit"):
+unit += typedef("lister_t") + "\n"
+for name in ("ASK_H", "ASK_BTN_Y", "MANAGE_NAME_Y"):
+    unit += define(name) + "\n"
+for name in ("copy_text", "shelf_matches", "compare_books", "sort_shelf", "shelf_reserve", "delete_retry_find", "delete_retry_reserve", "delete_retry_discard",
+             "refresh_continue", "lister_open", "lister_next", "lister_close", "scan_shelf",
+             "pending_find", "pending_reserve", "pending_restore", "pending_discard", "pending_mark_latest", "pending_drop_invalidated", "pending_flush", "save_progress", "retry_progress",
+             "layout_name", "band_button", "manage_btn_y", "manage_band_h", "manage_rect", "batch_rect", "leaves", "toc_leaf", "selected_count", "clear_selection", "toggle_selection", "select_page",
+             "search_begin", "refresh_search_matches", "search_finish", "refresh_capacity", "manage_apply", "manage_action", "batch_apply", "batch_action", "resume_choice",
+             "free_image", "close_image", "close_note", "open_image_src", "open_image", "image_gesture", "gesture_event", "on_key", "draw_wrapped_name", "on_enter", "book_on_exit"):
     unit += function(name) + "\n"
 unit += r'''
 int main(void) {
@@ -212,14 +299,19 @@ int main(void) {
     assert(!strcmp(test_open_path,"/sdcard/books/large.epub"));
     assert(resume_choice(&resume_ctx,true)==APP_REDRAW_NONE && test_open_calls==1);
     strcpy(s_resume_path,"/sdcard/books/large.epub");
-    assert(on_key(&resume_ctx,UI_KEY_2)==APP_REDRAW_PAGE && resume_ctx.request_menu && !s_resume_path[0] && test_open_calls==1);
+    // 中键只关掉续读确认，不切功能、不开书。/ The middle key only dismisses the resume prompt: no feature switch, no open.
+    assert(on_key(&resume_ctx,UI_KEY_2)==APP_REDRAW_PAGE && !resume_ctx.request_menu && !resume_ctx.request_app && !s_resume_path[0] && test_open_calls==1);
+    // 没有确认框时中键回阅读首页。/ Without a prompt the middle key goes to the reading home.
+    assert(on_key(&resume_ctx,UI_KEY_2)==APP_REDRAW_NONE && resume_ctx.request_app==app_home_page());
 
     shelf_entry_t a={.search_match=true,.name="Same.txt",.path="/sdcard/books/A/Same.txt"};
     shelf_entry_t b={.search_match=true,.name="Same.txt",.path="/sdcard/books/B/Same.txt"};
     assert(compare_books(&a,&b)<0);
     b.recent=10;s_recent_sort=true;assert(compare_books(&a,&b)>0);
-    b.is_flash=true;s_filter=1;assert(compare_books(&a,&b)<0);
-    s_filter=2;assert(compare_books(&a,&b)>0);
+    // 书都在 TF 卡上，来源筛选不再改顺序；不匹配搜索的排到后面。/ Every book is local, so the source filter no
+    // longer reorders; books outside the search sort last.
+    b.is_flash=true;s_filter=1;assert(compare_books(&a,&b)>0);
+    b.search_match=false;assert(compare_books(&a,&b)<0);b.search_match=true;
     s_filter=0;s_recent_sort=false;
     snprintf(test_roots[0].path,sizeof(test_roots[0].path),"/tmp/book-ui-%d",(int)getpid());
     assert(mkdir(test_roots[0].path,0700)==0);
@@ -254,21 +346,31 @@ int main(void) {
     test_removed=true;manage_apply(&ctx);assert(s_view==MANAGE&&s_file_removed&&test_notify_count==1&&!pending_find(s_managed.path));assert(s_store_revision==book_store_revision());
     test_forget_error=-1;manage_apply(&ctx);assert(s_view==MANAGE&&test_notify_count==1);
     test_forget_error=0;manage_apply(&ctx);assert(s_view==SHELF&&test_notify_count==1);
-    strcpy(s_managed.name,"Short.txt");assert(manage_panel().height<500);
+    // 短书名的详情条不到半屏；最长的书名折行后整条仍在屏内。/ A short name keeps the details band under half the
+    // screen; the longest name still fits on screen once wrapped.
+    strcpy(s_managed.name,"Short.txt");assert(manage_band_h()<UI_LOCK_HEIGHT/2);
     char long_name[256];memset(long_name,'W',255);long_name[255]=0;test_wrapped[0]=0;
     assert(draw_wrapped_name(NULL,long_name,176)+104<870);assert(!strcmp(test_wrapped,long_name));
+    strcpy(s_managed.name,long_name);assert(manage_band_h()<=UI_LOCK_HEIGHT);
     for(int i=0;i<80;i++){memcpy(long_name+i*3,"书",3);}long_name[240]=0;test_wrapped[0]=0;
     assert(draw_wrapped_name(NULL,long_name,176)+104<870);assert(!strcmp(test_wrapped,long_name));
     scan_shelf(&ctx);s_view=BULK;toggle_selection(0);toggle_selection(14);assert(selected_count()==2);
     s_recent_sort=true;sort_shelf(&ctx);assert(selected_count()==2);select_page(1);assert(selected_count()==9);
-    ctx.leaf=2;strcpy(s_query,"book");search_begin();strcpy(s_search_draft,"bad");search_finish(&ctx,false);
-    assert(ctx.leaf==2&&!strcmp(s_query,"book")&&selected_count()==9);
+    ctx.leaf=2;strcpy(s_query,"book");search_begin();
+    // 键盘带着当前搜索词打开；中文界面先用英文，韩文界面直接用韩文。/ The keyboard opens with the current query;
+    // the Chinese UI starts in English, the Korean UI in Korean.
+    assert(s_view==SEARCH&&!strcmp(s_search_kbd.text,"book")&&!test_kbd_native);
+    strcpy(s_search_kbd.text,"bad");search_finish(&ctx,false);
+    assert(ctx.leaf==2&&!strcmp(s_query,"book")&&selected_count()==9&&s_view==BULK&&!s_search_kbd.text[0]);
+    test_lang=TR_LANG_KO;search_begin();assert(test_kbd_native);search_finish(&ctx,false);test_lang=TR_LANG_ZH;
     search_begin();assert(on_key(&ctx,UI_KEY_3)==APP_REDRAW_NONE&&ctx.leaf==2);assert(on_key(&ctx,UI_KEY_1)==APP_REDRAW_PAGE&&ctx.leaf==2&&s_view==BULK);
     s_batch_confirm=true;assert(on_key(&ctx,UI_KEY_3)==APP_REDRAW_NONE&&ctx.leaf==2);assert(on_key(&ctx,UI_KEY_1)==APP_REDRAW_PAGE&&!s_batch_confirm&&ctx.leaf==2);
-    search_begin();strcpy(s_search_draft,"book001");search_finish(&ctx,true);assert(!selected_count()&&s_visible_count==1);
-    search_begin();memset(s_search_draft,'x',64);s_search_draft[64]=0;search_action(&ctx,0);assert(strlen(s_search_draft)==64);search_action(&ctx,41);assert(strlen(s_search_draft)==63);search_action(&ctx,42);assert(!s_search_draft[0]);search_action(&ctx,43);
+    search_begin();strcpy(s_search_kbd.text,"book001");search_finish(&ctx,true);assert(!selected_count()&&s_visible_count==1&&!strcmp(s_query,"book001"));
+    // 键盘里的字比搜索词长时，截在 UTF-8 字符边界上。/ Keyboard text longer than the query is cut at a UTF-8 boundary.
+    search_begin();s_search_kbd.text[0]=0;for(int i=0;i<30;i++)strcat(s_search_kbd.text,"书");search_finish(&ctx,true);
+    assert(strlen(s_query)==63&&!strncmp(s_query,"书书书",9)&&!s_visible_count);
     strcpy(s_query,"");refresh_search_matches();sort_shelf(&ctx);clear_selection();s_view=BULK;toggle_selection(0);toggle_selection(1);
-    s_batch_confirm=true;calls=test_delete_calls;EpdRect bc=ui_row_rect(0,2,620,UI_BTN_H);batch_action(&ctx,bc.x+1,bc.y+1);assert(!s_batch_confirm&&test_delete_calls==calls);
+    s_batch_confirm=true;calls=test_delete_calls;EpdRect bc=band_button(ASK_BTN_Y,0,2);batch_action(&ctx,bc.x+1,bc.y+1);assert(!s_batch_confirm&&test_delete_calls==calls);
     s_batch_delete=true;test_removed=true;test_delete_error=-1;batch_apply(&ctx);assert(selected_count()==2);
     calls=test_delete_calls;test_forget_error=0;batch_apply(&ctx);assert(!selected_count()&&test_delete_calls==calls&&s_count==63);
     scan_shelf(&ctx);clear_selection();toggle_selection(0);toggle_selection(1);test_mixed=true;
@@ -315,5 +417,5 @@ with tempfile.TemporaryDirectory() as tmp:
     c = Path(tmp) / "test.c"
     exe = Path(tmp) / "test"
     c.write_text(unit, encoding="utf-8")
-    subprocess.run(["gcc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-variable", "-fsanitize=address,undefined", str(c), "-o", str(exe)], check=True)
+    subprocess.run(["gcc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-variable", "-Wno-unused-function", "-fsanitize=address,undefined", str(c), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)

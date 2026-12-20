@@ -1,7 +1,4 @@
-/*
- * SPDX-FileCopyrightText: 2026 mindreset
- * SPDX-License-Identifier: Apache-2.0
- * 中文：配网测试依赖入口。/ English: Dependency entry for provisioning tests.
- * 冻结：仅供测试。/ Frozen: Tests only.
- */
-#include "transfer_ui_test_env.h"
+/* 中文：转到固件的真头文件，接口跟着固件走，不再手抄。
+ * English: Forwards to the firmware's real header so the interface tracks the firmware instead of a hand copy. */
+#pragma once
+#include "../../main/ui/ui_wifi_qr.h"

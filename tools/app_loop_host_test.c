@@ -32,7 +32,7 @@ static int64_t time_offset, time_step;
 static bool media_test, sd_font, saved_sd_font;
 static bool mounted_steps[32];
 static int media_lost, builtin_opens, font_opens, probes, loss_step;
-const void* tr_board_waveform(void) {return NULL;}
+const EpdWaveform* tr_board_waveform(void) {return NULL;}
 int ui_scale_pct = 100;
 void ui_set_scale(int pct) { ui_scale_pct = pct; }
 // 采样任务替身：页面回调里“刷屏”期间按这张表读触摸。/ Sampling-task stand-in: touch read from this table while a page
@@ -61,6 +61,13 @@ bool display_take_white_exit(void) {return false;}
 void rails_idle_check(int64_t n) {(void)n;}
 uint32_t tr_board_caps(void) {return lock_due ? TR_BOARD_CAP_POWER_KEY : 0;}
 bool tr_board_take_power_key(void) {return true;}
+// 小纸 Pico 没有实体翻页键和前光：替身总说“没有”，前光接口不该被调到。/ Read Pico has no page keys or frontlight: the
+// stand-ins always answer none, and the frontlight calls must never be reached.
+int tr_board_take_page_key(void) {return 0;}
+bool tr_board_take_light_key(void) {return false;}
+esp_err_t tr_board_frontlight_set(const tr_frontlight_t* s) {(void)s;assert(0);return ESP_OK;}
+void app_settings_frontlight(bool* on, int* b, int* w) {(void)on;(void)b;(void)w;assert(0);}
+void app_settings_set_frontlight(bool on, int b, int w) {(void)on;(void)b;(void)w;assert(0);}
 void enter_lock_and_sleep(EpdiyHighlevelState*h,int64_t*t) {(void)h;(void)t;lock_due=false;locks++;time_offset+=1000000;}
 bool app_lock_powers_down(void) {return powers_down;}
 const char* app_settings_font_path(void) {return "builtin";}

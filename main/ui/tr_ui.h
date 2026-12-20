@@ -118,9 +118,6 @@ void tr_title(uint8_t* fb, const char* title);
 /// 同 tr_title，但到 right 放不下时缩小字号（最小 30）。/ Like tr_title, but shrinks (down to 30) when it does not
 /// fit before right.
 void tr_title_fit(uint8_t* fb, const char* title, int right);
-/// 远山一样的两道淡弧线（右半屏），y 是外面那道的底。/ Two faint far-hill arcs on the right half; y is the base of
-/// the outer one.
-void tr_hill_arcs(uint8_t* fb, int y);
 /// 单选圆点：选中是实心点外加一圈。/ Radio button: a ring, with a solid dot when selected.
 void tr_radio(uint8_t* fb, int cx, int cy, bool on);
 

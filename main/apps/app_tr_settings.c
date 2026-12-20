@@ -60,8 +60,8 @@
 #define CAT_H TR_ITEM_H
 #define ROWS_TOP TR_HEAD_BOTTOM
 #define ROWS_BOTTOM (TR_TABS_Y - TR_S(16))
-// 设置首页：大标题下一行一项，图标、名字、箭头；底下留出弧线的位置。/ Settings home: one item per row under the
-// large title (icon, name, chevron), with room for the arcs at the bottom.
+// 设置首页：大标题下一行一项，图标、名字、箭头。/ Settings home: one item per row under the
+// large title (icon, name, chevron).
 #define HOME_TOP TR_S(184)
 #define HOME_ROW_H TR_S(92)
 #define HOME_BOTTOM (TR_TABS_Y - TR_S(56))
@@ -348,7 +348,6 @@ static void draw_home(uint8_t* fb) {
         tr_fit(value, TR_S(26), right - left);
         tr_text_dim(fb, right, y + (h - TR_S(26)) / 2, TR_S(26), value, EPD_DRAW_ALIGN_RIGHT);
     }
-    tr_hill_arcs(fb, TR_TABS_Y - TR_S(22));
 }
 
 // 一行大分类（首页和传书页共用）。h 比标准行矮时内容整体上移居中。/ One large category row (home and the

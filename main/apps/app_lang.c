@@ -53,7 +53,6 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
         const bool on = !s_first && i == (int)cur;
         tr_item(fb, r.y, r.height, tr_lang_name((tr_lang_t)i), NULL, TR_W - TR_MARGIN, on, !s_first && !on);
     }
-    tr_hill_arcs(fb, TR_H - TR_S(90));
 }
 
 static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
