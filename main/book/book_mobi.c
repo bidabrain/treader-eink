@@ -28,8 +28,10 @@
 #define CHAPTER_SPLIT (384u * 1024u)    // 旧版 MOBI 一章超过这么长就在段尾切 / Old MOBI chapters past this are cut at a paragraph end
 // 主机测试可以调小这两个值来测分组。/ Host tests may shrink these two to exercise grouping.
 #ifndef PART_MAX
-#define PART_MAX (1536u * 1024u)        // KF8 一个文件整个读的上限 / Largest KF8 file read whole
+#define PART_MAX (640u * 1024u)         // KF8 一个文件整个读的上限 / Largest KF8 file read whole
 #endif
+// 单个片段（连骨架）超过这么大才跳过。/ Only a single fragment (with its skeleton) over this is skipped.
+#define FRAG_BYTES_MAX (1536u * 1024u)
 // 超过 PART_MAX 的 KF8 文件按片段分组，每组连同骨架不超过这么大，各算一章。
 // A KF8 file over PART_MAX is grouped by fragments, each group with its skeleton at most this large, one chapter each.
 #ifndef GROUP_MAX
@@ -717,7 +719,7 @@ static esp_err_t kf8_tables(book_mobi_t *b, const uint8_t *r, uint32_t len) {
                 uint64_t glen = 0;
                 if (total <= PART_MAX) { k = fp; glen = total - skel; }
                 else while (k < fp && (!glen || skel + glen + b->frags[k].len <= GROUP_MAX)) glen += b->frags[k++].len;
-                if (skel + glen > PART_MAX) {
+                if (skel + glen > FRAG_BYTES_MAX) {
                     skip += (uint32_t)glen;
                     if (k == f0) break;
                     continue;

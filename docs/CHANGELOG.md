@@ -3,6 +3,10 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## 下一版（开发中 / in development）
+
+- 修正带 1 MB 左右长章节的 EPUB / AZW3 在设备上报“解析失败：内存不足”：这样一章解析时要占四五 MB 内存。现在 EPUB 超过 640 KB 的章节、AZW3 超过 640 KB 的文件也切成约 500 KB 一份来读（EPUB 第一次打开时切好存在 TF 卡上），切不开的照旧整章读；切分最后只剩结束标签时不再多出一章空白。2.0.3 已经切过的书会重切一次。/ Fixed EPUB and AZW3 books with chapters around 1 MB failing on the device with "out of memory": such a chapter took four to five MB while parsed. EPUB chapters and AZW3 files over 640 KB are now also read in parts of about 500 KB (EPUB parts are cut on first open and kept on the TF card); those that cannot be cut are read whole as before, and a trailing remainder of closing tags no longer becomes a blank chapter. Books already split by 2.0.3 are cut once more.
+
 ## Treader 2.0.3
 
 - AZW3（KF8）书里一个文件超过 1.5 MB 时不再被悄悄跳过（以前整本塞在一章里的书打不开，别的书会少一段正文）：现在按片段分成约 512 KB 一章来读，不用额外缓存。/ A KF8 (AZW3) file over 1.5 MB is no longer silently skipped (a book with everything in one chapter failed to open, others lost that text): it is now read as chapters of about 512 KB grouped by fragments, with no extra cache.

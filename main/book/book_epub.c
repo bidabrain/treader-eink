@@ -43,11 +43,16 @@
 #define EPUB_ID_CAP 128
 #define EPUB_TITLE_CAP 160
 #define EPUB_ENTRY_MAX (2u * 1024u * 1024u)
-// 超过 EPUB_ENTRY_MAX 的章节第一次打开时流式解压、在段落结尾切成约 500 KB 一份存到 TF 卡，之后每份当一章读。
+// 超过 EPUB_SPLIT_OVER 的章节第一次打开时流式解压、在段落结尾切成约 500 KB 一份存到 TF 卡，之后每份当一章读。
+// 1 MB 的章节解析加排版峰值约 4.5 MB，设备上放不下；500 KB 一份约 1.3 MB。切不开（UTF-16、没写成）的不到 EPUB_ENTRY_MAX
+// 就照旧整章读。
+// A 1 MB chapter peaks at about 4.5 MB while parsed, more than the device has; a 500 KB part needs about 1.3 MB. A
+// chapter that cannot be split (UTF-16, a failed write) is still read whole when under EPUB_ENTRY_MAX.
 // 找不到段落结尾时最多攒到 EPUB_PART_HARD 再在标签结尾切。每份前面补上原章节的 <head> 和 <body>，后面补结束标签。
-// A chapter over EPUB_ENTRY_MAX is stream-inflated on first open and cut at paragraph ends into parts of about
+// A chapter over EPUB_SPLIT_OVER is stream-inflated on first open and cut at paragraph ends into parts of about
 // 500 KB stored on the TF card; each part then reads as a chapter. Without a paragraph end a part grows to at most
 // EPUB_PART_HARD and is cut at a tag end. Each part gets the original <head> and <body> in front and closing tags after.
+#define EPUB_SPLIT_OVER (640u * 1024u)
 #define EPUB_PART_TARGET (500u * 1024u)
 #define EPUB_PART_HARD (1024u * 1024u)
 #define EPUB_HEAD_MAX (32u * 1024u)
@@ -463,15 +468,15 @@ static void make_dirs(const char *dir) {
 static void put_u32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
 static uint32_t get_u32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 
-// 索引文件：TRS1、CRC、大小、份数，再是每份在原章节里的起点。CRC 和大小对上、每份文件都在才算数。
-// The index file: TRS1, CRC, size and part count, then each part's start in the original chapter. It counts only when
+// 索引文件：TRS2（切法变了就换号，旧缓存重切）、CRC、大小、份数，再是每份在原章节里的起点。CRC 和大小对上、每份文件都在才算数。
+// The index file: TRS2 (renumbered when the cutting changes, so old caches are cut again), CRC, size and part count, then each part's start in the original chapter. It counts only when
 // the CRC and size match and every part file exists.
 static bool index_load(const char *dir, int entry, uint32_t crc, uint32_t size, uint32_t **offs, size_t *n) {
     char path[EPUB_PATH_CAP]; uint8_t h[16];
     if (!part_file(dir, entry, -1, path, sizeof(path))) return false;
     FILE *f = fopen(path, "rb"); if (!f) return false;
-    bool ok = fread(h, 1, sizeof(h), f) == sizeof(h) && !memcmp(h, "TRS1", 4) && get_u32(h + 4) == crc &&
-              get_u32(h + 8) == size && get_u32(h + 12) >= 2 && get_u32(h + 12) <= EPUB_ITEMS_MAX;
+    bool ok = fread(h, 1, sizeof(h), f) == sizeof(h) && !memcmp(h, "TRS2", 4) && get_u32(h + 4) == crc &&
+              get_u32(h + 8) == size && get_u32(h + 12) >= 1 && get_u32(h + 12) <= EPUB_ITEMS_MAX;
     uint32_t count = ok ? get_u32(h + 12) : 0;
     uint32_t *v = ok ? psram(count * sizeof(*v)) : NULL;
     for (uint32_t i = 0; v && i < count && ok; ++i) {
@@ -581,7 +586,7 @@ static esp_err_t index_save(const split_t *s, uint32_t crc) {
     if (!part_file(s->dir, s->entry, -1, path, sizeof(path))) return ESP_ERR_INVALID_SIZE;
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
     FILE *f = fopen(tmp, "wb"); if (!f) return ESP_FAIL;
-    uint8_t h[16]; memcpy(h, "TRS1", 4); put_u32(h + 4, crc); put_u32(h + 8, s->total); put_u32(h + 12, (uint32_t)s->n);
+    uint8_t h[16]; memcpy(h, "TRS2", 4); put_u32(h + 4, crc); put_u32(h + 8, s->total); put_u32(h + 12, (uint32_t)s->n);
     bool ok = fwrite(h, 1, sizeof(h), f) == sizeof(h);
     for (size_t i = 0; ok && i < s->n; ++i) { uint8_t b[4]; put_u32(b, s->offs[i]); ok = fwrite(b, 1, 4, f) == 4; }
     ok = (fclose(f) == 0) && ok;
@@ -589,6 +594,16 @@ static esp_err_t index_save(const split_t *s, uint32_t crc) {
     remove(path);
     if (!ok || rename(tmp, path)) { remove(tmp); return ESP_FAIL; }
     return ESP_OK;
+}
+// 标签外面有没有不是空白的字。/ Whether anything but blanks sits outside the tags.
+static bool has_text(const char *p, size_t n) {
+    bool tag = false;
+    for (size_t i = 0; i < n; ++i) {
+        if (p[i] == '<') tag = true;
+        else if (p[i] == '>') tag = false;
+        else if (!tag && p[i] != ' ' && p[i] != '\n' && p[i] != '\r' && p[i] != '\t') return true;
+    }
+    return false;
 }
 // 拿到超大章节各份的起点：缓存有效就直接用，否则现切。/ Part starts of an oversized chapter: from a valid cache, or cut
 // now.
@@ -611,8 +626,9 @@ static esp_err_t split_entry(book_epub_t *book, int entry, uint32_t **offs, size
     esp_err_t err = s.buf && s.offs ? ESP_OK : ESP_ERR_NO_MEM;
     // UTF-16 的章节按字节找不到标签，不切。/ A UTF-16 chapter cannot be scanned bytewise for tags; it is not split.
     if (err == ESP_OK) err = zip_stream(book->zip, entry, split_sink, &s);
-    if (err == ESP_OK && s.len) err = write_part(&s, s.len, true);
-    if (err == ESP_OK && s.n < 2) err = ESP_ERR_INVALID_SIZE;
+    // 最后剩下的只有结束标签时不单独成一份（不然多出一章空白）。/ A remainder of closing tags only is not a part of
+    // its own (it would be a blank chapter).
+    if (err == ESP_OK && s.len && (!s.n || has_text(s.buf, s.len))) err = write_part(&s, s.len, true);
     if (err == ESP_OK) err = index_save(&s, crc);
     free(s.buf); free(s.head);
     if (err != ESP_OK) { free(s.offs); return err; }
@@ -716,9 +732,15 @@ static esp_err_t package_parse(book_epub_t *book, const char *opf, char ncx[EPUB
         if (!parts || !part_count) err = ESP_ERR_NO_MEM;
         else { memset(parts, 0, book->count * sizeof(*parts)); memset(part_count, 0, book->count * sizeof(*part_count)); }
         for (size_t i = 0; err == ESP_OK && i < book->count; ++i) {
-            if (zip_entry_size(book->zip, spine_entries[i]) <= EPUB_ENTRY_MAX) continue;
+            const size_t size = zip_entry_size(book->zip, spine_entries[i]);
+            if (size <= EPUB_SPLIT_OVER) continue;
             err = split_entry(book, spine_entries[i], &parts[i], &part_count[i]);
-            chapters += part_count[i] - 1;
+            // 只切出一份（没有段落结尾）的就整章读；不到上限的切不开也整章读。/ A single part (no paragraph end) is
+            // read whole; so is one under the limit that cannot be split.
+            if (err == ESP_OK && part_count[i] < 2) { free(parts[i]); parts[i] = NULL; part_count[i] = 0; }
+            if (err != ESP_OK && err != ESP_ERR_NO_MEM && size <= EPUB_ENTRY_MAX) err = ESP_OK;
+            if (err == ESP_OK && !parts[i] && size > EPUB_ENTRY_MAX) err = ESP_ERR_INVALID_SIZE;
+            if (parts[i]) chapters += part_count[i] - 1;
             if (err == ESP_OK && chapters > EPUB_ITEMS_MAX) err = ESP_ERR_INVALID_SIZE;
         }
     }

@@ -45,9 +45,11 @@ static char* all_text(book_epub_t* book, size_t* out_len) {
     return all;
 }
 
+static size_t s_min, s_max;
+
 static void check_book(book_epub_t* book, int paras, const char* big_title) {
     const size_t n = book_epub_chapter_count(book);
-    assert(n >= 6);
+    assert(n >= s_min && n <= s_max);
     for (size_t c = 1; c < n; ++c) assert(book_epub_chapter_byte_offset(book, c) > book_epub_chapter_byte_offset(book, c - 1));
     assert(book_epub_chapter_byte_offset(book, n - 1) < book_epub_total_bytes(book));
     char title[256];
@@ -87,7 +89,10 @@ static void split_dir(const char* cache, char* out, size_t cap) {
 }
 
 int main(int argc, char** argv) {
-    assert(argc == 5);
+    // 第 5、6 个参数是章数的范围。/ Arguments 5 and 6 bound the chapter count.
+    assert(argc == 7);
+    s_min = (size_t)atoi(argv[5]);
+    s_max = (size_t)atoi(argv[6]);
     const char *path = argv[1], *cache = argv[2], *big_title = argv[4];
     const int paras = atoi(argv[3]);
     book_epub_set_cache_root(cache);
@@ -106,7 +111,7 @@ int main(int argc, char** argv) {
     assert(!s_calls && book_epub_chapter_count(book) == parts);
     book_epub_close(book);
 
-    // 少了一份就重切。/ A missing part is cut again.
+    // 少了一份就重切（只切出一份的也有 -0）。/ A missing part is cut again (a single part has -0 too).
     char dir[640], file[1024];
     split_dir(cache, dir, sizeof(dir));
     DIR* d = opendir(dir);
@@ -114,7 +119,7 @@ int main(int argc, char** argv) {
     struct dirent* e;
     file[0] = 0;
     while ((e = readdir(d)))
-        if (strstr(e->d_name, "-1.htm")) snprintf(file, sizeof(file), "%s/%s", dir, e->d_name);
+        if (strstr(e->d_name, "-0.htm")) snprintf(file, sizeof(file), "%s/%s", dir, e->d_name);
     closedir(d);
     assert(file[0] && !remove(file));
     s_calls = 0;

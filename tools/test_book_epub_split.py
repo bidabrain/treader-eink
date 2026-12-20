@@ -36,7 +36,7 @@ def make_book(path, paras, flat, method):
         'OEBPS/text/c1.xhtml': head + body + '</div>\n</body></html>\n',
         'OEBPS/text/c2.xhtml': '<html><body><h1>End</h1><p>结尾</p></body></html>',
     }
-    assert len(files['OEBPS/text/c1.xhtml'].encode()) > 2 * 1024 * 1024
+    assert len(files['OEBPS/text/c1.xhtml'].encode()) > 640 * 1024
     with zipfile.ZipFile(path, 'w', compression=method) as archive:
         archive.writestr('mimetype', 'application/epub+zip')
         for name, content in files.items():
@@ -54,14 +54,19 @@ def main():
         subprocess.run(['cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-g', '-fsanitize=address,undefined',
                         '-Itools/book_epub_stubs', '-Itools/zip_host_stubs', '-Imain/book', '-Icomponents/tr_i18n/include',
                         *sources, '-lz', '-o', str(exe)], cwd=ROOT, check=True)
-        for name, paras, flat, method in [('deflate', 48000, False, zipfile.ZIP_DEFLATED),
-                                          ('stored', 48000, False, zipfile.ZIP_STORED),
-                                          ('flat', 52000, True, zipfile.ZIP_DEFLATED)]:
+        # 章数范围：超大章节切成很多份；700 多 KB 的切成两份；700 KB 没有段落结尾的只有一份，整章读。
+        # Chapter count bounds: a huge chapter makes many parts; one of 700-odd KB makes two; 700 KB without a
+        # paragraph end makes a single part and is read whole.
+        for name, paras, flat, method, lo, hi in [('deflate', 48000, False, zipfile.ZIP_DEFLATED, 8, 100),
+                                                  ('stored', 48000, False, zipfile.ZIP_STORED, 8, 100),
+                                                  ('flat', 52000, True, zipfile.ZIP_DEFLATED, 6, 100),
+                                                  ('medium', 11000, False, zipfile.ZIP_DEFLATED, 4, 4),
+                                                  ('single', 10000, True, zipfile.ZIP_DEFLATED, 3, 3)]:
             book = work / f'{name}.epub'
             make_book(book, paras, flat, method)
             cache = work / f'cache-{name}'
             cache.mkdir()
-            subprocess.run([str(exe), str(book), str(cache), str(paras), BIG_TITLE], check=True)
+            subprocess.run([str(exe), str(book), str(cache), str(paras), BIG_TITLE, str(lo), str(hi)], check=True)
 
 
 if __name__ == '__main__':

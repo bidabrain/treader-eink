@@ -5,8 +5,8 @@
  * 中文：独立 EPUB 书源，按 OPF spine 顺序提供章节与文本块。
  * English: Independent EPUB source exposing chapters and text blocks in OPF spine order.
  *
- * 超过 2 MB 的章节第一次打开时切成约 500 KB 一份存在 TF 卡上，每份算一章；进度仍按原章节的原始字节算。
- * Chapters over 2 MB are cut into parts of about 500 KB on the TF card on first open, each part counting as a
+ * 超过 640 KB 的章节第一次打开时切成约 500 KB 一份存在 TF 卡上，每份算一章；进度仍按原章节的原始字节算。
+ * Chapters over 640 KB are cut into parts of about 500 KB on the TF card on first open, each part counting as a
  * chapter; progress still uses the original chapter's source bytes.
  *
  * 冻结：进度使用 spine 原始 HTML 未压缩字节的累计值，不是 ZIP 物理偏移；不接入主循环。
