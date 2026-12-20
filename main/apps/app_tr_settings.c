@@ -509,10 +509,15 @@ static const char* const CREDITS[] = {
 
 static void about_row(uint8_t* fb, int y, const char* label, const char* value) {
     tr_text(fb, TR_MARGIN, y + TR_S(16), TR_S(30), label, EPD_DRAW_ALIGN_LEFT, false);
+    // 右边的值用名字剩下的宽度；放不下先缩小字号（最小 22），再截断。/ The value takes the width the label leaves;
+    // when it does not fit, shrink the size first (down to 22), then cut.
+    const int room = TR_W - 2 * TR_MARGIN - ttf_text_width_px(TR_S(30), label) - TR_S(24);
+    int px = TR_S(28);
+    while (px > TR_S(22) && ttf_text_width_px(px, value) > room) px -= TR_S(2);
     char v[96];
     snprintf(v, sizeof(v), "%s", value);
-    tr_fit(v, TR_S(28), TR_W - 2 * TR_MARGIN - TR_S(200));
-    tr_text_dim(fb, TR_W - TR_MARGIN, y + TR_S(18), TR_S(28), v, EPD_DRAW_ALIGN_RIGHT);
+    tr_fit(v, px, room);
+    tr_text_dim(fb, TR_W - TR_MARGIN, y + TR_S(18) + (TR_S(28) - px) / 2, px, v, EPD_DRAW_ALIGN_RIGHT);
     tr_hline(fb, y + ABOUT_ROW_H - 1, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
 }
 
