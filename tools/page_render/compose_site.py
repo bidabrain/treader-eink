@@ -32,11 +32,10 @@ GALLERY = {
     "lock": "demo_lock/ui5_100.png",
     "settings": "demo_settings/home_100.png",
     "update": "demo_update/ui68_100.png",
-    # 设置里的三档显示大小（正常、大、特大）。/ The three display sizes in Settings (normal, large, largest).
-    "size-115": "demo_book/shelf_115.png",
-    "size-130": "demo_book/shelf_130.png",
-    "size-145": "demo_book/shelf_145.png",
 }
+# 同样的界面装进 Metalio E-Ink4-Plus 的机身（屏幕一样是 684×1216），文件名前加 m-。/ The same screens in the Metalio
+# E-Ink4-Plus body (the same 684x1216 panel), named with an m- prefix.
+METALIO = ["home", "shelf", "reader", "comics", "transfer", "lock", "settings"]
 HERO = ["demo_book/shelf_100.png", "home/normal_100.png", "demo_comic/shelf_100.png"]
 SIZES = ["demo_book/shelf_100.png", "demo_book/shelf_145.png"]
 
@@ -59,6 +58,36 @@ def device(screen, width):
     body.paste(shot, (pad, pad))
     # 屏幕四周一圈细线，像玻璃下的屏边。/ A hairline around the panel, like its edge under the glass.
     d.rectangle((pad - 1, pad - 1, pad + sw, pad + sh), outline=(196, 198, 202))
+    return body
+
+
+def metalio(screen, width):
+    """Metalio E-Ink4-Plus：白机身，屏幕外一圈灰边，下巴宽，左边橙色圆键、右边两个胶囊键，右侧三个橙色侧键。
+    Metalio E-Ink4-Plus: a white body, a gray band around the panel, a wide chin with an orange round key on the left
+    and two pill keys on the right, and three orange side keys on the right edge."""
+    k = width / 250
+    keys = round(5 * k)
+    w = width - keys
+    pad, band = round(11 * k), round(6 * k)
+    sw = w - 2 * pad - 2 * band
+    sh = round(sw * 1216 / 684)
+    chin = round(50 * k)
+    h = pad + sh + 2 * band + chin
+    body = Image.new("RGBA", (width, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(body)
+    for top, hh in [(0.2, 0.08), (0.33, 0.21), (0.6, 0.07)]:
+        d.rounded_rectangle((w - keys * 2, round(h * top), width - 1, round(h * (top + hh))), keys, fill=(232, 137, 43))
+    d.rounded_rectangle((0, 0, w - 1, h - 1), round(20 * k), fill=(250, 250, 248), outline=EDGE, width=max(2, width // 300))
+    d.rounded_rectangle((pad, pad, w - pad - 1, pad + sh + 2 * band - 1), round(6 * k), fill=(226, 228, 232))
+    shot = screen.convert("RGB").resize((sw, sh), Image.LANCZOS)
+    body.paste(shot, (pad + band, pad + band))
+    cy = h - chin // 2
+    r = round(10 * k)
+    d.ellipse((round(25 * k) - r, cy - r, round(25 * k) + r, cy + r), fill=(232, 137, 43))
+    pw, ph = round(36 * k), round(16 * k)
+    for i in range(2):
+        x1 = w - round(15 * k) - i * (pw + round(8 * k))
+        d.rounded_rectangle((x1 - pw, cy - ph // 2, x1, cy + ph // 2), ph // 2, fill=(220, 222, 226))
     return body
 
 
@@ -100,6 +129,8 @@ def main():
     for lang in LANGS:
         for name, path in GALLERY.items():
             save(device(load(lang, path), 640), os.path.join(OUT, lang, name + ".webp"))
+        for name in METALIO:
+            save(metalio(load(lang, GALLERY[name]), 640), os.path.join(OUT, lang, "m-" + name + ".webp"))
         save(hero(lang), os.path.join(OUT, lang, "hero.webp"))
         save(sizes(lang), os.path.join(OUT, lang, "sizes.webp"))
 

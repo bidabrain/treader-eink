@@ -278,57 +278,19 @@ input[type=file] { display: none; }
   .quotes { grid-template-columns: 1fr; gap: 22px; }
 }
 
-/* ---- 产品长页 / Product long page ----
-   中文：介绍页的主体：浅色首屏下一组白色功能卡，然后进入深色长页，每段居中的小眉题、大标题、一句说明，下面是大图、
-   一排设备或一行参数。
-   English: the intro page's body: a set of white feature cards under the light hero, then a dark long page where each
-   part has a centred eyebrow, headline and one-line summary above large pictures, a row of devices or a spec line. */
-.callouts { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 16px; padding: 90px 0 110px; }
-.callout { background: var(--white); border-radius: 22px; padding: 28px 28px 30px; overflow: hidden; }
-.callout small { font-size: 13px; color: var(--muted); }
-.callout b { display: block; font: 600 64px/1 var(--sans); letter-spacing: -.03em; color: var(--blue-strong); margin: 14px 0 6px; }
-.callout b i { font-style: normal; font-size: 20px; color: var(--ink); margin-left: 6px; letter-spacing: 0; }
-.callout span { font-size: 14px; color: var(--muted); }
-.callout.big { grid-row: span 2; display: flex; flex-direction: column; }
-.callout.big h3 { font: 600 26px/1.3 var(--sans); margin: 10px 0 0; }
-.callout.big img { width: 66%; margin: 30px auto -34%; filter: drop-shadow(0 24px 30px #1c2a4430); }
-.dz { background: #07090d; color: #eef1f6; padding-bottom: 150px; }
-.dz section { padding-top: 150px; text-align: center; }
-.dz .eyebrow { color: #7fa6ec; font: 600 15px var(--sans); letter-spacing: .02em; }
-.dz h2 { font: 600 clamp(34px, 5.2vw, 70px)/1.12 var(--sans); letter-spacing: -.025em; margin: 14px auto 18px; max-width: 920px; }
-.dz .sub { color: #98a1b0; font-size: clamp(15px, 1.4vw, 19px); line-height: 1.7; max-width: 660px; margin: 0 auto; }
-.dz .dev-glow { filter: drop-shadow(0 40px 70px #3b6fd03a); }
-.trio { display: flex; justify-content: center; align-items: flex-end; gap: 3%; margin-top: 70px; }
-.trio img { width: 24%; }
-.trio img.mid { width: 31%; }
-.sizes3 { display: flex; justify-content: center; align-items: flex-end; gap: 4%; margin-top: 70px; }
-.sizes3 figure { margin: 0; width: 25%; }
-.sizes3 figcaption { margin-top: 18px; font-size: 15px; color: #c9d0dc; }
-.sizes3 figcaption small { display: block; color: #6f7888; font: 12px var(--mono); margin-top: 2px; }
-.duo { display: flex; justify-content: center; gap: 4%; margin-top: 70px; align-items: flex-start; }
-.duo img { width: 31%; }
-.duo img + img { margin-top: 70px; }
-.specs { display: grid; grid-template-columns: repeat(3, 1fr); max-width: 920px; margin: 80px auto 0; border-top: 1px solid #252a34; }
-.specs div { padding: 28px 12px 0; }
-.specs div + div { border-left: 1px solid #252a34; }
-.specs b { display: block; font: 600 clamp(24px, 2.6vw, 34px)/1.2 var(--sans); }
-.specs span { display: block; margin-top: 6px; font-size: 14px; color: #8d96a5; }
-.screens { display: grid; grid-template-columns: repeat(4, 1fr); gap: 34px 26px; max-width: 1080px; margin: 70px auto 0; }
-.screens figure { margin: 0; }
-.screens img { width: 100%; }
-.screens figcaption { margin-top: 12px; font-size: 14px; color: #c9d0dc; }
-.dots-h { max-width: 760px; margin: 0 auto 40px; color: #eef1f6; }
-.dots-h svg { width: 100%; height: auto; display: block; }
-.dz .actions { justify-content: center; margin-top: 40px; }
-.dz .btn { border-color: #eef1f6; color: #eef1f6; }
-.dz .btn.primary { background: #eef1f6; color: #07090d; }
-@media (max-width: 860px) {
-  .callouts { grid-template-columns: 1fr 1fr; }
-  .callout.big { grid-column: 1 / -1; grid-row: auto; }
-  .callout.big img { width: 52%; }
-  .screens { grid-template-columns: 1fr 1fr; }
-  .specs b { font-size: 20px; }
-  .specs span { font-size: 12.5px; }
-  .dz section { padding-top: 110px; }
-}
-@media (max-width: 460px) { .callout b { font-size: 48px; } }
+/* ---- 折纸开场与宣传片 / Paper-fold opening and film ----
+   中文：首屏动画画在 canvas 上（site.js），宽高比 4:3；宣传片还没放上来时显示占位，视频文件到了 site.js 换成播放器。
+   English: the hero animation is drawn on a 4:3 canvas (site.js); until the film is uploaded a placeholder shows, and
+   site.js swaps in the player once the file is there. */
+.hero-art { filter: none; max-width: 1100px; }
+.hero-fold { display: block; width: 100%; aspect-ratio: 4 / 3; }
+.film-block { padding: 110px 24px 0; text-align: center; }
+.film-block .h2 { margin: 12px 0 34px; }
+.film { position: relative; aspect-ratio: 16 / 9; border-radius: 22px; overflow: hidden; background: #15181d; }
+.film video { width: 100%; height: 100%; display: block; object-fit: cover; }
+.film-wait { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; color: #c9d0dc;
+  background: radial-gradient(circle at 50% 45%, #2a3a58 0, #15181d 62%); }
+.film-wait p { margin: 0; font-size: 15px; }
+.play { width: 74px; height: 74px; border-radius: 50%; border: 1.5px solid #c4d4ec; position: relative; }
+.play::after { content: ""; position: absolute; left: 30px; top: 23px; border-left: 20px solid #c4d4ec; border-top: 14px solid transparent; border-bottom: 14px solid transparent; }
+.row .art .dev[src*="/m-"] { filter: drop-shadow(0 30px 34px #15203a38); }
