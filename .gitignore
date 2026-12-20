@@ -34,10 +34,6 @@ tools/fonts/
 /ChillDuanSansVF.ttf
 tools/buzzer_score_wav
 
-# 编译时注入的默认番茄服务器地址和密码（同安卓版 local.properties）。
-# Build-time default Tomato server URL and password (same local.properties as the Android app).
-local.properties
-
 # Per-machine task handoff ledger; protocol lives in docs/HANDOFF.md
 /docs/HANDOFF.local.md
 
@@ -51,8 +47,8 @@ local.properties
 # ESP-IDF specific build outputs
 *.bin
 !main/assets/*.bin
-# TF 卡模板：词库要随仓库发布；书、壁纸、升级固件只在本机放，不提交（固件可能带内置服务器）。
-# TF card template: ship the lexicon; never commit books, wallpapers or upgrade firmware (it may carry the built-in server).
+# TF 卡模板：词库要随仓库发布；书、漫画、壁纸、升级固件只在本机放，不提交。
+# TF card template: ship the lexicon; never commit books, comics, wallpapers or upgrade firmware.
 !sdcard/ime/pinyin-v1.bin
 sdcard/books/*
 !sdcard/books/.gitkeep
