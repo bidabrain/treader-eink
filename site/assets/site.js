@@ -89,7 +89,7 @@ document.querySelectorAll("[data-dots]").forEach((el) => {
       const go = () => { hv.currentTime = Math.max(0, hv.duration - 0.05); };
       hv.readyState >= 1 ? go() : hv.addEventListener("loadedmetadata", go, { once: true });
     };
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) toEnd();
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { hv.pause(); toEnd(); }
     else hv.play().catch(toEnd);
   }
 }
