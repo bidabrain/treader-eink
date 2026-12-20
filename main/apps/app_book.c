@@ -82,6 +82,7 @@
 #include "book_layout.h"
 #include "book_policy.h"
 #include "book_cover.h"
+#include "recent_reads.h"
 #include "book_progress.h"
 #include "page_cache.h"
 #include "reading_stats.h"
@@ -1664,6 +1665,7 @@ static bool open_book(app_ctx_t* ctx, const char* path) {
     s_size_settle_ms = 0;
     pending_mark_latest(s_path);
     save_progress();
+    recent_reads_touch(s_path, false);
     ESP_LOGI(TAG, "opened kind=%d chapters=%u pages=%u px=%d source=%lld chapter=%lld ms", book_kind(), (unsigned)book_chapter_count(), (unsigned)book_layout_page_count(), s_px,
              (long long)source_ms, (long long)((esp_timer_get_time() - open_started) / 1000 - source_ms));
     return true;

@@ -3,13 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * 中文：阅读首页（底栏第一格“阅读”，开机、中键回到这里）。从上到下：大号时钟和这一周的星期、继续阅读卡片、阅读
- * 统计（今天、连续天数、本月时长、本月读完，加这周七天的柱子）、最近读过的几本封面。点继续阅读或封面打开那本书，
- * 点统计进统计详情页。时钟每分钟只刷时钟那一块；统计在进页和换天时重算。
+ * 统计（今天、连续天数、本月时长、本月读完，加这周七天的柱子）、最近读过的几本封面。继续阅读和最近阅读里书和漫画
+ * 按打开的先后混排（recent_reads），漫画封面是第一张图。点继续阅读或封面打开那本书或那一话，点统计进统计详情页。
+ * 时钟每分钟只刷时钟那一块；统计在进页和换天时重算。
  *
  * English: The reading home (the first tab, "Reading"; boot and the home key come here). Top to bottom: a large
  * clock with this week's weekdays, the continue-reading card, reading statistics (today, the day streak, this month's
  * time, books finished this month, and bars for the seven days of this week), and covers of a few recent books.
- * Tapping the continue card or a cover opens that book; tapping the statistics opens the details page. The clock
+ * Continue reading and the recent covers mix books and comics in the order they were opened (recent_reads); a comic's
+ * cover is its first image. Tapping the continue card or a cover opens that book or episode; tapping the statistics opens the details page. The clock
  * updates only its own area each minute; the statistics are recomputed on entry and when the day changes.
  *
  * 冻结：页面只读进度和统计，不写卡；时钟不显示秒（墨水屏每秒刷会闪也费电）。
@@ -24,9 +26,12 @@
 #include <time.h>
 
 #include "app.h"
+#include "esp_heap_caps.h"
 #include "book_cover.h"
 #include "book_format.h"
 #include "book_progress.h"
+#include "comic_store.h"
+#include "recent_reads.h"
 #include "reading_stats.h"
 #include "tr_i18n.h"
 #include "tr_nav.h"
@@ -47,7 +52,14 @@ extern const app_desc_t app_tr_stats;
 
 static const char* const WEEKDAYS[7] = {N_("周一"), N_("周二"), N_("周三"), N_("周四"), N_("周五"), N_("周六"), N_("周日")};
 
-static book_progress_recent_t s_recent[RECENT_MAX + 1];
+// 首页上的一项：书或漫画的一话。/ One item on the home page: a book or a comic episode.
+typedef struct {
+    char path[RECENT_READS_PATH_MAX];
+    uint8_t pct;
+    bool comic;
+} home_item_t;
+
+static home_item_t s_recent[RECENT_MAX + 1];
 static int s_recent_n;
 static reading_summary_t s_sum;
 static bool s_has_stats;
@@ -66,18 +78,86 @@ static bool local_now(struct tm* tm) {
     return localtime_r(&now, tm) != NULL;
 }
 
+static bool item_listed(const char* path) {
+    for (int i = 0; i < s_recent_n; i++)
+        if (!strcmp(s_recent[i].path, path)) return true;
+    return false;
+}
+
+// 书的进度百分比从书库的最近列表里取。/ A book's percentage comes from the library's recent list.
+static uint8_t book_pct(const book_progress_recent_t* books, int n, const char* path) {
+    for (int i = 0; i < n; i++)
+        if (!strcmp(books[i].path, path)) return books[i].pct;
+    return 0;
+}
+
+static uint8_t comic_pct(const char* path) {
+    comic_progress_t p;
+    if (!comic_progress_get(path, &p)) return 0;
+    if (p.done) return 100;
+    return p.pages ? (uint8_t)((p.page + 1u) * 100u / p.pages) : 0;
+}
+
+// 先按 recent_reads 的先后放书和漫画，再补上书库里更早读过、还没记进来的书。文件已经不在的（删了、换了卡）不显示。
+// Books and comics in recent_reads order first, then books read earlier that are not recorded there yet. Items whose
+// file is gone (deleted, another card) are skipped.
+static void load_items(void) {
+    static book_progress_recent_t books[RECENT_READS_MAX];
+    const int nb = book_progress_recent(books, RECENT_READS_MAX);
+    recent_read_t* list = heap_caps_malloc(sizeof(recent_read_t) * RECENT_READS_MAX, MALLOC_CAP_SPIRAM);
+    const int nl = list ? recent_reads_list(list, RECENT_READS_MAX) : 0;
+    bool comics = false;
+    s_recent_n = 0;
+    struct stat st;
+    for (int i = 0; i < nl && s_recent_n < RECENT_MAX + 1; i++) {
+        if (stat(list[i].path, &st) != 0 || item_listed(list[i].path)) continue;
+        home_item_t* it = &s_recent[s_recent_n++];
+        snprintf(it->path, sizeof(it->path), "%s", list[i].path);
+        it->comic = list[i].comic;
+        comics |= it->comic;
+        it->pct = it->comic ? comic_pct(it->path) : book_pct(books, nb, it->path);
+    }
+    heap_caps_free(list);
+    for (int i = 0; i < nb && s_recent_n < RECENT_MAX + 1; i++) {
+        if (stat(books[i].path, &st) != 0 || item_listed(books[i].path)) continue;
+        home_item_t* it = &s_recent[s_recent_n++];
+        snprintf(it->path, sizeof(it->path), "%s", books[i].path);
+        it->comic = false;
+        it->pct = books[i].pct;
+    }
+    // 漫画进度表约 600 KB，查完就放掉。/ The comic progress table is about 600 KB; free it once looked up.
+    if (comics) comic_progress_release();
+}
+
+// 显示名：系列里的一话用系列文件夹名，其余用文件名。/ Display name: an episode in a series uses the series folder
+// name, anything else its file name.
+static void item_title(const home_item_t* it, char* out, size_t cap) {
+    if (it->comic) {
+        const char* slash = strrchr(it->path, '/');
+        const size_t root = strlen(COMIC_ROOT);
+        if (slash && (size_t)(slash - it->path) > root && !strncmp(it->path, COMIC_ROOT "/", root + 1)) {
+            const char* start = it->path + root + 1;
+            const size_t n = (size_t)(slash - start) < cap - 1 ? (size_t)(slash - start) : cap - 1;
+            memcpy(out, start, n);
+            out[n] = 0;
+            return;
+        }
+    }
+    tr_title_from_path(it->path, out, cap);
+}
+
+static const char* item_label(const home_item_t* it) {
+    return it->comic ? "CBZ" : book_format_label(it->path);
+}
+
+static void open_item(app_ctx_t* ctx, const home_item_t* it) {
+    if (it->comic) tr_nav_open_comic(ctx, it->path);
+    else tr_nav_open_book(ctx, it->path);
+}
+
 static void load_data(void) {
     s_has_stats = reading_stats_summary(reading_stats_wall(), &s_sum);
-    s_recent_n = book_progress_recent(s_recent, RECENT_MAX + 1);
-    // 文件已经不在的（删了、换了卡）不显示。/ Skip books whose file is gone (deleted, other card).
-    int n = 0;
-    for (int i = 0; i < s_recent_n; i++) {
-        struct stat st;
-        if (stat(s_recent[i].path, &st) != 0) continue;
-        if (n != i) s_recent[n] = s_recent[i];
-        n++;
-    }
-    s_recent_n = n;
+    load_items();
     book_cover_drop_pending();
     for (int i = 0; i < s_recent_n; i++) book_cover_load(s_recent[i].path);
 }
@@ -156,10 +236,10 @@ static void draw_continue(uint8_t* fb, int y) {
         draw_round_button(fb, TR_W - TR_MARGIN - pad - TR_S(26), y + h / 2);
         return;
     }
-    const book_progress_recent_t* b = &s_recent[0];
+    const home_item_t* b = &s_recent[0];
     char title[128];
-    tr_title_from_path(b->path, title, sizeof(title));
-    const char* fmt = book_format_label(b->path);
+    item_title(b, title, sizeof(title));
+    const char* fmt = item_label(b);
     tr_book_cover(fb, (EpdRect){TR_MARGIN + pad, y + pad, cw, ch}, b->path, title, "", fmt, false);
     tr_text_on(fb, tx, y + TR_S(18), TR_S(22), T("继续阅读"), EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY,
                TR_GRAY_SURFACE);
@@ -272,7 +352,7 @@ static void draw_recent(uint8_t* fb, int y) {
     for (int i = 1; i < s_recent_n && s_cover_n < RECENT_MAX; i++) {
         const int x = TR_MARGIN + s_cover_n * (w + gap);
         char title[96];
-        tr_title_from_path(s_recent[i].path, title, sizeof(title));
+        item_title(&s_recent[i], title, sizeof(title));
         const EpdRect r = {x, cy, w, cover_h};
         tr_book_mini_cover(fb, r, s_recent[i].path, title, s_recent[i].pct >= 100);
         tr_fit(title, TR_S(20), w);
@@ -329,7 +409,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
     const uint16_t x = touch->x, y = touch->y;
     if (tr_nav_touch(ctx, x, y, TR_TAB_HOME)) return APP_REDRAW_NONE;
     if (ui_rect_hit(s_cont_rect, x, y)) {
-        if (s_recent_n) tr_nav_open_book(ctx, s_recent[0].path);
+        if (s_recent_n) open_item(ctx, &s_recent[0]);
         else ctx->request_app = tr_nav_tab_app(TR_TAB_LIBRARY);
         return APP_REDRAW_NONE;
     }
@@ -343,7 +423,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const cst836u_touch_t* touch) {
     }
     for (int i = 0; i < s_cover_n; i++) {
         if (!ui_rect_hit(s_cover_rect[i], x, y)) continue;
-        tr_nav_open_book(ctx, s_recent[i + 1].path);
+        open_item(ctx, &s_recent[i + 1]);
         return APP_REDRAW_NONE;
     }
     return APP_REDRAW_NONE;

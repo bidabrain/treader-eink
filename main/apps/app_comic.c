@@ -29,6 +29,7 @@
 #include "app_registry.h"
 #include "auto_turn.h"
 #include "book_cover.h"
+#include "recent_reads.h"
 #include "book_image.h"
 #include "comic_store.h"
 #include "esp_heap_caps.h"
@@ -899,6 +900,7 @@ static bool reader_open(const char* path, const char* owner, int vol_index, int 
     s_view = V_READ;
     ensure_current();
     save_progress(true);
+    recent_reads_touch(path, true);
     return true;
 }
 
@@ -1452,6 +1454,14 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
     return APP_REDRAW_PAGE;
 }
 
+// 别的页（阅读首页）要打开的一话，进页扫描完就打开。/ An episode another page (the reading home) asked to open; it
+// opens once the shelf is scanned on entry.
+static char s_open_request[COMIC_PATH_MAX];
+
+void app_comic_request_open(const char* path) {
+    snprintf(s_open_request, sizeof(s_open_request), "%s", path ? path : "");
+}
+
 static void on_enter(app_ctx_t* ctx) {
     mem_reclaim_register(comic_reclaim);
     (void)ctx;
@@ -1471,6 +1481,16 @@ static void on_enter(app_ctx_t* ctx) {
     // per page: clamp the episode page.
     if (s_vol_page >= vol_pages()) s_vol_page = vol_pages() - 1;
     if (s_vol_page < 0) s_vol_page = 0;
+    if (s_open_request[0]) {
+        char path[COMIC_PATH_MAX];
+        snprintf(path, sizeof(path), "%s", s_open_request);
+        s_open_request[0] = 0;
+        if (s_page_count) save_progress(true);
+        s_book[0] = 0;
+        s_page_count = 0;
+        if (open_path(path)) return;
+        if (s_view == V_READ) s_view = V_SHELF;
+    }
     // 锁屏或切页回来时按路径找回那一话，接着刚才那一页。/ Coming back from the lock screen or another page finds the
     // episode by path and resumes the same page.
     if (s_view == V_READ && s_book[0]) {

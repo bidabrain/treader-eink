@@ -35,5 +35,8 @@ build/book-tests/gesture
 build/book-tests/ui_kit
 gcc "${flags[@]}" -ffunction-sections -fdata-sections -Wl,--gc-sections -Itools/ui_gesture_stubs -Imain/ui tools/ui_blit_host_test.c main/ui/ui_kit.c -o build/book-tests/ui_blit
 build/book-tests/ui_blit
+mkdir -p build/book-tests/recent
+gcc "${flags[@]}" -DRECENT_DIR=\"build/book-tests/recent\" -Itools/opds_stubs -Itools/book_storage_stubs -Imain/book tools/recent_reads_host_test.c main/book/recent_reads.c -o build/book-tests/recent_reads
+build/book-tests/recent_reads
 gcc "${flags[@]}" -Itools/html_text_stubs tools/html_text_host_test.c main/book/html_text.c main/book/html_css.c components/tr_i18n/tr_i18n.c components/tr_i18n/tr_i18n_table.c -o build/book-tests/html
 build/book-tests/html

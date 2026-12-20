@@ -40,6 +40,11 @@ bool tr_nav_touch(app_ctx_t* ctx, uint16_t x, uint16_t y, tr_tab_t self) {
     return true;
 }
 
+void tr_nav_open_comic(app_ctx_t* ctx, const char* path) {
+    app_comic_request_open(path);
+    ctx->request_app = &app_comic;
+}
+
 void tr_nav_open_book(app_ctx_t* ctx, const char* path) {
     app_book_request_open(path);
     ctx->request_app = &app_book;

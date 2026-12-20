@@ -70,6 +70,7 @@ idf_component_register(
         "book/book_store.c"
         "book/comic_store.c"
         "book/book_progress.c"
+        "book/recent_reads.c"
         "book/page_cache.c"
         "book/opds.c"
         "book/reading_stats.c"

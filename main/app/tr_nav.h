@@ -27,6 +27,10 @@ bool tr_nav_touch(app_ctx_t* ctx, uint16_t x, uint16_t y, tr_tab_t self);
 /// 打开一本书：书库页扫描完后直接进入阅读。/ Open a book: the library opens it as soon as its scan finishes.
 void tr_nav_open_book(app_ctx_t* ctx, const char* path);
 
+/// 打开一话漫画：漫画页扫描完后直接进入阅读。/ Open a comic episode: the comics page opens it once its scan finishes.
+void tr_nav_open_comic(app_ctx_t* ctx, const char* path);
+/// 由漫画页实现。/ Implemented by the comics page.
+void app_comic_request_open(const char* path);
 /// 由书库页实现。/ Implemented by the library page.
 void app_book_request_open(const char* path);
 /// 由设置页实现：下次进入设置时直接打开“传书”（Wi-Fi / USB）。/ Implemented by settings: open "Transfer" next time.

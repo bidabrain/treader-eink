@@ -37,6 +37,8 @@ User-visible changes by date and author; Git retains implementation history. See
   The default font is now Resource Han Rounded SC Medium on the TF card (the full font, all Chinese, English and Korean, shipped in the TF card pack): devices that never picked a font use it from first boot; an explicit choice of the built-in or another font is kept. Fonts without a weight axis, like this one, now follow text darkness and show bold, emboldened by weight as in TreaderOS. The font page says your own TTF files go in `fonts/`.
 - 关于 Treader 分三页：2.0 简介、版本和设备入口；项目网站（按界面语言给网址和二维码，手机扫码打开）和源码地址；开源致谢。
   About Treader has three pages: the 2.0 introduction, version and device entries; the project site (URL and QR code in the UI language, scan with a phone) and the source address; open-source credits.
+- 阅读首页的继续阅读和最近阅读把书和漫画按打开的先后混排；漫画显示系列名和封面（第一张图），点了直接接着看那一话。
+  Continue reading and the recent covers on the reading home now mix books and comics in the order they were opened; a comic shows its series name and cover (its first image), and a tap resumes that episode.
 - 界面上的长句换行不再把英文单词从中间拆开，逗号句号不放在行首。
   Wrapped UI text no longer splits English words, and commas and full stops never start a line.
 - 设置 › 电源与设备 › 文件管理：按文件夹浏览整张 TF 卡，改名、删除（两次确认）、新建文件夹；系统文件夹只能看，正在读的书和字体不能删。

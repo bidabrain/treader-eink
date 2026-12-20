@@ -24,6 +24,7 @@
 
 #include "book_image.h"
 #include "book_mobi.h"
+#include "comic_store.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -98,11 +99,11 @@ static bool has_ext(const char* path, const char* ext) {
     return dot && !strcasecmp(dot, ext);
 }
 
-// 找封面源文件：EPUB、MOBI / AZW3 和图片是自己本身；TXT 没有封面。/ Cover source: an EPUB, a MOBI / AZW3 or an
-// image is its own source; a TXT has no cover.
+// 找封面源文件：EPUB、MOBI / AZW3、CBZ 漫画和图片是自己本身；TXT 没有封面。/ Cover source: an EPUB, a MOBI /
+// AZW3, a CBZ comic or an image is its own source; a TXT has no cover.
 static bool cover_source(const char* book, char* src, size_t cap, bool* epub, struct stat* st) {
     *epub = has_ext(book, ".epub");
-    if (!*epub && !book_mobi_name(book) && !book_image_name(book)) return false;
+    if (!*epub && !book_mobi_name(book) && !book_image_name(book) && !has_ext(book, ".cbz")) return false;
     snprintf(src, cap, "%s", book);
     return stat(src, st) == 0 && st->st_size > 0;
 }
@@ -341,6 +342,26 @@ static uint8_t* epub_cover_bytes(const char* path, size_t* len) {
     return data;
 }
 
+// CBZ 漫画的封面：按自然顺序的第一张图（和漫画书架一样）。/ A CBZ comic's cover: the first image in natural order
+// (as on the comics shelf).
+static uint8_t* cbz_cover_bytes(const char* path, size_t* len) {
+    zip_reader_t* zip = NULL;
+    if (zip_open(path, &zip) != ESP_OK) return NULL;
+    int best = -1;
+    const char* best_name = NULL;
+    for (int i = 0; i < (int)zip_entry_count(zip); i++) {
+        const char* name = zip_entry_name(zip, i);
+        if (!name || !book_image_name(name)) continue;
+        if (best < 0 || comic_name_cmp(name, best_name) < 0) {
+            best = i;
+            best_name = name;
+        }
+    }
+    uint8_t* data = best >= 0 ? (uint8_t*)extract(zip, best, IMAGE_MAX, len) : NULL;
+    zip_close(zip);
+    return data;
+}
+
 static uint8_t* file_bytes(const char* path, size_t* len) {
     FILE* f = fopen(path, "rb");
     if (!f) return NULL;
@@ -431,6 +452,7 @@ static bool build(const char* book) {
     uint8_t* data = NULL;
     if (epub) data = epub_cover_bytes(src, &len);
     else if (book_mobi_name(src)) book_mobi_cover(src, &data, &len);
+    else if (has_ext(src, ".cbz")) data = cbz_cover_bytes(src, &len);
     else data = file_bytes(src, &len);
     uint8_t* gray = NULL;
     uint16_t w = 0, h = 0;
