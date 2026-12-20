@@ -312,12 +312,26 @@ static void setup(void) {
     for (int i = 0; i < 24; i++) snprintf(s_vols[i], COMIC_NAME_MAX, "第%02d话 %s.cbz", i + 1, EPISODES[i]);
 }
 
+// 把一页灰度图画成阅读器的整屏帧放进第一格（后台解码在主机上不跑）。/ Draw a gray page into the reader's first slot as
+// a whole frame (the background decoder does not run on the host).
+static void set_page(int idx, int w, int h, const uint8_t* px) {
+    slot_clear(&s_slot[0]);
+    slot_clear(&s_slot[1]);
+    if (!px) {
+        s_slot[0] = (slot_t){.idx = idx, .failed = true};
+        return;
+    }
+    uint8_t* f = heap_caps_malloc((size_t)epd_width() * epd_height() / 2, 0);
+    ui_clear_page(f);
+    ui_draw_gray(f, (AREA_W - w) / 2, (AREA_H - h) / 2, w, h, px, false);
+    s_slot[0] = (slot_t){.idx = idx, .frame = f};
+}
+
 // 阅读器停在海边的少年第 8 话第 23 页。/ The reader sits on page 23 of episode 8 of the seaside series.
 static void setup_reader(void) {
     setup();
     s_view = V_READ;
-    s_buf[0] = (pagebuf_t){.idx = 22, .w = PAGE_W, .h = PAGE_H, .px = s_page_px};
-    s_buf[1].idx = -1;
+    set_page(22, PAGE_W, PAGE_H, s_page_px);
     snprintf(s_book_title, sizeof(s_book_title), "第08话 潮声");
     s_cur = 22;
     s_page_count = 52;
@@ -336,8 +350,7 @@ void hr_scenes(void) {
 
     setup();
     s_view = V_READ;
-    s_buf[0] = (pagebuf_t){.idx = 22, .w = PAGE_W, .h = PAGE_H, .px = s_page_px};
-    s_buf[1].idx = -1;
+    set_page(22, PAGE_W, PAGE_H, s_page_px);
     snprintf(s_book_title, sizeof(s_book_title), "海边的少年 · 第 8 话 潮声");
     s_cur = 22;
     s_page_count = 52;

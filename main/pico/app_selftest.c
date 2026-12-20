@@ -126,6 +126,12 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     return APP_REDRAW_NONE;
 }
 
+// 左键回到进来的地方（设置 › 关于）。/ The left key goes back to where this page was opened (Settings › About).
+static app_redraw_t on_key(app_ctx_t* ctx, int key) {
+    if (key == UI_KEY_1) ctx->request_return = true;
+    return APP_REDRAW_NONE;
+}
+
 const app_desc_t app_selftest = {
     .title = N_("设备功能自检"),
     .detail = N_("探活与命令"),
@@ -134,4 +140,5 @@ const app_desc_t app_selftest = {
     .render = render,
     .on_exit = st_on_exit,
     .on_touch = on_touch,
+    .on_key = on_key,
 };

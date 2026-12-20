@@ -287,28 +287,41 @@ void tr_logo(uint8_t* fb, bool horizontal, int x0, int y0) {
 
 // 缩一半后 (x, y) 处的墨量 0..15（2×2 取平均，按白底混合后反过来）。/ Ink amount 0..15 at (x, y) after halving
 // (the 2×2 average blended on white, inverted).
-static int logo_ink(const uint8_t* px, int w, int x, int y) {
-    int sum = 0;
-    for (int k = 0; k < 4; k++) {
-        const uint8_t v = px[(size_t)(2 * y + (k >> 1)) * w + 2 * x + (k & 1)];
-        const int a = v & 0x0F;
-        sum += ((v >> 4) * a + 15 * (15 - a) + 7) / 15;
-    }
-    return 15 - (sum + 2) / 4;
+// 缩小后 (x, y) 处的墨量 0..15：对应原图那一块按白底混合后取平均再反过来。/ Ink amount 0..15 at (x, y) after
+// shrinking: the matching block of the original blended on white, averaged and inverted.
+static int logo_ink(const uint8_t* px, int w, int h, int ow, int oh, int x, int y) {
+    const int sx0 = x * w / ow, sx1 = (x + 1) * w / ow > sx0 ? (x + 1) * w / ow : sx0 + 1;
+    const int sy0 = y * h / oh, sy1 = (y + 1) * h / oh > sy0 ? (y + 1) * h / oh : sy0 + 1;
+    int sum = 0, n = 0;
+    for (int sy = sy0; sy < sy1 && sy < h; sy++)
+        for (int sx = sx0; sx < sx1 && sx < w; sx++) {
+            const uint8_t v = px[(size_t)sy * w + sx];
+            const int a = v & 0x0F;
+            sum += ((v >> 4) * a + 15 * (15 - a) + 7) / 15;
+            n++;
+        }
+    return n ? 15 - (sum + n / 2) / n : 0;
 }
 
 int tr_logo_lock(uint8_t* fb, int x0, int y0, bool floating, uint8_t ink, uint8_t halo) {
+    int w, h;
+    tr_logo_size(true, &w, &h);
+    return tr_logo_small(fb, x0, y0, h / 2, floating, ink, halo);
+}
+
+int tr_logo_small(uint8_t* fb, int x0, int y0, int oh, bool floating, uint8_t ink, uint8_t halo) {
     const uint8_t* d = logo_data(true);
     int w, h;
     tr_logo_size(true, &w, &h);
     const uint8_t* px = d + 4;
-    const int ow = w / 2, oh = h / 2, r = 2;
+    if (oh < 1 || oh > h) oh = h;
+    const int ow = w * oh / h, r = 2;
     // 悬浮时先画描边：有墨的点四周 r 像素铺 halo 色（和锁屏悬浮文字的描边一样宽）。/ Floating draws the outline
     // first: halo color within r pixels of every inked point (as wide as the floating text's outline).
     if (floating) {
         for (int y = 0; y < oh; y++)
             for (int x = 0; x < ow; x++)
-                if (logo_ink(px, w, x, y) >= 6)
+                if (logo_ink(px, w, h, ow, oh, x, y) >= 6)
                     epd_fill_rect((EpdRect){x0 + x - r, y0 + y - r, 2 * r + 1, 2 * r + 1}, halo, fb);
     }
     // 再按墨量在 halo 和 ink 之间混色；没墨的点不画。悬浮时原图的灰字也算满墨，整个 logo 一种颜色，只留边上的
@@ -316,14 +329,14 @@ int tr_logo_lock(uint8_t* fb, int x0, int y0, bool floating, uint8_t ink, uint8_
     // original's gray letters as full ink, so the whole logo is one color with only edge antialiasing.
     for (int y = 0; y < oh; y++) {
         for (int x = 0; x < ow; x++) {
-            int k = logo_ink(px, w, x, y);
+            int k = logo_ink(px, w, h, ow, oh, x, y);
             if (!k) continue;
             if (floating) k = k * 3 > 15 ? 15 : k * 3;
             const int g = (halo * (15 - k) + ink * k + 7) / 15;
             epd_draw_pixel(x0 + x, y0 + y, (uint8_t)g, fb);
         }
     }
-    return oh;
+    return ow;
 }
 
 void tr_hline(uint8_t* fb, int y, int x, int w, bool soft) {

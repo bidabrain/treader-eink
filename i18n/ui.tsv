@@ -1,10 +1,10 @@
 # 界面文字，见 tools/i18n/i18n.py。中文<TAB>英文<TAB>韩文；空着是还没翻，“=”和原文一样。
 # UI text, see tools/i18n/i18n.py. Chinese<TAB>English<TAB>Korean; empty is untranslated, "=" is the same as the original.
-# main/app/auto_turn.c:37 main/apps/app_book.c:349 main/apps/app_comic.c:179
+# main/app/auto_turn.c:37 main/apps/app_book.c:349 main/apps/app_comic.c:186
 自动翻页	Auto turn	자동 넘김
-# main/app/auto_turn.c:41 main/apps/app_book.c:353 main/apps/app_comic.c:183
+# main/app/auto_turn.c:41 main/apps/app_book.c:353 main/apps/app_comic.c:190
 %d 秒	%d s	%d초
-# main/app/auto_turn.c:42 main/apps/app_book.c:354 main/apps/app_comic.c:184 …
+# main/app/auto_turn.c:42 main/apps/app_book.c:354 main/apps/app_comic.c:191 …
 关	Off	끔
 # main/apps/app_book.c:418
 行距	Line spacing	줄 간격
@@ -64,9 +64,9 @@ TF 卡	SD card	SD 카드
 删除后文件无法恢复	Deleted files cannot be recovered	삭제하면 파일을 복구할 수 없어요
 # main/apps/app_book.c:855
 仅清阅读进度，保留图书文件	Clears progress only; the book file stays	읽기 기록만 지우고 책 파일은 남겨요
-# main/apps/app_book.c:856 main/apps/app_book.c:896 main/apps/app_comic.c:1209 …
+# main/apps/app_book.c:856 main/apps/app_book.c:896 main/apps/app_comic.c:1362 …
 取消	Cancel	취소
-# main/apps/app_book.c:856 main/apps/app_comic.c:1209 main/apps/app_tr_wall.c:227
+# main/apps/app_book.c:856 main/apps/app_comic.c:1362 main/apps/app_tr_wall.c:227
 确认删除	Delete	삭제 확인
 # main/apps/app_book.c:856
 确认清除	Clear	지우기
@@ -84,7 +84,7 @@ TF 卡	SD card	SD 카드
 要输入汉字就把键盘切到“全拼”	To type Chinese, switch the keyboard to “Pinyin”	한자를 입력하려면 키보드를 “병음”으로 바꿔요
 # main/apps/app_book.c:892
 %s %u 本图书？	%s %u books?	%s: 책 %u권?
-# main/apps/app_book.c:892 main/apps/app_comic.c:1228 main/apps/app_opds.c:518 …
+# main/apps/app_book.c:892 main/apps/app_comic.c:1381 main/apps/app_opds.c:518 …
 删除	Delete	삭제
 # main/apps/app_book.c:892
 清除进度：	Clear progress for	진행 기록 지우기
@@ -154,11 +154,11 @@ TF 卡	SD card	SD 카드
 按书名	By title	제목순
 # main/apps/app_book.c:1298
 全部	All	전체
-# main/apps/app_book.c:1299 main/apps/app_comic.c:553 main/apps/app_comic.c:555
+# main/apps/app_book.c:1299 main/apps/app_comic.c:726 main/apps/app_comic.c:728
 按最近	Recent	최근순
 # main/apps/app_book.c:1299
 管理	Manage	관리
-# main/apps/app_book.c:909 main/apps/app_book.c:1321 main/apps/app_tr_home.c:257
+# main/apps/app_book.c:909 main/apps/app_book.c:1321 main/apps/app_tr_home.c:269
 继续阅读	Continue reading	이어 읽기
 # main/apps/app_book.c:1322
 接着读 →	Resume →	이어 읽기 →
@@ -174,7 +174,7 @@ TF 卡	SD card	SD 카드
 本页全选	Select page	이 페이지 전체 선택
 # main/apps/app_book.c:1369
 清除勾选	Clear selection	선택 해제
-# main/apps/app_book.c:1369 main/apps/app_transfer.c:445
+# main/apps/app_book.c:1369 main/apps/app_transfer.c:446
 重新扫描	Rescan	다시 스캔
 # main/apps/app_book.c:1369
 删除所选	Delete selected	선택 삭제
@@ -280,123 +280,123 @@ TF 卡已移除	SD card removed	SD 카드가 빠졌어요
 已停止阅读，正在检查内置图书	Reading stopped; checking built-in books	읽기를 멈추고 내장 책을 확인하는 중이에요
 # main/apps/app_book.c:2899
 字体重排失败，请重新打开图书	Font relayout failed; reopen the book	글꼴 재배치에 실패했어요. 책을 다시 열어요
-# main/apps/app_comic.c:547 main/apps/app_comic.c:728 main/apps/app_comic.c:1138 …
+# main/apps/app_comic.c:720 main/apps/app_comic.c:901 main/apps/app_comic.c:1291 …
 漫画	Comics	만화
-# main/apps/app_comic.c:553
+# main/apps/app_comic.c:726
 %d 部 · %s	%d titles · %s	%d편 · %s
-# main/apps/app_comic.c:553 main/apps/app_comic.c:555
+# main/apps/app_comic.c:726 main/apps/app_comic.c:728
 按名字	By name	이름순
 # main/apps/app_book.c:1298
 本地	Local	로컬
 # main/apps/app_tr_update.c:517 main/apps/app_tr_update.c:518
 检查更新	Check for updates	업데이트 확인
-# main/apps/app_comic.c:561
+# main/apps/app_comic.c:734
 还没有漫画。设置 → Wi-Fi 与传书，用手机网页上传 CBZ；也可以用读卡器把 CBZ 放进 TF 卡的 comics 文件夹，一部漫画的多话放在同一个子文件夹里。	No comics yet. In Settings → Wi-Fi & transfer, upload CBZ files from a phone browser, or use a card reader to put CBZ files in the comics folder on the SD card, keeping all episodes of a series in one subfolder.	아직 만화가 없어요. 설정 → Wi-Fi 및 전송에서 휴대폰 브라우저로 CBZ를 올리거나, 카드 리더로 SD 카드의 comics 폴더에 CBZ를 넣어요. 한 작품의 여러 화는 같은 하위 폴더에 넣어요.
-# main/apps/app_comic.c:572
+# main/apps/app_comic.c:745
 继续看	Continue	이어 보기
-# main/apps/app_comic.c:573
+# main/apps/app_comic.c:746
 接着看 →	Resume →	이어 보기 →
-# main/apps/app_comic.c:599
+# main/apps/app_comic.c:772
 %u 话 · 看完	%u ep. · Finished	%u화 · 다 봄
-# main/apps/app_comic.c:600
+# main/apps/app_comic.c:773
 %u 话 · 看完 %u	%u ep. · Finished %u	%u화 · %u화 봄
-# main/apps/app_comic.c:601
+# main/apps/app_comic.c:774
 %u 话 · %s	%u ep. · %s	%u화 · %s
-# main/apps/app_comic.c:601
+# main/apps/app_comic.c:774
 在看	Reading	보는 중
-# main/apps/app_comic.c:601 main/apps/app_comic.c:766
+# main/apps/app_comic.c:774 main/apps/app_comic.c:939
 未看	Unread	안 봄
-# main/apps/app_comic.c:603
+# main/apps/app_comic.c:776
 单本 · 看完	Single · Finished	단권 · 다 봄
-# main/apps/app_comic.c:604
+# main/apps/app_comic.c:777
 单本 · %u%%	Single · %u%%	단권 · %u%%
-# main/apps/app_comic.c:605
+# main/apps/app_comic.c:778
 单本 · 未看	Single · Unread	단권 · 안 봄
-# main/apps/app_comic.c:638
+# main/apps/app_comic.c:811
 共 %d 话 · 看完 %d 话	%d episodes · %d finished	총 %d화 · %d화 봄
 # (unused)
 %d 话	%d ep.	%d화
-# main/apps/app_comic.c:740
+# main/apps/app_comic.c:913
  第 %u 页	 page %u	 %u페이지
-# main/apps/app_comic.c:742
+# main/apps/app_comic.c:915
 接着看：	Resume: 	이어 보기: 
-# main/apps/app_comic.c:748
+# main/apps/app_comic.c:921
 翻页：从右往左	Page turn: right to left	넘기기: 오른쪽→왼쪽
-# main/apps/app_comic.c:748
+# main/apps/app_comic.c:921
 翻页：从左往右	Page turn: left to right	넘기기: 왼쪽→오른쪽
-# main/apps/app_comic.c:751
+# main/apps/app_comic.c:924
 继续看 	Continue 	이어 보기 
-# main/apps/app_comic.c:767
-看完	Finished	다 봄
-# main/apps/app_comic.c:768
-在看 	Reading 	보는 중 
-# main/apps/app_comic.c:916
-打不开这个 CBZ（文件损坏或不是 ZIP）	Can't open this CBZ (damaged or not a ZIP)	이 CBZ를 열 수 없어요(파일 손상 또는 ZIP 아님)
 # main/apps/app_comic.c:940
+看完	Finished	다 봄
+# main/apps/app_comic.c:941
+在看 	Reading 	보는 중 
+# main/apps/app_comic.c:1051
+打不开这个 CBZ（文件损坏或不是 ZIP）	Can't open this CBZ (damaged or not a ZIP)	이 CBZ를 열 수 없어요(파일 손상 또는 ZIP 아님)
+# main/apps/app_comic.c:1075
 这个 CBZ 里没有能显示的图片（支持 JPEG / PNG）	No displayable images in this CBZ (JPEG / PNG supported)	이 CBZ에 표시할 수 있는 이미지가 없어요(JPEG / PNG 지원)
-# main/apps/app_comic.c:1000
+# main/apps/app_comic.c:1136
 找不到上次看的那一话	Can't find the last episode you read	지난번에 보던 화를 찾을 수 없어요
-# main/apps/app_comic.c:1066
+# main/apps/app_comic.c:1216
 已经是最后一页	This is the last page	마지막 페이지예요
-# main/apps/app_comic.c:1070
+# main/apps/app_comic.c:1220
 已经是第一页	This is the first page	첫 페이지예요
-# main/apps/app_comic.c:1084
+# main/apps/app_comic.c:1237
 这一页设备解不了（渐进式 JPEG 太大，或格式不支持）。用传书网页重新上传这部漫画会自动转换。左右翻页继续。	The device can't decode this page (progressive JPEG too large, or unsupported format). Re-upload this comic through the transfer web page to convert it automatically. Turn pages to continue.	이 페이지는 기기에서 디코딩할 수 없어요(프로그레시브 JPEG가 너무 크거나 지원하지 않는 형식). 전송 웹페이지로 이 만화를 다시 올리면 자동 변환돼요. 좌우로 넘겨 계속 봐요.
-# main/apps/app_comic.c:1109
+# main/apps/app_comic.c:1262
 ‹ 漫画	‹ Comics	‹ 만화
-# main/apps/app_comic.c:1117
+# main/apps/app_comic.c:1270
 第 %d / %d 页	Page %d / %d	%d / %d 페이지
-# main/apps/app_comic.c:1120
+# main/apps/app_comic.c:1273
 第 %d / %d 话	Ep. %d / %d	%d / %d화
-# main/apps/app_comic.c:1132
+# main/apps/app_comic.c:1285
 话列表	Episodes	회차 목록
-# main/apps/app_comic.c:1132
+# main/apps/app_comic.c:1285
 详情	Details	상세
-# main/apps/app_comic.c:1135
+# main/apps/app_comic.c:1288
 右→左	R→L	오→왼
-# main/apps/app_comic.c:1135
+# main/apps/app_comic.c:1288
 左→右	L→R	왼→오
-# main/apps/app_comic.c:1145
+# main/apps/app_comic.c:1298
 ‹ 上一话	‹ Prev ep.	‹ 이전 화
-# main/apps/app_comic.c:1146
+# main/apps/app_comic.c:1299
 下一话 ›	Next ep. ›	다음 화 ›
-# main/apps/app_comic.c:1168
+# main/apps/app_comic.c:1321
 系列 · %d 话	Series · %d ep.	시리즈 · %d화
-# main/apps/app_comic.c:1174
+# main/apps/app_comic.c:1327
 已看完	Finished	다 봄
-# main/apps/app_comic.c:1175
+# main/apps/app_comic.c:1328
 看到第 %u / %u 页	At page %u / %u	%u / %u페이지까지 봄
-# main/apps/app_comic.c:1221
+# main/apps/app_comic.c:1374
 系列详情	Series details	시리즈 정보
-# main/apps/app_comic.c:1227
+# main/apps/app_comic.c:1380
 清除这部的全部进度	Clear all progress for this title	이 작품의 진행 기록 모두 지우기
-# main/apps/app_comic.c:1221
+# main/apps/app_comic.c:1374
 漫画详情	Comic details	만화 정보
-# main/apps/app_comic.c:1198
+# main/apps/app_comic.c:1351
 删除会删掉这个文件夹里的全部 CBZ。	Delete removes every CBZ in this folder.	삭제하면 이 폴더의 CBZ가 모두 지워져요.
-# main/apps/app_comic.c:1198
+# main/apps/app_comic.c:1351
 删除只删这一个 CBZ 文件。	Delete removes only this CBZ file.	이 CBZ 파일 하나만 삭제해요.
-# main/apps/app_comic.c:1227
+# main/apps/app_comic.c:1380
 清除进度	Clear progress	진행 기록 지우기
 # (unused)
 再点一次确认删除	Tap once more to delete	한 번 더 누르면 삭제해요
-# main/apps/app_comic.c:1257
+# main/apps/app_comic.c:1410
 进度已清除	Progress cleared	진행 기록을 지웠어요
-# main/apps/app_comic.c:1257
+# main/apps/app_comic.c:1410
 保存失败，检查 TF 卡	Save failed; check the SD card	저장 실패. SD 카드를 확인해요
-# main/apps/app_comic.c:1280 main/apps/app_tr_files.c:263 main/apps/app_tr_wall.c:394
+# main/apps/app_comic.c:1433 main/apps/app_tr_files.c:263 main/apps/app_tr_wall.c:394
 已删除	Deleted	삭제됨
-# main/apps/app_comic.c:1280
+# main/apps/app_comic.c:1433
 删除没有完成，检查 TF 卡	Delete didn't finish; check the SD card	삭제를 끝내지 못했어요. SD 카드를 확인해요
-# main/apps/app_comic.c:1419
+# main/apps/app_comic.c:1569
 已经是第一话	This is the first episode	첫 화예요
-# main/apps/app_comic.c:1419
+# main/apps/app_comic.c:1569
 已经是最后一话	This is the last episode	마지막 화예요
-# main/apps/app_comic.c:1564
+# main/apps/app_comic.c:1714
 已到最后一页，自动翻页停了	Last page reached; auto turn stopped	마지막 페이지라 자동 넘김을 멈췄어요
-# main/apps/app_comic.c:1748
+# main/apps/app_comic.c:1880
 TF 卡上的 CBZ	CBZ on the SD card	SD 카드의 CBZ
-# main/apps/app_font_pick.c:39 main/apps/app_font_pick.c:436 main/apps/app_tr_settings.c:111
+# main/apps/app_font_pick.c:39 main/apps/app_font_pick.c:439 main/apps/app_tr_settings.c:111
 字体	Font	글꼴
 # main/apps/app_font_pick.c:96
 当前：%s	Current: %s	현재: %s
@@ -416,9 +416,9 @@ TF 卡和内置字体	SD card and built-in fonts	SD 카드 및 내장 글꼴
 预览	Preview	미리보기
 # (unused)
 返回设置	Back to Settings	설정으로
-# main/apps/app_font_pick.c:437
+# main/apps/app_font_pick.c:440
 选择阅读和界面字体	Choose reading and UI fonts	읽기 및 화면 글꼴 선택
-# main/pico/app_home.c:26 main/pico/app_home.c:411
+# main/pico/app_home.c:26 main/pico/app_home.c:417
 关于本机	About	기기 정보
 # main/pico/app_home.c:28
 此设备为墨水屏开发板。你可以自行编写固件，也可以使用社区生态已适配的开源固件。	This device is an e-ink development board. You can write your own firmware or use open-source firmware the community has ported.	이 기기는 전자잉크 개발 보드예요. 펌웨어를 직접 만들거나 커뮤니티에서 포팅한 오픈 소스 펌웨어를 쓸 수 있어요.
@@ -432,7 +432,7 @@ TF 卡和内置字体	SD card and built-in fonts	SD 카드 및 내장 글꼴
 已满	Full	완충
 # main/pico/app_home.c:63
 故障	Fault	고장
-# main/apps/app_sleep.c:136 main/apps/app_tr_update.c:569 main/pico/app_home.c:64
+# main/apps/app_sleep.c:137 main/apps/app_tr_update.c:569 main/pico/app_home.c:64
 未知	Unknown	알 수 없음
 # main/pico/app_home.c:73
 %u.%03u V　%u%%	%u.%03u V  %u%%	%u.%03u V　%u%%
@@ -458,9 +458,9 @@ PMU 版本	PMU version	PMU 버전
 未连上	Not connected	연결 안 됨
 # main/pico/app_home.c:347
 说明	Notes	설명
-# main/pico/app_home.c:412
+# main/pico/app_home.c:418
 设备识别码与状态	Device ID and status	기기 ID 및 상태
-# main/pico/app_selftest.c:27 main/pico/app_selftest.c:130
+# main/pico/app_selftest.c:27 main/pico/app_selftest.c:136
 设备功能自检	Device self-test	기기 자가 점검
 # main/pico/app_selftest.c:51 main/pico/pmu_selftest.c:380
 通过	Pass	통과
@@ -476,71 +476,71 @@ PMU 版本	PMU version	PMU 버전
 探测	Probe	검사
 # main/pico/app_selftest.c:99
 清空	Clear	지우기
-# main/pico/app_selftest.c:131
+# main/pico/app_selftest.c:137
 探活与命令	Liveness and commands	응답 확인 및 명령
-# main/apps/app_sleep.c:43 main/apps/app_sleep.c:401
+# main/apps/app_sleep.c:44 main/apps/app_sleep.c:407
 睡眠与唤醒	Sleep and wake	절전 및 깨우기
-# main/apps/app_sleep.c:90
+# main/apps/app_sleep.c:91
 浅睡	Light sleep	얕은 절전
-# main/apps/app_sleep.c:90
+# main/apps/app_sleep.c:91
 深睡	Deep sleep	깊은 절전
-# main/apps/app_sleep.c:90 main/apps/app_tr_settings.c:965 main/apps/app_tr_settings.c:993
+# main/apps/app_sleep.c:91 main/apps/app_tr_settings.c:965 main/apps/app_tr_settings.c:993
 关机	Power off	전원 끄기
-# main/apps/app_sleep.c:93 main/apps/app_sleep.c:128
+# main/apps/app_sleep.c:94 main/apps/app_sleep.c:129
 按键	Key	버튼
-# main/apps/app_sleep.c:93 main/apps/app_sleep.c:129
+# main/apps/app_sleep.c:94 main/apps/app_sleep.c:130
 拿起	Pick up	들어 올림
-# main/apps/app_sleep.c:93
+# main/apps/app_sleep.c:94
 闹钟	Alarm	알람
-# main/apps/app_sleep.c:93
+# main/apps/app_sleep.c:94
 来电开机	Wake on power	전원 연결 시 켜기
-# main/apps/app_sleep.c:95
+# main/apps/app_sleep.c:96
 试睡	Test sleep	절전 테스트
-# main/apps/app_sleep.c:95
+# main/apps/app_sleep.c:96
 读取	Read	읽기
-# main/apps/app_sleep.c:137
-通过冷启动	Cold boot	콜드 부팅
 # main/apps/app_sleep.c:138
-通过按键	Key press	버튼
+通过冷启动	Cold boot	콜드 부팅
 # main/apps/app_sleep.c:139
-通过主机	Host	호스트
+通过按键	Key press	버튼
 # main/apps/app_sleep.c:140
-通过看门狗	Watchdog	워치독
+通过主机	Host	호스트
 # main/apps/app_sleep.c:141
-通过来电开机	Charger	충전기 연결
+通过看门狗	Watchdog	워치독
 # main/apps/app_sleep.c:142
+通过来电开机	Charger	충전기 연결
+# main/apps/app_sleep.c:143
 通过闹钟	Alarm	알람
-# main/apps/app_sleep.c:145
+# main/apps/app_sleep.c:146
 其它	Other	기타
-# main/apps/app_sleep.c:151
+# main/apps/app_sleep.c:152
 断电，再短按开机。	Power cut; short press to turn on.	전원이 꺼져요. 짧게 눌러 켜요.
-# main/apps/app_sleep.c:155
+# main/apps/app_sleep.c:156
 断电，长按约 1 秒开机。	Power cut; hold about 1 s to turn on.	전원이 꺼져요. 약 1초 길게 눌러 켜요.
-# main/apps/app_sleep.c:160
+# main/apps/app_sleep.c:161
 短按或拿起，回到当前页。	Short press or pick up to return to this page.	짧게 누르거나 들어 올리면 이 페이지로 돌아와요.
-# main/apps/app_sleep.c:160
+# main/apps/app_sleep.c:161
 短按电源键，回到当前页。	Short-press the power key to return to this page.	전원 버튼을 짧게 누르면 보던 페이지로 돌아와요.
-# main/apps/app_sleep.c:170
+# main/apps/app_sleep.c:171
 已深度睡眠	In deep sleep	깊은 절전 중
-# main/apps/app_sleep.c:174 main/sleep.c:81
+# main/apps/app_sleep.c:175 main/sleep.c:81
 已关机	Powered off	전원 꺼짐
-# main/apps/app_sleep.c:179
+# main/apps/app_sleep.c:180
 已浅度睡眠	In light sleep	얕은 절전 중
-# main/apps/app_sleep.c:261
+# main/apps/app_sleep.c:262
 CW32 无应答	CW32 not responding	CW32 응답 없음
-# main/apps/app_sleep.c:271
+# main/apps/app_sleep.c:272
 唤醒源	Wake sources	깨우기 원인
-# main/apps/app_sleep.c:274
+# main/apps/app_sleep.c:275
 上次	Last	지난번
-# main/apps/app_sleep.c:274
+# main/apps/app_sleep.c:275
 开机	Boot	부팅
-# main/apps/app_sleep.c:286
+# main/apps/app_sleep.c:287
 已设	Set	설정됨
-# main/apps/app_sleep.c:281 main/apps/app_sleep.c:284 main/apps/app_sleep.c:288 …
+# main/apps/app_sleep.c:282 main/apps/app_sleep.c:285 main/apps/app_sleep.c:289 …
 开	On	켬
-# main/apps/app_sleep.c:264
+# main/apps/app_sleep.c:265
 锁屏后	After lock	잠금 후
-# main/apps/app_sleep.c:402
+# main/apps/app_sleep.c:408
 试睡与锁屏	Sleep test and lock	절전 테스트 및 잠금
 # components/treader_net/ota.c:277
 内存不足	Out of memory	메모리가 부족해요
@@ -636,7 +636,7 @@ wallpapers　锁屏壁纸（JPG、PNG）	wallpapers — Lock screen wallpapers (
 点上面开工具条；下面左边一条上一页，其余下一页	Tap the top for the toolbar; a strip at bottom left goes back a page, anywhere else goes forward	위쪽은 도구 막대, 아래 왼쪽 띠는 이전 페이지, 나머지는 다음 페이지
 # main/apps/app_tr_settings.c:123
 点上面开工具条，其余都是下一页；上一页用右滑或左键	Tap the top for the toolbar, anywhere else for next page; swipe right or press the left key to go back	위쪽은 도구 막대, 나머지는 다음 페이지. 이전 페이지는 오른쪽으로 밀거나 왼쪽 버튼
-# main/apps/app_transfer.c:294
+# main/apps/app_transfer.c:295
 测试连接	Test connection	연결 테스트
 # main/apps/app_tr_settings.c:134
 睡眠与锁屏	Sleep & lock	절전 및 잠금
@@ -678,11 +678,11 @@ wallpapers　锁屏壁纸（JPG、PNG）	wallpapers — Lock screen wallpapers (
 打不开网页服务（%s）	Could not start web service (%s)	웹 서비스를 열 수 없어요(%s)
 # main/apps/app_font_pick.c:299 main/apps/app_font_pick.c:304 main/apps/app_tr_settings.c:273 …
 显示与阅读	Display & reading	디스플레이 및 읽기
-# main/apps/app_tr_settings.c:312 main/apps/app_tr_settings.c:347 main/apps/app_transfer.c:395 …
+# main/apps/app_tr_settings.c:312 main/apps/app_tr_settings.c:347 main/apps/app_transfer.c:396 …
 传书	Transfer	책 전송
-# main/apps/app_sleep.c:258 main/apps/app_tr_card.c:185 main/apps/app_tr_files.c:346 …
+# main/apps/app_sleep.c:259 main/apps/app_tr_card.c:185 main/apps/app_tr_files.c:346 …
 电源与设备	Power & device	전원 및 기기
-# main/apps/app_lang.c:46 main/apps/app_tr_settings.c:274 main/apps/app_tr_settings.c:1273 …
+# main/apps/app_lang.c:47 main/apps/app_tr_settings.c:274 main/apps/app_tr_settings.c:1273 …
 设置	Settings	설정
 # main/apps/app_tr_settings.c:350
 手机或电脑浏览器上传%s%s	Upload from a phone or computer browser%s%s	휴대폰이나 컴퓨터 브라우저로 올리기%s%s
@@ -700,9 +700,9 @@ Wi-Fi 传书一边传一边能用设备，只收书、字体和漫画；USB 传�
 手机连上同一个 Wi-Fi（%s），扫码或在浏览器打开：	Join the same Wi-Fi (%s) on your phone, then scan or open in a browser:	휴대폰을 같은 Wi-Fi(%s)에 연결하고 QR을 찍거나 브라우저로 열어요:
 # main/apps/app_tr_wall.c:330
 扫码连上设备热点 %s（口令 %s），再在浏览器打开：	Scan to join hotspot %s (password %s), then open in a browser:	QR로 기기 핫스폿 %s(비밀번호 %s)에 연결한 뒤 브라우저로 열어요:
-# main/apps/app_transfer.c:567
+# main/apps/app_transfer.c:568
 隐藏	Hide	숨기기
-# main/apps/app_transfer.c:567
+# main/apps/app_transfer.c:568
 显示	Show	디스플레이
 # main/apps/app_tr_settings.c:504
 MindReset Read Pico 示例固件 · Apache-2.0	MindReset Read Pico sample firmware · Apache-2.0	MindReset Read Pico 예제 펌웨어 · Apache-2.0
@@ -732,7 +732,7 @@ stb_truetype、stb_image、TJpgDec、cJSON	stb_truetype, stb_image, TJpgDec, cJS
 设备自检	Self-test	자가 점검
 # main/apps/app_tr_settings.c:546
 屏幕、触摸、电源 ›	Screen, touch, power ›	화면, 터치, 전원 ›
-# main/apps/app_tr_settings.c:770 main/apps/app_tr_wall.c:213 main/apps/app_transfer.c:432 …
+# main/apps/app_tr_settings.c:770 main/apps/app_tr_wall.c:213 main/apps/app_transfer.c:433 …
 当前	Current	현재
 # main/apps/app_tr_settings.c:787
  · 当前	 · current	 · 현재
@@ -752,7 +752,7 @@ stb_truetype、stb_image、TJpgDec、cJSON	stb_truetype, stb_image, TJpgDec, cJS
 时间已设置	Time set	시간을 설정했어요
 # main/apps/app_tr_settings.c:833
 这个时间不对，没有保存	That time is invalid, not saved	올바르지 않은 시간이라 저장하지 않았어요
-# main/apps/app_tr_settings.c:923 main/apps/app_tr_settings.c:1155 main/apps/app_transfer.c:432
+# main/apps/app_tr_settings.c:923 main/apps/app_tr_settings.c:1155 main/apps/app_transfer.c:433
 已保存	Saved	저장됨
 # main/apps/app_tr_settings.c:1073
 关闭锁屏密码	Turn off Lock PIN	잠금 비밀번호 끄기
@@ -938,133 +938,133 @@ TF 卡被拔出，下载已停下；插回后可以接着下	SD card removed, do
 这张图打不开：太大（超过 2 MB）或格式不支持	Can't open: over 2 MB or unsupported format	열 수 없어요: 너무 크거나(2 MB 초과) 지원하지 않는 형식
 # main/apps/app_tr_wall.c:541
 TF 卡 wallpapers 文件夹里的图片	Images in the wallpapers folder on the SD card	SD 카드 wallpapers 폴더의 이미지
-# main/apps/app_transfer.c:457
+# main/apps/app_transfer.c:458
 遗忘已保存网络？	Forget saved network?	네트워크를 삭제할까요?
-# main/apps/app_transfer.c:462
+# main/apps/app_transfer.c:463
 仅清除 WiFi 连接信息，不影响图书	Only clears Wi-Fi info, books are kept	Wi-Fi 연결 정보만 지우고 책은 그대로예요
-# main/apps/app_transfer.c:467
+# main/apps/app_transfer.c:468
 确认遗忘	Forget	삭제
-# main/apps/app_transfer.c:213
+# main/apps/app_transfer.c:214
 选择 WiFi	Choose Wi-Fi	Wi-Fi 선택
-# main/apps/app_transfer.c:397
+# main/apps/app_transfer.c:398
 选择 2.4 GHz 网络，连接后同网传书	Pick a 2.4 GHz network	2.4 GHz 네트워크를 고르면 같은 네트워크로 전송해요
-# main/apps/app_transfer.c:294
+# main/apps/app_transfer.c:295
 连接已保存	Connect saved	저장된 곳 연결
-# main/apps/app_transfer.c:401
+# main/apps/app_transfer.c:402
 尚未保存 WiFi，点下方网络配网	No Wi-Fi saved, tap a network below to set up	저장된 Wi-Fi가 없어요. 아래 네트워크를 눌러 설정해요
-# main/apps/app_transfer.c:417
+# main/apps/app_transfer.c:418
 %u 个网络 · 第 %u/%u 页	%u networks · page %u/%u	네트워크 %u개 · %u/%u페이지
-# main/apps/app_transfer.c:421
+# main/apps/app_transfer.c:422
 正在扫描，请稍候…	Scanning, please wait…	스캔 중이에요. 잠시 기다려요…
-# main/apps/app_transfer.c:433
+# main/apps/app_transfer.c:434
 暂不支持	Not supported	지원 안 함
-# main/apps/app_transfer.c:433
+# main/apps/app_transfer.c:434
 需要密码	Password	비밀번호 필요
-# main/apps/app_transfer.c:433
+# main/apps/app_transfer.c:434
 开放网络	Open	개방형
 # (unused)
 返回传书	Back to Transfer	전송으로
-# main/apps/app_transfer.c:523
+# main/apps/app_transfer.c:524
 WiFi 密码	Wi-Fi password	Wi-Fi 비밀번호
-# main/apps/app_opds.c:524 main/apps/app_tr_settings.c:131 main/apps/app_transfer.c:532
+# main/apps/app_opds.c:524 main/apps/app_tr_settings.c:131 main/apps/app_transfer.c:533
 密码	Password	비밀번호
-# main/apps/app_transfer.c:532
+# main/apps/app_transfer.c:533
 开放网络，无需密码	Open network, no password needed	개방형 네트워크라 비밀번호가 필요 없어요
-# main/apps/app_transfer.c:559
+# main/apps/app_transfer.c:560
 字母	ABC	ABC
-# main/apps/app_transfer.c:560 main/ui/tr_kbd.c:128
+# main/apps/app_transfer.c:561 main/ui/tr_kbd.c:128
 空格	Space	스페이스
-# main/apps/app_transfer.c:561
+# main/apps/app_transfer.c:562
 退格	Del	지우기
-# main/apps/app_transfer.c:563
+# main/apps/app_transfer.c:564
 支持字母、数字、符号和空格	Letters, digits, symbols and spaces	영문, 숫자, 기호, 공백을 쓸 수 있어요
-# main/apps/app_transfer.c:567
+# main/apps/app_transfer.c:568
 连接	Connect	연결
-# main/apps/app_transfer.c:706
+# main/apps/app_transfer.c:707
 扫描失败，请点重新扫描	Scan failed, tap Rescan	스캔 실패. 다시 스캔을 눌러요
-# main/apps/app_transfer.c:708
+# main/apps/app_transfer.c:709
 未发现网络，请靠近路由器后重扫	No networks found, move closer to the router and rescan	네트워크가 없어요. 공유기 가까이에서 다시 스캔해요
-# main/apps/app_transfer.c:772
-已遗忘网络	Network forgotten	네트워크를 삭제했어요
 # main/apps/app_transfer.c:773
+已遗忘网络	Network forgotten	네트워크를 삭제했어요
+# main/apps/app_transfer.c:774
 遗忘失败，请重试或取消	Couldn't forget, retry or cancel	삭제 실패. 다시 시도하거나 취소해요
-# main/apps/app_transfer.c:783
+# main/apps/app_transfer.c:784
 此网络认证暂不支持，请选择其他网络	This network's security isn't supported, choose another	이 네트워크의 인증 방식은 지원하지 않아요. 다른 네트워크를 골라요
-# main/apps/app_transfer.c:815
+# main/apps/app_transfer.c:816
 密码最多 64 个字符	Password is 64 characters at most	비밀번호는 최대 64자예요
-# main/apps/app_transfer.c:824
+# main/apps/app_transfer.c:825
 加密网络密码至少 8 个字符	Secured network passwords need at least 8 characters	보안 네트워크 비밀번호는 8자 이상이에요
-# main/apps/app_transfer.c:829
+# main/apps/app_transfer.c:830
 密码须 8～63 字符或 64 位十六进制	Password must be 8-63 characters or 64 hex digits	비밀번호는 8~63자 또는 16진수 64자리
-# main/apps/app_transfer.c:875 main/apps/app_transfer.c:1034
+# main/apps/app_transfer.c:876 main/apps/app_transfer.c:1035
 口令：	Password: 	비밀번호: 
-# main/apps/app_transfer.c:875 main/apps/app_transfer.c:1036
-设备已连接；手机需同网	Connected; phone on same network	연결됨. 휴대폰도 같은 네트워크로
 # main/apps/app_transfer.c:876 main/apps/app_transfer.c:1037
+设备已连接；手机需同网	Connected; phone on same network	연결됨. 휴대폰도 같은 네트워크로
+# main/apps/app_transfer.c:877 main/apps/app_transfer.c:1038
 正在连接已保存网络…	Connecting to saved network…	저장된 네트워크에 연결 중…
-# main/apps/app_transfer.c:876 main/apps/app_transfer.c:1038
+# main/apps/app_transfer.c:877 main/apps/app_transfer.c:1039
 已保存，尚未连接	Saved, not connected	저장됨, 연결 안 됨
-# main/apps/app_transfer.c:876 main/apps/app_transfer.c:1038
+# main/apps/app_transfer.c:877 main/apps/app_transfer.c:1039
 点已有 WiFi 扫描选网	Tap Existing Wi-Fi to scan	기존 Wi-Fi를 눌러 네트워크를 스캔해요
-# main/apps/app_transfer.c:876 main/apps/app_transfer.c:1045
+# main/apps/app_transfer.c:877 main/apps/app_transfer.c:1046
 等待网络地址…	Waiting for network address…	네트워크 주소 기다리는 중…
-# main/apps/app_transfer.c:877 main/apps/app_transfer.c:1046
+# main/apps/app_transfer.c:878 main/apps/app_transfer.c:1047
 等待网络连接…	Waiting for network connection…	네트워크 연결 기다리는 중…
-# main/apps/app_transfer.c:877 main/apps/app_transfer.c:1046
+# main/apps/app_transfer.c:878 main/apps/app_transfer.c:1047
 二维码失败，请手输网址	QR code failed, type the address	QR 코드 실패. 주소를 직접 입력해요
-# main/apps/app_transfer.c:877 main/apps/app_transfer.c:1047
+# main/apps/app_transfer.c:878 main/apps/app_transfer.c:1048
 扫码打开网页	Scan to open the web page	QR로 웹페이지 열기
-# main/apps/app_transfer.c:877 main/apps/app_transfer.c:1047
+# main/apps/app_transfer.c:878 main/apps/app_transfer.c:1048
 扫码连接 WiFi	Scan to join Wi-Fi	QR로 Wi-Fi 연결
-# main/apps/app_transfer.c:887 main/apps/app_transfer.c:1052
+# main/apps/app_transfer.c:888 main/apps/app_transfer.c:1053
 切换为 WiFi 码	Show Wi-Fi code	Wi-Fi 코드 보기
-# main/apps/app_transfer.c:930
-TF 卡已移除，原存储已停用	SD card removed, storage stopped	SD 카드가 빠져 저장소를 멈췄어요
 # main/apps/app_transfer.c:931
-内置 · 剩余 %.1f MB · 单文件 ≤ 1 MB	Built-in · %.1f MB free · ≤ 1 MB per file	내장 · %.1f MB 남음 · 파일당 ≤ 1 MB
+TF 卡已移除，原存储已停用	SD card removed, storage stopped	SD 카드가 빠져 저장소를 멈췄어요
 # main/apps/app_transfer.c:932
+内置 · 剩余 %.1f MB · 单文件 ≤ 1 MB	Built-in · %.1f MB free · ≤ 1 MB per file	내장 · %.1f MB 남음 · 파일당 ≤ 1 MB
+# main/apps/app_transfer.c:933
 TF 卡 · 可上传 %.1f MB（预留 %.0f MB）	SD card · %.1f MB available (%.0f MB reserved)	SD 카드 · %.1f MB 업로드 가능(예약 %.0f MB)
-# main/apps/app_transfer.c:941
-网络已停止	Network stopped	네트워크 중지됨
 # main/apps/app_transfer.c:942
-正在准备传书…	Preparing transfer…	전송 준비 중…
+网络已停止	Network stopped	네트워크 중지됨
 # main/apps/app_transfer.c:943
-等待上传	Waiting for upload	업로드 대기
+正在准备传书…	Preparing transfer…	전송 준비 중…
 # main/apps/app_transfer.c:944
+等待上传	Waiting for upload	업로드 대기
+# main/apps/app_transfer.c:945
 正在接收	Receiving	받는 중
-# main/apps/app_transfer.c:945
-上传失败，请重试	Upload failed, try again	업로드 실패. 다시 시도해요
-# main/apps/app_transfer.c:945
-连接失败，可重试或切回热点	Connection failed. Retry or switch back to hotspot	연결 실패. 다시 시도하거나 핫스폿으로 바꿔요
 # main/apps/app_transfer.c:946
+上传失败，请重试	Upload failed, try again	업로드 실패. 다시 시도해요
+# main/apps/app_transfer.c:946
+连接失败，可重试或切回热点	Connection failed. Retry or switch back to hotspot	연결 실패. 다시 시도하거나 핫스폿으로 바꿔요
+# main/apps/app_transfer.c:947
 存储已移除，传书已停止	Storage removed, transfer stopped	저장소가 빠져 전송을 멈췄어요
-# main/apps/app_transfer.c:949
+# main/apps/app_transfer.c:950
 插入 TF 卡后重新进入传书	Insert an SD card, then reopen Transfer	SD 카드를 넣고 전송을 다시 열어요
-# main/apps/app_transfer.c:951
-已连接 %u 台 · 已完成 %u 个文件	%u connected · %u files done	%u대 연결 · 파일 %u개 완료
 # main/apps/app_transfer.c:952
+已连接 %u 台 · 已完成 %u 个文件	%u connected · %u files done	%u대 연결 · 파일 %u개 완료
+# main/apps/app_transfer.c:953
 同网浏览器上传 · 已完成 %u 个文件	Upload from a browser on this network · %u files done	같은 네트워크 브라우저로 업로드 · 파일 %u개 완료
-# main/apps/app_transfer.c:995
+# main/apps/app_transfer.c:996
 上传未完成，请在浏览器查看原因	Upload incomplete, see the browser for why	업로드가 끝나지 않았어요. 브라우저에서 원인을 확인해요
-# main/apps/app_transfer.c:995
+# main/apps/app_transfer.c:996
 检查WiFi配置后重新选择接入方式	Check Wi-Fi settings, then pick a connection again	Wi-Fi 설정을 확인하고 연결 방식을 다시 골라요
-# main/apps/app_transfer.c:999
-上传完成后可切换接入方式	Switch connection after the upload finishes	업로드가 끝나면 연결 방식을 바꿀 수 있어요
-# main/apps/app_transfer.c:999
-离开本页会断开网络	Leaving this page disconnects the network	이 페이지를 나가면 네트워크가 끊겨요
 # main/apps/app_transfer.c:1000
+上传完成后可切换接入方式	Switch connection after the upload finishes	업로드가 끝나면 연결 방식을 바꿀 수 있어요
+# main/apps/app_transfer.c:1000
+离开本页会断开网络	Leaving this page disconnects the network	이 페이지를 나가면 네트워크가 끊겨요
+# main/apps/app_transfer.c:1001
 同名文件上传后将覆盖	Files with the same name are overwritten	같은 이름의 파일은 덮어써요
-# main/apps/app_transfer.c:1023
+# main/apps/app_transfer.c:1024
 浏览器上传图书或 TTF 字体	Upload books or TTF fonts in a browser	브라우저로 책이나 TTF 글꼴 올리기
-# main/apps/app_transfer.c:1025
+# main/apps/app_transfer.c:1026
 设备热点	Device hotspot	기기 핫스폿
-# main/apps/app_transfer.c:1025
+# main/apps/app_transfer.c:1026
 已有 WiFi	Existing Wi-Fi	기존 Wi-Fi
-# main/apps/app_transfer.c:1052
+# main/apps/app_transfer.c:1053
 切换为网页码	Show web code	웹 코드 보기
-# main/apps/app_transfer.c:1061
+# main/apps/app_transfer.c:1062
 停止并返回	Stop and go back	중지하고 돌아가기
-# main/apps/app_transfer.c:1313
+# main/apps/app_transfer.c:1334
 热点或已有 WiFi，浏览器上传	Hotspot or existing Wi-Fi, upload in a browser	핫스폿 또는 기존 Wi-Fi로 브라우저 업로드
 # main/apps/app_usb.c:50
 现在结束，电脑上还没写完的文件可能会坏掉。建议先在电脑上弹出。	Ending now may corrupt files the computer is still writing. Eject on the computer first.	지금 끝내면 컴퓨터가 쓰던 파일이 손상될 수 있어요. 먼저 컴퓨터에서 꺼내기를 해요.
@@ -1444,7 +1444,7 @@ Wi-Fi 连接失败	Wi-Fi connection failed	Wi-Fi 연결 실패
 翻页刷新	Page refresh	페이지 새로고침
 # main/apps/app_tr_settings.c:210
 快速	Fast	빠르게
-# main/apps/app_transfer.c:658 components/treader_net/net.c:396
+# main/apps/app_transfer.c:659 components/treader_net/net.c:396
 后台正在联网，稍后再试	Busy online in the background; try later	백그라운드에서 온라인 작업 중이에요. 잠시 후 다시 시도해요
 # components/treader_net/net.c:406
 连上了	Connected	연결됐어요
@@ -1454,7 +1454,7 @@ Wi-Fi 连接失败	Wi-Fi connection failed	Wi-Fi 연결 실패
 连不上：%s	Can't connect: %s	연결할 수 없어요: %s
 # components/treader_net/net.c:409
 连不上（%s）	Can't connect (%s)	연결할 수 없어요(%s)
-# main/apps/app_transfer.c:181
+# main/apps/app_transfer.c:182
 正在连接…	Connecting…	연결 중…
 # main/apps/app_tr_settings.c:115
 文字深浅	Text darkness	글자 진하기
@@ -1534,49 +1534,49 @@ Wi-Fi 连接失败	Wi-Fi connection failed	Wi-Fi 연결 실패
 忽略	Skip	무시
 # main/apps/app_book.c:421
 保留	Keep	유지
-# main/apps/app_transfer.c:368 main/apps/app_transfer.c:542
+# main/apps/app_transfer.c:369 main/apps/app_transfer.c:543
 保存这个网络	Save this network	이 네트워크 저장
-# main/apps/app_transfer.c:397
+# main/apps/app_transfer.c:398
 只支持 2.4 GHz 网络，保存的网络加密存在 TF 卡	2.4 GHz only · saved encrypted on SD	2.4 GHz만 · SD 카드에 암호화 저장
-# main/apps/app_transfer.c:442 main/apps/app_transfer.c:491
+# main/apps/app_transfer.c:443 main/apps/app_transfer.c:492
 已保存的网络	Saved networks	저장된 네트워크
-# main/apps/app_transfer.c:402
-当前网络：%s	Current: %s	현재 네트워크: %s
 # main/apps/app_transfer.c:403
+当前网络：%s	Current: %s	현재 네트워크: %s
+# main/apps/app_transfer.c:404
 当前网络：无	Current: none	현재 네트워크: 없음
-# main/apps/app_tr_stats.c:171 main/apps/app_transfer.c:481
+# main/apps/app_tr_stats.c:171 main/apps/app_transfer.c:482
 今天	Today	오늘
-# main/apps/app_transfer.c:482
+# main/apps/app_transfer.c:483
 %ld 天前	%ld days ago	%ld일 전
-# main/apps/app_transfer.c:493
+# main/apps/app_transfer.c:494
 点网络名连接，点忘记删除	Tap a name to connect, Forget to delete	이름을 누르면 연결, 삭제를 누르면 지워요
-# main/apps/app_transfer.c:493
+# main/apps/app_transfer.c:494
 插入 TF 卡可保存多个网络	Insert an SD card to save more networks	SD 카드를 넣으면 여러 네트워크를 저장할 수 있어요
-# main/apps/app_transfer.c:499
+# main/apps/app_transfer.c:500
 %d 个网络 · 第 %d/%d 页	%d networks · page %d/%d	네트워크 %d개 · %d/%d페이지
-# main/apps/app_transfer.c:513
+# main/apps/app_transfer.c:514
 不在范围内	Out of range	범위 밖
-# main/apps/app_transfer.c:324 main/apps/app_transfer.c:516
+# main/apps/app_transfer.c:325 main/apps/app_transfer.c:517
 忘记	Forget	삭제
-# main/apps/app_transfer.c:524
+# main/apps/app_transfer.c:525
 输入完成后点连接，连上后才保存	Tap Connect; saved only once it joins	입력 후 연결을 눌러요. 연결돼야 저장해요
-# main/apps/app_transfer.c:612
+# main/apps/app_transfer.c:613
 正在连接 %s…	Connecting to %s…	%s에 연결 중…
-# main/apps/app_transfer.c:652
+# main/apps/app_transfer.c:653
 已连上，但保存失败	Connected, but saving failed	연결됐지만 저장에 실패했어요
-# main/apps/app_transfer.c:653
+# main/apps/app_transfer.c:654
 已连接并保存	Connected and saved	연결하고 저장했어요
-# main/apps/app_transfer.c:653
+# main/apps/app_transfer.c:654
 已连接（未保存，重启后失效）	Connected (not saved; gone after restart)	연결됨(저장 안 됨, 재시작하면 사라져요)
-# main/apps/app_transfer.c:673
+# main/apps/app_transfer.c:674
 密码可能已更改，请重新输入	The password may have changed; enter it again	비밀번호가 바뀌었을 수 있어요. 다시 입력해요
-# main/apps/app_transfer.c:675
+# main/apps/app_transfer.c:676
 密码不对，请重新输入	Wrong password; try again	비밀번호가 틀렸어요. 다시 입력해요
-# main/apps/app_transfer.c:677
+# main/apps/app_transfer.c:678
 连接失败，请靠近路由器后重试	Could not connect; move closer to the router and retry	연결 실패. 공유기 가까이에서 다시 시도해요
-# main/apps/app_transfer.c:755
+# main/apps/app_transfer.c:756
 %s 不在范围内	%s is out of range	%s: 범위 밖
-# main/apps/app_transfer.c:511
+# main/apps/app_transfer.c:512
 当前 · 未保存	Current · not saved	현재 · 저장 안 됨
 # main/apps/app_tr_settings.c:112 main/apps/tr_lock.c:383
 今日塔罗	Daily tarot	오늘의 타로
@@ -2722,19 +2722,19 @@ MATERIALISM · RIGIDITY	=	물질주의 · 경직
 周六	Sat	토
 # main/apps/app_tr_home.c:57
 周日	Sun	일
-# main/apps/app_tr_home.c:212
+# (unused)
 阅读.	Reading.	독서.
-# main/apps/app_tr_home.c:217
+# main/apps/app_tr_home.c:218
 时间未设置	Time not set	시간 미설정
-# main/apps/app_tr_home.c:243
+# main/apps/app_tr_home.c:256
 还没有在读的书	Nothing in progress	읽는 중인 책 없음
-# main/apps/app_tr_home.c:245
+# main/apps/app_tr_home.c:258
 去书库挑一本开始读	Pick a book in the library	서재에서 책을 골라 보세요
-# main/apps/app_tr_home.c:288 main/apps/app_tr_stats.c:156 main/apps/app_tr_stats.c:212
+# main/apps/app_tr_home.c:299 main/apps/app_tr_stats.c:156 main/apps/app_tr_stats.c:212
 阅读统计	Reading stats	독서 통계
-# main/apps/app_tr_home.c:289
+# main/apps/app_tr_home.c:300
 详情 ›	Details ›	자세히 ›
-# main/apps/app_tr_home.c:292 main/apps/app_tr_stats.c:89
+# main/apps/app_tr_home.c:303 main/apps/app_tr_stats.c:89
 插上 TF 卡后开始记录阅读时间	Insert a TF card to track reading time	SD 카드를 넣으면 독서 시간을 기록해요
 # main/apps/app_tr_stats.c:170
 连续 · 最长 %u	Streak · best %u	연속 · 최장 %u
@@ -2750,19 +2750,19 @@ MATERIALISM · RIGIDITY	=	물질주의 · 경직
 本	books	권
 # main/apps/app_tr_stats.c:174
 本月读完	Done this month	이번 달 완독
-# main/apps/app_tr_home.c:297 main/apps/app_tr_stats.c:89
+# main/apps/app_tr_home.c:308 main/apps/app_tr_stats.c:89
 时间设好后按天统计	Set the time for daily stats	시간을 설정하면 날짜별로 기록해요
-# main/apps/app_tr_home.c:334
+# main/apps/app_tr_home.c:345
 最近阅读	Recent	최근 읽음
-# main/apps/app_tr_home.c:335
+# main/apps/app_tr_home.c:346
 全部 ›	All ›	전체 ›
-# main/apps/app_tr_home.c:339
+# main/apps/app_tr_home.c:350
 读过的书会出现在这里	Books you read show up here	읽은 책이 여기에 나와요
-# main/apps/app_tr_home.c:380
+# main/apps/app_tr_home.c:391
 在书中，遇见更大的世界	A bigger world, one page at a time	책 속에서 더 넓은 세상을
-# main/apps/app_tr_home.c:462 main/apps/app_tr_stats.c:156 main/ui/tr_ui.c:823
+# main/apps/app_tr_home.c:473 main/apps/app_tr_stats.c:156 main/ui/tr_ui.c:838
 阅读	Reading	독서
-# main/apps/app_tr_home.c:463
+# main/apps/app_tr_home.c:474
 时钟、继续阅读与阅读统计	Clock, continue reading, stats	시계, 이어 읽기, 통계
 # main/apps/app_tr_stats.c:55
 %u 小时 %u 分	%u h %u min	%u시간 %u분
@@ -2846,9 +2846,9 @@ MATERIALISM · RIGIDITY	=	물질주의 · 경직
 改名后这本书的阅读进度会从头算；删除时进度一起删掉。	Renaming restarts this book's reading progress; deleting removes it too.	이름을 바꾸면 읽기 진도가 처음부터 시작되고, 삭제하면 진도도 함께 지워져요.
 # main/apps/app_tr_files.c:429 main/apps/app_tr_files.c:462
 改名	Rename	이름 바꾸기
-# main/apps/app_comic.c:1206 main/apps/app_tr_files.c:450
+# main/apps/app_comic.c:1359 main/apps/app_tr_files.c:450
 删除这个文件夹？	Delete this folder?	이 폴더를 삭제할까요?
-# main/apps/app_comic.c:1206 main/apps/app_tr_files.c:450
+# main/apps/app_comic.c:1359 main/apps/app_tr_files.c:450
 删除这个文件？	Delete this file?	이 파일을 삭제할까요?
 # main/apps/app_tr_files.c:439
 里面的所有文件和文件夹都会一起删除，无法恢复。	Everything inside is deleted too and can't be recovered.	안에 있는 파일과 폴더도 모두 삭제되며 되돌릴 수 없어요.

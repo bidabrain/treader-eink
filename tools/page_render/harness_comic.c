@@ -109,6 +109,21 @@ static void shot_layer(const char* name, bool fit, void (*draw)(uint8_t*)) {
 #endif
 }
 
+// 把一页灰度图画成阅读器的整屏帧放进第一格（后台解码在主机上不跑）。/ Draw a gray page into the reader's first slot as
+// a whole frame (the background decoder does not run on the host).
+static void set_page(int idx, int w, int h, const uint8_t* px) {
+    slot_clear(&s_slot[0]);
+    slot_clear(&s_slot[1]);
+    if (!px) {
+        s_slot[0] = (slot_t){.idx = idx, .failed = true};
+        return;
+    }
+    uint8_t* f = heap_caps_malloc((size_t)epd_width() * epd_height() / 2, 0);
+    ui_clear_page(f);
+    ui_draw_gray(f, (AREA_W - w) / 2, (AREA_H - h) / 2, w, h, px, false);
+    s_slot[0] = (slot_t){.idx = idx, .frame = f};
+}
+
 void hr_scenes(void) {
     setup();
     s_view = V_SHELF;
@@ -129,8 +144,7 @@ void hr_scenes(void) {
 
     setup();
     s_view = V_READ;
-    s_buf[0] = (pagebuf_t){.idx = 0, .w = 640, .h = 1160, .px = s_fake_px};
-    s_buf[1].idx = -1;
+    set_page(41, 640, 1160, s_fake_px);
     snprintf(s_book_title, sizeof(s_book_title), "第12话 很长的标题名字在这里");
     s_cur = 41;
     s_page_count = 186;
@@ -151,9 +165,9 @@ void hr_scenes(void) {
     s_message[0] = 0;
     shot_layer("toolbar_single", true, draw_toolbar);
     s_toolbar = false;
-    s_buf[0] = (pagebuf_t){.idx = 0, .failed = true};
+    set_page(41, 0, 0, NULL);
     shot("reader_failed", true);
-    s_buf[0].idx = -1;
+    set_page(-1, 0, 0, NULL);
 
     setup();
     s_view = V_DETAIL;

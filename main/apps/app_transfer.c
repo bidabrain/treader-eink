@@ -58,6 +58,7 @@
 #include "tr_nav.h"
 #include "tr_ui.h"
 #include "ui_kit.h"
+#include "ui_menu.h"
 #include "ui_wifi_qr.h"
 #include "tr_i18n.h"
 
@@ -1294,6 +1295,26 @@ static app_redraw_t on_gesture(app_ctx_t* ctx, const ui_gesture_event_t* ev) {
     return APP_REDRAW_AREA;
 }
 
+// 左键和点页头一样：各个视图走自己的返回（首页先停服再回去，选网页回传书或设置，密码页取消）。确认条开着时左键只收起
+// 确认条。/ The left key acts like a header tap: each view goes back its own way (home stops the service first, the
+// network list returns to transfer or settings, the password view cancels). With the confirmation band up it only
+// closes the band.
+static app_redraw_t on_key(app_ctx_t* ctx, int key) {
+    if (key != UI_KEY_1) return APP_REDRAW_NONE;
+    if (s_forget_confirm) {
+        s_forget_confirm = false;
+        return APP_REDRAW_PAGE;
+    }
+    const EpdRect h = head_rect();
+    ui_gesture_event_t ev = {.type = UI_GESTURE_PRESS, .x0 = TR_MARGIN + 10, .y0 = (uint16_t)(h.y + h.height / 2)};
+    ev.x = ev.x0;
+    ev.y = ev.y0;
+    on_gesture(ctx, &ev);
+    ev.type = UI_GESTURE_TAP;
+    const app_redraw_t r = on_gesture(ctx, &ev);
+    return r == APP_REDRAW_AREA ? APP_REDRAW_PAGE : r;
+}
+
 static bool present(app_ctx_t* ctx, app_redraw_t redraw) {
     if (redraw == APP_REDRAW_FULL && s_settle) {
         render(ctx, ctx->fb);
@@ -1313,5 +1334,5 @@ const app_desc_t app_transfer = {
     .title = N_("传书"), .detail = N_("热点或已有 WiFi，浏览器上传"), .enter_full = true,
     .blocks_idle_sleep = true, .tab_nav = true,
     .on_enter = on_enter, .on_exit = transfer_on_exit, .render = render, .present = present,
-    .on_tick = on_tick, .on_gesture = on_gesture,
+    .on_tick = on_tick, .on_gesture = on_gesture, .on_key = on_key,
 };

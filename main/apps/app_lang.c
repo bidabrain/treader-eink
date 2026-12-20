@@ -23,6 +23,7 @@
 #include "tr_nav.h"
 #include "tr_ui.h"
 #include "ui_kit.h"
+#include "ui_menu.h"
 
 #define LANG_ROW_Y TR_HEAD_BOTTOM
 #define LANG_ROW_H TR_ITEM_H
@@ -73,6 +74,13 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     return APP_REDRAW_NONE;
 }
 
+// 左键和点页头一样回上一层；第一次开机没有上一层。/ The left key goes back like a header tap; the first boot has no
+// level above.
+static app_redraw_t on_key(app_ctx_t* ctx, int key) {
+    if (key == UI_KEY_1 && !s_first) ctx->request_return = true;
+    return APP_REDRAW_NONE;
+}
+
 const app_desc_t app_lang = {
     .title = "语言 / Language / 언어",
     .detail = "",
@@ -80,4 +88,5 @@ const app_desc_t app_lang = {
     .render = render,
     .on_enter = on_enter,
     .on_touch = on_touch,
+    .on_key = on_key,
 };

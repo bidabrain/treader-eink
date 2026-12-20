@@ -9,9 +9,13 @@
  * toolbar, and a detail page (clear progress, delete). Managed apart from the library; only reads comics/ on the TF
  * card. Layout follows the "comics" section of docs/design/ui.html.
  *
- * 冻结：只解 JPEG / PNG（网页上传时已统一转成灰度 JPEG）；页面按整页缩放，不做滚动；解码放在主循环里一次一页。
+ * 冻结：只解 JPEG / PNG（网页上传时已统一转成灰度 JPEG）；页面按整页缩放，不做滚动；解码一次一页，在后台任务里做
+ * （2026-12-20 改：真机实测一页解码加缩放、抖动约 1.2 秒，放在主循环里时翻页按键排队超过 1.5 秒被整笔丢掉，所以挪到
+ * 另一个核上；主循环只记要翻到哪一页，那一页好了再刷）。
  * Frozen: decode JPEG / PNG only (web uploads are converted to grayscale JPEG); pages fit the screen, no scrolling;
- * decoding runs on the main loop one page at a time.
+ * one page is decoded at a time, in a background task (changed 2026-12-20: measured on the device, decoding, scaling
+ * and dithering a page takes about 1.2 s, and on the main loop turn presses queued past 1.5 s and were dropped, so it
+ * moved to the other core; the main loop only records which page to show and presents it once it is ready).
  * 冻结：只读本地漫画，不接漫画服务器（没有发现、来源筛选、检查更新和订阅）。Treader 2.0 去掉了联网内容，联网漫画交给
  * TreaderOS。
  * Frozen: local comics only, no comic server (no store, source filter, update check or subscriptions). Treader 2.0
@@ -44,6 +48,9 @@
 #include "book_image.h"
 #include "comic_store.h"
 #include "esp_heap_caps.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
 #include "esp_log.h"
 #include "mem_reclaim.h"
 #include "settings.h"
@@ -231,11 +238,19 @@ static bool s_rtl;
 static int s_vol_index = -1;           // 在系列里第几话，单本为 -1 / Episode index in the series, -1 for a single
 static bool s_toolbar;
 static int s_turns;
-static pagebuf_t s_buf[2];             // [0] 当前页，[1] 预解码的下一页 / [0] current, [1] prefetched next
-// 预读时把下一页的图先画成整屏帧（抖动、转屏幕格式都在这一步），翻页时只拷一次内存。/ The prefetch also draws the
-// next page's image into a whole frame (dithering and the panel format done there), so a turn is one memory copy.
-static uint8_t* s_pre;
-static int s_pre_idx = -1;
+// 后台解好的页：已经画成整屏帧（缩放、抖动、屏幕格式都做完），显示时只拷一次内存。两格：一格是屏幕上这一页，另一格
+// 是要翻到的页或预读的下一页。/ Pages decoded in the background, already drawn as whole frames (scaled, dithered, in
+// the panel format), so showing one is a memory copy. Two slots: the page on screen, and the page being turned to or
+// the prefetched next one.
+typedef struct {
+    int idx;
+    uint8_t* frame;
+    bool failed;
+} slot_t;
+static slot_t s_slot[2] = {{.idx = -1}, {.idx = -1}};
+// 要显示的页；和 s_cur 不同时表示正在等它解好。/ The page to show; differing from s_cur means it is being waited for.
+static int s_target = -1;
+static bool s_target_retried;          // 要显示的页解失败后已经放缓存重试过 / A failed target was retried after reclaiming
 // 自动翻页：档位、计时起点、到最后一页停下。/ Auto turn: level, countdown start, stopped at the very end.
 static int s_auto_level;
 static int64_t s_auto_ms;
@@ -320,18 +335,176 @@ static void covers_release(void) {
 
 static void page_free(pagebuf_t* b);
 
-// 内存紧张时：放掉封面缓存和预解码的下一页（都能重做）。/ When memory runs short: drop the covers and the prefetched
-// next page (both rebuild).
-static void pre_drop(void) {
-    heap_caps_free(s_pre);
-    s_pre = NULL;
-    s_pre_idx = -1;
+/* ---- 后台解码 / Background decoding ---- */
+
+static StaticSemaphore_t s_dec_lock_mem;
+static SemaphoreHandle_t s_dec_lock;
+static TaskHandle_t s_dec_task;
+static volatile bool s_dec_busy;       // 后台正在解一页 / The task is decoding a page
+static int s_dec_gen;                  // 关书时加一，旧书解完的页直接丢 / Bumped on close; pages of the old book are dropped
+
+static void dec_lock(void) {
+    if (!s_dec_lock) s_dec_lock = xSemaphoreCreateMutexStatic(&s_dec_lock_mem);
+    xSemaphoreTake(s_dec_lock, portMAX_DELAY);
+}
+static void dec_unlock(void) { xSemaphoreGive(s_dec_lock); }
+
+// 持锁调用：找装着 idx 这一页（解好或解失败）的格。/ With the lock held: the slot holding page idx, done or failed.
+static slot_t* slot_of(int idx) {
+    for (int i = 0; i < 2; i++)
+        if (idx >= 0 && s_slot[i].idx == idx && (s_slot[i].frame || s_slot[i].failed)) return &s_slot[i];
+    return NULL;
 }
 
+static void slot_clear(slot_t* sl) {
+    heap_caps_free(sl->frame);
+    *sl = (slot_t){.idx = -1};
+}
+
+// 内存紧张时：放掉封面缓存和屏幕以外的那一格（都能重做）。/ When memory runs short: drop the covers and the slot not
+// on screen (both rebuild).
 static void comic_reclaim(void) {
     covers_release();
-    page_free(&s_buf[1]);
-    pre_drop();
+    dec_lock();
+    for (int i = 0; i < 2; i++)
+        if (s_slot[i].idx != s_cur) slot_clear(&s_slot[i]);
+    dec_unlock();
+}
+
+static bool decode_page_once(pagebuf_t* b, int idx);
+
+// 后台：解一页并画成整屏帧。/ Background: decode one page and draw it into a whole frame.
+static uint8_t* render_page(int idx) {
+    pagebuf_t b = {.idx = idx};
+    uint8_t* frame = NULL;
+    if (decode_page_once(&b, idx)) {
+        frame = heap_caps_malloc((size_t)epd_width() * epd_height() / 2, PSRAM_CAPS);
+        if (frame) {
+            ui_clear_page(frame);
+            ui_draw_gray(frame, (AREA_W - b.w) / 2, (AREA_H - b.h) / 2, b.w, b.h, b.px, false);
+        } else {
+            ESP_LOGW(TAG, "page %d: no memory for the frame", idx);
+        }
+    }
+    page_free(&b);
+    return frame;
+}
+
+// 持锁调用：下一件活，先要显示的页，再它的下一页。/ With the lock held: the next job, the target first, then the page
+// after it.
+static int dec_pick(void) {
+    if (!s_zip || s_target < 0 || s_target >= s_page_count) return -1;
+    if (!slot_of(s_target)) return s_target;
+    const int next = s_target + 1;
+    if (next < s_page_count && !slot_of(next)) return next;
+    return -1;
+}
+
+// 持锁调用：放进不是屏幕上这一页的那一格；预读不挤掉还在等的目标页。/ With the lock held: store into the slot that is
+// not on screen; a prefetch never evicts a target still being waited for.
+static void dec_install(int idx, uint8_t* frame) {
+    int v = s_slot[0].idx == s_cur ? 1 : 0;
+    if (idx != s_target && s_target != s_cur && slot_of(s_target) == &s_slot[v]) {
+        heap_caps_free(frame);
+        return;
+    }
+    slot_clear(&s_slot[v]);
+    s_slot[v] = (slot_t){.idx = idx, .frame = frame, .failed = frame == NULL};
+}
+
+static void dec_task(void* arg) {
+    (void)arg;
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        for (;;) {
+            dec_lock();
+            const int idx = dec_pick();
+            const int gen = s_dec_gen;
+            s_dec_busy = idx >= 0;
+            dec_unlock();
+            if (idx < 0) break;
+            PERF_T0(t_page);
+            uint8_t* frame = render_page(idx);
+            PERF_LOG("comic background page %d: %ld ms%s", idx, PERF_US(t_page) / 1000, frame ? "" : " FAILED");
+            dec_lock();
+            if (gen == s_dec_gen) dec_install(idx, frame);
+            else heap_caps_free(frame);
+            s_dec_busy = false;
+            dec_unlock();
+        }
+    }
+}
+
+// 叫后台干活：第一次用时建任务，放在主循环以外的那个核上，优先级低于联网任务。/ Wake the background task, creating
+// it on first use on the core away from the main loop, below the network job's priority.
+static void dec_kick(void) {
+    if (!s_dec_task) {
+        dec_lock();
+        dec_unlock();
+        if (xTaskCreatePinnedToCore(dec_task, "comic_dec", 12288, NULL, 3, &s_dec_task, 1) != pdPASS) {
+            s_dec_task = NULL;
+            ESP_LOGE(TAG, "comic decode task not started");
+            return;
+        }
+    }
+    xTaskNotifyGive(s_dec_task);
+}
+
+// 停下后台（关书前）：不再派活，等手上这一页做完。/ Stop the background before closing a book: no new jobs, and wait
+// for the page in hand.
+static void dec_idle(void) {
+    dec_lock();
+    s_target = -1;
+    s_dec_gen++;
+    dec_unlock();
+    while (s_dec_busy) vTaskDelay(pdMS_TO_TICKS(10));
+    dec_lock();
+    slot_clear(&s_slot[0]);
+    slot_clear(&s_slot[1]);
+    dec_unlock();
+}
+
+// 要显示的页好了没有（解失败也算好了，画出说明）。/ Whether the target is ready (a failure counts, drawing the note).
+static bool target_ready(void) {
+    dec_lock();
+    const bool ok = slot_of(s_target) != NULL;
+    dec_unlock();
+    return ok;
+}
+
+// 目标页解失败一次：放掉能重建的缓存再解一次（多半是 PSRAM 一时不够）。/ A target that failed once: free rebuildable
+// caches and decode again (mostly PSRAM briefly short).
+static bool target_retry(void) {
+    dec_lock();
+    slot_t* sl = slot_of(s_target);
+    const bool failed = sl && sl->failed;
+    dec_unlock();
+    if (!failed || s_target_retried) return false;
+    s_target_retried = true;
+    ESP_LOGW(TAG, "page %d: retrying after reclaiming", s_target);
+    mem_reclaim("comic page");
+    dec_lock();
+    sl = slot_of(s_target);
+    if (sl) slot_clear(sl);
+    dec_unlock();
+    dec_kick();
+    return true;
+}
+
+// 设定要显示的页并叫后台。/ Set the page to show and wake the background.
+static void want_page(int idx) {
+    if (idx != s_target) s_target_retried = false;
+    s_target = idx;
+    dec_kick();
+}
+
+// 开书时等第一页解好（和原来一样阻塞），最多 15 秒。/ On opening, wait for the first page (blocking as before), 15 s
+// at most.
+static void wait_target(void) {
+    for (int ms = 0; ms < 15000; ms += 10) {
+        if (target_ready() && !target_retry()) break;
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
 }
 
 static cover_t* cover_find(const char* key) {
@@ -786,9 +959,7 @@ static void page_free(pagebuf_t* b) {
 }
 
 static void reader_close(void) {
-    pre_drop();
-    page_free(&s_buf[0]);
-    page_free(&s_buf[1]);
+    dec_idle();
     zip_close(s_zip);
     s_zip = NULL;
     heap_caps_free(s_pages);
@@ -839,42 +1010,6 @@ static bool decode_page_once(pagebuf_t* b, int idx) {
     }
     free(gray);
     return b->px != NULL;
-}
-
-// 当前页第一次没解出来（多半是 PSRAM 一时不够）：放掉全系统能重建的缓存（包括这一页的封面和预解码的下一页），再解
-// 一次；预解码的下一页不值得这样做，它失败了翻到时由 ensure_current 重解。/ A current page that fails once (mostly
-// PSRAM briefly short): free every rebuildable cache in the system (this page's covers and prefetched next page
-// included) and decode once more; a prefetched next page is not worth it, and ensure_current decodes it again when it
-// is turned to.
-static void decode_page(pagebuf_t* b, int idx) {
-    const bool current = b == &s_buf[0];
-    for (int attempt = 0;; attempt++) {
-        page_free(b);
-        b->idx = idx;
-        if (decode_page_once(b, idx)) return;
-        page_free(b);
-        b->idx = idx;
-        if (attempt > 0 || !current) break;
-        ESP_LOGW(TAG, "page %d: retrying after reclaiming", idx);
-        mem_reclaim("comic page");
-    }
-    b->failed = true;
-}
-
-// 把 s_cur 准备好：预解码过就直接换过来。/ Make s_cur ready, swapping in the prefetched page when it matches.
-static void ensure_current(void) {
-    if (s_buf[0].idx == s_cur && (s_buf[0].px || s_buf[0].failed)) return;
-    // 预解码成功的才直接换进来；预解码失败的当没解过，重新解（带重试）。/ Only a successful prefetch is swapped in; a
-    // failed one counts as not decoded and is decoded again (with the retry).
-    if (s_buf[1].idx == s_cur && !s_buf[1].failed) {
-        pagebuf_t t = s_buf[0];
-        s_buf[0] = s_buf[1];
-        s_buf[1] = t;
-        page_free(&s_buf[1]);
-        return;
-    }
-    page_free(&s_buf[1]);
-    decode_page(&s_buf[0], s_cur);
 }
 
 static const char* const* s_sort_names;
@@ -962,7 +1097,8 @@ static bool reader_open(const char* path, const char* owner, int vol_index, int 
     s_toolbar = false;
     s_turns = 0;
     s_view = V_READ;
-    ensure_current();
+    want_page(s_cur);
+    wait_target();
     save_progress(true);
     recent_reads_touch(path, true);
     return true;
@@ -1041,20 +1177,34 @@ static app_redraw_t step_redraw(void) {
 }
 
 // 翻到相对的一页；越界就进上一话 / 下一话。/ Turn by delta; crossing the ends moves to the previous / next episode.
+// 要显示的页好了：换上屏幕。/ The target is ready: put it on screen.
+static app_redraw_t show_target(void) {
+    s_cur = s_target;
+    if (s_cur + 1 >= s_page_count) s_mark_done = true;
+    PERF_LOG("comic show page %d", s_cur);
+    dec_kick();   // 接着预读下一页 / Prefetch the next page
+    save_progress(s_turns % FLUSH_EVERY == FLUSH_EVERY - 1);
+    return step_redraw();
+}
+
+// 跳到第 page 页：好了马上刷，没好就等 on_tick 看到它好了再刷，主循环不等。/ Go to page: present at once when ready,
+// else on_tick presents it once ready; the main loop never waits.
+static app_redraw_t go_page(int page) {
+    want_page(page);
+    PERF_LOG("comic turn to %d: %s", page, target_ready() ? "ready" : "waiting");
+    return target_ready() ? show_target() : APP_REDRAW_NONE;
+}
+
+// 翻到相对的一页；越界就进上一话 / 下一话。还在等的时候连按会接着往后算，一次跳过去。/ Turn by delta; crossing the ends
+// moves to the previous / next episode. Presses while waiting count on from the pending page and jump there at once.
 static app_redraw_t turn(int delta) {
     if (!s_page_count) return APP_REDRAW_NONE;
-    const int next = s_cur + delta;
-    if (next >= 0 && next < s_page_count) {
-        s_cur = next;
-        if (s_cur + 1 >= s_page_count) s_mark_done = true;
-        PERF_T0(t_turn);
-        const bool ready = s_buf[1].idx == s_cur && !s_buf[1].failed;
-        (void)ready;
-        ensure_current();
-        PERF_LOG("comic turn to %d: %s, %ld ms", s_cur, ready ? "prefetched" : "decoded now", PERF_US(t_turn) / 1000);
-        save_progress(s_turns % FLUSH_EVERY == FLUSH_EVERY - 1);
-        return step_redraw();
-    }
+    const bool pending = s_target >= 0 && s_target != s_cur;
+    const int base = pending ? s_target : s_cur;
+    const int next = base + delta;
+    if (next >= 0 && next < s_page_count) return go_page(next);
+    // 还在等时越界的按键不换话，先等这一页出来。/ While waiting, a press past the ends does not switch episodes.
+    if (pending) return APP_REDRAW_NONE;
     if (next >= s_page_count) {
         s_cur = s_page_count - 1;
         s_mark_done = true;
@@ -1078,10 +1228,13 @@ static app_redraw_t turn_right(void) { return turn(s_rtl ? -1 : 1); }
 static void draw_toolbar(uint8_t* fb);
 
 static void draw_reader(uint8_t* fb) {
-    const pagebuf_t* b = &s_buf[0];
-    if (b->px && s_pre && s_pre_idx == b->idx) memcpy(fb, s_pre, (size_t)epd_width() * epd_height() / 2);
-    else if (b->px) ui_draw_gray(fb, (AREA_W - b->w) / 2, (AREA_H - b->h) / 2, b->w, b->h, b->px, false);
-    else tr_wrap(fb, TR_MARGIN, TR_S(520), TR_W - 2 * TR_MARGIN, TR_S(32), TR_S(48), T("这一页设备解不了（渐进式 JPEG 太大，或格式不支持）。用传书网页重新上传这部漫画会自动转换。左右翻页继续。"), BIG ? 6 : 4);
+    dec_lock();
+    const slot_t* sl = slot_of(s_cur);
+    const bool shown = sl && sl->frame;
+    if (shown) memcpy(fb, sl->frame, (size_t)epd_width() * epd_height() / 2);
+    const bool failed = sl && sl->failed;
+    dec_unlock();
+    if (failed) tr_wrap(fb, TR_MARGIN, TR_S(520), TR_W - 2 * TR_MARGIN, TR_S(32), TR_S(48), T("这一页设备解不了（渐进式 JPEG 太大，或格式不支持）。用传书网页重新上传这部漫画会自动转换。左右翻页继续。"), BIG ? 6 : 4);
     char label[200];
     snprintf(label, sizeof(label), "%d / %d", s_cur + 1, s_page_count);
     char name[200];
@@ -1392,10 +1545,7 @@ static app_redraw_t tap_reader(uint16_t x, uint16_t y) {
     if (y >= SEEK_Y - TR_S(30) && y < SEEK_Y + TR_S(34) && x >= TR_MARGIN && x < TR_W - TR_MARGIN) {
         int page = (x - TR_MARGIN) * s_page_count / (TR_W - 2 * TR_MARGIN);
         if (page >= s_page_count) page = s_page_count - 1;
-        s_cur = page;
-        ensure_current();
-        save_progress(false);
-        return APP_REDRAW_PAGE;
+        return go_page(page);
     }
     const int step = auto_turn_row_hit(AUTO_Y, x, y);
     if (step) {
@@ -1569,26 +1719,9 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
             stats_note(ctx);
             return r;
         }
-        if (s_toolbar || !s_zip) return APP_REDRAW_NONE;
-        const int want = s_cur + 1;
-        if (want < s_page_count && s_buf[1].idx != want) {
-            PERF_T0(t_pre);
-            decode_page(&s_buf[1], want);
-            PERF_LOG("comic prefetch decode page %d: %ld ms", want, PERF_US(t_pre) / 1000);
-        }
-        // 解好了就接着画成整屏帧。/ Once decoded, draw it into a whole frame.
-        const pagebuf_t* nb = &s_buf[1];
-        if (nb->px && nb->idx == want && s_pre_idx != want) {
-            const size_t bytes = (size_t)epd_width() * epd_height() / 2;
-            if (!s_pre) s_pre = heap_caps_malloc(bytes, PSRAM_CAPS);
-            if (s_pre) {
-                PERF_T0(t_dither);
-                ui_clear_page(s_pre);
-                ui_draw_gray(s_pre, (AREA_W - nb->w) / 2, (AREA_H - nb->h) / 2, nb->w, nb->h, nb->px, false);
-                s_pre_idx = want;
-                PERF_LOG("comic prefetch dither page %d: %ld ms", want, PERF_US(t_dither) / 1000);
-            }
-        }
+        // 等着的那一页后台解好了就刷上去；解失败先放缓存重试一次。/ Present the awaited page once the background has
+        // it; a failure first retries once after reclaiming.
+        if (s_zip && s_target >= 0 && s_target != s_cur && target_ready() && !target_retry()) return show_target();
         return APP_REDRAW_NONE;
     }
     auto_turn_set_active(false);
@@ -1630,7 +1763,7 @@ static void on_enter(app_ctx_t* ctx) {
     (void)ctx;
     if (!s_shelf) s_shelf = heap_caps_calloc(COMIC_SHELF_MAX, sizeof(*s_shelf), PSRAM_CAPS);
     if (!s_vols) s_vols = heap_caps_calloc(COMIC_VOLUME_MAX, COMIC_NAME_MAX, PSRAM_CAPS);
-    s_buf[0].idx = s_buf[1].idx = -1;
+    s_target = -1;
     s_message[0] = 0;
     s_auto_level = app_settings_auto_turn(true);
     s_auto_ms = ctx->now_ms;
@@ -1683,8 +1816,7 @@ static void comic_on_exit(app_ctx_t* ctx) {
     save_progress(false);
     comic_progress_flush();
     // 保留 s_view / s_book，回来时接着读；文件和缓冲都放掉。/ Keep s_view / s_book to resume; release files and buffers.
-    page_free(&s_buf[0]);
-    page_free(&s_buf[1]);
+    dec_idle();
     zip_close(s_zip);
     s_zip = NULL;
     heap_caps_free(s_pages);

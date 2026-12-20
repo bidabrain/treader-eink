@@ -179,6 +179,9 @@ static int week_name_w(void) {
     return w + 18;   // 名字、空隙、今天的小三角 / Name, gap and today's marker
 }
 
+// 状态栏那一行（时间和电量），在页头 logo 上面。/ The status bar row (time and battery), above the header logo.
+static EpdRect status_rect(void) { return (EpdRect){0, TR_STATUS_Y - TR_S(6), TR_W, TR_S(40)}; }
+
 static void draw_clock(uint8_t* fb) {
     epd_fill_rect(s_clock_rect, UI_GRAY_WHITE, fb);
     struct tm tm;
@@ -209,7 +212,8 @@ static void draw_clock(uint8_t* fb) {
 }
 
 static void draw_header(uint8_t* fb) {
-    tr_text(fb, TR_MARGIN, HEAD_Y, TR_S(26), T("阅读."), EPD_DRAW_ALIGN_LEFT, false);
+    // 左上角是小号横版 logo，和右边日期一样高。/ The small horizontal logo top-left, as tall as the date on the right.
+    tr_logo_small(fb, TR_MARGIN - 4, HEAD_Y - TR_S(4), TR_S(32), false, UI_GRAY_BLACK, UI_GRAY_WHITE);
     struct tm tm;
     char date[48];
     if (local_now(&tm))
@@ -219,11 +223,23 @@ static void draw_header(uint8_t* fb) {
     epd_fill_rect((EpdRect){TR_MARGIN, RULE_Y, TR_W - 2 * TR_MARGIN, 1}, UI_GRAY_BLACK, fb);
 }
 
-static void draw_round_button(uint8_t* fb, int cx, int cy) {
-    const int r = TR_S(26);
-    ui_fill_round_rect(fb, (EpdRect){cx - r, cy - r, 2 * r, 2 * r}, r, UI_GRAY_BLACK);
-    tr_text_on(fb, cx + TR_S(2), cy - TR_S(24), TR_S(36), "›", EPD_DRAW_ALIGN_CENTER, false, UI_GRAY_WHITE,
-               UI_GRAY_BLACK);
+// 继续阅读卡片右边整条竖直的黑条，箭头在条中间；左边浅灰，接缝是直的，外侧圆角跟卡片一样。整张卡都能点。
+// The continue card's full-height black strip on the right with the arrow in its middle; the left part is light gray,
+// the join is straight and the outer corners round like the card. The whole card is tappable.
+#define CONT_STRIP_W TR_S(64)
+
+static void draw_card_strip(uint8_t* fb, EpdRect r) {
+    const int sx = r.x + r.width - CONT_STRIP_W;
+    ui_fill_round_rect(fb, r, CARD_RADIUS, UI_GRAY_BLACK);
+    ui_fill_round_rect(fb, (EpdRect){r.x, r.y, r.width - CONT_STRIP_W + CARD_RADIUS, r.height}, CARD_RADIUS,
+                       TR_GRAY_SURFACE);
+    epd_fill_rect((EpdRect){sx, r.y, CARD_RADIUS, r.height}, UI_GRAY_BLACK, fb);
+    // 箭头用粗线画（字形里的 › 太小）。/ The arrow is drawn with thick lines (the › glyph is too small).
+    const int a = TR_S(14), t = TR_S(6), cx = sx + CONT_STRIP_W / 2 + a / 2 - t / 2, cy = r.y + r.height / 2;
+    for (int i = 0; i < t; i++) {
+        epd_draw_line(cx - a + i - t / 2, cy - a, cx + i - t / 2, cy, UI_GRAY_WHITE, fb);
+        epd_draw_line(cx + i - t / 2, cy, cx - a + i - t / 2, cy + a, UI_GRAY_WHITE, fb);
+    }
 }
 
 // 紧凑排布：显示大小调大后最近阅读放不下时，继续阅读卡片变矮（不写格式），最近阅读的封面下面不写书名。
@@ -235,16 +251,15 @@ static bool s_tight;
 static void draw_continue(uint8_t* fb, int y) {
     const int h = CONT_H;
     s_cont_rect = (EpdRect){TR_MARGIN, y, TR_W - 2 * TR_MARGIN, h};
-    ui_fill_round_rect(fb, s_cont_rect, CARD_RADIUS, TR_GRAY_SURFACE);
+    draw_card_strip(fb, s_cont_rect);
     const int pad = s_tight ? TR_S(14) : TR_S(20), ch = h - 2 * pad, cw = s_tight ? ch * 2 / 3 : TR_S(92);
-    const int tx = TR_MARGIN + pad + cw + TR_S(20), right = TR_W - TR_MARGIN - pad - TR_S(64);
+    const int tx = TR_MARGIN + pad + cw + TR_S(20), right = TR_W - TR_MARGIN - CONT_STRIP_W - pad;
     if (!s_recent_n) {
         const int dy = s_tight ? TR_S(22) : 0;
         tr_text_on(fb, TR_MARGIN + pad, y + TR_S(34) - dy, TR_S(32), T("还没有在读的书"), EPD_DRAW_ALIGN_LEFT, true,
                    UI_GRAY_BLACK, TR_GRAY_SURFACE);
         tr_text_on(fb, TR_MARGIN + pad, y + TR_S(84) - dy, TR_S(24), T("去书库挑一本开始读"), EPD_DRAW_ALIGN_LEFT, false,
                    TR_GRAY_SECONDARY, TR_GRAY_SURFACE);
-        draw_round_button(fb, TR_W - TR_MARGIN - pad - TR_S(26), y + h / 2);
         return;
     }
     const home_item_t* b = &s_recent[0];
@@ -266,7 +281,6 @@ static void draw_continue(uint8_t* fb, int y) {
     const int pw = ttf_text_width_px(TR_S(22), pct);
     tr_progress(fb, tx, y + py, right - tx - pw - TR_S(12), b->pct);
     tr_text_on(fb, right, y + py - TR_S(12), TR_S(22), pct, EPD_DRAW_ALIGN_RIGHT, true, UI_GRAY_BLACK, TR_GRAY_SURFACE);
-    draw_round_button(fb, TR_W - TR_MARGIN - pad - TR_S(26), y + h / 2);
 }
 
 // 统计卡片：标题和这周七天的扁柱子，具体数字在“详情”里的阅读统计页。
@@ -447,6 +461,10 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
     }
     if (min != s_shown_min) {
         s_shown_min = min;
+        // 状态栏的小时钟和大时钟同一次局部刷新换分钟，两处不会对不上。/ The status bar's small clock changes minute in
+        // the same partial refresh as the big clock, so the two never disagree.
+        epd_fill_rect(status_rect(), UI_GRAY_WHITE, ctx->fb);
+        tr_status_bar(ctx->fb);
         draw_clock(ctx->fb);
         return APP_REDRAW_AREA;
     }
@@ -455,7 +473,9 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
 
 static EpdRect area_hint(app_ctx_t* ctx) {
     (void)ctx;
-    return s_clock_rect;
+    // 从状态栏到大时钟底边。/ From the status bar down to the big clock's bottom.
+    const EpdRect st = status_rect();
+    return (EpdRect){0, st.y, TR_W, s_clock_rect.y + s_clock_rect.height - st.y};
 }
 
 const app_desc_t app_tr_home = {

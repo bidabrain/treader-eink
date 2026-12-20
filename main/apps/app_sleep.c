@@ -34,6 +34,7 @@
 #include "tr_nav.h"
 #include "tr_ui.h"
 #include "ui_kit.h"
+#include "ui_menu.h"
 #include "tr_i18n.h"
 
 extern const app_desc_t app_sleep;
@@ -397,6 +398,11 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
     return APP_REDRAW_AREA;
 }
 
+// 左键和点页头一样回上一层。/ The left key goes back like a header tap.
+static app_redraw_t on_key(app_ctx_t* ctx, int key) {
+    return key == UI_KEY_1 ? sleep_on_hit(ctx, SLEEP_HIT_BACK) : APP_REDRAW_NONE;
+}
+
 const app_desc_t app_sleep = {
     .title = N_("睡眠与唤醒"),
     .detail = N_("试睡与锁屏"),
@@ -405,6 +411,7 @@ const app_desc_t app_sleep = {
     .render = render,
     .on_enter = on_enter,
     .on_touch = on_touch,
+    .on_key = on_key,
     .on_tick = on_tick,
     .area_hint = area_hint,
 };

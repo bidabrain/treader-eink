@@ -407,6 +407,12 @@ static void on_enter(app_ctx_t* ctx) {
     (void)read_pico_pmu_uid_get(NULL);
 }
 
+// 左键回到进来的地方（设置 › 关于）。/ The left key goes back to where this page was opened (Settings › About).
+static app_redraw_t on_key(app_ctx_t* ctx, int key) {
+    if (key == UI_KEY_1) ctx->request_return = true;
+    return APP_REDRAW_NONE;
+}
+
 const app_desc_t app_home = {
     .title = N_("关于本机"),
     .detail = N_("设备识别码与状态"),
@@ -415,4 +421,5 @@ const app_desc_t app_home = {
     .render = render,
     .present = home_present,
     .on_enter = on_enter,
+    .on_key = on_key,
 };

@@ -105,11 +105,14 @@ void tr_logo_size(bool horizontal, int* w, int* h);
 /// background is transparent and edges blend with the fill underneath.
 void tr_logo(uint8_t* fb, bool horizontal, int x, int y);
 /// 锁屏左上角的小号横版 logo（原图缩一半）。floating 为假时按原图的灰度画在白底上；为真时和锁屏悬浮文字一样：
-/// 整个 logo 用 ink 一种颜色，外面一圈 halo 色描边，壁纸深浅都看得清。返回占的高度。/ The small horizontal logo for
+/// 整个 logo 用 ink 一种颜色，外面一圈 halo 色描边，壁纸深浅都看得清。返回画出的宽度。/ The small horizontal logo for
 /// the lock screen's top-left corner (half size). Without floating it keeps the original grays on white; with floating
 /// it looks like the lock screen's floating text: the whole logo in the one ink color with a halo outline, readable on
-/// light and dark wallpapers. Returns the height used.
+/// light and dark wallpapers. Returns the width drawn.
 int tr_logo_lock(uint8_t* fb, int x, int y, bool floating, uint8_t ink, uint8_t halo);
+/// 任意高度的横版 logo（按块平均缩小，不能放大），其余同 tr_logo_lock；返回画出的宽度。/ The horizontal logo at any
+/// height (shrunk by block averaging, never enlarged), otherwise like tr_logo_lock; returns the width drawn.
+int tr_logo_small(uint8_t* fb, int x, int y, int h, bool floating, uint8_t ink, uint8_t halo);
 /// 顶部状态栏：时间（未对时则不显示）与电量。/ Status bar: time (hidden until set) and battery.
 void tr_status_bar(uint8_t* fb);
 /// 页标题（大号粗体）。/ Page title (large bold).

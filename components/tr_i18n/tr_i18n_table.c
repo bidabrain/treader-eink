@@ -1470,7 +1470,6 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"闹钟", {"Alarm", "알람"}},
     {"闹钟唤醒", {"Alarm wake", "알람 깨우기"}},
     {"阅读", {"Reading", "독서"}},
-    {"阅读.", {"Reading.", "독서."}},
     {"阅读统计", {"Reading stats", "독서 통계"}},
     {"阅读进度 %u%%", {"Progress %u%%", "진행률 %u%%"}},
     {"阅读进度都已保存。长按电源键开机。", {"Reading progress is saved. Hold the power key to turn on.", "읽기 진행은 저장되었습니다. 전원 키를 길게 눌러 켜세요."}},
@@ -1495,4 +1494,4 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"；所选可重试", {"; selected ones can be retried", "; 선택한 항목은 재시도 가능"}},
 };
 
-const int TR_I18N_COUNT = 1483;
+const int TR_I18N_COUNT = 1482;

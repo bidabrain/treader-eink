@@ -425,10 +425,13 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
 }
 
 static app_redraw_t on_key(app_ctx_t* ctx, int key) {
-    if (key == UI_KEY_1 && ctx->leaf > 0) {
+    if (key != UI_KEY_1) return APP_REDRAW_NONE;
+    // 后面几页先翻回前一页，第一页再回上一层。/ Later pages step back a page first; the first page goes back a level.
+    if (ctx->leaf > 0) {
         ctx->leaf--;
         return APP_REDRAW_PAGE;
     }
+    ctx->request_return = true;
     return APP_REDRAW_NONE;
 }
 
