@@ -3,6 +3,10 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## 下一版（开发中 / in development）
+
+- 正文全塞在一个超大章节里的 EPUB（比如由整本 TXT 转成、一章二十几 MB）能打开了：以前单章超过 2 MB 就报“超出上限”。现在第一次打开时把这样的章节在段落结尾切成约 500 KB 一份，存在 TF 卡的 .treader/split 里，之后每份当一章读，打开时显示整理进度；删书或改名时一起删掉。/ EPUBs whose text sits in one huge chapter (say a whole TXT converted into a chapter of over 20 MB) now open: a chapter over 2 MB used to fail with "over limit". On first open such a chapter is cut at paragraph ends into parts of about 500 KB kept in .treader/split on the TF card, each part then reads as a chapter, and the opening shows the progress; deleting or renaming the book removes them.
+
 ## Treader 2.0.2
 
 - Metalio 能在线升级和 TF 卡升级了：以前固件检查写死只收 ESP32-S3 的包，Metalio 的包下载好也会被拒，提示“不是给 ESP32-S3 的固件”。已经装了 2.0.1 及以前版本的 Metalio 要先用刷机页重刷一次 2.0.2，之后才能在线升级。/ The Metalio can upgrade online and from the TF card: the firmware check accepted only ESP32-S3 packages, so Metalio packages were rejected after downloading ("Not firmware for ESP32-S3"). A Metalio on 2.0.1 or earlier must be reflashed with 2.0.2 from the flasher once; online upgrades work after that.

@@ -557,6 +557,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"取消", {"Cancel", "취소"}},
     {"口令：", {"Password: ", "비밀번호: "}},
     {"只列出前 %d 项", {"Showing the first %d items", "처음 %d개만 표시"}},
+    {"只在第一次打开时整理，已完成 %u%%", {"Only on the first open, %u%% done", "처음 열 때만 정리해요, %u%% 완료"}},
     {"只差最后一步，别放弃。", {"One last step; do not give up.", "마지막 한 걸음만 남았어요. 포기하지 마요."}},
     {"只支持 2.4 GHz 网络，保存的网络加密存在 TF 卡", {"2.4 GHz only · saved encrypted on SD", "2.4 GHz만 · SD 카드에 암호화 저장"}},
     {"可用", {"Free", "사용 가능"}},
@@ -1084,6 +1085,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"正在挂载…", {"Mounting…", "마운트 중…"}},
     {"正在接收", {"Receiving", "받는 중"}},
     {"正在接收：%s", {"Receiving: %s", "받는 중: %s"}},
+    {"正在整理超长章节…", {"Preparing very long chapters…", "아주 긴 장을 정리하는 중…"}},
     {"正在校时", {"Syncing time", "시간 맞추는 중"}},
     {"正在格式化，请勿拔卡…", {"Formatting, do not remove the card…", "포맷 중이에요. 카드를 빼지 마요…"}},
     {"正在检查", {"Checking", "확인 중"}},
@@ -1508,4 +1510,4 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"；所选可重试", {"; selected ones can be retried", "; 선택한 항목은 재시도 가능"}},
 };
 
-const int TR_I18N_COUNT = 1496;
+const int TR_I18N_COUNT = 1498;

@@ -41,6 +41,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "page_cache.h"
+#include "book_epub.h"
 #include "tr_board.h"
 #include "tr_i18n.h"
 #include "tr_kbd.h"
@@ -223,6 +224,7 @@ static bool remove_file(const char* path) {
     if (book_format_is_book(name)) {
         book_progress_forget(path);
         page_cache_forget(path);
+        book_epub_forget(path);
     } else if (has_ext(name, ".cbz")) {
         comic_progress_forget(path);
     }
@@ -280,7 +282,7 @@ static void finish_edit(void) {
         const bool ok = !clash && rename(s_item, path) == 0;
         if (ok) {
             const char* old = base_name(s_item);
-            if (book_format_is_book(old)) { book_progress_forget(s_item); page_cache_forget(s_item); }
+            if (book_format_is_book(old)) { book_progress_forget(s_item); page_cache_forget(s_item); book_epub_forget(s_item); }
             changed(s_item);
             changed(path);
         }

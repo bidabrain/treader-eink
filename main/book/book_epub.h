@@ -5,6 +5,10 @@
  * 中文：独立 EPUB 书源，按 OPF spine 顺序提供章节与文本块。
  * English: Independent EPUB source exposing chapters and text blocks in OPF spine order.
  *
+ * 超过 2 MB 的章节第一次打开时切成约 500 KB 一份存在 TF 卡上，每份算一章；进度仍按原章节的原始字节算。
+ * Chapters over 2 MB are cut into parts of about 500 KB on the TF card on first open, each part counting as a
+ * chapter; progress still uses the original chapter's source bytes.
+ *
  * 冻结：进度使用 spine 原始 HTML 未压缩字节的累计值，不是 ZIP 物理偏移；不接入主循环。
  * Frozen: Progress uses cumulative uncompressed source HTML bytes, not physical ZIP offsets; no event-loop integration.
  */
@@ -47,3 +51,12 @@ esp_err_t book_epub_load_objects(book_epub_t *book, size_t index, html_text_t *t
 uint32_t book_epub_total_bytes(const book_epub_t *book);
 /// 该章之前所有 spine 原始 HTML 字节累计值。/ Sum of source HTML bytes preceding this chapter in the spine.
 uint32_t book_epub_chapter_byte_offset(const book_epub_t *book, size_t index);
+/// 超大章节切分缓存放在 <dir>/split 下，默认 /sdcard/.treader（测试可改）。/ The split cache for oversized chapters
+/// lives under <dir>/split; defaults to /sdcard/.treader (tests may change it).
+void book_epub_set_cache_root(const char *dir);
+/// 第一次打开时切超大章节会花时间：切的过程中按百分比回调（同一线程），回调可以刷屏。NULL 取消。
+/// Splitting an oversized chapter on first open takes time: the callback gets the percentage while it runs (same
+/// thread) and may draw. NULL clears it.
+void book_epub_set_progress(void (*cb)(void *ctx, unsigned pct), void *ctx);
+/// 删掉这本书的切分缓存（删书、改名时用）。/ Delete this book's split cache (when the book is deleted or renamed).
+void book_epub_forget(const char *book_path);

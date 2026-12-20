@@ -100,6 +100,7 @@
 #include "recent_reads.h"
 #include "book_progress.h"
 #include "page_cache.h"
+#include "book_epub.h"
 #include "reading_stats.h"
 #include "book_source.h"
 #include "book_format.h"
@@ -1592,6 +1593,18 @@ static app_redraw_t follow_note(app_ctx_t* ctx) {
     return APP_REDRAW_PAGE;
 }
 
+// EPUB 里有超大章节时，第一次打开要先切开存到 TF 卡，这里每 5% 刷一次进度，顺便让出 CPU。
+// An EPUB with an oversized chapter is split onto the TF card on first open; show the progress every 5% and yield.
+static int s_split_pct = -1;
+static void split_progress(void* ctx, unsigned pct) {
+    vTaskDelay(1);
+    if (s_split_pct >= 0 && (int)pct < s_split_pct + 5 && pct < 100) return;
+    s_split_pct = (int)pct;
+    char detail[96];
+    snprintf(detail, sizeof(detail), T("只在第一次打开时整理，已完成 %u%%"), pct);
+    loading_detail(ctx, T("正在整理超长章节…"), detail);
+}
+
 static const char* book_error_message(esp_err_t err) {
     if (err == ESP_ERR_NO_MEM) return T("解析失败：内存不足，请稍后重试");
     if (err == ESP_ERR_INVALID_SIZE) return T("超出上限：32768 项或资源过大");
@@ -1763,10 +1776,13 @@ static bool open_book(app_ctx_t* ctx, const char* path) {
         return false;
     }
     loading_detail(ctx, T("正在解析图书…"), T("大书需要更多时间，请稍候"));
+    s_split_pct = -1;
+    book_epub_set_progress(split_progress, ctx);
     // 持绘制锁释放下一页缓存，降低解析峰值。/ Release the next-page buffer under the drawing lock to reduce parsing peaks.
     lock_draw(); free(s_next_fb); s_next_fb = NULL; unlock_draw();
     int64_t open_started = esp_timer_get_time();
     esp_err_t err = book_open(path);
+    book_epub_set_progress(NULL, NULL);
     int64_t source_ms = (esp_timer_get_time() - open_started) / 1000;
     ensure_prep();
     if (err != ESP_OK) {
@@ -2036,6 +2052,7 @@ static void manage_apply(app_ctx_t* ctx) {
         pending_discard(s_managed.path);
         err = book_progress_forget(s_managed.path);
         page_cache_forget(s_managed.path);
+        book_epub_forget(s_managed.path);
     }
     s_clear_confirm = false;
     if (err != ESP_OK) {
@@ -2227,7 +2244,7 @@ static void batch_apply(app_ctx_t* ctx) {
                     book_cover_forget(item.path);
                     book_store_notify_changed(); s_store_revision = book_store_revision();
                 } else delete_retry_discard(item.path);
-            } else { pending_discard(item.path); err = book_progress_forget(item.path); page_cache_forget(item.path); }
+            } else { pending_discard(item.path); err = book_progress_forget(item.path); page_cache_forget(item.path); book_epub_forget(item.path); }
             if (err == ESP_OK) {
                 delete_retry_discard(item.path);
                 ++done; item.selected = false; item.has_progress = false; item.pct = 0; item.recent = 0;

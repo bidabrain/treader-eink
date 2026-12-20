@@ -237,6 +237,7 @@ static bool test_removed,test_mixed;
 static int book_store_delete(const char* path,bool* removed){(void)path;test_delete_calls++;*removed=test_removed;return test_mixed ? (strstr(path,"book001") ? -1 : 0) : test_delete_error;}
 static int book_progress_forget(const char* path){for(book_progress_watch_t* w=test_watches;w;w=w->next)if(!strcmp(w->path,path))atomic_store(&w->invalidated,true);return test_forget_error;}
 static void book_store_notify_changed(void){test_notify_count++;}
+static void book_epub_forget(const char* path){(void)path;}
 static unsigned book_store_revision(void){return (unsigned)test_notify_count;}
 static void free_book(void){s_text=NULL;s_path[0]=0;free_image();}
 static char test_wrapped[512];
