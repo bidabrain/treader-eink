@@ -245,8 +245,11 @@ static int draw_sample_lines(uint8_t* fb, int y, int spec_w, int n) {
         char spec[16];
         snprintf(spec, sizeof(spec), "%d", line->px);
         ttf_set_weight(ttf_base_weight());
+        // 字号标注不比这行样字大，小字号几行挨得近时不互相压。/ The size label is never larger than its sample line,
+        // so the tightly spaced small sizes do not overlap.
+        const int spec_px = line->px < UI_PX_CAPTION ? line->px : UI_PX_CAPTION;
         ui_text_vc(
-            fb, UI_MARGIN, y + line->px / 2, UI_PX_CAPTION, spec,
+            fb, UI_MARGIN, y + line->px / 2, spec_px, spec,
             EPD_DRAW_ALIGN_LEFT, false
         );
         ttf_set_weight(wght);
