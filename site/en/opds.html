@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eef0f4">
+<title>OPDS Library panel · Treader</title>
+<meta name="description" content="A library panel you deploy with Docker: upload books and comics, get them converted for e-ink, and download them in Treader and other readers through an OPDS catalog. Cloudflare Tunnel built in.">
+<link rel="alternate" hreflang="zh-CN" href="../opds.html">
+<link rel="alternate" hreflang="en" href="opds.html">
+<link rel="alternate" hreflang="ko" href="../ko/opds.html">
+<link rel="stylesheet" href="../assets/site.css?v=dev">
+</head>
+<body data-page="opds">
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="./"><img src="../img/treader-logo-horizontal.svg" alt="Treader 2.0" width="120" height="30"></a>
+    <nav class="links">
+      <a href="./">Overview</a><a href="flash.html">Flash</a><a class="on" href="opds.html">OPDS Library</a>
+      <a href="https://github.com/bidabrain/treader-eink/blob/main/opds-library/README.en.md">Docs</a>
+    </nav>
+    <div class="langs"><a href="../opds.html" hreflang="zh-CN">中文</a><span class="on">EN</span><a href="../ko/opds.html" hreflang="ko">한국어</a></div>
+    <a class="cta" href="https://github.com/bidabrain/treader-eink">GitHub ↗</a>
+    <button class="menu-btn" type="button" aria-label="Menu">MENU</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <div>
+      <div class="mono">Self-hosted · Docker · OPDS 1.2</div>
+      <h1 class="h2">Your own library,<br>one tap from the reader.</h1>
+    </div>
+    <p class="lead">OPDS Library is a library panel for your NAS or computer. Upload books and comics in the browser and it converts them for 4.7-inch e-ink screens; add its address as a source in Treader to browse, search and download on the device.</p>
+  </div>
+
+  <figure class="shot">
+    <img src="../img/opds-library/en-library.webp" width="1280" height="820" alt="The panel's book shelf">
+    <figcaption>The library: books and comics apart, with cover, title, author and format at a glance</figcaption>
+  </figure>
+
+  <h2 class="section-title" id="features">What it does</h2>
+  <div class="feats">
+    <div class="box">
+      <span class="mono">Books</span>
+      <h3>Books go straight in</h3>
+      <p>EPUB, MOBI, AZW3 and TXT are added as they are. Large images inside are shrunk and turned gray, so books get smaller and look clearer on e-ink.</p>
+    </div>
+    <div class="box">
+      <span class="mono">TXT</span>
+      <h3>Tidy TXT</h3>
+      <p>GBK, Big5, UTF-16 and other encodings are detected and stored as UTF-8, with chapters split at heading lines. Upload a cover to turn it into an EPUB with a table of contents.</p>
+    </div>
+    <div class="box">
+      <span class="mono">PDF</span>
+      <h3>PDF to EPUB</h3>
+      <p>Text PDFs lose their running heads, footers and page numbers, get their paragraphs rejoined and are split by bookmarks into an EPUB. Scanned PDFs have no text, so you are offered a comic instead.</p>
+    </div>
+    <div class="box">
+      <span class="mono">Comics</span>
+      <h3>Every comic a CBZ</h3>
+      <p>CBZ, CBR, ZIP, RAR, PDF or image folders: spreads split, white borders trimmed, pages fitted and dithered to 16 grays. Whole-volume PDFs are split into episodes by their contents.</p>
+    </div>
+    <div class="box">
+      <span class="mono">Library</span>
+      <h3>Organize in the panel</h3>
+      <p>Edit title, author, cover, series and episode, and the changes are written back into the file. Rename or delete a whole series. Calibre works in the background; you never touch its interface.</p>
+    </div>
+    <div class="box">
+      <span class="mono">Access</span>
+      <h3>Reachable from anywhere</h3>
+      <p>Cloudflare Tunnel is built in, with the panel and the catalog on one HTTPS domain. The panel and OPDS each have a password, and OPDS can go without one.</p>
+    </div>
+  </div>
+
+  <div class="shots">
+    <figure class="shot">
+      <img src="../img/opds-library/en-series.webp" width="1280" height="820" loading="lazy" alt="A comic series">
+      <figcaption>Comics sorted by series and episode; in Treader they download into comics/ on the TF card</figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="../img/opds-library/en-settings.webp" width="1280" height="820" loading="lazy" alt="Settings">
+      <figcaption>Settings: catalog address and password, comic options, book images, TXT chapter rules, tunnel</figcaption>
+    </figure>
+  </div>
+
+  <h2 class="section-title" id="deploy">Deploy</h2>
+  <div class="opds-steps">
+    <div class="box">
+      <span class="mono">Step 1 — Docker</span>
+      <h3>Start the container</h3>
+      <p>Install Docker on your NAS or computer (Synology, QNAP and Raspberry Pi all work; the image is built for amd64 and arm64). Make a folder with a <code>compose.yaml</code>:</p>
+<pre class="cmd">services:
+  opds-library:
+    image: ghcr.io/bidabrain/opds-library:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data</pre>
+      <p>Then run <code>docker compose up -d</code>. The library, covers and settings live in <code>data/</code>; upgrade with <code>docker compose pull &amp;&amp; docker compose up -d</code>.</p>
+    </div>
+    <div class="box">
+      <span class="mono">Step 2 — Panel</span>
+      <h3>Set a password, upload</h3>
+      <ol>
+        <li>Open <code>http://NAS-address:8080</code> and set a panel password.</li>
+        <li>On the Upload page, drop files or whole folders. Put comic images as <code>Series/Episode 1/images</code> and the series and episode are picked up.</li>
+        <li>Large files go up in 32 MB chunks and resume if interrupted.</li>
+        <li>Settings › OPDS catalog shows the catalog address; set an OPDS user name and password if you want one.</li>
+      </ol>
+    </div>
+    <div class="box">
+      <span class="mono">Step 3 — Treader</span>
+      <h3>Add it in the reader</h3>
+      <p>On the Read Pico: <b>Online sources</b> at the top right of the library (or <b>Settings › Content sources</b>) › Add, then enter a name, the address <code>http://NAS-address:8080/opds</code> and the password if there is one.</p>
+      <p>Browse by recently added, title, author and comic series, or search. Books download into the library and comics into <code>comics/</code>. KOReader and other OPDS readers can use the same address.</p>
+    </div>
+    <div class="box">
+      <span class="mono">Step 4 — Tunnel (optional)</span>
+      <h3>Put it online</h3>
+      <ol>
+        <li>In Cloudflare Zero Trust › Networks › Tunnels, create a tunnel and copy its token.</li>
+        <li>Add a public hostname such as <code>books.example.com</code> with the service <code>http://localhost:8080</code>.</li>
+        <li>Paste the token in the panel under Settings › Cloudflare Tunnel and save (or set <code>TUNNEL_TOKEN</code> in the compose file).</li>
+        <li>Change the source address to <code>https://books.example.com/opds</code>.</li>
+      </ol>
+      <p>Leave Cloudflare Access and Bot Fight Mode off for this domain, or readers will be blocked. Set an OPDS password once it is on the internet.</p>
+    </div>
+  </div>
+
+  <h2 class="section-title" id="try">Try it</h2>
+  <div class="opds-steps">
+    <div class="box blue">
+      <span class="mono" style="color:#3a5f9c">Try it in 5 minutes</span>
+      <h3>Start on your computer</h3>
+      <p>To try it before touching the NAS, run one line on a computer with Docker Desktop:</p>
+<pre class="cmd">docker run --rm -p 8080:8080 -v opds-try:/data ghcr.io/bidabrain/opds-library:latest</pre>
+      <p>Open <code>http://localhost:8080</code>, set a password, drop in a few EPUB and TXT files and a comic folder, and wait for the jobs to finish. With the Read Pico on the same Wi-Fi, use <code>http://computer-LAN-IP:8080/opds</code> as the source address and download on the device. Press Ctrl+C to stop; the data stays in the Docker volume <code>opds-try</code> until you run <code>docker volume rm opds-try</code>.</p>
+    </div>
+    <div class="box">
+      <span class="mono">Good to know</span>
+      <h3>Notes and limits</h3>
+      <ul>
+        <li>OPDS 1.2 only, which Treader and most e-ink readers understand.</li>
+        <li>Books with DRM cannot be processed; scanned PDFs get no text recognition and can only become comics.</li>
+        <li>AZW3 and MOBI cannot hold a series, so the series lives in the library only; the catalog still groups by it.</li>
+        <li>Comic options apply to later uploads; the defaults suit 4.7-inch 16-gray e-ink.</li>
+        <li>One user, no accounts. Source and full notes: <a class="link" href="https://github.com/bidabrain/treader-eink/tree/main/opds-library">opds-library ↗</a>.</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <a class="brand" href="./">Treader<i>.</i></a>
+    <nav><a href="./">Overview</a><a href="flash.html">Flash</a><a href="https://github.com/bidabrain/treader-eink/tree/main/opds-library">OPDS Library source ↗</a><a href="https://github.com/bidabrain/treader-eink">GitHub ↗</a></nav>
+    <div class="fine"><span>OPDS Library · Apache-2.0 · Calibre and cloudflared in the image are separate programs</span><span>Unofficial tool, not affiliated with MindReset.</span></div>
+  </div>
+</footer>
+<script src="../assets/site.js?v=dev" defer></script>
+</body>
+</html>

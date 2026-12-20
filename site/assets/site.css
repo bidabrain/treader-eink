@@ -329,3 +329,18 @@ html[data-dev=pico] .only-metalio, html[data-dev=metalio] .only-pico, html:not([
 .backup { margin-left: 10px; background: none; border: 1px solid #6b7384; color: #dfe4ec; border-radius: 999px; padding: 10px 18px; font: inherit; font-size: 13px; cursor: pointer; }
 .backup:disabled { opacity: .45; cursor: default; }
 @media (max-width: 620px) { .devices { grid-template-columns: 1fr; } .backup { margin: 10px 0 0; } }
+
+/* ---- OPDS 书库页 / OPDS Library page ---- */
+.shot { margin: 0 0 16px; border: 1px solid var(--line); background: var(--white); }
+.shot img { display: block; width: 100%; height: auto; }
+.shot figcaption { font: 11px/1.6 var(--mono); color: var(--muted); padding: 10px 14px; border-top: 1px solid var(--line); }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 16px 0; }
+.feats .box h3 { font-size: 22px; }
+.cmd { background: #12151b; color: #c9d0dc; font: 12px/1.75 var(--mono); padding: 14px 16px; margin: 12px 0; overflow-x: auto; white-space: pre; }
+.box ol { padding-left: 20px; margin: 8px 0; }
+.opds-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+.opds-steps .wide { grid-column: 1 / -1; }
+.section-title { font: 30px/1.2 var(--serif); letter-spacing: -.02em; margin: 56px 0 6px; }
+@media (max-width: 900px) { .feats { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 700px) { .feats, .shots, .opds-steps { grid-template-columns: 1fr; } }

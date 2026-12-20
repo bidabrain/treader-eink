@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eef0f4">
+<title>OPDS 书库面板 · Treader</title>
+<meta name="description" content="用 Docker 部署的书库面板：上传小说和漫画，自动转成适合墨水屏的格式，用 OPDS 书源给 Treader 和其他阅读器下载。内置 Cloudflare Tunnel。">
+<link rel="alternate" hreflang="zh-CN" href="opds.html">
+<link rel="alternate" hreflang="en" href="en/opds.html">
+<link rel="alternate" hreflang="ko" href="ko/opds.html">
+<link rel="stylesheet" href="assets/site.css?v=dev">
+</head>
+<body data-page="opds">
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="./"><img src="img/treader-logo-horizontal.svg" alt="Treader 2.0" width="120" height="30"></a>
+    <nav class="links">
+      <a href="./">介绍</a><a href="flash.html">刷机</a><a class="on" href="opds.html">OPDS 书库</a>
+      <a href="https://github.com/bidabrain/treader-eink/tree/main/opds-library">文档</a>
+    </nav>
+    <div class="langs"><span class="on">中文</span><a href="en/opds.html" hreflang="en">EN</a><a href="ko/opds.html" hreflang="ko">한국어</a></div>
+    <a class="cta" href="https://github.com/bidabrain/treader-eink">GitHub ↗</a>
+    <button class="menu-btn" type="button" aria-label="菜单">MENU</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <div>
+      <div class="mono">Self-hosted · Docker · OPDS 1.2</div>
+      <h1 class="h2">自己的书库，<br>随时下到阅读器。</h1>
+    </div>
+    <p class="lead">OPDS Library 是一个放在 NAS 或电脑上的书库面板。在网页里上传小说和漫画，它会转成适合 4.7 寸墨水屏的格式；Treader 加上书源地址，就能在设备上浏览、搜索和下载。</p>
+  </div>
+
+  <figure class="shot">
+    <img src="img/opds-library/zh-library.webp" width="1280" height="820" alt="书库面板的小说页">
+    <figcaption>书库：小说和漫画分开，封面、书名、作者、格式一目了然</figcaption>
+  </figure>
+
+  <h2 class="section-title" id="features">能做什么</h2>
+  <div class="feats">
+    <div class="box">
+      <span class="mono">Books</span>
+      <h3>小说直接入库</h3>
+      <p>EPUB、MOBI、AZW3、TXT 直接入库。书里的大图顺手缩小并转灰阶，书更小，墨水屏上也更清楚。</p>
+    </div>
+    <div class="box">
+      <span class="mono">TXT</span>
+      <h3>TXT 自动整理</h3>
+      <p>自动识别 GBK、Big5、UTF-16 等编码，统一存成 UTF-8，按“第…章”分章。也可以上传封面，转成带目录的 EPUB。</p>
+    </div>
+    <div class="box">
+      <span class="mono">PDF</span>
+      <h3>PDF 转 EPUB</h3>
+      <p>有文字的 PDF 去掉页眉页脚和页码、接回段落、按书签分章，生成 EPUB。扫描版没有文字，会提示你改成漫画。</p>
+    </div>
+    <div class="box">
+      <span class="mono">Comics</span>
+      <h3>漫画统一成 CBZ</h3>
+      <p>CBZ、CBR、ZIP、RAR、PDF、图片文件夹都行：拆跨页、切白边、缩放、16 级灰抖动。整卷 PDF 按目录自动分话。</p>
+    </div>
+    <div class="box">
+      <span class="mono">Library</span>
+      <h3>在面板里整理</h3>
+      <p>改书名、作者、封面、系列和话数，改动会写回文件。系列可以整体改名或删除。Calibre 只在后台干活，不用碰它的界面。</p>
+    </div>
+    <div class="box">
+      <span class="mono">Access</span>
+      <h3>外网也能用</h3>
+      <p>内置 Cloudflare Tunnel，面板和书源走同一个 HTTPS 域名。面板和 OPDS 各有一个密码，OPDS 也可以不设。</p>
+    </div>
+  </div>
+
+  <div class="shots">
+    <figure class="shot">
+      <img src="img/opds-library/zh-series.webp" width="1280" height="820" loading="lazy" alt="漫画系列页">
+      <figcaption>漫画按系列和话数排好，下载到 Treader 后进 TF 卡的 comics/</figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="img/opds-library/zh-settings.webp" width="1280" height="820" loading="lazy" alt="设置页">
+      <figcaption>设置：书源地址和密码、漫画参数、书里的图、TXT 分章规则、隧道</figcaption>
+    </figure>
+  </div>
+
+  <h2 class="section-title" id="deploy">部署</h2>
+  <div class="opds-steps">
+    <div class="box">
+      <span class="mono">Step 1 — Docker</span>
+      <h3>启动容器</h3>
+      <p>NAS 或电脑上装好 Docker（群晖、威联通、树莓派都可以，镜像支持 amd64 和 arm64）。新建一个文件夹，放一个 <code>compose.yaml</code>：</p>
+<pre class="cmd">services:
+  opds-library:
+    image: ghcr.io/bidabrain/opds-library:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data</pre>
+      <p>然后运行 <code>docker compose up -d</code>。书库、封面和设置都在 <code>data/</code> 里，升级用 <code>docker compose pull &amp;&amp; docker compose up -d</code>。</p>
+    </div>
+    <div class="box">
+      <span class="mono">Step 2 — Panel</span>
+      <h3>设密码、上传</h3>
+      <ol>
+        <li>浏览器打开 <code>http://NAS地址:8080</code>，设一个面板密码。</li>
+        <li>在“上传”页拖入文件或整个文件夹。漫画图片按 <code>系列名/第1话/图片</code> 放，系列和话数会自动认出来。</li>
+        <li>大文件按 32 MB 分块上传，断了可以接着传。</li>
+        <li>在“设置 › OPDS 书源”看到书源地址，需要的话设 OPDS 用户名和密码。</li>
+      </ol>
+    </div>
+    <div class="box">
+      <span class="mono">Step 3 — Treader</span>
+      <h3>在阅读器里添加</h3>
+      <p>在小纸 Pico 上：书库右上角的<b>网上书源</b>（或 <b>设置 › 内容来源</b>）→ 添加，填名称、地址 <code>http://NAS地址:8080/opds</code>，有密码就填上。</p>
+      <p>之后可以按最近添加、书名、作者、漫画系列浏览，也能搜索。小说下载到书库，漫画下载到 <code>comics/</code>。KOReader 等支持 OPDS 的阅读器也能用同一个地址。</p>
+    </div>
+    <div class="box">
+      <span class="mono">Step 4 — Tunnel（可选）</span>
+      <h3>放到外网</h3>
+      <ol>
+        <li>Cloudflare Zero Trust › Networks › Tunnels 新建隧道，复制 token。</li>
+        <li>给隧道加公网主机名，比如 <code>books.example.com</code>，服务填 <code>http://localhost:8080</code>。</li>
+        <li>在面板“设置 › Cloudflare Tunnel”里填 token 保存（或在 compose 里加 <code>TUNNEL_TOKEN</code>）。</li>
+        <li>书源地址改成 <code>https://books.example.com/opds</code>。</li>
+      </ol>
+      <p>别给这个域名开 Cloudflare Access 和 Bot Fight Mode，否则阅读器会被挡住。放到外网建议给 OPDS 设密码。</p>
+    </div>
+  </div>
+
+  <h2 class="section-title" id="try">试用</h2>
+  <div class="opds-steps">
+    <div class="box blue">
+      <span class="mono" style="color:#3a5f9c">Try it in 5 minutes</span>
+      <h3>先在电脑上试一下</h3>
+      <p>不想先动 NAS，可以在装了 Docker Desktop 的电脑上跑一行：</p>
+<pre class="cmd">docker run --rm -p 8080:8080 -v opds-try:/data ghcr.io/bidabrain/opds-library:latest</pre>
+      <p>打开 <code>http://localhost:8080</code>，设个密码，拖几本 EPUB、TXT 和一个漫画文件夹进去，等任务完成。小纸 Pico 和电脑连同一个 Wi-Fi，书源地址填 <code>http://电脑的局域网 IP:8080/opds</code>，就能在设备上下载。试完按 Ctrl+C 停止，数据在 Docker 卷 <code>opds-try</code> 里，用 <code>docker volume rm opds-try</code> 删掉。</p>
+    </div>
+    <div class="box">
+      <span class="mono">Good to know</span>
+      <h3>说明和限制</h3>
+      <ul>
+        <li>只做 OPDS 1.2，Treader 和大多数墨水屏阅读器都认。</li>
+        <li>带 DRM 的书处理不了；扫描版 PDF 不做文字识别，只能当漫画。</li>
+        <li>AZW3、MOBI 存不了系列，系列只记在书库里，书源里照样按系列显示。</li>
+        <li>漫画参数只影响以后的上传；默认值适合 4.7 寸 16 级灰墨水屏。</li>
+        <li>单用户，没有多账号。源码和完整说明在 <a class="link" href="https://github.com/bidabrain/treader-eink/tree/main/opds-library">opds-library ↗</a>。</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <a class="brand" href="./">Treader<i>.</i></a>
+    <nav><a href="./">介绍</a><a href="flash.html">刷机</a><a href="https://github.com/bidabrain/treader-eink/tree/main/opds-library">OPDS Library 源码 ↗</a><a href="https://github.com/bidabrain/treader-eink">GitHub ↗</a></nav>
+    <div class="fine"><span>OPDS Library · Apache-2.0 · 镜像里的 Calibre 和 cloudflared 是独立程序</span><span>非官方工具，与 MindReset 没有隶属关系。</span></div>
+  </div>
+</footer>
+<script src="assets/site.js?v=dev" defer></script>
+</body>
+</html>

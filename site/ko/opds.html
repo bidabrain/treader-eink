@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eef0f4">
+<title>OPDS 서재 패널 · Treader</title>
+<meta name="description" content="Docker로 배포하는 서재 패널: 책과 만화를 올리면 전자잉크에 맞게 바꾸고, OPDS 카탈로그로 Treader와 다른 리더에서 받을 수 있습니다. Cloudflare Tunnel 내장.">
+<link rel="alternate" hreflang="zh-CN" href="../opds.html">
+<link rel="alternate" hreflang="en" href="../en/opds.html">
+<link rel="alternate" hreflang="ko" href="opds.html">
+<link rel="stylesheet" href="../assets/site.css?v=dev">
+</head>
+<body data-page="opds">
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="./"><img src="../img/treader-logo-horizontal.svg" alt="Treader 2.0" width="120" height="30"></a>
+    <nav class="links">
+      <a href="./">소개</a><a href="flash.html">설치</a><a class="on" href="opds.html">OPDS 서재</a>
+      <a href="https://github.com/bidabrain/treader-eink/blob/main/opds-library/README.ko.md">문서</a>
+    </nav>
+    <div class="langs"><a href="../opds.html" hreflang="zh-CN">中文</a><a href="../en/opds.html" hreflang="en">EN</a><span class="on">한국어</span></div>
+    <a class="cta" href="https://github.com/bidabrain/treader-eink">GitHub ↗</a>
+    <button class="menu-btn" type="button" aria-label="메뉴">MENU</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <div>
+      <div class="mono">Self-hosted · Docker · OPDS 1.2</div>
+      <h1 class="h2">나만의 서재를<br>리더로 바로.</h1>
+    </div>
+    <p class="lead">OPDS Library는 NAS나 컴퓨터에 두는 서재 패널입니다. 브라우저에서 책과 만화를 올리면 4.7인치 전자잉크 화면에 맞게 바꿔 주고, Treader에 주소를 소스로 추가하면 기기에서 둘러보고 검색하고 받을 수 있습니다.</p>
+  </div>
+
+  <figure class="shot">
+    <img src="../img/opds-library/ko-library.webp" width="1280" height="820" alt="패널의 책 목록">
+    <figcaption>서재: 책과 만화를 나눠 표지, 제목, 저자, 형식을 한눈에</figcaption>
+  </figure>
+
+  <h2 class="section-title" id="features">하는 일</h2>
+  <div class="feats">
+    <div class="box">
+      <span class="mono">Books</span>
+      <h3>책은 바로 추가</h3>
+      <p>EPUB, MOBI, AZW3, TXT는 그대로 추가합니다. 책 속 큰 이미지는 줄이고 흑백으로 바꿔 책이 작아지고 전자잉크에서 더 또렷합니다.</p>
+    </div>
+    <div class="box">
+      <span class="mono">TXT</span>
+      <h3>TXT 자동 정리</h3>
+      <p>GBK, Big5, UTF-16 등 인코딩을 알아내 UTF-8로 저장하고 제목 줄로 장을 나눕니다. 표지를 올려 목차가 있는 EPUB로 바꿀 수도 있습니다.</p>
+    </div>
+    <div class="box">
+      <span class="mono">PDF</span>
+      <h3>PDF를 EPUB로</h3>
+      <p>텍스트 PDF는 머리글, 바닥글, 쪽 번호를 지우고 문단을 잇고 책갈피로 장을 나눠 EPUB로 만듭니다. 스캔 PDF는 텍스트가 없어 만화로 바꾸도록 안내합니다.</p>
+    </div>
+    <div class="box">
+      <span class="mono">Comics</span>
+      <h3>만화는 모두 CBZ</h3>
+      <p>CBZ, CBR, ZIP, RAR, PDF, 이미지 폴더 모두 됩니다: 펼침면 나누기, 흰 여백 자르기, 화면 맞춤, 16단계 디더링. 권 단위 PDF는 목차로 화를 나눕니다.</p>
+    </div>
+    <div class="box">
+      <span class="mono">Library</span>
+      <h3>패널에서 정리</h3>
+      <p>제목, 저자, 표지, 시리즈, 화를 고치면 파일에도 기록됩니다. 시리즈 전체 이름 바꾸기와 삭제도 됩니다. Calibre는 뒤에서만 일하므로 그 화면을 열 필요가 없습니다.</p>
+    </div>
+    <div class="box">
+      <span class="mono">Access</span>
+      <h3>밖에서도 접속</h3>
+      <p>Cloudflare Tunnel이 들어 있어 패널과 카탈로그가 한 HTTPS 도메인을 씁니다. 패널과 OPDS는 비밀번호가 따로이며 OPDS는 없어도 됩니다.</p>
+    </div>
+  </div>
+
+  <div class="shots">
+    <figure class="shot">
+      <img src="../img/opds-library/ko-series.webp" width="1280" height="820" loading="lazy" alt="만화 시리즈">
+      <figcaption>만화는 시리즈와 화 순서로 정리되며 Treader에서는 TF 카드의 comics/로 받습니다</figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="../img/opds-library/ko-settings.webp" width="1280" height="820" loading="lazy" alt="설정">
+      <figcaption>설정: 카탈로그 주소와 비밀번호, 만화 처리, 책 속 이미지, TXT 장 규칙, 터널</figcaption>
+    </figure>
+  </div>
+
+  <h2 class="section-title" id="deploy">배포</h2>
+  <div class="opds-steps">
+    <div class="box">
+      <span class="mono">Step 1 — Docker</span>
+      <h3>컨테이너 시작</h3>
+      <p>NAS나 컴퓨터에 Docker를 설치합니다(Synology, QNAP, 라즈베리 파이 모두 됨; 이미지는 amd64와 arm64용). 폴더를 하나 만들고 <code>compose.yaml</code>을 둡니다:</p>
+<pre class="cmd">services:
+  opds-library:
+    image: ghcr.io/bidabrain/opds-library:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data</pre>
+      <p>그리고 <code>docker compose up -d</code>를 실행합니다. 서재, 표지, 설정은 <code>data/</code>에 있으며 업그레이드는 <code>docker compose pull &amp;&amp; docker compose up -d</code>입니다.</p>
+    </div>
+    <div class="box">
+      <span class="mono">Step 2 — Panel</span>
+      <h3>비밀번호 정하고 올리기</h3>
+      <ol>
+        <li><code>http://NAS주소:8080</code>을 열고 패널 비밀번호를 정합니다.</li>
+        <li>업로드 페이지에 파일이나 폴더를 통째로 끌어다 놓습니다. 만화 이미지를 <code>시리즈/1화/이미지</code>로 두면 시리즈와 화를 알아서 인식합니다.</li>
+        <li>큰 파일은 32 MB씩 나눠 올리며 끊겨도 이어서 올립니다.</li>
+        <li>설정 › OPDS 카탈로그에서 주소를 확인하고, 필요하면 OPDS 사용자 이름과 비밀번호를 정합니다.</li>
+      </ol>
+    </div>
+    <div class="box">
+      <span class="mono">Step 3 — Treader</span>
+      <h3>리더에 추가</h3>
+      <p>Read Pico에서: 서재 오른쪽 위의 <b>온라인 소스</b>(또는 <b>설정 › 콘텐츠 소스</b>) › 추가에서 이름, 주소 <code>http://NAS주소:8080/opds</code>, 비밀번호가 있으면 비밀번호를 넣습니다.</p>
+      <p>최근 추가, 제목, 저자, 만화 시리즈별로 둘러보거나 검색할 수 있습니다. 책은 서재로, 만화는 <code>comics/</code>로 받습니다. KOReader 같은 OPDS 리더도 같은 주소를 쓸 수 있습니다.</p>
+    </div>
+    <div class="box">
+      <span class="mono">Step 4 — Tunnel (선택)</span>
+      <h3>인터넷에 공개</h3>
+      <ol>
+        <li>Cloudflare Zero Trust › Networks › Tunnels에서 터널을 만들고 토큰을 복사합니다.</li>
+        <li><code>books.example.com</code> 같은 공개 호스트 이름을 추가하고 서비스를 <code>http://localhost:8080</code>으로 정합니다.</li>
+        <li>패널의 설정 › Cloudflare Tunnel에 토큰을 넣고 저장합니다(또는 compose에 <code>TUNNEL_TOKEN</code>).</li>
+        <li>소스 주소를 <code>https://books.example.com/opds</code>로 바꿉니다.</li>
+      </ol>
+      <p>이 도메인에 Cloudflare Access와 Bot Fight Mode를 켜지 마세요. 리더가 차단됩니다. 인터넷에 공개하면 OPDS 비밀번호를 정하세요.</p>
+    </div>
+  </div>
+
+  <h2 class="section-title" id="try">체험</h2>
+  <div class="opds-steps">
+    <div class="box blue">
+      <span class="mono" style="color:#3a5f9c">Try it in 5 minutes</span>
+      <h3>먼저 컴퓨터에서</h3>
+      <p>NAS를 건드리기 전에 Docker Desktop이 있는 컴퓨터에서 한 줄로 해 볼 수 있습니다:</p>
+<pre class="cmd">docker run --rm -p 8080:8080 -v opds-try:/data ghcr.io/bidabrain/opds-library:latest</pre>
+      <p><code>http://localhost:8080</code>을 열고 비밀번호를 정한 뒤 EPUB, TXT 몇 권과 만화 폴더를 끌어다 놓고 작업이 끝나길 기다립니다. Read Pico를 같은 Wi-Fi에 두고 소스 주소를 <code>http://컴퓨터의 LAN IP:8080/opds</code>로 넣으면 기기에서 받을 수 있습니다. Ctrl+C로 멈추며, 데이터는 Docker 볼륨 <code>opds-try</code>에 남아 <code>docker volume rm opds-try</code>로 지웁니다.</p>
+    </div>
+    <div class="box">
+      <span class="mono">Good to know</span>
+      <h3>참고와 제한</h3>
+      <ul>
+        <li>OPDS 1.2만 지원하며 Treader와 대부분의 전자잉크 리더가 읽습니다.</li>
+        <li>DRM이 걸린 책은 처리할 수 없고, 스캔 PDF는 문자 인식 없이 만화로만 바꿀 수 있습니다.</li>
+        <li>AZW3, MOBI는 시리즈를 저장할 수 없어 서재에만 기록되며 카탈로그에서는 그대로 시리즈별로 보입니다.</li>
+        <li>만화 설정은 이후 업로드에 적용되며 기본값은 4.7인치 16단계 흑백 전자잉크에 맞습니다.</li>
+        <li>사용자 한 명, 계정 기능 없음. 소스와 전체 설명: <a class="link" href="https://github.com/bidabrain/treader-eink/tree/main/opds-library">opds-library ↗</a>.</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <a class="brand" href="./">Treader<i>.</i></a>
+    <nav><a href="./">소개</a><a href="flash.html">설치</a><a href="https://github.com/bidabrain/treader-eink/tree/main/opds-library">OPDS Library 소스 ↗</a><a href="https://github.com/bidabrain/treader-eink">GitHub ↗</a></nav>
+    <div class="fine"><span>OPDS Library · Apache-2.0 · 이미지 안의 Calibre와 cloudflared는 별도 프로그램입니다</span><span>비공식 도구이며 MindReset과 관계가 없습니다.</span></div>
+  </div>
+</footer>
+<script src="../assets/site.js?v=dev" defer></script>
+</body>
+</html>

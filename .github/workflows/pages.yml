@@ -40,6 +40,7 @@ jobs:
           cp docs/images/device/*.jpg site/img/device/
           cp docs/images/brand/treader-logo-horizontal*.svg site/img/
           cp -r docs/images/gallery site/img/
+          mkdir -p site/img/opds-library && cp docs/images/opds-library/*.webp site/img/opds-library/
           cp docs/CHANGELOG.md site/changelog.md
       # 页面引用 assets 时写 ?v=dev，发布时换成这次提交，浏览器每次上线都取新的样式和脚本，不用旧缓存。
       # Pages reference assets with ?v=dev; publishing swaps in this commit so browsers fetch fresh styles and scripts
