@@ -1,9 +1,9 @@
 {
   "screens-reading": [
+    ["home/normal_100.png", "阅读首页"],
     ["demo_book/shelf_100.png", "书库"],
     ["demo_book/reader_100.png", "阅读"],
-    ["demo_book/toolbar_100.png", "阅读工具条"],
-    ["demo_lock/card_100.png", "锁屏 · 书卡"]
+    ["demo_book/toolbar_100.png", "阅读工具条"]
   ],
   "screens-comics": [
     ["demo_comic/shelf_100.png", "漫画"],

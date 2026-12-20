@@ -1,9 +1,9 @@
 {
   "screens-reading": [
+    ["home/normal_100.png", "Reading home"],
     ["demo_book/shelf_100.png", "Library"],
     ["demo_book/reader_100.png", "Reading"],
-    ["demo_book/toolbar_100.png", "Reading toolbar"],
-    ["demo_lock/card_100.png", "Lock screen · book card"]
+    ["demo_book/toolbar_100.png", "Reading toolbar"]
   ],
   "screens-comics": [
     ["demo_comic/shelf_100.png", "Comics"],

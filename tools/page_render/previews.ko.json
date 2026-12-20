@@ -1,9 +1,9 @@
 {
   "screens-reading": [
+    ["home/normal_100.png", "독서 홈"],
     ["demo_book/shelf_100.png", "서재"],
     ["demo_book/reader_100.png", "읽기"],
-    ["demo_book/toolbar_100.png", "읽기 도구 모음"],
-    ["demo_lock/card_100.png", "잠금 화면 · 책 카드"]
+    ["demo_book/toolbar_100.png", "읽기 도구 모음"]
   ],
   "screens-comics": [
     ["demo_comic/shelf_100.png", "만화"],
