@@ -161,6 +161,9 @@ static portMUX_TYPE s_event_lock = portMUX_INITIALIZER_UNLOCKED;
 static uint16_t s_out;   // TCA9555 输出脚当前值 / Current TCA9555 output levels
 static int s_vcom_mv = DEFAULT_VCOM_MV;
 static bool s_vcom_known;
+// 上电时换成了新读到的 VCOM（见 tr_board_epd_vcom_changed）。/ VCOM switched to a newly read value at power-on (see
+// tr_board_epd_vcom_changed).
+static volatile bool s_vcom_changed;
 static metalio_keys_t s_keys;
 static bool s_keys_paused = true;
 static bool s_key_irq_ready;
@@ -386,6 +389,10 @@ static bool epd_power_on_once(epd_ctrl_state_t* state) {
         ESP_LOGI(TAG, "VCOM %d -> %u mV", s_vcom_mv, factory);
         s_vcom_mv = (int)factory;
         s_vcom_known = true;
+        // 高压轨每刷一次就断，新值下一次上电就生效；再让系统整屏 GC16 一次（照 Metalio 官方固件）。/ The rails drop
+        // after every update, so the new value takes effect at the next power-on; also have the system do one full
+        // GC16 (after the Metalio vendor firmware).
+        s_vcom_changed = true;
     }
     err = tps65185_set_vcom_mv(s_tps, (unsigned)s_vcom_mv);
     if (err != ESP_OK) {
@@ -858,6 +865,11 @@ const EpdWaveform* tr_board_gray8_waveform(void) { return &E0470_GRAY8_WAVEFORM;
 // refreshes and recovery use the full 48-phase tables (after the vendor firmware): the trimmed ones save time but
 // clear ghosting less well.
 const EpdWaveform* tr_board_cleanup_waveform(void) { return &E0470_FULL_WAVEFORM; }
+bool tr_board_epd_vcom_changed(void) {
+    const bool changed = s_vcom_changed;
+    s_vcom_changed = false;
+    return changed;
+}
 
 // 供数不足退到 16 MHz：这块板行长是固定钟数，16 MHz 下每帧长 25%，每一相多驱动 25%，残影和发灰更重；所以不在联网、
 // 又连续 PCLK_RESTORE_AFTER 次刷屏没出事就回 20 MHz，回去后又欠载，下次要等的次数翻倍。

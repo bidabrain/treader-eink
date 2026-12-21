@@ -95,6 +95,11 @@ const EpdWaveform* tr_board_gray8_waveform(void);
 /// cleanups, full refreshes and recovery; NULL means the everyday tr_board_waveform().
 const EpdWaveform* tr_board_cleanup_waveform(void);
 
+/// 上次问过之后，板子是否在上电时换成了新读到的 VCOM；问一次就清掉。为真时系统把这次推屏升成整屏 GC16。没有这回事的板子
+/// 返回 false。/ Whether the board switched to a newly read VCOM at power-on since the last call; reading clears it.
+/// When true the system makes this update a full-screen GC16. Boards without this return false.
+bool tr_board_epd_vcom_changed(void);
+
 /// 每次推屏、打开高压轨之前调：按这次的波形和模式调好板级扫描时序。bulk_io 为真表示后台在大量读写 PSRAM（读卡、联网），
 /// 喂行要多留余量。/ Call before every update, before the rails go on: set the board's scan timing for this waveform
 /// and mode. bulk_io means the background is moving a lot through PSRAM (card I/O, networking), so line feeding needs

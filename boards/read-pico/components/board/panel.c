@@ -23,6 +23,8 @@ const EpdWaveform* tr_board_follow_waveform(void) { return &E0470_FOLLOW_WAVEFOR
 const EpdWaveform* tr_board_gray8_waveform(void) { return &E0470_GRAY8_WAVEFORM; }
 // 补全刷也用日常的裁剪表。/ Cleanups use the everyday trimmed table too.
 const EpdWaveform* tr_board_cleanup_waveform(void) { return NULL; }
+// VCOM 开机从 PMU 读一次，不会中途换。/ VCOM is read once from the PMU at boot and never changes later.
+bool tr_board_epd_vcom_changed(void) { return false; }
 
 // 20 相完整/原厂 DU 按厂家时序走 FULL；只有触摸笔迹用的 8 帧跟随 DU 走 FAST。
 // 20-phase full / vendor DU uses FULL timing; the 8-frame FOLLOW DU used for ink trails uses FAST.
