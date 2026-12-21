@@ -13,7 +13,7 @@
 ![Target](https://img.shields.io/badge/target-ESP32--S3-E7352C?style=for-the-badge&logo=espressif&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)
 
-**Treader는 Read Pico용 전자잉크 로컬 독서 펌웨어이며, Metalio E-Ink4-Plus용 베타도 있습니다**: TXT / EPUB / MOBI 서재, CBZ 만화, Wi-Fi와 USB 책 전송, 잠금 화면 배경화면과 오늘의 타로, 온라인 업데이트까지 모두 4.7인치 16단계 그레이 전자잉크 화면에 맞춰 새로 설계했습니다.
+**Treader는 Read Pico와 Metalio E-Ink4-Plus용 전자잉크 로컬 독서 펌웨어입니다**: TXT / EPUB / MOBI 서재, CBZ 만화, Wi-Fi와 USB 책 전송, 잠금 화면 배경화면과 오늘의 타로, 온라인 업데이트까지 모두 4.7인치 16단계 그레이 전자잉크 화면에 맞춰 새로 설계했습니다.
 
 MindReset 공식 [Read Pico 예제 펌웨어](https://github.com/MindReset/read_pico_firmware)를 바탕으로, 데모 페이지를 완전한 독서 시스템으로 바꿨습니다.
 
@@ -90,7 +90,7 @@ MindReset 공식 [Read Pico 예제 펌웨어](https://github.com/MindReset/read_
 
 ## 하드웨어
 
-| 항목 | Read Pico | Metalio E-Ink4-Plus(베타) |
+| 항목 | Read Pico | Metalio E-Ink4-Plus |
 | --- | --- | --- |
 | 기기 | Read Pico (RDP-G01-W) | Metalio E-Ink4-Plus |
 | SoC | ESP32-S3, 16 MB flash, 8 MB PSRAM | ESP32-S31, 16 MB flash, 16 MB PSRAM |
@@ -101,7 +101,7 @@ MindReset 공식 [Read Pico 예제 펌웨어](https://github.com/MindReset/read_
 
 전체 하드웨어 표, 핀 배치, 하위 구성 요소는 공식 펌웨어의 원본 설명서를 보세요: [docs/official/README.zh-CN.md](docs/official/README.zh-CN.md).
 
-**Metalio E-Ink4-Plus(베타)**: Treader에는 Metalio E-Ink4-Plus(ESP32-S31, 같은 4.7인치 684×1216 화면)용 펌웨어도 있습니다. 화면은 Read Pico와 같고 프런트라이트와 볼륨 키 넘김이 더해집니다. 보드 코드는 Metalio 실기기에서 검증된 TreaderOS에서 가져왔지만 Treader 자체는 이 보드에서 아직 충분히 시험하지 않아 베타입니다. 배포 파일은 `treader-metalio-<버전>-full.bin` / `-upgrade.bin`(SD 카드 파일은 공통)이고, 온라인 업데이트는 자기 보드의 패키지만 받습니다. 설치 페이지에서 기기를 고른 뒤 설치하세요. **처음 설치하기 전에 그 페이지의 “플래시 백업”을 먼저** 하세요. 순정 펌웨어로 돌아가는 유일한 방법이며, 플래시 전체 지우기는 하지 마세요(순정 보정 데이터가 지워집니다). 직접 빌드: `python tools/build_board.py metalio-e-ink4-plus`, [docs/BOARDS.md](docs/BOARDS.md) 참고.
+**Metalio E-Ink4-Plus**: Treader에는 Metalio E-Ink4-Plus(ESP32-S31, 같은 4.7인치 684×1216 화면)용 펌웨어도 있습니다. 화면은 Read Pico와 같고 프런트라이트와 볼륨 키 넘김이 더해집니다. 보드 코드는 Metalio 실기기에서 검증된 TreaderOS에서 가져왔고, Treader 자체도 Metalio 실기기에서 설치해 시험했습니다. 배포 파일은 `treader-metalio-<버전>-full.bin` / `-upgrade.bin`(SD 카드 파일은 공통)이고, 온라인 업데이트는 자기 보드의 패키지만 받습니다. 설치 페이지에서 기기를 고른 뒤 설치하세요. **처음 설치하기 전에 그 페이지의 “플래시 백업”을 먼저** 하세요. 순정 펌웨어로 돌아가는 유일한 방법이며, 플래시 전체 지우기는 하지 마세요(순정 보정 데이터가 지워집니다). 직접 빌드: `python tools/build_board.py metalio-e-ink4-plus`, [docs/BOARDS.md](docs/BOARDS.md) 참고.
 
 ## 빠른 시작
 

@@ -324,7 +324,6 @@ html[data-dev=pico] .only-metalio, html[data-dev=metalio] .only-pico, html:not([
 .dev-opt b { display: block; font-size: 15px; }
 .dev-opt small { color: var(--muted); font: 12px var(--mono); }
 .dev-opt:has(input:checked) { border-color: var(--blue-strong); box-shadow: 0 0 0 3px #3a5f9c22; }
-.beta { font-style: normal; font: 600 10.5px var(--sans); letter-spacing: .04em; color: #8a4b0f; background: #fbe3c6; border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; }
 .beta-note { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: #fdf1e2; color: #5d3a12; font-size: 13.5px; line-height: 1.7; }
 .backup { margin-left: 10px; background: none; border: 1px solid #6b7384; color: #dfe4ec; border-radius: 999px; padding: 10px 18px; font: inherit; font-size: 13px; cursor: pointer; }
 .backup:disabled { opacity: .45; cursor: default; }

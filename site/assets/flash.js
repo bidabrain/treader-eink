@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Treader contributors
 // SPDX-License-Identifier: Apache-2.0
-// 刷机页（flash.html，三种语言共用）：先选设备（小纸 Pico，或测试版的 Metalio E-Ink4-Plus），给出这块板的最新构建下载
+// 刷机页（flash.html，三种语言共用）：先选设备（小纸 Pico 或 Metalio E-Ink4-Plus），给出这块板的最新构建下载
 // 链接和更新记录，核对固件文件，再用 Espressif 的 esptool-js 经 Web Serial 写进去。小纸 Pico 的写入逻辑和以前首页上的
 // 刷机工具一样（已在真机上验证）；Metalio 的写入位置和备份照 TreaderOS 的刷机页（那边在 Metalio 真机上用过）。
-// The flasher page (flash.html, shared by all three languages): pick the device first (Read Pico, or the beta Metalio
+// The flasher page (flash.html, shared by all three languages): pick the device first (Read Pico, or the Metalio
 // E-Ink4-Plus), get that board's latest build links and the changelog, check the firmware file, then write it over
 // Web Serial with Espressif's esptool-js. Read Pico's write logic is the flasher that used to sit on the home page
 // (tested on devices); Metalio's offsets and backup follow TreaderOS's flasher (used on Metalio hardware there).

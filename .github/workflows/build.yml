@@ -11,10 +11,10 @@
 # 一个固件带中文、英文、韩文三种界面（i18n/ui.tsv），设备上随时切换；编译前查翻译（格式符、内置字体缺字、表过期）。
 # One firmware carries the Chinese, English and Korean UI (i18n/ui.tsv), switched on the device; translations are
 # checked before the build (format specifiers, glyphs missing from the built-in fonts, a stale table).
-# 两块板一起编、用同一个版本号一起发布：小纸 Pico 的文件叫 treader-<版本>-…，Metalio E-Ink4-Plus（ESP32-S31，测试版）
+# 两块板一起编、用同一个版本号一起发布：小纸 Pico 的文件叫 treader-<版本>-…，Metalio E-Ink4-Plus（ESP32-S31）
 # 的叫 treader-metalio-<版本>-…（在线升级按这个前缀认自己的包），TF 卡文件包两块板通用。
 # Both boards are built and published together under one version: Read Pico's files are treader-<version>-…, the
-# Metalio E-Ink4-Plus's (ESP32-S31, beta) treader-metalio-<version>-… (the online upgrade picks its own package by that
+# Metalio E-Ink4-Plus's (ESP32-S31) treader-metalio-<version>-… (the online upgrade picks its own package by that
 # prefix); the TF card pack is shared.
 name: build
 
@@ -171,7 +171,7 @@ jobs:
             - `treader-${{ steps.pkg.outputs.version }}-full.bin`：完整镜像。第一次刷 Treader、或者分区表有变化时，用网页刷机的“完整安装”。
             - `treader-${{ steps.pkg.outputs.version }}-upgrade.bin`：只有主程序。网页刷机选“升级”，或者放进 TF 卡 `update/` 在设备上升级。
 
-            Metalio E-Ink4-Plus（**测试版**，还没在真机上全面验证）：
+            Metalio E-Ink4-Plus：
             - `treader-metalio-${{ steps.pkg.outputs.version }}-full.bin`、`treader-metalio-${{ steps.pkg.outputs.version }}-upgrade.bin`：同上。第一次刷之前先用网页刷机备份整片 flash（只有它能恢复原厂固件）；不要整片擦除。
 
             两块板通用：
@@ -179,7 +179,7 @@ jobs:
 
             界面有中文、English、한국어，第一次开机选，之后在 设置 › 显示与阅读 › 语言 里改。
 
-            One firmware with a Chinese, English and Korean UI: pick one on first boot, change it later in Settings › Display & reading › Language. Read Pico: `treader-*-full.bin` is the first flash and `treader-*-upgrade.bin` the upgrade. Metalio E-Ink4-Plus (**beta**, not fully tested on hardware): `treader-metalio-*`; back up the whole flash with the web flasher before the first flash and never erase the whole chip. `-sdcard.zip` (both boards) goes to the root of a FAT32 SD card on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/flash.html · Changes: docs/CHANGELOG.md.
+            One firmware with a Chinese, English and Korean UI: pick one on first boot, change it later in Settings › Display & reading › Language. Read Pico: `treader-*-full.bin` is the first flash and `treader-*-upgrade.bin` the upgrade. Metalio E-Ink4-Plus: `treader-metalio-*`; back up the whole flash with the web flasher before the first flash and never erase the whole chip. `-sdcard.zip` (both boards) goes to the root of a FAT32 SD card on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/flash.html · Changes: docs/CHANGELOG.md.
 
             网页刷机：https://bidabrain.github.io/treader-eink/flash.html 。改了什么见 docs/CHANGELOG.md。
           files: out/*
@@ -194,7 +194,7 @@ jobs:
           name: Treader ${{ steps.pkg.outputs.version }}
           body: |
             Treader ${{ steps.pkg.outputs.version }} 第一次构建。之后同一版本号上的修改只更新“最新构建”（treader2-latest）。
-            小纸 Pico 用 `treader-*`，Metalio E-Ink4-Plus（测试版）用 `treader-metalio-*`。第一次刷机还要把 `-sdcard.zip` 解压到 TF 卡根目录。刷机见 https://bidabrain.github.io/treader-eink/flash.html 。界面有中文、English、한국어。
-            First build of Treader ${{ steps.pkg.outputs.version }}, with a Chinese, English and Korean UI. Read Pico uses `treader-*`, the Metalio E-Ink4-Plus (beta) `treader-metalio-*`. Unzip `-sdcard.zip` to the SD card root on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/flash.html
+            小纸 Pico 用 `treader-*`，Metalio E-Ink4-Plus 用 `treader-metalio-*`。第一次刷机还要把 `-sdcard.zip` 解压到 TF 卡根目录。刷机见 https://bidabrain.github.io/treader-eink/flash.html 。界面有中文、English、한국어。
+            First build of Treader ${{ steps.pkg.outputs.version }}, with a Chinese, English and Korean UI. Read Pico uses `treader-*`, the Metalio E-Ink4-Plus `treader-metalio-*`. Unzip `-sdcard.zip` to the SD card root on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/flash.html
           files: out/*
           make_latest: false

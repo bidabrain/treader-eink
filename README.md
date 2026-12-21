@@ -13,11 +13,11 @@
 ![Target](https://img.shields.io/badge/target-ESP32--S3-E7352C?style=for-the-badge&logo=espressif&logoColor=white)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)
 
-**Treader 是给小纸 Pico（Read Pico）用的墨水屏本地阅读固件**，另有 Metalio E-Ink4-Plus 测试版：TXT / EPUB / MOBI 书库、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗、在线升级，全部为 4.7 寸 16 级灰度墨水屏重新设计。
+**Treader 是给小纸 Pico（Read Pico）和 Metalio E-Ink4-Plus 用的墨水屏本地阅读固件**：TXT / EPUB / MOBI 书库、CBZ 漫画、Wi-Fi 和 USB 传书、锁屏壁纸与今日塔罗、在线升级，全部为 4.7 寸 16 级灰度墨水屏重新设计。
 
 它基于 MindReset 官方的 [Read Pico 示例固件](https://github.com/MindReset/read_pico_firmware)，把演示页换成了一套完整的阅读系统。
 
-> Treader is a local e-paper reading firmware for the Read Pico (ESP32-S3, 4.7" 16-gray panel), with a beta for the Metalio E-Ink4-Plus: a TXT/EPUB/MOBI library, CBZ comics, Wi-Fi and USB transfer, lock wallpapers with a daily tarot, and online upgrades. It is built on MindReset's Read Pico demo firmware. See [README.en.md](README.en.md) for the English documentation.
+> Treader is a local e-paper reading firmware for the Read Pico (ESP32-S3, 4.7" 16-gray panel) and the Metalio E-Ink4-Plus: a TXT/EPUB/MOBI library, CBZ comics, Wi-Fi and USB transfer, lock wallpapers with a daily tarot, and online upgrades. It is built on MindReset's Read Pico demo firmware. See [README.en.md](README.en.md) for the English documentation.
 
 > **Treader 2.0 只做本地阅读。** 1.x 里的番茄小说、书城、微信读书、小红书、微博、X、虎扑、WEBTOON、验证器和 WebDAV 同步在 2.0 里都去掉了，联网内容由另一个项目 TreaderOS 承担。1.x 归档在 [`treader-1.x`](https://github.com/bidabrain/treader-eink/tree/treader-1.x) 分支（最后一版 1.2.21）；1.x 设备的在线升级停在 1.2.21，不会自动换成 2.0。
 
@@ -90,7 +90,7 @@
 
 ## 硬件
 
-| 项目 | 小纸 Pico | Metalio E-Ink4-Plus（测试版） |
+| 项目 | 小纸 Pico | Metalio E-Ink4-Plus |
 | --- | --- | --- |
 | 设备 | 小纸 Pico（Read Pico，RDP-G01-W） | Metalio E-Ink4-Plus |
 | 主控 | ESP32-S3，16 MB flash，8 MB PSRAM | ESP32-S31，16 MB flash，16 MB PSRAM |
@@ -101,7 +101,7 @@
 
 完整的硬件表、引脚和底层组件说明见官方固件的原版说明：[docs/official/README.zh-CN.md](docs/official/README.zh-CN.md)。
 
-**Metalio E-Ink4-Plus（测试版）**：Treader 也有给 Metalio E-Ink4-Plus（ESP32-S31，同样是 4.7 寸 684×1216 屏）的固件，界面和小纸 Pico 一样，另有前光、音量键翻页。板级代码照搬 TreaderOS 在 Metalio 真机上验过的部分，但 Treader 在这块板上还没全面实测，所以是测试版。发布文件叫 `treader-metalio-版本号-full.bin` / `-upgrade.bin`（TF 卡文件两块板通用），在线升级只认自己板子的包。刷机页先选设备再刷；**第一次刷之前先在刷机页“备份整片”**，那是恢复原厂固件的唯一办法，也不要整片擦除（会擦掉原厂校准）。自己编译用 `python tools/build_board.py metalio-e-ink4-plus`，见 [docs/BOARDS.md](docs/BOARDS.md)。
+**Metalio E-Ink4-Plus**：Treader 也有给 Metalio E-Ink4-Plus（ESP32-S31，同样是 4.7 寸 684×1216 屏）的固件，界面和小纸 Pico 一样，另有前光、音量键翻页。板级代码照搬 TreaderOS 在 Metalio 真机上验过的部分，Treader 也已在 Metalio 真机上刷机实测。发布文件叫 `treader-metalio-版本号-full.bin` / `-upgrade.bin`（TF 卡文件两块板通用），在线升级只认自己板子的包。刷机页先选设备再刷；**第一次刷之前先在刷机页“备份整片”**，那是恢复原厂固件的唯一办法，也不要整片擦除（会擦掉原厂校准）。自己编译用 `python tools/build_board.py metalio-e-ink4-plus`，见 [docs/BOARDS.md](docs/BOARDS.md)。
 
 ## 快速开始
 
