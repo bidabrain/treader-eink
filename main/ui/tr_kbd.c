@@ -303,10 +303,10 @@ void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd) {
         const int cx = k->r.x + k->r.width / 2;
         if (k->id == K_FN_LEFT && kbd->mode == TR_KBD_HANGUL) {
             // 韩文 Shift：向上的箭头，按下后整块变黑。/ Korean shift: an up arrow, the whole key black while on.
-            if (kbd->shift) ui_fill_round_rect(fb, k->r, TR_S(12), UI_GRAY_BLACK);
+            if (kbd->shift) ui_fill_round_rect(fb, k->r, TR_RADIUS, UI_GRAY_BLACK);
             else {
-                ui_draw_round_rect(fb, k->r, TR_S(12), UI_GRAY_BLACK);
-                ui_draw_round_rect(fb, ui_inset_rect(k->r, 1), TR_S(12) - 1, UI_GRAY_BLACK);
+                ui_draw_round_rect(fb, k->r, TR_RADIUS, UI_GRAY_BLACK);
+                ui_draw_round_rect(fb, ui_inset_rect(k->r, 1), TR_RADIUS - 1, UI_GRAY_BLACK);
             }
             const uint8_t ink = kbd->shift ? UI_GRAY_WHITE : UI_GRAY_BLACK;
             const int cy = k->r.y + k->r.height / 2, half = TR_S(14);
@@ -314,18 +314,19 @@ void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd) {
                 epd_fill_rect((EpdRect){cx - d, cy - half + d, 2 * d + 1, 1}, ink, fb);
             epd_fill_rect((EpdRect){cx - TR_S(6), cy, TR_S(12) + 1, TR_S(14)}, ink, fb);
         } else if (k->id == K_GO) {
-            ui_fill_round_rect(fb, k->r, TR_S(12), UI_GRAY_BLACK);
+            ui_fill_round_rect(fb, k->r, TR_RADIUS, UI_GRAY_BLACK);
             const int px = label_px(label, TR_S(30), k->r.width);
             tr_text_inv(fb, cx, k->r.y + (k->r.height - px) / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_CENTER, true);
         } else if (k->id >= K_FN_LEFT && k->id != K_SPACE) {
-            ui_draw_round_rect(fb, k->r, TR_S(12), UI_GRAY_BLACK);
-            ui_draw_round_rect(fb, ui_inset_rect(k->r, 1), TR_S(12) - 1, UI_GRAY_BLACK);
+            ui_draw_round_rect(fb, k->r, TR_RADIUS, UI_GRAY_BLACK);
+            ui_draw_round_rect(fb, ui_inset_rect(k->r, 1), TR_RADIUS - 1, UI_GRAY_BLACK);
             const int px = label_px(label, TR_S(28), k->r.width);
             tr_text(fb, cx, k->r.y + (k->r.height - px) / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_CENTER, false);
         } else {
-            ui_fill_round_rect(fb, k->r, TR_S(12), KEY_GRAY);
+            ui_fill_round_rect(fb, k->r, TR_RADIUS, KEY_GRAY);
             const int px = label_px(label, k->id == K_SPACE ? TR_S(30) : TR_S(36), k->r.width);
-            tr_text(fb, cx, k->r.y + (k->r.height - px) / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_CENTER, false);
+            tr_text_on(fb, cx, k->r.y + (k->r.height - px) / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_CENTER, false,
+                       UI_GRAY_BLACK, KEY_GRAY);
         }
     }
 }

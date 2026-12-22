@@ -319,9 +319,9 @@ static void home_value(cat_t c, char* out, size_t cap) {
     else if (c == C_PROXY && s_px.on && s_px.host[0]) snprintf(out, cap, "%s", T("已开启"));
 }
 
-// 右边的箭头比文字大一号。/ The chevron on the right, a size above the text.
+// 右边的细箭头（K 版线条箭头）。/ The fine chevron on the right (the K line arrow).
 static void draw_chevron(uint8_t* fb, int y, int h) {
-    tr_text_dim(fb, TR_W - TR_MARGIN, y + (h - TR_S(40)) / 2 - TR_S(4), TR_S(40), "›", EPD_DRAW_ALIGN_RIGHT);
+    tr_chevron_small(fb, TR_W - TR_MARGIN - TR_S(6), y + h / 2, TR_S(8), TR_GRAY_SECONDARY);
 }
 
 static void draw_home(uint8_t* fb) {
@@ -348,6 +348,17 @@ static void draw_home(uint8_t* fb) {
         tr_fit(value, TR_S(26), right - left);
         tr_text_dim(fb, right, y + (h - TR_S(26)) / 2, TR_S(26), value, EPD_DRAW_ALIGN_RIGHT);
     }
+    // 组间细线：壁纸之后、在线升级之后（显示 / 传书升级 / 联网设备三组）。/ Hairlines between groups: after wallpaper
+    // and after online update (display, transfer and update, network and device).
+    for (int i = 0; i < C_COUNT - 1; i++)
+        if (i == C_WALL || i == C_UPDATE) tr_hline(fb, HOME_TOP + (i + 1) * h, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+    // 最后一行和标签栏之间够空才画淡山影，锚在右下。/ Faint hills only when there is room between the last row and the
+    // tab bar, anchored bottom-right.
+    const int last = HOME_TOP + C_COUNT * h, room = TR_TABS_Y - last;
+    if (room >= TR_S(56)) {
+        const int rh = room - TR_S(8) < TR_S(80) ? room - TR_S(8) : TR_S(80);
+        tr_ridge(fb, (EpdRect){0, TR_TABS_Y - rh, TR_W, rh}, UI_GRAY_WHITE);
+    }
 }
 
 // 一行大分类（首页和传书页共用）。h 比标准行矮时内容整体上移居中。/ One large category row (home and the
@@ -357,7 +368,8 @@ static void draw_cat(uint8_t* fb, int y, int h, tr_icon_t icon, const char* name
     // with a gray summary below; no icon, chevron or divider.
     (void)icon;
     (void)last;
-    tr_item(fb, y, h, name, summary, TR_W - TR_MARGIN, false, false);
+    tr_item(fb, y, h, name, summary, TR_W - TR_MARGIN - TR_S(30), false, false);
+    draw_chevron(fb, y, h);
 }
 
 static void draw_transfer(uint8_t* fb) {
@@ -389,12 +401,15 @@ static int rows_h(int n) {
     return tr_items_h(ROWS_TOP, bottom, n);
 }
 
-// 值后面的“ ›”去掉，箭头另画。/ Drop the trailing " ›" from a value; the chevron is drawn on its own.
-static void strip_chevron(char* v) {
+// 值后面的“ ›”去掉，箭头另画；返回有没有箭头（点进去还有一层）。/ Drop the trailing " ›" from a value; the chevron is
+// drawn on its own. Returns whether there was one (the row opens another level).
+static bool strip_chevron(char* v) {
     size_t n = strlen(v);
-    if (n >= 3 && !strcmp(v + n - 3, "›")) n -= 3;
+    const bool had = n >= 3 && !strcmp(v + n - 3, "›");
+    if (had) n -= 3;
     while (n && v[n - 1] == ' ') n--;
     v[n] = 0;
+    return had;
 }
 
 // 从 top 起每行高 h：名字下面一行灰色的值；开关项的值写开或关，方形开关在右边。
@@ -418,8 +433,9 @@ static void draw_rows(uint8_t* fb, const row_t* rows, int n, int top, int h) {
             tr_switch(fb, TR_W - TR_MARGIN, y + h / 2, sw);
         } else {
             row_value(r->id, value, sizeof(value));
-            strip_chevron(value);
-            tr_item(fb, y, h, T(r->label), value, TR_W - TR_MARGIN, false, false);
+            const bool more = strip_chevron(value);
+            tr_item(fb, y, h, T(r->label), value, TR_W - TR_MARGIN - (more ? TR_S(30) : 0), false, false);
+            if (more) draw_chevron(fb, y, h);
         }
     }
 }
@@ -448,8 +464,8 @@ static void draw_edit(uint8_t* fb) {
     // 输入框保持白底（打字时按 DU 局部刷新），框线用深灰。/ The field stays white (typing refreshes by DU); its
     // frame is dark gray.
     EpdRect f = {TR_MARGIN, fy, TR_W - 2 * TR_MARGIN, fh};
-    // Metro 输入框：直角黑框。/ Metro text field: a square black frame.
-    for (int t = 0; t < 3; t++) epd_draw_rect(ui_inset_rect(f, t), UI_GRAY_BLACK, fb);
+    // K 版输入框：圆角细框。/ K-style text field: a rounded hairline frame.
+    tr_frame_round(fb, f);
     const bool secret = s_edit == E_PX_PASS;
     char shown[TR_KBD_TEXT_MAX];
     if (secret) {

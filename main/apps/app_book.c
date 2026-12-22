@@ -300,16 +300,13 @@ static void invalidate_prep(void);
 static void sort_shelf(app_ctx_t* ctx);
 static int shelf_rows(void);
 /* ---- Metro 小件 / Metro pieces ---- */
-// Metro 方框线宽，和 tr_ui 的按钮一样。/ Metro frame width, as tr_ui's buttons.
-static int metro_t(void) { return TR_S(3) < 3 ? 3 : TR_S(3); }
-// 直角描边（按下态、已选），只用黑白，DU 也刷得对。/ A square outline (pressed, selected); black and white only, so DU
-// draws it right.
+// 面板上沿、页头底边的线宽（K 版 2 像素）。/ Line width of panel tops and header bottoms (2 px in the K style).
+static int metro_t(void) { return 2; }
+// K 版圆角细框（按下态、已选，名字沿用），只用黑白，DU 也刷得对。/ The K rounded hairline frame (pressed, selected; the
+// name stays); black and white only, so DU draws it right.
 static void square_outline(uint8_t* fb, EpdRect r, uint8_t c) {
-    const int t = metro_t();
-    epd_fill_rect((EpdRect){r.x, r.y, r.width, t}, c, fb);
-    epd_fill_rect((EpdRect){r.x, r.y + r.height - t, r.width, t}, c, fb);
-    epd_fill_rect((EpdRect){r.x, r.y, t, r.height}, c, fb);
-    epd_fill_rect((EpdRect){r.x + r.width - t, r.y, t, r.height}, c, fb);
+    ui_draw_round_rect(fb, r, TR_RADIUS, c);
+    ui_draw_round_rect(fb, ui_inset_rect(r, 1), TR_RADIUS - 1, c);
 }
 // 确认条下面的页面压暗（隔点画 0x80），只是提示点不到。/ Dim the page under a band (every other dot at 0x80) to show
 // it is out of reach.
@@ -322,13 +319,20 @@ static void sheet_edge(uint8_t* fb, int y) { epd_fill_rect((EpdRect){0, y, UI_LO
 // 文字选项（Metro）：在格子左边写字，active 的粗黑加下划线，其余常规黑字；字放不下就缩小。
 // A Metro text option: the label at the cell's left; active is bold black and underlined, the rest regular black;
 // a label that does not fit shrinks.
-static void text_option(uint8_t* fb, EpdRect r, const char* label, bool active) {
+// K 版前面可以带一个跟字齐高的小图标（漏斗、排序、方框勾）；放不下先去图标，再缩字。/ In the K style a small icon as
+// tall as the text may lead (funnel, sort, check box); when it does not fit the icon goes first, then the text shrinks.
+static void text_option_icon(uint8_t* fb, EpdRect r, const char* label, bool active, int icon) {
     int px = TR_S(30);
-    while (px > 18 && ttf_text_width_px(px, label) > r.width - TR_S(12)) px -= 2;
+    const int iw = TR_S(28), gap = TR_S(8);
+    const bool show_icon = icon >= 0 && iw + gap + ttf_text_width_px(px, label) <= r.width - TR_S(12);
+    const int x = r.x + (show_icon ? iw + gap : 0);
+    while (px > 18 && ttf_text_width_px(px, label) > r.x + r.width - TR_S(12) - x) px -= 2;
     const int y = r.y + (r.height - px) / 2 - TR_S(6);
-    tr_text(fb, r.x, y, px, label, EPD_DRAW_ALIGN_LEFT, active);
-    if (active) epd_fill_rect((EpdRect){r.x, y + px + TR_S(8), ttf_text_width_px(px, label), TR_S(4)}, UI_GRAY_BLACK, fb);
+    if (show_icon) tr_icon_sized(fb, (tr_icon_t)icon, r.x + iw / 2, y + px / 2 + TR_S(3), 28, UI_GRAY_BLACK, UI_GRAY_WHITE);
+    tr_text(fb, x, y, px, label, EPD_DRAW_ALIGN_LEFT, active);
+    if (active) epd_fill_rect((EpdRect){x, y + px + TR_S(8), ttf_text_width_px(px, label), TR_S(3)}, UI_GRAY_BLACK, fb);
 }
+static void text_option(uint8_t* fb, EpdRect r, const char* label, bool active) { text_option_icon(fb, r, label, active, -1); }
 // 细线圆圈键；按下时整圈填黑。/ A thin circle key; pressed, the circle fills black.
 static void ring_key(uint8_t* fb, int cx, int cy, int r, const char* label, bool pressed) {
     if (!pressed) { tr_ring(fb, cx, cy, r, label); return; }
@@ -416,6 +420,57 @@ static int typeset_value(int row) {
     return row == 0 ? s_style.line : row == 1 ? s_style.para : row == 2 ? s_style.margin : row == 3 ? s_style.indent :
            row == 4 ? s_style.underline : s_style.keep_blank;
 }
+// 排版前三行的线条预览：行距是三条间隔 4 / 7 / 10 的横线，段距是两组短线、组间 3 / 7 / 12，页边距是三条居中的等长
+// 横线、宽度 32 / 24 / 16（页边越宽正文越窄）。颜色跟着选中与否。/ Line previews for the first three layout rows: line
+// spacing is three lines 4 / 7 / 10 apart, paragraph spacing two pairs of short lines 3 / 7 / 12 apart, margins three
+// centered lines 32 / 24 / 16 wide (wider margins, narrower text). The color follows the selection.
+#define TYPESET_PREVIEW_W 32
+static void typeset_preview(uint8_t* fb, int x, int cy, int row, int opt, uint8_t c) {
+    const int w = TR_S(TYPESET_PREVIEW_W);
+    if (row == 0) {
+        static const int GAP[3] = {4, 7, 10};
+        const int g = TR_S(GAP[opt]) + 2;
+        for (int k = -1; k <= 1; ++k) epd_fill_rect((EpdRect){x, cy + k * g - 1, w * 4 / 5, 2}, c, fb);
+    } else if (row == 1) {
+        static const int GAP[3] = {3, 7, 12};
+        const int g = TR_S(GAP[opt]), top = cy - (g + TR_S(8)) / 2;
+        epd_fill_rect((EpdRect){x, top, w * 3 / 4, 2}, c, fb);
+        epd_fill_rect((EpdRect){x, top + TR_S(4), w * 3 / 4, 2}, c, fb);
+        epd_fill_rect((EpdRect){x, top + TR_S(4) + g, w * 3 / 4, 2}, c, fb);
+        epd_fill_rect((EpdRect){x, top + TR_S(8) + g, w * 3 / 4, 2}, c, fb);
+    } else {
+        static const int LEN[3] = {32, 24, 16};
+        const int len = TR_S(LEN[opt]) * 4 / 5, lx = x + (w * 4 / 5 - len) / 2;
+        for (int k = -1; k <= 1; ++k) epd_fill_rect((EpdRect){lx, cy + k * TR_S(6) - 1, len, 2}, c, fb);
+    }
+}
+// 前三行的一个选项：线条预览加文字，一起在格子里居中；选中的粗黑、下面一道短下划线，没选的灰。格子宽度不随显示大小
+// 变，放不下先去预览，再缩字。/ One option in the first three rows: the line preview and label centered together in the
+// cell; the active one bold black over a short underline, the others gray. Cells keep their width at every display
+// size; when it does not fit the preview goes first, then the text shrinks.
+// 一行里只要有一格放不下预览，整行都不画，免得同一行有的有图有的没有。/ If any cell in the row cannot fit its
+// preview, the whole row goes without, so a row never mixes cells with and without one.
+static bool typeset_previews_fit(int row, const char* const* labels) {
+    const int pw = TR_S(TYPESET_PREVIEW_W) * 4 / 5, gap = TR_S(8);
+    for (int opt = 0; opt < 3; ++opt)
+        if (pw + gap + ttf_text_width_px(TR_S(30), labels[opt]) > typeset_rect(row, opt).width - TR_S(12)) return false;
+    return true;
+}
+static void typeset_option(uint8_t* fb, EpdRect r, int row, int opt, const char* label, bool active, bool preview) {
+    int px = TR_S(30);
+    const int pw = TR_S(TYPESET_PREVIEW_W) * 4 / 5, gap = TR_S(8), room = r.width - TR_S(12);
+    while (px > 18 && ttf_text_width_px(px, label) + (preview ? pw + gap : 0) > room) px--;
+    const int tw = ttf_text_width_px(px, label), w = tw + (preview ? pw + gap : 0);
+    const int left = r.x + (r.width - w) / 2, ty = r.y + (r.height - px) / 2 - TR_S(6);
+    const uint8_t c = active ? UI_GRAY_BLACK : TR_GRAY_UNSELECTED;
+    if (preview) typeset_preview(fb, left, ty + px / 2 + TR_S(4), row, opt, c);
+    tr_text_on(fb, left + (preview ? pw + gap : 0), ty, px, label, EPD_DRAW_ALIGN_LEFT, active, c, UI_GRAY_WHITE);
+    if (active) {
+        int uw = w + TR_S(12);
+        if (uw > r.width - 2 * TR_S(6)) uw = r.width - 2 * TR_S(6);
+        epd_fill_rect((EpdRect){r.x + (r.width - uw) / 2, ty + px + TR_S(10), uw, TR_S(4)}, UI_GRAY_BLACK, fb);
+    }
+}
 static void draw_typeset(uint8_t* fb) {
     static const char* const NAMES[TYPESET_ROWS] = {N_("行距"), N_("段距"), N_("页边距"), N_("首行缩进"), N_("下划线"), N_("空行")};
     static const char* const CHOICES[TYPESET_ROWS][3] = {
@@ -425,7 +480,7 @@ static void draw_typeset(uint8_t* fb) {
     epd_fill_rect((EpdRect){0, TYPESET_Y, UI_LOCK_WIDTH, UI_BAR_TOP - TYPESET_Y}, UI_GRAY_WHITE, fb);
     sheet_edge(fb, TYPESET_Y);
     tr_text(fb, UI_MARGIN, TYPESET_Y + TR_S(24), TR_S(32), T("排版"), EPD_DRAW_ALIGN_LEFT, true);
-    tr_pill(fb, typeset_done_rect(), T("完成"), true, TR_S(28));
+    tr_pill(fb, typeset_done_rect(), T("完成"), false, TR_S(28));
     for (int row = 0; row < TYPESET_ROWS; ++row) {
         // 名字放不下选项排左边的空就缩小。/ A name that does not fit left of the options shrinks.
         int px = TR_S(28);
@@ -434,7 +489,13 @@ static void draw_typeset(uint8_t* fb) {
                 EPD_DRAW_ALIGN_LEFT, false);
         const char* labels[3];
         for (int opt = 0; opt < typeset_choices(row); ++opt) labels[opt] = T(CHOICES[row][opt]);
-        tr_segment(fb, typeset_row_rect(row), labels, typeset_choices(row), typeset_value(row));
+        if (row < 3) {
+            const bool preview = typeset_previews_fit(row, labels);
+            for (int opt = 0; opt < 3; ++opt)
+                typeset_option(fb, typeset_rect(row, opt), row, opt, labels[opt], opt == typeset_value(row), preview);
+        } else {
+            tr_segment_check(fb, typeset_row_rect(row), labels, typeset_choices(row), typeset_value(row));
+        }
     }
 }
 static EpdRect progress_rect(void) {
@@ -983,11 +1044,13 @@ static app_redraw_t close_note(void) {
 
 /* ---- 绘制与预渲染 / Drawing and preparation ---- */
 // 胶囊进度条：圆头浅灰底，已读部分圆头黑色。/ Capsule track: a round-ended light gray track and a round-ended black fill.
+// K 版：未读是一条 2 像素细线，已读是圆头黑条；进度为零时不留黑点。/ K style: the unread part is a 2 px line and the
+// read part a round-ended black bar; zero progress leaves no dot.
 static void capsule(uint8_t* fb, int x, int y, int w, int h, unsigned pct) {
-    ui_fill_round_rect(fb, (EpdRect){x, y, w, h}, h / 2, UI_GRAY_LIGHT);
-    int fw = w * (int)pct / 100;
-    if (fw > 0 && fw < h) fw = h;
-    if (fw > 0) ui_fill_round_rect(fb, (EpdRect){x, y, fw, h}, h / 2, UI_GRAY_BLACK);
+    const int fw = w * (int)pct / 100;
+    if (fw < w) epd_fill_rect((EpdRect){x + fw, y + h / 2 - 1, w - fw, 2}, TR_GRAY_OUTLINE, fb);
+    if (fw >= h) ui_fill_round_rect(fb, (EpdRect){x, y, fw, h}, h / 2, UI_GRAY_BLACK);
+    else if (fw > 0) epd_fill_rect((EpdRect){x, y, fw, h}, UI_GRAY_BLACK, fb);
 }
 // 页脚刷新区：从 32 对齐的翻页局刷区下沿到屏幕底，翻页时单独差分刷。/ Footer refresh area: from the bottom of the
 // 32-aligned page-turn area to the screen bottom, refreshed on its own when turning pages.
@@ -1065,13 +1128,17 @@ static void draw_toolbar(uint8_t* fb, size_t page) {
         for (int dir = -1; dir <= 1; dir += 2) {
             const EpdRect r = chapter_btn_rect(dir);
             const char* label = dir < 0 ? T("‹ 上一章") : T("下一章 ›");
-            if (chapter_jump_ok(dir)) {
-                tr_pill(fb, r, label, s_pressed_control == (dir < 0 ? 209 : 210), TR_S(26));
+            // K 版章节键去框：只写粗体字和方向，热区不变；按下时短暂反白，没有可跳的章时灰字。/ K-style chapter keys
+            // lose the frame: bold text with its direction, same hit area; pressed briefly inverts, and with nothing to
+            // jump to the text is gray.
+            const int ly = r.y + (r.height - TR_S(28)) / 2 - 2;
+            if (!chapter_jump_ok(dir)) {
+                tr_text_on(fb, r.x + r.width / 2, ly, TR_S(28), label, EPD_DRAW_ALIGN_CENTER, true, TR_GRAY_UNSELECTED,
+                           UI_GRAY_WHITE);
+            } else if (s_pressed_control == (dir < 0 ? 209 : 210)) {
+                tr_pill(fb, r, label, true, TR_S(28));
             } else {
-                // 没有可跳的章：浅灰直角框、灰字。/ Nothing to jump to: a light square frame and gray text.
-                square_outline(fb, r, TR_GRAY_LINE);
-                tr_text_dim(fb, r.x + r.width / 2, r.y + (r.height - TR_S(26)) / 2 - 2, TR_S(26), label,
-                            EPD_DRAW_ALIGN_CENTER);
+                tr_text(fb, r.x + r.width / 2, ly, TR_S(28), label, EPD_DRAW_ALIGN_CENTER, true);
             }
         }
     } else {
@@ -1085,12 +1152,11 @@ static void draw_toolbar(uint8_t* fb, size_t page) {
         // header: a small bold gray "‹ 书库", the title in light type below, and a thick black bottom edge.
         epd_fill_rect((EpdRect){0, 0, UI_LOCK_WIDTH, TR_S(110)}, UI_GRAY_WHITE, fb);
         epd_fill_rect((EpdRect){0, TR_S(110) - metro_t(), UI_LOCK_WIDTH, metro_t()}, UI_GRAY_BLACK, fb);
-        tr_text_on(fb, UI_MARGIN, TR_S(18), TR_S(24), T("‹ 书库"), EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY,
-                   UI_GRAY_WHITE);
+        tr_text(fb, UI_MARGIN, TR_S(18), TR_S(24), T("‹ 书库"), EPD_DRAW_ALIGN_LEFT, true);
         char head[128];
         copy_text(head, sizeof(head), s_title);
         fit_text(head, TR_S(40), ui_content_width());
-        tr_text_light(fb, UI_MARGIN - TR_S(2), TR_S(50), TR_S(40), head, EPD_DRAW_ALIGN_LEFT);
+        tr_text(fb, UI_MARGIN - TR_S(2), TR_S(52), TR_S(36), head, EPD_DRAW_ALIGN_LEFT, false);
         // 底部面板：白底，上沿一条粗黑线，压在页脚进度条上方。/ Bottom panel: white with a thick black top edge, above
         // the footer track.
         epd_fill_rect((EpdRect){0, TOOL_PANEL_Y, UI_LOCK_WIDTH, UI_BAR_TOP - TOOL_PANEL_Y}, UI_GRAY_WHITE, fb);
@@ -1299,9 +1365,9 @@ static void draw_shelf(app_ctx_t* ctx, uint8_t* fb) {
     // (local only, managing, a search term) are bold black and underlined.
     const char* const chips[3] = {s_filter == 0 ? T("全部") : T("本地"),
                                   s_recent_sort ? T("按最近") : T("按书名"), s_view == BULK ? T("完成") : T("管理")};
-    text_option(fb, chip_rect(0), chips[0], s_filter != 0);
-    text_option(fb, chip_rect(1), chips[1], false);
-    text_option(fb, chip_rect(2), chips[2], s_view == BULK);
+    text_option_icon(fb, chip_rect(0), chips[0], s_filter != 0, TR_ICON_FILTER);
+    text_option_icon(fb, chip_rect(1), chips[1], false, TR_ICON_SORT);
+    text_option_icon(fb, chip_rect(2), chips[2], s_view == BULK, TR_ICON_CHECKBOX);
     if (s_query[0]) {
         char chip[96];
         snprintf(chip, sizeof(chip), "%s ×", s_query);
@@ -1313,22 +1379,32 @@ static void draw_shelf(app_ctx_t* ctx, uint8_t* fb) {
         // 继续阅读（Metro）：没有底色的一段，上面一行小号粗体灰字“继续阅读”，下面小封面、书名和进度；按下时描直角框。
         // Continue reading (Metro): a section with no fill, a small bold gray "继续阅读" caption above the small cover,
         // title and progress; pressed, a square outline.
+        // K 版：书和进度铺在一块浅灰底上，书名右边的留白画淡山影。/ K style: the book and its progress sit on a light
+        // gray area, with faint hills in the space right of the title.
         const shelf_entry_t* e = &s_shelf[continue_index()];
         const EpdRect c = card_rect();
-        if (s_pressed_control == CONTROL_CARD) square_outline(fb, ui_inset_rect(c, -TR_S(8)), UI_GRAY_BLACK);
         char title[128], pct[16];
         shelf_display_title(e, title, sizeof(title));
         const bool done = e->has_progress && e->pct >= 100;
         const int right = c.x + c.width;
-        tr_text_on(fb, c.x, c.y, TR_S(24), T("继续阅读"), EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY, UI_GRAY_WHITE);
+        tr_text(fb, c.x, c.y, TR_S(24), T("继续阅读"), EPD_DRAW_ALIGN_LEFT, true);
         tr_text(fb, right, c.y, TR_S(24), T("接着读 →"), EPD_DRAW_ALIGN_RIGHT, true);
-        const int top = c.y + TR_S(38), tx = c.x + TR_S(92), tw = right - tx;
-        tr_book_mini_cover(fb, (EpdRect){c.x, top, TR_S(70), TR_S(96)}, e->path, title, done);
+        const int top = c.y + TR_S(38), tx = c.x + TR_S(92), tw = right - tx - TR_S(10);
+        const EpdRect area = {c.x - TR_S(10), top - TR_S(6), c.width + TR_S(20), TR_S(108)};
+        tr_surface(fb, area);
+        if (s_pressed_control == CONTROL_CARD) square_outline(fb, area, UI_GRAY_BLACK);
         tr_fit(title, TR_S(32), tw);
-        tr_text(fb, tx, top + TR_S(4), TR_S(32), title, EPD_DRAW_ALIGN_LEFT, true);
+        const int title_w = ttf_text_width_px(TR_S(32), title);
+        const int ridge_x = tx + title_w + TR_S(30) > tx + tw / 2 ? tx + title_w + TR_S(30) : tx + tw / 2;
+        if (area.x + area.width - ridge_x > TR_S(80))
+            tr_ridge(fb, (EpdRect){ridge_x, area.y + TR_S(4), area.x + area.width - TR_S(4) - ridge_x, TR_S(50)},
+                     TR_GRAY_SURFACE);
+        tr_book_mini_cover(fb, (EpdRect){c.x, top, TR_S(70), TR_S(96)}, e->path, title, done);
+        tr_text_on(fb, tx, top + TR_S(4), TR_S(32), title, EPD_DRAW_ALIGN_LEFT, true, UI_GRAY_BLACK, TR_GRAY_SURFACE);
         snprintf(pct, sizeof(pct), "%u%%", e->has_progress ? e->pct : 0);
         tr_progress(fb, tx, top + TR_S(76), tw - TR_S(80), e->has_progress ? e->pct : 0);
-        tr_text(fb, right, top + TR_S(62), TR_S(26), pct, EPD_DRAW_ALIGN_RIGHT, true);
+        tr_text_on(fb, tx + tw, top + TR_S(62), TR_S(26), pct, EPD_DRAW_ALIGN_RIGHT, true, UI_GRAY_BLACK,
+                   TR_GRAY_SURFACE);
     }
     if (s_count && !s_visible_count)
         tr_text_dim(fb, UI_MARGIN, row_rect(0, false).y + TR_S(20), TR_S(30), T("当前筛选没有图书"), EPD_DRAW_ALIGN_LEFT);

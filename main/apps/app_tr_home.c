@@ -272,6 +272,12 @@ static void draw_continue(uint8_t* fb, int y) {
     tr_text_on(fb, tx, y + ly, TR_S(22), T("继续阅读"), EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY,
                TR_GRAY_SURFACE);
     tr_fit(title, TR_S(32), right - tx);
+    // 书名右边、进度条上面的留白里铺一片山影，不碰文字和进度。/ Hills in the space right of the title and above the
+    // progress bar, clear of the text and the bar.
+    const int rx = tx + ttf_text_width_px(TR_S(32), title) + TR_S(40);
+    const int ridge_x = rx > tx + (right - tx) / 3 ? rx : tx + (right - tx) / 3;
+    if (right - ridge_x > TR_S(80))
+        tr_ridge(fb, (EpdRect){ridge_x, y + pad, right + pad - ridge_x, py - TR_S(16) - pad}, TR_GRAY_SURFACE);
     tr_text_on(fb, tx, y + tty, TR_S(32), title, EPD_DRAW_ALIGN_LEFT, true, UI_GRAY_BLACK, TR_GRAY_SURFACE);
     if (!s_tight)
         tr_text_on(fb, tx, y + TR_S(88), TR_S(22), fmt, EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY,
@@ -391,6 +397,10 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     if (!s_tight && spare > 0) s_bars_h += spare < STATS_BARS_MAX - STATS_BARS_H ? spare : STATS_BARS_MAX - STATS_BARS_H;
     if (tagline) {
         tr_text_dim(fb, TR_MARGIN, y, TR_S(22), T("在书中，遇见更大的世界"), EPD_DRAW_ALIGN_LEFT);
+        // 标语右边一片淡山影，压在时钟区下面（时钟每分钟局刷只擦自己那块，碰不到这里）。/ Faint hills right of the
+        // tagline, below the clock area (the per-minute clock update clears only its own block and never reaches here).
+        const int rx = TR_MARGIN + ttf_text_width_px(TR_S(22), T("在书中，遇见更大的世界")) + TR_S(24);
+        if (TR_W - rx > TR_S(160)) tr_ridge(fb, (EpdRect){rx, y - TR_S(6), TR_W - rx, TR_S(46)}, UI_GRAY_WHITE);
         y += TR_S(44);
     } else {
         y += TR_S(14);

@@ -103,7 +103,7 @@ static fw_file_t* s_files;   // PSRAM
 static int s_count;
 static fw_file_t* s_fw;      // 要写的那个：列表里的一项或在线下载的 / The one to write: a list entry or the download
 static fw_file_t s_online_fw;
-static char s_msg[96];
+static char s_msg[256];      // 韩文提示可超过 96 字节 / Korean messages can exceed 96 bytes
 static const esp_partition_t* s_target;
 
 // 写入中的状态。/ In-flight write state.
@@ -121,7 +121,7 @@ static tr_net_ota_info_t s_info;
 static bool s_has_info;
 static bool s_reinstall;        // 线上与当前版本号相同 / Online and current versions match
 static uint32_t s_part;         // 卡上已下载的字节 / Bytes already on the card
-static char s_on_msg[96];
+static char s_on_msg[256];
 static uint32_t s_job;          // 我们发起的后台任务序号 / Sequence of our background job
 static bool s_job_dl;           // 那个任务是下载（否则是检查）/ That job downloads (else checks)
 static bool s_want_dl;          // 用户最后要做的是下载（失败后“重试”据此）/ The user last asked to download (drives Retry)
@@ -499,8 +499,17 @@ void tr_update_boot_cleanup(void) {
 
 /* ---- 绘制 / Drawing ---- */
 
+// K 版设备信息：同一块浅灰底上，名字靠左、值靠右；值放不下先缩字再截。/ K-style device details: on one light gray
+// area, the name on the left and the value on the right; a long value shrinks before it is cut.
 static void info_row(uint8_t* fb, int y, const char* label, const char* value) {
-    tr_item(fb, y, INFO_H, label, value, TR_W - TR_MARGIN, false, false);
+    const int px = TR_S(30), name_w = ttf_text_width_px(px, label);
+    tr_text_on(fb, TR_MARGIN, y + (INFO_H - px) / 2 - TR_S(4), px, label, EPD_DRAW_ALIGN_LEFT, true, UI_GRAY_BLACK,
+               TR_GRAY_SURFACE);
+    char v[128];
+    snprintf(v, sizeof(v), "%s", value);
+    const int vpx = tr_fit_shrink(v, TR_S(26), TR_W - 2 * TR_MARGIN - name_w - TR_S(24));
+    tr_text_on(fb, TR_W - TR_MARGIN, y + (INFO_H - vpx) / 2 - TR_S(2), vpx, v, EPD_DRAW_ALIGN_RIGHT, false,
+               UI_GRAY_BLACK, TR_GRAY_SURFACE);
 }
 
 // 写入中和完成后回不去，页头不写上一层。/ No way back while writing or after it, so the header names no level above.
@@ -509,9 +518,9 @@ static void draw_header(uint8_t* fb, bool back) {
     tr_header(fb, back ? T("设置") : NULL, T("系统升级"));
 }
 
-// Metro 段落小标题：小号粗体灰字。/ Metro section caption: small bold gray text.
+// K 版段落小标题：粗体黑字。/ K-style section caption: bold black text.
 static void caption(uint8_t* fb, int y, const char* text) {
-    tr_text_on(fb, TR_MARGIN, y, TR_S(24), text, EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY, UI_GRAY_WHITE);
+    tr_text(fb, TR_MARGIN, y, TR_S(26), text, EPD_DRAW_ALIGN_LEFT, true);
 }
 
 static const char* online_button(void) {
@@ -529,7 +538,7 @@ static void draw_online(uint8_t* fb) {
     caption(fb, ONLINE_Y + TR_S(16), T("在线升级"));
     const char* button = online_button();
     if (button) tr_pill(fb, ONLINE_BTN, button, s_on == O_AVAILABLE, TR_S(28));
-    char line[128];
+    char line[256];
     const char* note = NULL;
     switch (s_on) {
     case O_IDLE: snprintf(line, sizeof(line), T("从 GitHub 下载最新版本，先存到 TF 卡，校验后再写入")); break;
@@ -567,6 +576,8 @@ static void draw_list(uint8_t* fb) {
     const esp_partition_t* running = esp_ota_get_running_partition();
     char line[96];
     snprintf(line, sizeof(line), T("%s（%s %s）"), app->version, app->date, app->time);
+    tr_surface(fb, (EpdRect){TR_MARGIN - TR_S(16), TR_HEAD_BOTTOM - TR_S(6), TR_W - 2 * TR_MARGIN + 2 * TR_S(16),
+                             3 * INFO_H + TR_S(8)});
     info_row(fb, TR_HEAD_BOTTOM, T("当前版本"), line);
     info_row(fb, TR_HEAD_BOTTOM + INFO_H, T("运行位置"), running ? running->label : "—");
     int pct;
@@ -574,8 +585,10 @@ static void draw_list(uint8_t* fb) {
     if (pct >= 0) snprintf(line, sizeof(line), "%d%%%s", pct, ok ? "" : T(" · 低于 30%，请先充电"));
     else snprintf(line, sizeof(line), T("未知"));
     info_row(fb, TR_HEAD_BOTTOM + 2 * INFO_H, T("电量"), line);
-    if (s_msg[0]) tr_text(fb, TR_MARGIN, TR_HEAD_BOTTOM + 3 * INFO_H + TR_S(4), TR_S(28), s_msg, EPD_DRAW_ALIGN_LEFT, true);
+    if (s_msg[0]) tr_text(fb, TR_MARGIN, TR_HEAD_BOTTOM + 3 * INFO_H + TR_S(14), TR_S(28), s_msg, EPD_DRAW_ALIGN_LEFT, true);
     draw_online(fb);
+    // 浅色细线隔开在线和本地两块。/ A light hairline between the online and local blocks.
+    tr_hline(fb, TF_TITLE_Y - TR_S(14), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     caption(fb, TF_TITLE_Y, T("TF 卡升级"));
     if (!s_target) {
         tr_wrap(fb, TR_MARGIN, LIST_TOP, TR_W - 2 * TR_MARGIN, TR_S(30), TR_S(46),

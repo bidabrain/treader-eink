@@ -127,17 +127,21 @@ static int wrap_on(uint8_t* fb, int x, int y, int w, int px, int line_h, const c
 
 // 靠左的一句，放不下就折成两行；返回行数。/ A left-aligned line that folds into two when it does not fit; returns
 // lines.
+// 状态带开着时，折行宽度让出右边的电脑图标，字画在灰底上。/ With the status band on, the fold width leaves room for
+// the computer icon on the right and the text sits on the gray fill.
+static int s_fold_w = CW;
+static uint8_t s_fold_bg = UI_GRAY_WHITE;
 static int fold_text(uint8_t* fb, int y, int px, int line_h, const char* text, bool dim) {
     char line[160];
     const char* p = text;
     int n = 0;
     for (; *p && n < 2; n++) {
-        const size_t take = ttf_text_width_px(px, p) <= CW ? strlen(p) : tr_line_bytes(p, px, CW);
+        const size_t take = ttf_text_width_px(px, p) <= s_fold_w ? strlen(p) : tr_line_bytes(p, px, s_fold_w);
         const size_t k = take < sizeof(line) - 1 ? take : sizeof(line) - 1;
         memcpy(line, p, k);
         line[k] = 0;
-        if (dim) tr_text_dim(fb, TR_MARGIN, y + n * line_h, px, line, EPD_DRAW_ALIGN_LEFT);
-        else tr_text(fb, TR_MARGIN, y + n * line_h, px, line, EPD_DRAW_ALIGN_LEFT, true);
+        tr_text_on(fb, TR_MARGIN, y + n * line_h, px, line, EPD_DRAW_ALIGN_LEFT, !dim,
+                   dim ? TR_GRAY_SECONDARY : UI_GRAY_BLACK, s_fold_bg);
         p += take;
     }
     return n;
@@ -262,8 +266,12 @@ static void draw_meters(uint8_t* fb) {
     for (int i = 0; i < 3; i++) {
         const int y = METER_TOP + i * METER_H;
         epd_fill_rect((EpdRect){0, y, TR_W, METER_H}, UI_GRAY_WHITE, fb);
+        // 组间细线：读数区是白底，局刷时线不变，不会闪。/ Hairlines between groups; the meters sit on white and the lines
+        // do not change on area updates.
+        tr_hline(fb, y, TR_MARGIN, CW, true);
         tr_item(fb, y, METER_H, labels[i], values[i], TR_W - TR_MARGIN, false, false);
     }
+    tr_hline(fb, METER_TOP + 3 * METER_H - 2, TR_MARGIN, CW, true);
 }
 
 static void draw_run(uint8_t* fb) {
@@ -278,8 +286,23 @@ static void draw_run(uint8_t* fb) {
                       s_st.state == TR_USB_WAITING ? T("等待连接电脑…") :
                       s_st.state == TR_USB_CONNECTED ? T("已连接电脑") :
                       s_power ? T("电脑暂停了 U 盘") : T("数据线已拔下");
+    // 连上电脑才铺浅灰状态带，右边一个线条电脑图标（放不下就不画）。/ Only once connected does the light gray status
+    // band appear, with a line computer icon on the right (left out when there is no room).
+    const bool band = !s_failed && !s_st.ejected && s_st.state == TR_USB_CONNECTED;
+    s_fold_w = CW;
+    s_fold_bg = UI_GRAY_WHITE;
+    if (band) {
+        tr_surface(fb, (EpdRect){TR_MARGIN - TR_S(16), big_y - TR_S(18), CW + 2 * TR_S(16), TR_S(122)});
+        s_fold_bg = TR_GRAY_SURFACE;
+        const int icon_w = TR_S(72);
+        if (ttf_text_width_px(TR_S(28), T("在电脑上打开新出现的 U 盘")) <= CW - icon_w - TR_S(16)) {
+            s_fold_w = CW - icon_w - TR_S(16);
+            tr_icon_sized(fb, TR_ICON_MONITOR, TR_W - TR_MARGIN - icon_w / 2, big_y + TR_S(40), 56, UI_GRAY_BLACK,
+                          TR_GRAY_SURFACE);
+        }
+    }
     // 大字一行放不下就缩小字号，不折行。/ The large line shrinks instead of wrapping.
-    const int big_px = fit_bold_px(big, TR_S(40), CW);
+    const int big_px = fit_bold_px(big, TR_S(40), s_fold_w);
     fold_text(fb, big_y + (TR_S(40) - big_px) / 2, big_px, TR_S(48), big, false);
     const char* sub = s_failed ? s_msg :
                       s_st.ejected ? T("点下面的按钮恢复设备") :
@@ -287,6 +310,8 @@ static void draw_run(uint8_t* fb) {
                       s_st.state == TR_USB_CONNECTED ? T("在电脑上打开新出现的 U 盘") :
                       s_power ? T("电脑可能在睡眠或省电，等它恢复") : T("马上自动结束…");
     fold_text(fb, big_y + TR_S(60), TR_S(28), TR_S(36), sub, true);
+    s_fold_w = CW;
+    s_fold_bg = UI_GRAY_WHITE;
     (void)gone;
     if (!s_failed) draw_meters(fb);
     tr_wrap(fb, TR_MARGIN, g.tip_y, CW, TR_S(26), RUN_TIP_LH, run_tip(), BIG ? 4 : 3);

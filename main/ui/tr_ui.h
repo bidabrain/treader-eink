@@ -59,7 +59,8 @@ typedef enum {
 typedef enum {
     TR_ICON_HOME, TR_ICON_BOOKS, TR_ICON_SETTINGS, TR_ICON_SEARCH, TR_ICON_SYNC, TR_ICON_IMPORT, TR_ICON_TOC,
     TR_ICON_MENU, TR_ICON_REFRESH, TR_ICON_COMIC, TR_ICON_FONT, TR_ICON_WIFI, TR_ICON_SOURCE, TR_ICON_POWER,
-    TR_ICON_USB, TR_ICON_PROXY, TR_ICON_GLOBE, TR_ICON_IMAGE, TR_ICON_CLOUD,
+    TR_ICON_USB, TR_ICON_PROXY, TR_ICON_GLOBE, TR_ICON_IMAGE, TR_ICON_CLOUD, TR_ICON_FILTER, TR_ICON_SORT,
+    TR_ICON_CHECKBOX, TR_ICON_FOLDER, TR_ICON_MONITOR,
 } tr_icon_t;
 
 /// 文字，按行上沿定位；bold 用可变字体 700 字重。/ Text by line top; bold uses VF weight 700.
@@ -128,7 +129,7 @@ void tr_radio(uint8_t* fb, int cx, int cy, bool on);
 /// 标题字号只跟显示大小长一半（64 已经够大，全跟着长会挤掉内容）。/ The title grows only half as much as the display
 /// size (64 is already large; growing fully would push content out).
 #define TR_HEAD_CRUMB_Y TR_S(84)
-#define TR_HEAD_TITLE_PX ((64 + TR_S(64)) / 2)
+#define TR_HEAD_TITLE_PX ((54 + TR_S(56)) / 2)
 #define TR_HEAD_TITLE_Y (TR_HEAD_CRUMB_Y + TR_S(30))
 /// 页头下面内容开始的位置。/ Where content starts under the header.
 #define TR_HEAD_BOTTOM (TR_HEAD_TITLE_Y + TR_HEAD_TITLE_PX + TR_S(28))
@@ -139,8 +140,14 @@ void tr_radio(uint8_t* fb, int cx, int cy, bool on);
 #define TR_ITEM_SUB_PX TR_S(26)
 /// 没选中的选项文字的灰度。/ Gray for options that are not selected.
 #define TR_GRAY_UNSELECTED 0x88
-/// 细体字重（页头标题）。/ Light weight (header titles).
+/// 细体字重。/ Light weight.
 #define TR_LIGHT_WEIGHT 300
+/// 页头大标题的字重（K 版用半粗）。/ Header title weight (semi-bold in the K style).
+#define TR_HEAD_WEIGHT 620
+/// K 版圆角：按钮、标记用 TR_RADIUS，灰底信息区用 TR_RADIUS_CARD。/ K corner radii: TR_RADIUS for buttons and badges,
+/// TR_RADIUS_CARD for gray information areas.
+#define TR_RADIUS TR_S(8)
+#define TR_RADIUS_CARD TR_S(14)
 /// Metro 按钮的高度和描边宽度。/ Metro button height and frame width.
 #define TR_BUTTON_H TR_S(84)
 #define TR_BUTTON_PX TR_S(30)
@@ -174,6 +181,20 @@ void tr_ring(uint8_t* fb, int cx, int cy, int r, const char* label);
 /// A confirmation band dropping from the top: white with a thick black bottom edge; h is the band height. Returns
 /// where content starts.
 int tr_band(uint8_t* fb, int h);
+/// K 版圆角细框（2 像素黑线，半径 TR_RADIUS）。/ The K rounded hairline frame (2 px black, TR_RADIUS corners).
+void tr_frame_round(uint8_t* fb, EpdRect r);
+/// 浅灰圆角信息区（TR_GRAY_SURFACE，半径 TR_RADIUS_CARD），只在整页刷新的地方用。/ A light gray rounded information
+/// area (TR_GRAY_SURFACE, TR_RADIUS_CARD corners), only where the page refreshes whole.
+void tr_surface(uint8_t* fb, EpdRect r);
+/// 程序画的远近两层山影，锚在 r 的右下角，从左边贴地升起；bg 是底色，山比它深一、两级。只铺在留白处，文字另画。
+/// Procedural far and near hills anchored at r's bottom-right, rising from flat on the left; bg is the fill underneath
+/// and the hills are one and two levels darker. Only for empty space; text is drawn separately.
+void tr_ridge(uint8_t* fb, EpdRect r, uint8_t bg);
+/// 斜线箭头（翻页器、章节键用）：dir 1 朝右、-1 朝左，size 是半高。/ A slanted arrow (pager, chapter keys): dir 1 points
+/// right, -1 left; size is the half height.
+void tr_chevron(uint8_t* fb, int cx, int cy, int size, int dir);
+/// 列表右侧的细箭头 ›，颜色 c。/ The fine › arrow at the right of list rows, in color c.
+void tr_chevron_small(uint8_t* fb, int cx, int cy, int size, uint8_t c);
 /// 屏幕底部一排等宽按钮（Metro 方框，filled 的是黑底）。/ A row of equal-width Metro buttons at y; filled ones are black.
 void tr_buttons(uint8_t* fb, int y, const char* const* labels, const bool* filled, int n);
 /// 一排等宽按钮里命中的那个，未命中 -1。/ Hit button in such a row, or -1.
@@ -190,6 +211,10 @@ int tr_tab_hit(uint16_t x, uint16_t y);
 EpdRect tr_tab_area(void);
 
 void tr_icon(uint8_t* fb, tr_icon_t icon, int cx, int cy, bool white);
+/// 指定大小的图标：base 是 100% 时的格子边长（标准图标是 40，跟文字齐高的小图标用 24~28），随显示大小放大。
+/// An icon of a given size: base is the grid side at 100% (40 for standard icons, 24 to 28 for small ones level with
+/// text); it scales with the display size.
+void tr_icon_sized(uint8_t* fb, tr_icon_t icon, int cx, int cy, int base, uint8_t ink, uint8_t bg);
 /// 画在灰底上的图标：ink 是线条色，bg 是镂空处要补的底色。/ Icon on a gray fill: ink for strokes, bg for cut-outs.
 void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t ink, uint8_t bg);
 
@@ -211,15 +236,18 @@ void tr_progress(uint8_t* fb, int x, int y, int w, int pct);
 /// A small badge capsule, right edge at right and top at y; filled is black with white text, else a dark gray outline
 /// with black text (correct under DU area updates too). Returns its width.
 int tr_badge(uint8_t* fb, int right, int y, const char* label, bool filled, int px);
-/// Metro 按钮（名字沿用）：直角方框，filled 为黑底白字，否则黑色粗描边。/ Metro button (the name stays): a square box;
-/// filled = black with white text, else a thick black frame.
+/// 按钮（名字沿用）：K 版圆角，filled 为黑底白字，否则 2 像素黑色细框。/ Button (the name stays): K rounded corners;
+/// filled = black with white text, else a 2 px black hairline frame.
 void tr_pill(uint8_t* fb, EpdRect r, const char* label, bool filled, int px);
 /// Metro 选项排：每段一个字，选中的粗黑加下划线，其余灰色；热区和以前的分段按钮一样等分。/ Metro option row: one label
 /// per cell, the active one bold black and underlined, the rest gray; hit cells split evenly as before.
 void tr_segment(uint8_t* fb, EpdRect r, const char* const* labels, int n, int active);
+/// 二选一的选项排：选中的前面一个小勾、粗黑字，没选的灰字；热区和 tr_segment 一样。/ A two-way option row: the active
+/// one has a small check and bold black text, the other gray; hit cells as tr_segment.
+void tr_segment_check(uint8_t* fb, EpdRect r, const char* const* labels, int n, int active);
 /// 命中的段，未命中返回 -1。/ Hit segment, or -1.
 int tr_segment_hit(EpdRect r, int n, uint16_t x, uint16_t y);
-/// 分页指示：两侧细线圆圈键，中间“1 / 5”。/ Pager: thin outline circles either side of "1 / 5".
+/// 分页指示：两侧斜线箭头（无框），中间“1 / 5”。/ Pager: frameless slanted arrows either side of "1 / 5".
 void tr_pager(uint8_t* fb, int y, int page, int pages);
 /// 后面还能再拉、总页数未定时的分页指示：“3 / 5+”，只有一页也画。/ Pager when more can still be fetched and the total
 /// is open: "3 / 5+", drawn even for a single page.

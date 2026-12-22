@@ -471,16 +471,38 @@ static void sub_line(uint8_t* fb, const char* dim) {
 
 // 底部一排两格（和 tr_buttons 一样的位置）；空的那格不画，按钮字放不下时缩小。/ Two slots at the bottom (where
 // tr_buttons puts them); an empty slot is left out and a label that does not fit shrinks.
-static void two_buttons(uint8_t* fb, const char* left, bool left_filled, const char* right, bool right_filled) {
+// 白底细框按钮，字前面一个线条图标（icon 为负不画）；图标加字放不下先去图标，再缩字。/ A white hairline button with
+// a line icon before the label (none when icon is negative); when icon and label do not fit the icon goes first, then
+// the label shrinks.
+static void icon_button(uint8_t* fb, EpdRect r, int icon, const char* label, bool filled) {
+    const int iw = TR_S(30), gap = TR_S(10), room = r.width - TR_S(24);
+    int px = TR_BUTTON_PX;
+    const bool show = icon >= 0 && !filled && iw + gap + ttf_text_width_px(px, label) <= room;
+    if (!show) {
+        while (px > 18 && ttf_text_width_px(px, label) > r.width - TR_S(16)) px--;
+        tr_pill(fb, r, label, filled, px);
+        return;
+    }
+    tr_pill(fb, r, "", false, px);
+    const int w = iw + gap + ttf_text_width_px(px, label), x = r.x + (r.width - w) / 2, cy = r.y + r.height / 2;
+    tr_icon_sized(fb, (tr_icon_t)icon, x + iw / 2, cy, 30, UI_GRAY_BLACK, UI_GRAY_WHITE);
+    tr_text(fb, x + iw + gap, r.y + (r.height - px) / 2 - 2, px, label, EPD_DRAW_ALIGN_LEFT, false);
+}
+
+static void two_buttons_icons(uint8_t* fb, const char* left, bool left_filled, int left_icon, const char* right,
+                              bool right_filled, int right_icon) {
     const int w = (TR_W - 2 * TR_MARGIN - TR_S(20)) / 2;
     const char* labels[2] = {left, right};
     const bool filled[2] = {left_filled, right_filled};
+    const int icons[2] = {left_icon, right_icon};
     for (int i = 0; i < 2; ++i) {
         if (!labels[i]) continue;
-        int px = TR_BUTTON_PX;
-        while (px > 18 && ttf_text_width_px(px, labels[i]) > w - TR_S(16)) px--;
-        tr_pill(fb, (EpdRect){TR_MARGIN + i * (w + TR_S(20)), BTN_Y, w, BTN_H}, labels[i], filled[i], px);
+        icon_button(fb, (EpdRect){TR_MARGIN + i * (w + TR_S(20)), BTN_Y, w, BTN_H}, icons[i], labels[i], filled[i]);
     }
+}
+
+static void two_buttons(uint8_t* fb, const char* left, bool left_filled, const char* right, bool right_filled) {
+    two_buttons_icons(fb, left, left_filled, -1, right, right_filled, -1);
 }
 
 // 书源列表的上一层：从哪儿进来就写哪儿。/ The level above the source list: wherever it was opened from.
@@ -547,9 +569,9 @@ static void draw_edit(uint8_t* fb) {
         fh = TR_S(72);
         fy = room - fh;
     }
-    // Metro 输入框：直角黑框。/ Metro text field: a square black frame.
+    // K 版输入框：圆角细框。/ K-style text field: a rounded hairline frame.
     const EpdRect f = {TR_MARGIN, fy, TR_W - 2 * TR_MARGIN, fh};
-    for (int t = 0; t < 3; t++) epd_draw_rect(ui_inset_rect(f, t), UI_GRAY_BLACK, fb);
+    tr_frame_round(fb, f);
     const char* tail = tr_tail_fit(s_kbd.text, TR_S(34), f.width - TR_S(60));
     const int ty = f.y + (fh - TR_S(34)) / 2 - TR_S(2);
     tr_text(fb, f.x + TR_S(20), ty, TR_S(34), tail, EPD_DRAW_ALIGN_LEFT, false);
@@ -582,13 +604,31 @@ static void draw_feed(uint8_t* fb) {
         } else {
             snprintf(sub, sizeof(sub), "%.120s", e->summary[0] ? e->summary : T("目录"));
         }
-        // Metro 列表项：子目录的名字粗体，书的格式和作者写在下面。/ Metro item: sub-catalogs bold, a book's author
-        // and formats below.
-        tr_item(fb, y, FEED_ROW_H, e->title, sub, TR_W - TR_MARGIN, !e->acq_count, false);
+        // 书：书名一行，作者和格式在下面。子目录：浅灰底、粗体名字，下面文件夹图标加原来的目录说明，整行同一个入口。
+        // A book: the title with author and formats below. A sub-catalog: a light gray row with the bold name, then a
+        // folder icon and its own description below; the whole row is one entry.
+        if (e->acq_count) {
+            tr_item(fb, y, FEED_ROW_H, e->title, sub, TR_W - TR_MARGIN, false, false);
+            continue;
+        }
+        tr_surface(fb, (EpdRect){TR_MARGIN - TR_S(14), y + TR_S(4), TR_W - 2 * TR_MARGIN + 2 * TR_S(14),
+                                 FEED_ROW_H - TR_S(8)});
+        char name[160];
+        copy(name, sizeof(name), e->title);
+        tr_fit(name, TR_ITEM_PX, TR_W - 2 * TR_MARGIN);
+        const int top = y + (FEED_ROW_H - TR_ITEM_PX - TR_ITEM_SUB_PX - TR_S(10)) / 2 - TR_S(2);
+        tr_text_on(fb, TR_MARGIN, top, TR_ITEM_PX, name, EPD_DRAW_ALIGN_LEFT, true, UI_GRAY_BLACK, TR_GRAY_SURFACE);
+        const int sy = top + TR_ITEM_PX + TR_S(10), iw = TR_S(28);
+        tr_icon_sized(fb, TR_ICON_FOLDER, TR_MARGIN + iw / 2, sy + TR_ITEM_SUB_PX / 2 + TR_S(2), 28, TR_GRAY_SECONDARY,
+                      TR_GRAY_SURFACE);
+        tr_fit(sub, TR_ITEM_SUB_PX, TR_W - 2 * TR_MARGIN - iw - TR_S(10));
+        tr_text_on(fb, TR_MARGIN + iw + TR_S(10), sy, TR_ITEM_SUB_PX, sub, EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY,
+                   TR_GRAY_SURFACE);
     }
     if (s_feed.next[0]) tr_pager_more(fb, PAGER_Y, s_page, feed_pages());
     else if (feed_pages() > 1) tr_pager(fb, PAGER_Y, s_page, feed_pages());
-    two_buttons(fb, s_feed.search[0] ? T("搜索") : NULL, false, s_depth > 1 ? T("回到首页") : NULL, false);
+    two_buttons_icons(fb, s_feed.search[0] ? T("搜索") : NULL, false, TR_ICON_SEARCH, s_depth > 1 ? T("回到首页") : NULL,
+                      false, TR_ICON_HOME);
 }
 
 static void draw_book(uint8_t* fb) {

@@ -537,14 +537,14 @@ static void draw_password(uint8_t* fb) {
     tr_text_dim(fb, UI_MARGIN, g.caption, UI_PX_CAPTION, caption, EPD_DRAW_ALIGN_LEFT);
     // “保存这个网络”：方框打勾时填黑。/ "Save this network": the box is filled black when checked.
     const EpdRect box = {save.x + UI_S(4), save.y + (save.height - SAVE_BOX) / 2, SAVE_BOX, SAVE_BOX};
-    epd_draw_rect(box, UI_GRAY_BLACK, fb);
-    epd_draw_rect(ui_inset_rect(box, 1), UI_GRAY_BLACK, fb);
-    if (s_save_checked) epd_fill_rect(ui_inset_rect(box, UI_S(6)), UI_GRAY_BLACK, fb);
+    ui_draw_round_rect(fb, box, TR_S(5), UI_GRAY_BLACK);
+    ui_draw_round_rect(fb, ui_inset_rect(box, 1), TR_S(5) - 1, UI_GRAY_BLACK);
+    if (s_save_checked) ui_fill_round_rect(fb, ui_inset_rect(box, UI_S(6)), TR_S(3), UI_GRAY_BLACK);
     ui_text_vc(fb, box.x + SAVE_BOX + UI_S(10), save.y + save.height / 2, UI_PX_CAPTION, T("保存这个网络"),
                EPD_DRAW_ALIGN_LEFT, false);
-    // Metro 输入框：直角黑框。/ Metro text field: a square black frame.
+    // K 版输入框：圆角细框。/ K-style text field: a rounded hairline frame.
     const EpdRect field = g.field;
-    for (int t = 0; t < 3; t++) epd_draw_rect(ui_inset_rect(field, t), UI_GRAY_BLACK, fb);
+    tr_frame_round(fb, field);
     char shown[PASSWORD_MAX + 1];
     if (s_password_visible) memcpy(shown, s_password, len + 1);
     else { memset(shown, '*', len); shown[len] = 0; }
@@ -869,7 +869,7 @@ static app_redraw_t provisioning_gesture(app_ctx_t* ctx, const ui_gesture_event_
 // and return" at the bottom.
 typedef struct {
     int name, pass, url, hint, col, cap;
-    EpdRect seg, toggle, qr, status, stop;
+    EpdRect seg, toggle, qr, status, stop, area;
 } home_geo_t;
 
 static home_geo_t home_geo(void) {
@@ -905,7 +905,11 @@ static home_geo_t home_geo(void) {
     g.toggle = (EpdRect){UI_MARGIN, g.hint + UI_S(24), g.col, UI_S(56)};
     int bottom = g.toggle.y + g.toggle.height;
     if (g.qr.y + g.qr.height > bottom) bottom = g.qr.y + g.qr.height;
-    g.cap = bottom + UI_S(12);
+    // 连接信息铺在浅灰区里，容量行在灰区下面（容量局刷时擦掉的白条碰不到灰区）。/ The connection details sit on a
+    // light gray area with the capacity line below it (the white strip a capacity update clears never reaches the area).
+    g.area = (EpdRect){TR_MARGIN - TR_S(16), g.name - TR_S(16), ui_content_width() + 2 * TR_S(16),
+                       bottom + TR_S(16) - (g.name - TR_S(16))};
+    g.cap = bottom + UI_S(34);
     const int top = g.cap + UI_PX_CAPTION + UI_S(16);
     g.stop = button_rect(TR_BOTTOM_BUTTON_Y(false), 1, 0);
     g.status = (EpdRect){UI_MARGIN, top, ui_content_width(), g.stop.y - UI_S(12) - top};
@@ -1025,12 +1029,13 @@ static void draw_home(uint8_t* fb) {
     const home_geo_t g = home_geo();
     const char* modes[2] = {T("设备热点"), T("已有 WiFi")};
     tr_segment(fb, g.seg, modes, 2, (int)s_mode);
+    tr_surface(fb, g.area);
     char name[64];
     snprintf(name, sizeof(name), "%s", s_mode == READ_PICO_TRANSFER_MODE_AP ? s_status.ssid : s_status.wifi_ssid);
     int name_px = UI_PX_CAPTION;
     int name_width = g.col;
     while (name_px > 12 && ttf_text_width_px(name_px, name) > name_width) --name_px;
-    ui_text(fb, UI_MARGIN, g.name, name_px, name, EPD_DRAW_ALIGN_LEFT, false);
+    tr_text_on(fb, UI_MARGIN, g.name, name_px, name, EPD_DRAW_ALIGN_LEFT, false, UI_GRAY_BLACK, TR_GRAY_SURFACE);
     char pass_line[64];
     snprintf(pass_line, sizeof(pass_line), "%s" READ_PICO_TRANSFER_PASSWORD, T("口令："));
     const char* pass = s_mode == READ_PICO_TRANSFER_MODE_AP ? pass_line :
@@ -1039,24 +1044,28 @@ static void draw_home(uint8_t* fb) {
                        s_status.wifi_configured ? T("已保存，尚未连接") : T("点已有 WiFi 扫描选网");
     int pass_px = UI_PX_CAPTION;
     while (pass_px > 18 && ttf_text_width_px(pass_px, pass) > g.col) --pass_px;
-    ui_text(fb, UI_MARGIN, g.pass + (UI_PX_CAPTION - pass_px) / 2, pass_px, pass, EPD_DRAW_ALIGN_LEFT, false);
+    tr_text_on(fb, UI_MARGIN, g.pass + (UI_PX_CAPTION - pass_px) / 2, pass_px, pass, EPD_DRAW_ALIGN_LEFT, false,
+               UI_GRAY_BLACK, TR_GRAY_SURFACE);
     int url_px = UI_PX_CAPTION;
     while (url_px > 12 && ttf_text_width_px(url_px, s_status.url) > g.col) --url_px;
-    ui_text(fb, UI_MARGIN, g.url, url_px,
-            s_status.network_ready ? s_status.url : T("等待网络地址…"), EPD_DRAW_ALIGN_LEFT, false);
+    tr_text_on(fb, UI_MARGIN, g.url, url_px, s_status.network_ready ? s_status.url : T("等待网络地址…"),
+               EPD_DRAW_ALIGN_LEFT, false, UI_GRAY_BLACK, TR_GRAY_SURFACE);
     const char* hint = !s_status.network_ready ? T("等待网络连接…") : !s_qr_ready ? T("二维码失败，请手输网址") :
                        s_qr_url || s_mode == READ_PICO_TRANSFER_MODE_STA ? T("扫码打开网页") : T("扫码连接 WiFi");
     int hint_px = UI_S(24);
     while (hint_px > 18 && ttf_text_width_px(hint_px, hint) > g.col) --hint_px;
-    tr_text_dim(fb, UI_MARGIN, g.hint, hint_px, hint, EPD_DRAW_ALIGN_LEFT);
+    tr_text_on(fb, UI_MARGIN, g.hint, hint_px, hint, EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY, TR_GRAY_SURFACE);
     if (s_mode == READ_PICO_TRANSFER_MODE_AP && s_status.network_ready) {
         const char* label = s_qr_url ? T("切换为 WiFi 码") : T("切换为网页码");
         int px = UI_S(28);
         while (px > 16 && ttf_text_width_px(px, label) > g.toggle.width - TR_S(16)) --px;
         tr_pill(fb, g.toggle, label, s_pressed == 3, px);
     }
-    if (s_status.network_ready && s_qr_ready)
+    if (s_status.network_ready && s_qr_ready) {
+        // 二维码底下垫一块纯白，静区不进灰底。/ A pure white pad under the QR code keeps the quiet zone off the gray.
+        epd_fill_rect(ui_inset_rect(g.qr, -TR_S(6)), UI_GRAY_WHITE, fb);
         ui_wifi_qr_draw(fb, g.qr);
+    }
     draw_capacity(fb);
     draw_status(fb);
     const char* stop[1] = {T("停止并返回")};

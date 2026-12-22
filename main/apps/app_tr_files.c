@@ -476,9 +476,9 @@ static void draw_edit(uint8_t* fb) {
     if (hint)
         tr_text_dim(fb, TR_MARGIN, fy - TR_S(40), TR_S(28), s_edit == EDIT_RENAME ? T("新名字") : T("新文件夹的名字"),
                     EPD_DRAW_ALIGN_LEFT);
-    // Metro 输入框：直角黑框。/ Metro text field: a square black frame.
+    // K 版输入框：圆角细框。/ K-style text field: a rounded hairline frame.
     const EpdRect f = {TR_MARGIN, fy, TR_W - 2 * TR_MARGIN, fh};
-    for (int t = 0; t < 3; t++) epd_draw_rect(ui_inset_rect(f, t), UI_GRAY_BLACK, fb);
+    tr_frame_round(fb, f);
     const char* tail = tr_tail_fit(s_kbd.text, TR_S(34), f.width - TR_S(60));
     const int ty = f.y + (fh - TR_S(34)) / 2 - TR_S(2);
     tr_text(fb, f.x + TR_S(20), ty, TR_S(34), tail, EPD_DRAW_ALIGN_LEFT, false);

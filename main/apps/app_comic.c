@@ -165,20 +165,26 @@ typedef enum { V_SHELF, V_SERIES, V_READ, V_DETAIL } view_t;
 
 /* ---- Metro 小件 / Metro pieces ---- */
 
-// Metro 方框线宽，和 tr_ui 的按钮一样。/ Metro frame width, as tr_ui's buttons.
-static int metro_t(void) { return TR_S(3) < 3 ? 3 : TR_S(3); }
+// 面板上沿、顶栏底边的线宽（K 版 2 像素）。/ Line width of panel tops and top-bar bottoms (2 px in the K style).
+static int metro_t(void) { return 2; }
 
 // 面板上沿或顶栏底边的粗黑线。/ The thick black line on a panel's top edge or under the top bar.
 static void thick_rule(uint8_t* fb, int y) { epd_fill_rect((EpdRect){0, y, TR_W, metro_t()}, UI_GRAY_BLACK, fb); }
 
 // 文字选项（Metro）：在格子左边写字，active 的粗黑加下划线，其余常规黑字。/ A Metro text option: the label at the
 // cell's left; active is bold black and underlined, the rest regular black.
+// K 版前面带书库那样的小排序图标；放不下先去图标。/ In the K style a small sort icon leads, as in the library; it goes
+// first when there is no room.
 static void text_option(uint8_t* fb, EpdRect r, const char* label, bool active) {
     int px = TR_S(30);
-    while (px > 18 && ttf_text_width_px(px, label) > r.width - TR_S(12)) px -= 2;
+    const int iw = TR_S(28), gap = TR_S(8);
+    const bool icon = iw + gap + ttf_text_width_px(px, label) <= r.width - TR_S(12);
+    const int x = r.x + (icon ? iw + gap : 0);
+    while (px > 18 && ttf_text_width_px(px, label) > r.x + r.width - TR_S(12) - x) px -= 2;
     const int y = r.y + (r.height - px) / 2 - TR_S(6);
-    tr_text(fb, r.x, y, px, label, EPD_DRAW_ALIGN_LEFT, active);
-    if (active) epd_fill_rect((EpdRect){r.x, y + px + TR_S(8), ttf_text_width_px(px, label), TR_S(4)}, UI_GRAY_BLACK, fb);
+    if (icon) tr_icon_sized(fb, TR_ICON_SORT, r.x + iw / 2, y + px / 2 + TR_S(3), 28, UI_GRAY_BLACK, UI_GRAY_WHITE);
+    tr_text(fb, x, y, px, label, EPD_DRAW_ALIGN_LEFT, active);
+    if (active) epd_fill_rect((EpdRect){x, y + px + TR_S(8), ttf_text_width_px(px, label), TR_S(3)}, UI_GRAY_BLACK, fb);
 }
 
 // 自动翻页一行（Metro）：“自动翻页”在左，− / + 是细线圆圈键，落在 auto_turn_row_hit 的两个热区正中，档位写在中间。
@@ -832,19 +838,28 @@ static void draw_shelf(uint8_t* fb) {
     if (s_last[0]) {
         // Metro：没有底色的一段，上面一行小号粗体灰字“继续看”，下面小封面、标题和进度。/ Metro: a section with no
         // fill, a small bold gray "继续看" caption above the small cover, title and progress.
-        const int right = card.x + card.width, top = card.y + TR_S(38), tx = card.x + MINI_W + TR_S(22);
-        tr_text_on(fb, card.x, card.y, TR_S(24), T("继续看"), EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY, UI_GRAY_WHITE);
-        tr_text(fb, right, card.y, TR_S(24), T("接着看 →"), EPD_DRAW_ALIGN_RIGHT, true);
-        draw_cover(fb, (EpdRect){card.x, top, MINI_W, MINI_H}, s_last_owner, s_last_title, true);
+        // K 版：和书库的继续阅读一样，铺在浅灰底上，标题右边的留白画淡山影。/ K style: like the library's continue
+        // reading, on a light gray area with faint hills in the space right of the title.
+        const int right = card.x + card.width - TR_S(10), top = card.y + TR_S(38), tx = card.x + MINI_W + TR_S(22);
+        tr_text(fb, card.x, card.y, TR_S(24), T("继续看"), EPD_DRAW_ALIGN_LEFT, true);
+        tr_text(fb, card.x + card.width, card.y, TR_S(24), T("接着看 →"), EPD_DRAW_ALIGN_RIGHT, true);
+        const EpdRect area = {card.x - TR_S(10), top - TR_S(6), card.width + TR_S(20), TR_S(108)};
+        tr_surface(fb, area);
         char title[200];
         snprintf(title, sizeof(title), "%s", s_last_title);
         tr_fit(title, TR_S(32), right - tx);
-        tr_text(fb, tx, top + TR_S(4), TR_S(32), title, EPD_DRAW_ALIGN_LEFT, true);
+        const int title_w = ttf_text_width_px(TR_S(32), title);
+        const int ridge_x = tx + title_w + TR_S(30) > tx + (right - tx) / 2 ? tx + title_w + TR_S(30) : tx + (right - tx) / 2;
+        if (area.x + area.width - ridge_x > TR_S(80))
+            tr_ridge(fb, (EpdRect){ridge_x, area.y + TR_S(4), area.x + area.width - TR_S(4) - ridge_x, TR_S(50)},
+                     TR_GRAY_SURFACE);
+        draw_cover(fb, (EpdRect){card.x, top, MINI_W, MINI_H}, s_last_owner, s_last_title, true);
+        tr_text_on(fb, tx, top + TR_S(4), TR_S(32), title, EPD_DRAW_ALIGN_LEFT, true, UI_GRAY_BLACK, TR_GRAY_SURFACE);
         const int pct = s_last_pages ? (s_last_page + 1) * 100 / s_last_pages : 0;
         snprintf(line, sizeof(line), "%u / %u", (unsigned)s_last_page + 1, (unsigned)s_last_pages);
         // 进度条给页码让出宽度。/ The bar leaves room for the page count.
         tr_progress(fb, tx, top + TR_S(76), right - tx - ttf_text_width_px(TR_S(26), line) - TR_S(16), pct);
-        tr_text(fb, right, top + TR_S(62), TR_S(26), line, EPD_DRAW_ALIGN_RIGHT, true);
+        tr_text_on(fb, right, top + TR_S(62), TR_S(26), line, EPD_DRAW_ALIGN_RIGHT, true, UI_GRAY_BLACK, TR_GRAY_SURFACE);
     }
     const shelf_geo_t g = shelf_geo();
     for (int k = 0; k < 3 * g.rows; k++) {
@@ -1315,12 +1330,12 @@ static void draw_toolbar(uint8_t* fb) {
     char label[200];
     epd_fill_rect((EpdRect){0, 0, TR_W, TR_S(120)}, UI_GRAY_WHITE, fb);
     thick_rule(fb, TR_S(120) - metro_t());
-    tr_text_on(fb, TR_MARGIN, TR_S(20), TR_S(24), T("‹ 漫画"), EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY, UI_GRAY_WHITE);
+    tr_text(fb, TR_MARGIN, TR_S(20), TR_S(24), T("‹ 漫画"), EPD_DRAW_ALIGN_LEFT, true);
     char title[200];
     if (s_vol_index >= 0 && s_series >= 0) snprintf(title, sizeof(title), "%.80s · %.80s", s_shelf[s_series].name, s_book_title);
     else snprintf(title, sizeof(title), "%s", s_book_title);
     tr_fit(title, TR_S(40), TR_W - 2 * TR_MARGIN);
-    tr_text_light(fb, TR_MARGIN - TR_S(2), TR_S(54), TR_S(40), title, EPD_DRAW_ALIGN_LEFT);
+    tr_text(fb, TR_MARGIN - TR_S(2), TR_S(56), TR_S(36), title, EPD_DRAW_ALIGN_LEFT, false);
     epd_fill_rect((EpdRect){0, BAR_TOP, TR_W, TR_H - BAR_TOP}, UI_GRAY_WHITE, fb);
     thick_rule(fb, BAR_TOP);
     snprintf(label, sizeof(label), T("第 %d / %d 页"), s_cur + 1, s_page_count);

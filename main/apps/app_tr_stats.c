@@ -56,15 +56,23 @@ static void fmt_time(char* out, size_t cap, uint32_t secs) {
     else snprintf(out, cap, T("%u 分钟"), m);
 }
 
-static void draw_total(uint8_t* fb, int x, int y, int w, const char* value, const char* caption) {
+// 一个数字加下面的说明；bg 是底色（当期那一排铺浅灰）。/ A figure with its caption below; bg is the fill underneath (the
+// current-period row sits on light gray).
+static void draw_total_on(uint8_t* fb, int x, int y, int w, const char* value, const char* caption, uint8_t bg) {
     char v[32];
     snprintf(v, sizeof(v), "%s", value);
-    const int vpx = tr_fit_shrink(v, TR_S(34), w - TR_S(8));
-    tr_text(fb, x, y + (TR_S(34) - vpx) / 2, vpx, v, EPD_DRAW_ALIGN_LEFT, true);
+    // 量宽按常规字重，粗体更宽，留一成余量，时长变长也不和右边一列叠字。/ Widths are measured at the regular weight
+    // and bold runs wider; keep a tenth spare so longer durations never run into the next column.
+    const int vpx = tr_fit_shrink(v, TR_S(34), (w - TR_S(8)) * 9 / 10);
+    tr_text_on(fb, x, y + (TR_S(34) - vpx) / 2, vpx, v, EPD_DRAW_ALIGN_LEFT, true, UI_GRAY_BLACK, bg);
     char cap[64];
     snprintf(cap, sizeof(cap), "%s", caption);
     const int px = tr_fit_shrink(cap, TR_S(20), w - TR_S(8));
-    tr_text_dim(fb, x, y + TR_S(44) + (TR_S(20) - px) / 2, px, cap, EPD_DRAW_ALIGN_LEFT);
+    tr_text_on(fb, x, y + TR_S(44) + (TR_S(20) - px) / 2, px, cap, EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY, bg);
+}
+
+static void draw_total(uint8_t* fb, int x, int y, int w, const char* value, const char* caption) {
+    draw_total_on(fb, x, y, w, value, caption, UI_GRAY_WHITE);
 }
 
 static uint8_t heat_gray(uint32_t secs) {
@@ -74,9 +82,9 @@ static uint8_t heat_gray(uint32_t secs) {
     return UI_GRAY_BLACK;
 }
 
-// Metro 段落小标题：小号粗体灰字。/ Metro section caption: small bold gray text.
+// K 版段落小标题：小号粗体黑字。/ K-style section caption: small bold black text.
 static void caption(uint8_t* fb, int y, const char* text) {
-    tr_text_on(fb, TR_MARGIN, y, TR_S(24), text, EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY, UI_GRAY_WHITE);
+    tr_text(fb, TR_MARGIN, y, TR_S(24), text, EPD_DRAW_ALIGN_LEFT, true);
 }
 
 static int draw_heatmap(uint8_t* fb, int y) {
@@ -168,11 +176,14 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
         else snprintf(month, sizeof(month), "%u.%u %s", tenths / 10, tenths % 10, T("小时"));
         snprintf(mdone, sizeof(mdone), T("%u 本"), (unsigned)s_sum.month_done);
         snprintf(streak_cap, sizeof(streak_cap), T("连续 · 最长 %u"), (unsigned)s_sum.best_streak);
-        draw_total(fb, TR_MARGIN, y, q, today, T("今天"));
-        draw_total(fb, TR_MARGIN + q, y, q, streak, streak_cap);
-        draw_total(fb, TR_MARGIN + 2 * q, y, q, month, T("本月"));
-        draw_total(fb, TR_MARGIN + 3 * q, y, q, mdone, T("本月读完"));
-        y += TR_S(104);
+        // 当期四项同一条浅灰底，和下面的累计分开。/ The four current-period figures share one light gray strip, apart
+        // from the totals below.
+        tr_surface(fb, (EpdRect){TR_MARGIN - TR_S(16), y - TR_S(16), TR_W - 2 * TR_MARGIN + 2 * TR_S(16), TR_S(100)});
+        draw_total_on(fb, TR_MARGIN, y, q, today, T("今天"), TR_GRAY_SURFACE);
+        draw_total_on(fb, TR_MARGIN + q, y, q, streak, streak_cap, TR_GRAY_SURFACE);
+        draw_total_on(fb, TR_MARGIN + 2 * q, y, q, month, T("本月"), TR_GRAY_SURFACE);
+        draw_total_on(fb, TR_MARGIN + 3 * q, y, q, mdone, T("本月读完"), TR_GRAY_SURFACE);
+        y += TR_S(112);
     }
     const int w = (TR_W - 2 * TR_MARGIN) / 3;
     char all[40], books[40], comics[40], done[24], best[24];

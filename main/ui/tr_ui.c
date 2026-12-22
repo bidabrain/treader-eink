@@ -345,16 +345,16 @@ void tr_hline(uint8_t* fb, int y, int x, int w, bool soft) {
 
 /* ---- Metro 风格 / Metro style ---- */
 
-// Metro 方框的线宽：3 像素，放大后跟着变粗。/ Metro frame width: 3 px, thicker at larger sizes.
-static int frame_w(void) { return TR_S(3) < 3 ? 3 : TR_S(3); }
-
-// 直角方框，线宽 t。/ A square frame t pixels wide.
-static void frame(uint8_t* fb, EpdRect r, int t) {
-    epd_fill_rect((EpdRect){r.x, r.y, r.width, t}, UI_GRAY_BLACK, fb);
-    epd_fill_rect((EpdRect){r.x, r.y + r.height - t, r.width, t}, UI_GRAY_BLACK, fb);
-    epd_fill_rect((EpdRect){r.x, r.y, t, r.height}, UI_GRAY_BLACK, fb);
-    epd_fill_rect((EpdRect){r.x + r.width - t, r.y, t, r.height}, UI_GRAY_BLACK, fb);
+// K 版圆角细框：两圈相差 1 像素的圆角描边，只用黑色，DU 局部刷新也画得对。/ The K rounded hairline frame: two rounded
+// outlines 1 px apart, black only, so DU area updates draw it right.
+static void round_outline(uint8_t* fb, EpdRect r, int radius, uint8_t c) {
+    ui_draw_round_rect(fb, r, radius, c);
+    ui_draw_round_rect(fb, ui_inset_rect(r, 1), radius > 1 ? radius - 1 : 1, c);
 }
+
+void tr_frame_round(uint8_t* fb, EpdRect r) { round_outline(fb, r, TR_RADIUS, UI_GRAY_BLACK); }
+
+void tr_surface(uint8_t* fb, EpdRect r) { ui_fill_round_rect(fb, r, TR_RADIUS_CARD, TR_GRAY_SURFACE); }
 
 void tr_text_light(uint8_t* fb, int x, int y_top, int px, const char* text, enum EpdFontFlags align) {
     if (!text || !text[0]) return;
@@ -368,21 +368,20 @@ void tr_text_light(uint8_t* fb, int x, int y_top, int px, const char* text, enum
 void tr_header(uint8_t* fb, const char* crumb, const char* title) {
     if (crumb && crumb[0]) {
         char line[96];
-        snprintf(line, sizeof(line), "‹  %s", crumb);
-        tr_text_on(fb, TR_MARGIN, TR_HEAD_CRUMB_Y, TR_S(24), line, EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY,
-                   UI_GRAY_WHITE);
+        snprintf(line, sizeof(line), "‹ %s", crumb);
+        tr_text(fb, TR_MARGIN, TR_HEAD_CRUMB_Y, TR_S(24), line, EPD_DRAW_ALIGN_LEFT, true);
     }
     if (!title || !title[0]) return;
     // 放不下就缩小，按大标题的底线对齐。/ Shrink when it does not fit, keeping the large title's baseline.
     int px = TR_HEAD_TITLE_PX;
     const int old = ttf_get_weight();
-    if (ttf_font_has_weight()) ttf_set_weight(TR_LIGHT_WEIGHT);
+    if (ttf_font_has_weight()) ttf_set_weight(TR_HEAD_WEIGHT);
     while (px > TR_S(36) && ttf_text_width_px(px, title) > TR_W - 2 * TR_MARGIN) px -= 2;
-    ttf_set_weight(old);
     char fit[160];
     snprintf(fit, sizeof(fit), "%s", title);
     if (px <= TR_S(36)) tr_fit(fit, px, TR_W - 2 * TR_MARGIN);
-    tr_text_light(fb, TR_MARGIN - TR_S(2), TR_HEAD_TITLE_Y + (TR_HEAD_TITLE_PX - px), px, fit, EPD_DRAW_ALIGN_LEFT);
+    ui_text(fb, TR_MARGIN - TR_S(2), TR_HEAD_TITLE_Y + (TR_HEAD_TITLE_PX - px), px, fit, EPD_DRAW_ALIGN_LEFT, false);
+    ttf_set_weight(old);
 }
 
 bool tr_header_hit(uint16_t x, uint16_t y) {
@@ -430,22 +429,22 @@ int tr_items_h(int top, int bottom, int n) {
 int tr_switch_width(void) { return TR_S(104); }
 
 void tr_switch(uint8_t* fb, int right, int cy, bool on) {
-    // Windows Phone 的方形开关：方框里一块滑块，开的时候框里填黑、滑块在右。/ The Windows Phone square switch: a box
-    // with a thumb; on fills the box black with the thumb on the right.
-    const int w = tr_switch_width(), h = TR_S(34), t = frame_w(), knob = TR_S(18), over = TR_S(9);
+    // K 版开关：靠右的圆头轨道，比原来的方框窄一些。开是黑底、白圆钮在右；关是细框、黑圆钮在左。只用黑白，DU 也画得对。
+    // The K switch: a round-ended track at the right, narrower than the old box. On is black with a white knob on the
+    // right; off is a hairline frame with a black knob on the left. Black and white only, so DU draws it right.
+    const int w = TR_S(76), h = TR_S(40), knob = h / 2 - TR_S(5);
     const EpdRect r = {right - w, cy - h / 2, w, h};
-    frame(fb, r, t);
     if (on) {
-        epd_fill_rect((EpdRect){r.x + t + TR_S(4), r.y + t + TR_S(4), w - knob - 2 * t - TR_S(8), h - 2 * t - TR_S(8)},
-                      UI_GRAY_BLACK, fb);
-        epd_fill_rect((EpdRect){right - knob, r.y - over, knob, h + 2 * over}, UI_GRAY_BLACK, fb);
+        ui_fill_round_rect(fb, r, h / 2, UI_GRAY_BLACK);
+        epd_fill_circle(right - h / 2, cy, knob, UI_GRAY_WHITE, fb);
     } else {
-        epd_fill_rect((EpdRect){r.x, r.y - over, knob, h + 2 * over}, UI_GRAY_BLACK, fb);
+        round_outline(fb, r, h / 2, UI_GRAY_BLACK);
+        epd_fill_circle(r.x + h / 2, cy, knob, UI_GRAY_BLACK, fb);
     }
 }
 
 void tr_ring(uint8_t* fb, int cx, int cy, int r, const char* label) {
-    const int t = ui_scale_pct >= 130 ? 3 : 2;
+    const int t = 2;
     for (int d = 0; d < t; d++) epd_draw_circle(cx, cy, r - d, UI_GRAY_BLACK, fb);
     if (label && label[0]) {
         const int px = r;
@@ -455,7 +454,7 @@ void tr_ring(uint8_t* fb, int cx, int cy, int r, const char* label) {
 
 int tr_band(uint8_t* fb, int h) {
     epd_fill_rect((EpdRect){0, 0, TR_W, h}, UI_GRAY_WHITE, fb);
-    epd_fill_rect((EpdRect){0, h - frame_w(), TR_W, frame_w()}, UI_GRAY_BLACK, fb);
+    epd_fill_rect((EpdRect){0, h - 2, TR_W, 2}, UI_GRAY_BLACK, fb);
     return TR_S(96);
 }
 
@@ -564,10 +563,20 @@ static void thick_arc_above(uint8_t* fb, int cx, int cy, int r, int y_max, uint8
 // The design's icons are line paths on a 24-unit grid; coordinates here are tenths of that grid, mapped onto 40 px.
 // 图标随显示大小放大：P() 换算 40 格上的长度，G() 换算 24 格的十分之一。
 // Icons scale with the display size: P() maps lengths on the 40 px grid, G() tenths of the 24-unit grid.
-#define P(v) TR_S(v)
-#define G(v) TR_S((v) * 40 / 240)
+// s_icon_px 是图标格子的基准边长（默认 40）；tr_icon_sized 临时改小，画成跟文字一样高的小图标。/ s_icon_px is the icon
+// grid's base side (40 by default); tr_icon_sized lowers it for small icons as tall as the text.
+static int s_icon_px = 40;
+#define P(v) TR_S((v) * s_icon_px / 40)
+#define G(v) TR_S((v) * s_icon_px / 240)
 static void seg24(uint8_t* fb, int x, int y, int ax, int ay, int bx, int by, uint8_t c) {
     thick_line(fb, x + G(ax), y + G(ay), x + G(bx), y + G(by), c);
+}
+
+void tr_icon_sized(uint8_t* fb, tr_icon_t icon, int cx, int cy, int base, uint8_t ink, uint8_t bg) {
+    const int old = s_icon_px;
+    s_icon_px = base;
+    tr_icon_on(fb, icon, cx, cy, ink, bg);
+    s_icon_px = old;
 }
 
 void tr_icon(uint8_t* fb, tr_icon_t icon, int cx, int cy, bool white) {
@@ -731,6 +740,43 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         thick_line(fb, x + P(15), y + P(19), x + P(20), y + P(14), bg);
         thick_line(fb, x + P(25), y + P(19), x + P(20), y + P(14), bg);
         break;
+    case TR_ICON_FILTER:
+        // 漏斗。/ A funnel.
+        thick_line(fb, x + P(7), y + P(9), x + P(33), y + P(9), c);
+        thick_line(fb, x + P(7), y + P(9), x + P(17), y + P(21), c);
+        thick_line(fb, x + P(33), y + P(9), x + P(23), y + P(21), c);
+        thick_line(fb, x + P(17), y + P(21), x + P(17), y + P(32), c);
+        thick_line(fb, x + P(23), y + P(21), x + P(23), y + P(29), c);
+        thick_line(fb, x + P(17), y + P(32), x + P(23), y + P(29), c);
+        break;
+    case TR_ICON_SORT:
+        // 三条递减的横线。/ Three lines getting shorter.
+        thick_line(fb, x + P(7), y + P(11), x + P(33), y + P(11), c);
+        thick_line(fb, x + P(7), y + P(20), x + P(26), y + P(20), c);
+        thick_line(fb, x + P(7), y + P(29), x + P(19), y + P(29), c);
+        break;
+    case TR_ICON_CHECKBOX:
+        // 圆角方框里一个勾。/ A check in a rounded box.
+        ui_draw_round_rect(fb, (EpdRect){x + P(7), y + P(7), P(26), P(26)}, P(4), c);
+        ui_draw_round_rect(fb, (EpdRect){x + P(7) + 1, y + P(7) + 1, P(26) - 2, P(26) - 2}, P(4) - 1, c);
+        thick_line(fb, x + P(13), y + P(20), x + P(18), y + P(25), c);
+        thick_line(fb, x + P(18), y + P(25), x + P(28), y + P(14), c);
+        break;
+    case TR_ICON_FOLDER:
+        // 文件夹：带耳朵的圆角框。/ A folder: a rounded box with a tab.
+        ui_draw_round_rect(fb, (EpdRect){x + P(5), y + P(12), P(30), P(21)}, P(3), c);
+        ui_draw_round_rect(fb, (EpdRect){x + P(5) + 1, y + P(12) + 1, P(30) - 2, P(21) - 2}, P(3) - 1, c);
+        thick_line(fb, x + P(5), y + P(12), x + P(5), y + P(8), c);
+        thick_line(fb, x + P(5), y + P(8), x + P(15), y + P(8), c);
+        thick_line(fb, x + P(15), y + P(8), x + P(18), y + P(12), c);
+        break;
+    case TR_ICON_MONITOR:
+        // 显示器：屏幕框和底座。/ A monitor: the screen frame and its stand.
+        ui_draw_round_rect(fb, (EpdRect){x + P(4), y + P(7), P(32), P(21)}, P(2), c);
+        ui_draw_round_rect(fb, (EpdRect){x + P(4) + 1, y + P(7) + 1, P(32) - 2, P(21) - 2}, P(2), c);
+        thick_line(fb, cx, y + P(28), cx, y + P(33), c);
+        thick_line(fb, x + P(13), y + P(33), x + P(27), y + P(33), c);
+        break;
     case TR_ICON_IMPORT:
         thick_line(fb, x + P(20), y + P(6), x + P(20), y + P(26), c);
         thick_line(fb, x + P(12), y + P(18), x + P(20), y + P(26), c);
@@ -886,26 +932,29 @@ int tr_badge(uint8_t* fb, int right, int y, const char* label, bool filled, int 
     if (!label || !label[0]) return 0;
     const int w = ttf_text_width_px(px, label) + TR_S(20), h = px + TR_S(14);
     const EpdRect r = {right - w, y, w, h};
-    // Metro：直角小方块。描边不用灰底：DU 局部刷新会把灰底刷成白。/ Metro: a small square box. Outline rather than a
+    // K 版：小圆角。描边不用灰底：DU 局部刷新会把灰底刷成白。/ K style: small rounded corners. Outline rather than a
     // gray fill, which a DU area update would turn white.
     if (filled) {
-        epd_fill_rect(r, UI_GRAY_BLACK, fb);
+        ui_fill_round_rect(fb, r, TR_S(5), UI_GRAY_BLACK);
         tr_text_inv(fb, r.x + w / 2, y + TR_S(5), px, label, EPD_DRAW_ALIGN_CENTER, true);
     } else {
-        frame(fb, r, 2);
+        round_outline(fb, r, TR_S(5), UI_GRAY_BLACK);
         tr_text(fb, r.x + w / 2, y + TR_S(5), px, label, EPD_DRAW_ALIGN_CENTER, true);
     }
     return w;
 }
 
 void tr_pill(uint8_t* fb, EpdRect r, const char* label, bool filled, int px) {
-    // Metro 按钮：直角方框，主要操作黑底白字，其余黑色粗框黑字。/ Metro button: a square box; the main action is
-    // black with white text, others a thick black frame with black text.
+    // K 版按钮：圆角 TR_RADIUS；主要操作黑底白字，其余白底 2 像素黑色细框黑字。/ K button: TR_RADIUS corners; the main
+    // action is black with white text, others white with a 2 px black hairline frame and black text.
     if (filled) {
-        epd_fill_rect(r, UI_GRAY_BLACK, fb);
+        ui_fill_round_rect(fb, r, TR_RADIUS, UI_GRAY_BLACK);
         tr_text_inv(fb, r.x + r.width / 2, r.y + (r.height - px) / 2 - 2, px, label, EPD_DRAW_ALIGN_CENTER, true);
     } else {
-        frame(fb, r, frame_w());
+        // 里面铺白：放在灰底信息区上也是白底按钮，字边不发灰。/ White inside, so on a gray area it is still a white button
+        // and the text edges stay clean.
+        ui_fill_round_rect(fb, r, TR_RADIUS, UI_GRAY_WHITE);
+        round_outline(fb, r, TR_RADIUS, UI_GRAY_BLACK);
         tr_text(fb, r.x + r.width / 2, r.y + (r.height - px) / 2 - 2, px, label, EPD_DRAW_ALIGN_CENTER, false);
     }
 }
@@ -929,12 +978,34 @@ void tr_segment(uint8_t* fb, EpdRect r, const char* const* labels, int n, int ac
         const int lty = r.y + (r.height - lpx) / 2 - TR_S(6);
         if (i == active) {
             tr_text(fb, mid, lty, lpx, labels[i], EPD_DRAW_ALIGN_CENTER, true);
-            // 下划线和粗体字一样宽。/ The underline is as wide as the bold label.
+            // 下划线比粗体字两边各宽一点，但不出格子（两端留 TR_S(6)）。/ The underline runs a little past the bold label
+            // on each side but stays inside the cell (TR_S(6) clear at both ends).
             const int old = ttf_get_weight();
             ttf_set_weight(s_bold);
-            const int tw = ttf_text_width_px(lpx, labels[i]);
+            int tw = ttf_text_width_px(lpx, labels[i]) + TR_S(24);
             ttf_set_weight(old);
-            epd_fill_rect((EpdRect){mid - tw / 2, lty + lpx + TR_S(10), tw, TR_S(5)}, UI_GRAY_BLACK, fb);
+            if (tw > cell.width - 2 * TR_S(6)) tw = cell.width - 2 * TR_S(6);
+            epd_fill_rect((EpdRect){mid - tw / 2, lty + lpx + TR_S(10), tw, TR_S(4)}, UI_GRAY_BLACK, fb);
+        } else {
+            tr_text_on(fb, mid, lty, lpx, labels[i], EPD_DRAW_ALIGN_CENTER, false, TR_GRAY_UNSELECTED, UI_GRAY_WHITE);
+        }
+    }
+}
+
+void tr_segment_check(uint8_t* fb, EpdRect r, const char* const* labels, int n, int active) {
+    const int w = r.width / n;
+    for (int i = 0; i < n; i++) {
+        EpdRect cell = {r.x + i * w, r.y, i == n - 1 ? r.width - i * w : w, r.height};
+        const int mid = cell.x + cell.width / 2, mark = TR_S(26);
+        int lpx = TR_S(30);
+        while (lpx > 18 && ttf_text_width_px(lpx, labels[i]) + mark > cell.width - TR_S(12)) lpx--;
+        const int lty = r.y + (r.height - lpx) / 2 - TR_S(4);
+        // 勾和字一起居中；没选的不画勾，字变灰。/ Check and label centered together; unselected ones get no check and gray
+        // text.
+        const int tw = ttf_text_width_px(lpx, labels[i]) + mark, left = mid - tw / 2;
+        if (i == active) {
+            check_mark(fb, left, r.y + r.height / 2 - TR_S(2), UI_GRAY_BLACK);
+            tr_text(fb, left + mark, lty, lpx, labels[i], EPD_DRAW_ALIGN_LEFT, true);
         } else {
             tr_text_on(fb, mid, lty, lpx, labels[i], EPD_DRAW_ALIGN_CENTER, false, TR_GRAY_UNSELECTED, UI_GRAY_WHITE);
         }
@@ -1010,15 +1081,10 @@ void tr_pager_more(uint8_t* fb, int y, int page, int pages) {
 
 static void pager(uint8_t* fb, int y, const char* label) {
     tr_text(fb, TR_W / 2, y, TR_S(30), label, EPD_DRAW_ALIGN_CENTER, true);
-    // 两侧细线圆圈里画箭头；位置和以前一样，热区不变。/ Arrows inside thin outline circles, where they always were;
-    // the hit zones are unchanged.
+    // K 版无框翻页：只画两侧斜线箭头，位置和以前的圆圈中心一样，热区不变。/ The K frameless pager: only the slanted
+    // arrows either side, centered where the circles were; the hit zones are unchanged.
     const int cy = y + TR_S(17);
-    for (int k = -1; k <= 1; k += 2) {
-        const int cx = TR_W / 2 + k * TR_S(120);
-        tr_ring(fb, cx, cy, TR_S(32), NULL);
-        thick_line(fb, cx - TR_S(5) * k, cy - TR_S(11), cx + TR_S(6) * k, cy, UI_GRAY_BLACK);
-        thick_line(fb, cx + TR_S(6) * k, cy, cx - TR_S(5) * k, cy + TR_S(11), UI_GRAY_BLACK);
-    }
+    for (int k = -1; k <= 1; k += 2) tr_chevron(fb, TR_W / 2 + k * TR_S(120), cy, TR_S(13), k);
 }
 
 int tr_pager_hit(int y, uint16_t x, uint16_t y_touch) {
@@ -1026,6 +1092,55 @@ int tr_pager_hit(int y, uint16_t x, uint16_t y_touch) {
     if (x < TR_W / 2 - TR_S(40)) return -1;
     if (x > TR_W / 2 + TR_S(40)) return 1;
     return 0;
+}
+
+void tr_chevron(uint8_t* fb, int cx, int cy, int size, int dir) {
+    const int dx = size / 2;
+    thick_line(fb, cx - dx * dir, cy - size, cx + dx * dir, cy, UI_GRAY_BLACK);
+    thick_line(fb, cx + dx * dir, cy, cx - dx * dir, cy + size, UI_GRAY_BLACK);
+}
+
+void tr_chevron_small(uint8_t* fb, int cx, int cy, int size, uint8_t c) {
+    // 1 像素宽的两道斜线再错开 1 像素，比 thick_line 细。/ Two 1 px slants doubled 1 px apart, finer than thick_line.
+    for (int d = 0; d < 2; d++) {
+        epd_draw_line(cx - size / 2 + d, cy - size, cx + size / 2 + d, cy, c, fb);
+        epd_draw_line(cx + size / 2 + d, cy, cx - size / 2 + d, cy + size, c, fb);
+    }
+}
+
+/* ---- 山影 / Ridges ---- */
+
+// 0..1 的平滑台阶。/ A smooth step from 0 to 1.
+static float smooth(float a, float b, float u) {
+    if (u <= a) return 0;
+    if (u >= b) return 1;
+    const float t = (u - a) / (b - a);
+    return t * t * (3 - 2 * t);
+}
+
+// 一层山的轮廓高度（0..1），几道正弦叠起来，每层相位不同，画出来每次都一样。/ One layer's outline height (0..1): a few
+// sines added, phases differing per layer, identical every time it is drawn.
+static float ridge_h(float u, int layer) {
+    const float p = (float)layer * 1.9f;
+    return 0.55f + 0.22f * sinf(u * 4.6f + p) + 0.12f * sinf(u * 10.9f + 0.8f + p) + 0.03f * sinf(u * 27.0f + 2.1f * p);
+}
+
+void tr_ridge(uint8_t* fb, EpdRect r, uint8_t bg) {
+    if (r.width <= 0 || r.height <= 0) return;
+    // 远山浅一级、近山再深一级，都从左边贴地慢慢升起，锚在右下角；只铺纯灰，不抖点，墨水屏上没有网纹。
+    // The far hills one level darker than the fill and the near ones one more, both rising from flat on the left and
+    // anchored bottom-right; plain grays with no dithering, so no screen pattern on e-ink.
+    const uint8_t far = bg >= 0x10 ? bg - 0x10 : 0, near = bg >= 0x20 ? bg - 0x20 : 0;
+    const int bottom = r.y + r.height;
+    for (int layer = 0; layer < 2; layer++) {
+        const uint8_t c = layer ? near : far;
+        for (int x = 0; x < r.width; x++) {
+            const float u = (float)x / (float)r.width;
+            const float env = layer ? 0.55f * smooth(0.35f, 1.0f, u) : smooth(0.05f, 0.75f, u);
+            const int h = (int)((float)r.height * env * ridge_h(u, layer));
+            if (h > 0) epd_fill_rect((EpdRect){r.x + x, bottom - h, 1, h}, c, fb);
+        }
+    }
 }
 
 void tr_title_from_path(const char* path, char* out, size_t cap) {
