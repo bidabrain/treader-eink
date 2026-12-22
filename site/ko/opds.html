@@ -98,7 +98,10 @@
     ports:
       - "8080:8080"
     volumes:
-      - ./data:/data</pre>
+      - ./data:/data
+    environment:
+      # 선택: WEBTOON 다운로드 켜기, 아래 참고
+      - OPDS_LIBRARY_SOURCES=${OPDS_LIBRARY_SOURCES:-}</pre>
       <p>그리고 <code>docker compose up -d</code>를 실행합니다. 서재, 표지, 설정은 <code>data/</code>에 있으며 업그레이드는 <code>docker compose pull &amp;&amp; docker compose up -d</code>입니다.</p>
     </div>
     <div class="box">

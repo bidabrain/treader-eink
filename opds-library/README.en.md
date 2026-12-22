@@ -38,6 +38,9 @@ services:
       - "8080:8080"
     volumes:
       - ./data:/data
+    environment:
+      # Optional comic download sources, see "Comic downloads" below
+      - OPDS_LIBRARY_SOURCES=${OPDS_LIBRARY_SOURCES:-}
 ```
 
 ```sh

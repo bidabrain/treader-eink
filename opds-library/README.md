@@ -40,6 +40,8 @@ services:
       - ./data:/data
     environment:
       - TZ=Asia/Shanghai
+      # 可选的漫画下载来源，见下文“漫画下载”
+      - OPDS_LIBRARY_SOURCES=${OPDS_LIBRARY_SOURCES:-}
 ```
 
 ```sh

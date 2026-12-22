@@ -40,6 +40,8 @@ services:
       - ./data:/data
     environment:
       - TZ=Asia/Seoul
+      # 선택: 만화 다운로드 소스, 아래 "만화 다운로드" 참고
+      - OPDS_LIBRARY_SOURCES=${OPDS_LIBRARY_SOURCES:-}
 ```
 
 ```sh
