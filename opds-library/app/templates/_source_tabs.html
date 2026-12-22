@@ -1,0 +1,8 @@
+{# SPDX-FileCopyrightText: 2026 Treader contributors / SPDX-License-Identifier: Apache-2.0 #}
+{# 中文：漫画下载各页顶上的来源切换。/ English: The source switcher on top of the comic download pages. #}
+<div class="tabs">
+  {% for n, l in labels.items() %}<a href="/sources/{{ n }}" class="{{ 'on' if name == n }}">{{ l }}</a>{% endfor %}
+  <a href="/sources/downloads" class="{{ 'on' if path == '/sources/downloads' }}">{{ t("下载队列") }}</a>
+  <span class="grow"></span>
+  <a href="/?kind=comic" class="btn small">{{ t("漫画书库") }}</a>
+</div>

@@ -175,7 +175,10 @@ def workers() -> int:
     return max(1, (os.cpu_count() or 2) - 1)
 
 
-def comic_info(series: str, number, title: str, pages: int, rtl: bool) -> str:
+def comic_info(series: str, number, title: str, pages: int, rtl: bool, extra: dict | None = None) -> str:
+    # extra 可带 author、summary、web、lang（下载来源写的）。/ extra may carry author, summary, web and lang (written
+    # by download sources).
+    extra = extra or {}
     num = "" if number is None else (str(int(number)) if float(number).is_integer() else str(number))
     parts = ['<?xml version="1.0" encoding="utf-8"?>',
              '<ComicInfo xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
@@ -184,6 +187,9 @@ def comic_info(series: str, number, title: str, pages: int, rtl: bool) -> str:
         parts.append(f"  <Series>{escape(series)}</Series>")
     if num:
         parts.append(f"  <Number>{num}</Number>")
+    for key, tag in (("summary", "Summary"), ("author", "Writer"), ("web", "Web"), ("lang", "LanguageISO")):
+        if extra.get(key):
+            parts.append(f"  <{tag}>{escape(str(extra[key]))}</{tag}>")
     parts += [f"  <PageCount>{pages}</PageCount>",
               f"  <Manga>{'YesAndRightToLeft' if rtl else 'No'}</Manga>", "</ComicInfo>", ""]
     return "\n".join(parts)
@@ -221,7 +227,7 @@ def build_cbz(tasks: list, dst: Path, opt: dict, meta: dict, progress=None) -> t
         for i, data in enumerate(rendered, 1):
             z.writestr(f"{i:0{digits}d}.{ext}", data)
         z.writestr("ComicInfo.xml", comic_info(meta.get("series", ""), meta.get("number"), meta.get("title", ""),
-                                               len(rendered), opt["spread"] == "rtl"),
+                                               len(rendered), opt["spread"] == "rtl", meta),
                    compress_type=zipfile.ZIP_DEFLATED)
     os.replace(tmp, dst)
     return len(rendered), rendered[0]

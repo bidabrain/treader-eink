@@ -18,6 +18,7 @@
 | 书库 | 改书名、作者、封面、系列和话数，改动写回文件（EPUB、MOBI、AZW3 经 Calibre，CBZ 写 ComicInfo.xml）；系列整体改名、删除 |
 | OPDS 1.2 | 最近添加、小说（按书名、按作者）、漫画（按系列）、搜索；每页 50 条（Treader 一页最多 60 条），链接都很短；封面和缩略图 |
 | 访问 | 面板一个密码，OPDS 另一个（可以不设）；内置 Cloudflare Tunnel，面板和 `/opds` 用同一个域名 |
+| 漫画下载（可选） | 从 WEBTOON（和 E-Hentai）搜索、选话下载、订阅新话，下完按上面的漫画流程转 CBZ、按系列入库 |
 | 界面 | 中文、English、한국어 |
 
 Calibre 只在后台当命令行工具用，不需要打开它的界面。
@@ -60,6 +61,42 @@ docker run -d --name opds-library --restart unless-stopped -p 8080:8080 -v "$PWD
 3. 在“设置 › OPDS 书源”里看到书源地址 `http://<地址>:8080/opds`，需要的话设一个 OPDS 用户名和密码。
 4. 在 Treader 里：书库右上角的网上书源（或 设置 › 内容来源）→ 添加，填名称、地址和刚才的用户名、密码。小说下载到书库，漫画下载到 TF 卡的 `comics/`。
 
+## 漫画下载（可选）
+
+面板可以直接从网站下载漫画。下完和上传的漫画走同一套处理：转成 CBZ（竖长条先在分镜之间的空白处按屏幕高度切页，再做色阶和 16 级灰抖动），写好 ComicInfo（系列、话数、作者、网址），按系列进漫画书库，OPDS 里马上能看到。默认不开；不开时面板没有入口，也不会访问这些网站。
+
+### WEBTOON
+
+打开：在 `compose.yaml` 同目录建一个 `.env` 文件：
+
+```sh
+OPDS_LIBRARY_SOURCES=webtoon
+```
+
+再 `docker compose up -d`（用 `docker run` 就加 `-e OPDS_LIBRARY_SOURCES=webtoon`）。顶栏会多出“漫画下载”。关掉就删了这一行再 `docker compose up -d`，已经下好的漫画留在书库里。
+
+使用：
+
+1. 漫画下载 › WEBTOON：选语言，搜索作品，或者直接粘贴作品链接（`https://www.webtoons.com/…/list?title_no=…`）。不搜时显示排行。
+2. 打开作品：勾选要下的话点“下载选中”，或者“全部下载”；“选没下的”一次勾上还没下过的话。
+3. “订阅新话”：之后每隔几小时（设置 › 漫画下载，默认 6 小时）检查一次，有新话就自动下载入库。勾上“把已有的话也全部下载”会把现有的话一起排上。
+4. 漫画下载 › 下载队列 看进度，失败的可以重试。下好的话在 书库 › 漫画 里，系列名是作品名，每话标题是“作品名 第001话”，ComicInfo 里还有那一话自己的标题。
+
+说明：
+
+- 只下网页上公开免费的话，不登录，不碰付费和抢先看的话。一次只发一个请求，图片之间随机等 0.4～1.2 秒；图片服务器要 `Referer`，面板会带上。
+- 设置 › 漫画处理 的参数对下载的话同样生效；竖长条不切白边、不拆跨页，从左往右读。
+- 只给自己用，请遵守 WEBTOON 的使用条款。
+
+### E-Hentai
+
+只给成年人自己用。打开：`.env` 里写 `OPDS_LIBRARY_SOURCES=ehentai`（两个都要就写 `webtoon,ehentai`），再 `docker compose up -d`。
+
+- 漫画下载 › E-Hentai：搜索关键词（空着是最新上传），或粘贴画廊链接（`https://e-hentai.org/g/<gid>/<token>/`），打开画廊下载。一部画廊按“一话几张图”（默认 80）切成几话入库；只有一话时作为单本入库。
+- 登录是可选的：在 设置 › 漫画下载 填浏览器里 e-hentai.org 的 `ipb_member_id` 和 `ipb_pass_hash` 两个 cookie，或者在 `compose.yaml` 的 `environment` 里加 `- EH_MEMBER_ID=…`、`- EH_PASS_HASH=…`（环境变量优先）。登录后图片额度更多；站点选 exhentai.org（或 `EH_SITE=ex`）就从 ExHentai 下。cookie 只发给 e-hentai.org / exhentai.org，面板不回显。
+- 图片额度用完（509）、服务器 IP 被暂时封禁、ExHentai 没登录上时，这一话标成失败，E-Hentai 的队列暂停 10 分钟，WEBTOON 照常下。额度恢复后在下载队列里点重试。
+- 一次只发一个请求，图片之间随机等 1～2.5 秒，请不要改小。请遵守站点条款和当地法律。
+
 ## 外网访问（Cloudflare Tunnel）
 
 1. 在 Cloudflare Zero Trust 的 Networks › Tunnels 里新建一个隧道（类型 cloudflared），复制安装命令里的 token。
@@ -94,6 +131,8 @@ data/
 | `TUNNEL_TOKEN` | Cloudflare 隧道 token；设了以后面板里不能改 |
 | `OPDS_LIBRARY_WORKERS` | 同时处理漫画页的进程数，默认 CPU 核数减一 |
 | `TZ` | 时区 |
+| `OPDS_LIBRARY_SOURCES` | 打开的漫画下载来源，逗号分隔：`webtoon`、`ehentai`；默认不开 |
+| `EH_MEMBER_ID`、`EH_PASS_HASH`、`EH_SITE` | E-Hentai 的登录 cookie 和站点（`e` 或 `ex`），可选；设了以后面板里的同名设置不起作用 |
 
 ## 限制
 
@@ -110,7 +149,7 @@ cd opds-library
 docker build -t opds-library:dev .
 # 在镜像里跑测试；OPDS_FEED_DIR 存下每种 OPDS 页面
 docker run --rm -v "$PWD:/src" -v "$PWD/../feeds:/feeds" -w /src -e OPDS_FEED_DIR=/feeds \
-  --entrypoint sh opds-library:dev -c "pip install -q pytest httpx && python -m pytest -q tests"
+  --entrypoint sh opds-library:dev -c "pip install -q pytest && python -m pytest -q tests"
 # 用 Treader 固件自己的 OPDS 解析器检查这些页面（需要 gcc）
 tools/treader_check.sh ../feeds
 # 界面文字的英文、韩文对照

@@ -18,6 +18,7 @@ A library panel you deploy with Docker: upload books and comics, convert them fo
 | Library | Edit title, author, cover, series and episode; edits are written back into the file (EPUB, MOBI and AZW3 through Calibre, CBZ through ComicInfo.xml); rename or delete a whole series |
 | OPDS 1.2 | Recently added, books (by title, by author), comics (by series), search; 50 entries a page (Treader takes at most 60), short links, covers and thumbnails |
 | Access | One password for the panel, a separate optional one for OPDS; Cloudflare Tunnel built in, with the panel and `/opds` on one domain |
+| Comic downloads (optional) | Search WEBTOON (and E-Hentai), download picked episodes, subscribe to new ones; finished episodes go through the comic pipeline above and are filed by series |
 | Languages | 中文, English, 한국어 |
 
 Calibre runs only as a command-line backend; you never open its interface.
@@ -58,6 +59,42 @@ To pin a version, replace `latest` with a version number such as `0.1.0`. To upg
 3. Settings › OPDS catalog shows the address `http://<address>:8080/opds`; set an OPDS user name and password if you want one.
 4. In Treader: Online sources at the top right of the library (or Settings › Content sources) › Add, then enter a name, the address and the user name and password. Books download into the library, comics into `comics/` on the TF card.
 
+## Comic downloads (optional)
+
+The panel can download comics from websites. Downloaded episodes go through the same processing as uploads: converted to CBZ (tall strips are first cut at screen height in the gaps between panels, then levels and 16-gray dithering), ComicInfo written (series, episode, author, address), filed by series in the comic library and shown in OPDS right away. It is off by default; while off the panel has no entry for it and never contacts these sites.
+
+### WEBTOON
+
+To turn it on, create a `.env` file next to `compose.yaml`:
+
+```sh
+OPDS_LIBRARY_SOURCES=webtoon
+```
+
+then run `docker compose up -d` (with `docker run`, add `-e OPDS_LIBRARY_SOURCES=webtoon`). A "Comic downloads" entry appears in the top bar. To turn it off, remove the line and run `docker compose up -d` again; downloaded comics stay in the library.
+
+Usage:
+
+1. Comic downloads › WEBTOON: pick a language and search, or paste a title link (`https://www.webtoons.com/…/list?title_no=…`). Without a search the rankings show.
+2. Open a title: tick episodes and press "Download selected", or "Download all"; "Select not downloaded" ticks every episode not downloaded yet.
+3. "Subscribe to new episodes": the title is checked every few hours (Settings › Comic downloads, 6 by default) and new episodes download into the library on their own. Tick "Also download all existing episodes" to queue the current ones too.
+4. Comic downloads › Download queue shows progress; failed episodes can be retried. Finished episodes are under Library › Comics with the title name as the series and "<title> 第001话" as each episode's name; ComicInfo also carries the episode's own title.
+
+Notes:
+
+- Only episodes that are free and public on the website are downloaded: no sign-in, no paid or early-access episodes. One request at a time, with a random 0.4–1.2 s pause between images; the image server requires a `Referer`, which the panel sends.
+- Settings › Comic processing applies to downloaded episodes too; tall strips are not trimmed or split as spreads and read left to right.
+- For personal use only; follow WEBTOON's terms of use.
+
+### E-Hentai
+
+For adults' personal use only. To turn it on, put `OPDS_LIBRARY_SOURCES=ehentai` in `.env` (`webtoon,ehentai` for both) and run `docker compose up -d`.
+
+- Comic downloads › E-Hentai: search by keyword (empty lists the latest uploads) or paste a gallery link (`https://e-hentai.org/g/<gid>/<token>/`), open the gallery and download. A gallery is split into episodes of "Images per episode" (80 by default); a gallery with one episode goes in as a single volume.
+- Sign-in is optional: in Settings › Comic downloads enter the `ipb_member_id` and `ipb_pass_hash` cookies of e-hentai.org from your browser, or add `- EH_MEMBER_ID=…` and `- EH_PASS_HASH=…` under `environment` in `compose.yaml` (the environment wins). Signed in, the image quota is larger; choose exhentai.org as the site (or `EH_SITE=ex`) to download from ExHentai. The cookies are sent only to e-hentai.org / exhentai.org and never shown back in the panel.
+- When the image quota runs out (509), the server's IP is temporarily banned or ExHentai is not signed in, the episode fails and the E-Hentai queue pauses for 10 minutes while WEBTOON carries on. Retry from the download queue once the quota recovers.
+- One request at a time with a random 1–2.5 s pause between images; please do not shorten it. Follow the site's terms and your local laws.
+
 ## Access from outside (Cloudflare Tunnel)
 
 1. In Cloudflare Zero Trust › Networks › Tunnels, create a tunnel (type cloudflared) and copy the token from its install command.
@@ -92,6 +129,8 @@ data/
 | `TUNNEL_TOKEN` | Cloudflare tunnel token; when set, the panel cannot change it |
 | `OPDS_LIBRARY_WORKERS` | Processes for comic pages; defaults to CPU cores minus one |
 | `TZ` | Time zone |
+| `OPDS_LIBRARY_SOURCES` | Comic download sources to turn on, comma separated: `webtoon`, `ehentai`; none by default |
+| `EH_MEMBER_ID`, `EH_PASS_HASH`, `EH_SITE` | Optional E-Hentai sign-in cookies and site (`e` or `ex`); when set they override the panel's settings |
 
 ## Limits
 
@@ -108,7 +147,7 @@ cd opds-library
 docker build -t opds-library:dev .
 # Run the tests in the image; OPDS_FEED_DIR keeps each kind of OPDS page
 docker run --rm -v "$PWD:/src" -v "$PWD/../feeds:/feeds" -w /src -e OPDS_FEED_DIR=/feeds \
-  --entrypoint sh opds-library:dev -c "pip install -q pytest httpx && python -m pytest -q tests"
+  --entrypoint sh opds-library:dev -c "pip install -q pytest && python -m pytest -q tests"
 # Check those pages with the Treader firmware's own OPDS parser (needs gcc)
 tools/treader_check.sh ../feeds
 # English and Korean UI strings

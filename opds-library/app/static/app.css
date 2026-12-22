@@ -157,3 +157,13 @@ code.copy { cursor: pointer; font-size: 15px; padding: 6px 10px; display: inline
   .row > label:not(.grow):not(.check) { width: calc(50% - 6px); }
   .jobs .kind { display: none; }
 }
+
+/* ---- 漫画下载 / Comic downloads ---- */
+.search.row { flex-wrap: nowrap; align-items: center; width: min(460px, 100%); }
+.search.row select { width: auto; }
+h2.gap { margin-top: 34px; }
+.subs { margin-bottom: 10px; }
+.summary { white-space: pre-wrap; color: var(--muted); font-size: 14px; }
+.eps td { padding: 7px 8px; }
+.eps td:first-child { width: 28px; }
+.panel h3 { font: 500 17px var(--serif); margin: 8px 0 0; }

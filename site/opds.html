@@ -130,6 +130,27 @@
     </div>
   </div>
 
+  <h2 class="section-title" id="webtoon">WEBTOON 下载（可选）</h2>
+  <div class="opds-steps">
+    <div class="box">
+      <span class="mono">Optional — WEBTOON</span>
+      <h3>打开下载模块</h3>
+      <p>默认不开，不开时面板里没有入口，也不会访问 WEBTOON。要用时在 <code>compose.yaml</code> 同目录建一个 <code>.env</code>：</p>
+<pre class="cmd">OPDS_LIBRARY_SOURCES=webtoon</pre>
+      <p>再运行 <code>docker compose up -d</code>，顶栏会多出“漫画下载”。用 <code>docker run</code> 就加 <code>-e OPDS_LIBRARY_SOURCES=webtoon</code>。</p>
+    </div>
+    <div class="box">
+      <span class="mono">Search · Download · Subscribe</span>
+      <h3>选话下载、订阅新话</h3>
+      <ol>
+        <li>漫画下载 › WEBTOON：选语言，搜索作品，或粘贴作品链接。</li>
+        <li>打开作品，勾选要下的话，或者全部下载；“订阅新话”后每隔几小时检查一次，新话自动下载。</li>
+        <li>竖长条在分镜之间的空白处按屏幕高度切页，再按漫画设置转成 CBZ、写好 ComicInfo，按系列进漫画书库，Treader 从书源里就能下。</li>
+      </ol>
+      <p>只下网页上公开免费的话，一次一个请求，图片之间会等一会儿。只给自己用，请遵守 WEBTOON 的使用条款。</p>
+    </div>
+  </div>
+
   <h2 class="section-title" id="try">试用</h2>
   <div class="opds-steps">
     <div class="box blue">

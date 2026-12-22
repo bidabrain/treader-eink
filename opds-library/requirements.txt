@@ -10,3 +10,4 @@ numpy==2.5.5
 pymupdf==2.3
 charset-normalizer==3.5.3
 rapidocr_onnxruntime==1.4.4
+httpx==0.29.0

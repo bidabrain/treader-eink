@@ -1,0 +1,76 @@
+{# SPDX-FileCopyrightText: 2026 Treader contributors / SPDX-License-Identifier: Apache-2.0 #}
+{# 中文：作品详情：话列表、勾选下载、全部下载、订阅新话。/ English: Title details: the episode list, downloading
+   picked or all episodes, subscribing to new ones. #}
+{% extends "base.html" %}
+{% block title %}{{ info.title if info else label }}{% endblock %}
+{% block body %}
+{% if not info %}
+<div class="head"><div><div class="mono"><a href="/sources/{{ name }}">{{ label }}</a></div><h1>{{ label }}</h1></div></div>
+<p class="msg bad">{{ error }}</p>
+{% else %}
+<div class="item">
+  <div class="item-cover">
+    {% if info.cover %}<img src="/sources/{{ name }}/img?u={{ info.cover|urlencode }}" alt="" onerror="this.remove()">{% else %}<div class="ph big"><span>{{ info.title }}</span></div>{% endif %}
+    {% if info.web %}<a class="link" href="{{ info.web }}" target="_blank" rel="noopener noreferrer">{{ t("在网站上打开") }}</a>{% endif %}
+  </div>
+  <div class="item-main">
+    <div class="mono"><a href="/sources/{{ name }}">{{ label }}</a>{% if info.genre %} / {{ info.genre }}{% endif %}</div>
+    <h1>{{ info.title }}</h1>
+    <p class="muted">{{ info.author or "—" }} · {{ t("{n} 话").replace("{n}", info.episodes|length|string) }}{% if info.pages %} · {{ info.pages }} p{% endif %}</p>
+    {% if info.summary %}<p class="summary">{{ info.summary }}</p>{% endif %}
+    {% if queued >= 0 %}<p class="msg ok">{{ t("已排进下载队列：{n} 话").replace("{n}", queued|string) }} · <a class="link" href="/sources/downloads">{{ t("下载队列") }}</a></p>{% endif %}
+
+    {% if can_sub %}
+    <section class="panel">
+      <h2>{{ t("订阅") }}</h2>
+      <form method="post" action="/sources/{{ name }}/subscribe" class="row">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ info.id }}">
+        {% if subscribed %}
+          <span class="grow">{{ t("已订阅：有新话时自动下载进书库。") }}</span>
+          <button class="btn small" name="off" value="1">{{ t("取消订阅") }}</button>
+        {% else %}
+          <label class="check grow"><input type="checkbox" name="backlog" value="1"> {{ t("把已有的话也全部下载") }}</label>
+          <button class="btn small primary">{{ t("订阅新话") }}</button>
+        {% endif %}
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="panel">
+      <form method="post" action="/sources/{{ name }}/download" id="eps-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ info.id }}">
+        <div class="row">
+          <h2 class="grow">{{ t("话") }}</h2>
+          <button type="button" class="btn small" id="pick-new">{{ t("选没下的") }}</button>
+          <button class="btn small primary">{{ t("下载选中") }}</button>
+          <button class="btn small" name="all" value="1">{{ t("全部下载") }}</button>
+        </div>
+        <table class="jobs eps">
+          <tbody>
+          {% for e in info.episodes|reverse %}{% set st = states.get(e.no) %}
+            <tr>
+              <td><input type="checkbox" name="no" value="{{ e.no }}" data-have="{{ 1 if st and st.status != 'failed' else 0 }}"></td>
+              <td class="kind">#{{ e.no }}</td>
+              <td class="name">{{ e.title or info.title }}</td>
+              <td class="kind">{% if e.date %}{{ e.date|datefmt }}{% endif %}</td>
+              <td class="acts">{% if st %}{% if st.status == 'done' and st.item %}<a class="btn small" href="/item/{{ st.item }}">{{ t("查看") }}</a>{% else %}<span class="pill {{ {'running': 'run', 'failed': 'bad', 'done': 'ok'}.get(st.status, '') }}">{{ {'queued': t('排队中'), 'running': t('下载中'), 'failed': t('失败'), 'done': t('完成')}[st.status] }}</span>{% endif %}{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </form>
+    </section>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block script %}
+<script>
+(function () {
+  const b = document.getElementById("pick-new");
+  if (b) b.addEventListener("click", () => document.querySelectorAll('#eps-form input[name=no]').forEach((c) => { c.checked = c.dataset.have === "0"; }));
+})();
+</script>
+{% endblock %}

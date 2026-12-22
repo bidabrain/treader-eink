@@ -18,3 +18,8 @@ services:
       # - TUNNEL_TOKEN=eyJh...
       # 同时处理漫画页的进程数，默认 CPU 核数减一。/ Processes for comic pages; default is CPU cores minus one.
       # - OPDS_LIBRARY_WORKERS=2
+      # 可选的漫画下载来源，逗号分隔（webtoon、ehentai）。默认不开；在同目录的 .env 里写
+      # OPDS_LIBRARY_SOURCES=webtoon 再 docker compose up -d 就打开。
+      # Optional comic download sources, comma separated (webtoon, ehentai). Off by default; put
+      # OPDS_LIBRARY_SOURCES=webtoon in a .env file next to this one and run docker compose up -d to turn it on.
+      - OPDS_LIBRARY_SOURCES=${OPDS_LIBRARY_SOURCES:-}

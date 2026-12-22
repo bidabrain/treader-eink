@@ -11,7 +11,7 @@
 </div>
 <nav class="toc mono">
   <a href="#opds">OPDS</a><a href="#comic">{{ t("漫画") }}</a><a href="#book">{{ t("书里的图") }}</a><a href="#txt">TXT</a>
-  <a href="#tunnel">Cloudflare</a><a href="#password">{{ t("面板密码") }}</a><a href="#general">{{ t("语言") }}</a>
+  <a href="#tunnel">Cloudflare</a>{% if sources_on %}<a href="#sources">{{ t("漫画下载") }}</a>{% endif %}<a href="#password">{{ t("面板密码") }}</a><a href="#general">{{ t("语言") }}</a>
 </nav>
 
 <section class="panel" id="opds">
@@ -123,6 +123,37 @@
   {% endif %}
   <details><summary>{{ t("日志") }}</summary><pre class="preview" id="tunnel-logs">{{ tunnel.logs|join("\n") }}</pre></details>
 </section>
+
+{% if sources_on %}
+<section class="panel" id="sources">
+  <h2>{{ t("漫画下载") }}</h2>
+  {{ done("sources") }}
+  <form method="post" action="/settings/sources" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="row">
+      <label>{{ t("订阅每隔几小时检查") }}<input type="number" name="check_hours" min="1" max="168" value="{{ cfg.sources.check_hours }}"></label>
+    </div>
+    {% if "ehentai" in sources_on %}
+    <h3>E-Hentai</h3>
+    <p class="hint">{{ t("可选：填浏览器里 e-hentai.org 的 ipb_member_id 和 ipb_pass_hash 两个 cookie，图片额度更多，也能用 ExHentai。只发给 E-Hentai 本站，这里不回显。") }}</p>
+    <div class="row">
+      <label class="grow">ipb_member_id<input name="eh_member_id" autocomplete="off" placeholder="{{ t('不改就留空') if cfg.sources.eh_member_id else '' }}"></label>
+      <label class="grow">ipb_pass_hash<input type="password" name="eh_pass_hash" autocomplete="off" placeholder="{{ t('不改就留空') if cfg.sources.eh_pass_hash else '' }}"></label>
+    </div>
+    <div class="row">
+      <label>{{ t("站点") }}<select name="eh_site">
+        <option value="e" {{ 'selected' if cfg.sources.eh_site != 'ex' }}>e-hentai.org</option>
+        <option value="ex" {{ 'selected' if cfg.sources.eh_site == 'ex' }}>exhentai.org</option></select></label>
+      <label>{{ t("一话几张图") }}<input type="number" name="eh_chunk" min="20" max="500" value="{{ cfg.sources.eh_chunk }}"></label>
+      <label class="check"><input type="checkbox" name="eh_jpn_title" value="1" {{ 'checked' if cfg.sources.eh_jpn_title }}> {{ t("优先用日文标题") }}</label>
+    </div>
+    <p class="hint">{{ t("现在：") }}{{ t("已填 cookie") if cfg.sources.eh_member_id and cfg.sources.eh_pass_hash else t("没填 cookie") }}</p>
+    {% endif %}
+    <div class="row"><button class="btn small primary">{{ t("保存") }}</button>
+      {% if "ehentai" in sources_on and cfg.sources.eh_member_id %}<button class="btn small danger" name="eh_clear" value="1">{{ t("清除 cookie") }}</button>{% endif %}</div>
+  </form>
+</section>
+{% endif %}
 
 <section class="panel" id="password">
   <h2>{{ t("面板密码") }}</h2>

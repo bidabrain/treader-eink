@@ -1,0 +1,47 @@
+{# SPDX-FileCopyrightText: 2026 Treader contributors / SPDX-License-Identifier: Apache-2.0 #}
+{# 中文：一个下载来源的搜索页：关键词或粘贴链接，WEBTOON 还有语言、排行和订阅。/ English: A download source's search
+   page: keywords or a pasted link; WEBTOON also has the language, rankings and subscriptions. #}
+{% extends "base.html" %}
+{% block title %}{{ label }}{% endblock %}
+{% block body %}
+<div class="head">
+  <div>
+    <div class="mono">{{ t("漫画下载") }}</div>
+    <h1>{{ label }}</h1>
+  </div>
+  <form class="search row" method="get">
+    {% if langs %}<select name="lang" class="narrow-select" onchange="this.form.submit()">
+      {% for k, v in langs.items() %}<option value="{{ k }}" {{ 'selected' if k == lang }}>{{ v }}</option>{% endfor %}
+    </select>{% endif %}
+    <input type="search" name="q" value="{{ q }}" class="grow" placeholder="{{ t('搜索作品，或粘贴作品链接') }}">
+  </form>
+</div>
+{% include "_source_tabs.html" %}
+{% if error %}<p class="msg bad">{{ error }}</p>{% endif %}
+
+{% if subs %}
+<h2>{{ t("订阅") }}</h2>
+<div class="grid subs">
+{% for s in subs %}
+  <a class="card" href="/sources/{{ name }}/title?id={{ s.tid|urlencode }}">
+    <div class="cover">{% if s.cover %}<img loading="lazy" src="/sources/{{ name }}/img?u={{ s.cover|urlencode }}" alt="" onerror="this.remove()">{% endif %}<span class="fmt">#{{ s.seen }}</span></div>
+    <div class="ttl">{{ s.title }}</div>
+    <div class="sub">{{ s.author or "—" }}</div>
+  </a>
+{% endfor %}
+</div>
+<h2 class="gap">{{ t("搜索结果") if q else t("排行") }}</h2>
+{% endif %}
+
+{% if not items and not error %}<div class="empty">{{ t("没有找到。") }}</div>{% endif %}
+<div class="grid">
+{% for c in items %}
+  <a class="card" href="/sources/{{ name }}/title?id={{ c.id|urlencode }}">
+    <div class="cover">{% if c.cover %}<img loading="lazy" src="/sources/{{ name }}/img?u={{ c.cover|urlencode }}" alt="" onerror="this.remove()">{% else %}<div class="ph"><span>{{ c.title }}</span></div>{% endif %}
+      {% if c.pages %}<span class="fmt">{{ c.pages }} p</span>{% elif c.canvas %}<span class="fmt">CANVAS</span>{% endif %}</div>
+    <div class="ttl">{{ c.title }}</div>
+    <div class="sub">{{ c.author or c.genre or "—" }}</div>
+  </a>
+{% endfor %}
+</div>
+{% endblock %}

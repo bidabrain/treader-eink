@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Treader contributors
 # SPDX-License-Identifier: Apache-2.0
 #
-# 中文：数据目录和设置文件（/data/config.json）：面板密码、OPDS 账号、漫画和书内图片参数、TXT 分章规则、隧道 token。
+# 中文：数据目录和设置文件（/data/config.json）：面板密码、OPDS 账号、漫画和书内图片参数、TXT 分章规则、隧道 token、
+# 可选下载来源的设置。
 # English: The data directory and the settings file (/data/config.json): panel password, OPDS account, comic and
-# in-book image parameters, TXT chapter rules and the tunnel token.
+# in-book image parameters, TXT chapter rules, the tunnel token and the optional download sources' settings.
 from __future__ import annotations
 
 import copy
@@ -43,6 +44,16 @@ DEFAULTS = {
     "comic": COMIC_DEFAULTS, "book": BOOK_DEFAULTS,
     "txt_rules": "",            # 额外的分章正则，一行一条 / Extra chapter regexes, one per line
     "tunnel_token": "",
+    # 可选下载来源（OPDS_LIBRARY_SOURCES 打开时才用）。/ Optional download sources (used only when
+    # OPDS_LIBRARY_SOURCES turns them on).
+    "sources": {
+        "webtoon_lang": "en",       # 排行和搜索用的语言 / Language for rankings and search
+        "check_hours": 6,           # 多久查一次订阅的新话 / How often subscriptions are checked for new episodes
+        "eh_member_id": "", "eh_pass_hash": "", "eh_igneous": "",
+        "eh_site": "e",             # e = e-hentai.org，ex = exhentai.org（要 cookie）/ ex needs the cookies
+        "eh_chunk": 80,             # 一话几张图 / Images per episode
+        "eh_jpn_title": False,      # 优先用日文标题 / Prefer the Japanese title
+    },
 }
 
 _lock = threading.Lock()

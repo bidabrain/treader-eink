@@ -18,6 +18,7 @@ Docker로 배포하는 서재 패널입니다. 책과 만화를 올리면 4.7인
 | 서재 | 제목, 저자, 표지, 시리즈, 화 수정; 수정 내용은 파일에도 기록(EPUB, MOBI, AZW3는 Calibre, CBZ는 ComicInfo.xml); 시리즈 전체 이름 바꾸기와 삭제 |
 | OPDS 1.2 | 최근 추가, 책(제목별, 저자별), 만화(시리즈별), 검색; 한 페이지 50개(Treader는 최대 60개), 짧은 링크, 표지와 썸네일 |
 | 접근 | 패널 비밀번호 하나, OPDS용 별도 비밀번호(없어도 됨); Cloudflare Tunnel 내장, 패널과 `/opds`가 한 도메인 |
+| 만화 다운로드(선택) | WEBTOON(과 E-Hentai)에서 검색, 골라 받기, 새 화 구독; 받은 화는 위의 만화 처리를 거쳐 시리즈별로 추가 |
 | 언어 | 中文, English, 한국어 |
 
 Calibre는 명령줄 백엔드로만 쓰며 그 화면을 열 필요가 없습니다.
@@ -60,6 +61,42 @@ docker run -d --name opds-library --restart unless-stopped -p 8080:8080 -v "$PWD
 3. 설정 › OPDS 카탈로그에 주소 `http://<주소>:8080/opds`가 나옵니다. 필요하면 OPDS 사용자 이름과 비밀번호를 정합니다.
 4. Treader에서: 서재 오른쪽 위의 온라인 소스(또는 설정 › 콘텐츠 소스) › 추가에서 이름, 주소, 사용자 이름과 비밀번호를 넣습니다. 책은 서재로, 만화는 TF 카드의 `comics/`로 받습니다.
 
+## 만화 다운로드(선택)
+
+패널에서 웹사이트의 만화를 바로 받을 수 있습니다. 받은 화는 업로드한 만화와 같은 처리를 거칩니다. CBZ로 바꾸고(세로로 긴 스트립은 먼저 칸 사이 여백에서 화면 높이로 자른 뒤 레벨과 16단계 디더링), ComicInfo(시리즈, 화, 저자, 주소)를 쓰고, 시리즈별로 만화 서재에 넣어 OPDS에 바로 나타납니다. 기본은 꺼져 있고, 꺼져 있으면 패널에 메뉴가 없으며 이 사이트들에 접속하지 않습니다.
+
+### WEBTOON
+
+켜기: `compose.yaml`과 같은 폴더에 `.env` 파일을 만듭니다.
+
+```sh
+OPDS_LIBRARY_SOURCES=webtoon
+```
+
+그리고 `docker compose up -d`(`docker run`이면 `-e OPDS_LIBRARY_SOURCES=webtoon` 추가). 위쪽 메뉴에 "만화 다운로드"가 생깁니다. 끄려면 그 줄을 지우고 다시 `docker compose up -d`; 이미 받은 만화는 서재에 남습니다.
+
+사용법:
+
+1. 만화 다운로드 › WEBTOON: 언어를 고르고 작품을 검색하거나 작품 링크(`https://www.webtoons.com/…/list?title_no=…`)를 붙여 넣습니다. 검색하지 않으면 랭킹이 나옵니다.
+2. 작품을 열고 받을 화를 체크해 "선택한 화 받기", 또는 "전체 받기"; "안 받은 화 선택"은 아직 받지 않은 화를 한 번에 체크합니다.
+3. "새 화 구독": 몇 시간마다(설정 › 만화 다운로드, 기본 6시간) 확인해 새 화가 나오면 자동으로 받아 서재에 넣습니다. "이미 나온 화도 모두 받기"를 체크하면 지금 있는 화도 함께 대기열에 넣습니다.
+4. 만화 다운로드 › 다운로드 대기열에서 진행 상황을 보고 실패한 화는 다시 시도할 수 있습니다. 받은 화는 서재 › 만화에 있으며 시리즈 이름은 작품 이름, 각 화 이름은 "작품 이름 第001话"이고 ComicInfo에 그 화의 제목도 들어갑니다.
+
+참고:
+
+- 웹에 공개된 무료 화만 받습니다. 로그인하지 않으며 유료나 미리 보기 화는 받지 않습니다. 요청은 한 번에 하나씩, 이미지 사이에 0.4~1.2초를 무작위로 쉽니다. 이미지 서버가 `Referer`를 요구하며 패널이 붙여 보냅니다.
+- 설정 › 만화 처리의 값은 받은 화에도 적용됩니다. 세로 스트립은 흰 여백을 자르거나 펼침면으로 나누지 않고 왼쪽에서 오른쪽으로 읽습니다.
+- 개인용으로만 쓰고 WEBTOON 이용 약관을 지켜 주세요.
+
+### E-Hentai
+
+성인의 개인용으로만 쓰세요. 켜기: `.env`에 `OPDS_LIBRARY_SOURCES=ehentai`(둘 다 쓰려면 `webtoon,ehentai`)를 쓰고 `docker compose up -d`.
+
+- 만화 다운로드 › E-Hentai: 키워드로 검색(비워 두면 최신 업로드)하거나 갤러리 링크(`https://e-hentai.org/g/<gid>/<token>/`)를 붙여 넣고 갤러리를 열어 받습니다. 갤러리 하나는 "한 화당 이미지 수"(기본 80)씩 여러 화로 나눠 추가하며, 한 화뿐이면 단권으로 추가합니다.
+- 로그인은 선택입니다. 설정 › 만화 다운로드에 브라우저의 e-hentai.org 쿠키 `ipb_member_id`, `ipb_pass_hash`를 넣거나 `compose.yaml`의 `environment`에 `- EH_MEMBER_ID=…`, `- EH_PASS_HASH=…`를 추가합니다(환경 변수가 우선). 로그인하면 이미지 한도가 늘고, 사이트를 exhentai.org(또는 `EH_SITE=ex`)로 고르면 ExHentai에서 받습니다. 쿠키는 e-hentai.org / exhentai.org에만 보내며 패널에 다시 표시하지 않습니다.
+- 이미지 한도를 다 쓰거나(509) 서버 IP가 잠시 차단되거나 ExHentai에 로그인되지 않으면 그 화는 실패로 표시되고 E-Hentai 대기열은 10분 동안 멈추며 WEBTOON은 계속 받습니다. 한도가 돌아오면 다운로드 대기열에서 다시 시도하세요.
+- 요청은 한 번에 하나씩, 이미지 사이에 1~2.5초를 무작위로 쉽니다. 줄이지 마세요. 사이트 약관과 현지 법을 지켜 주세요.
+
 ## 외부 접속 (Cloudflare Tunnel)
 
 1. Cloudflare Zero Trust › Networks › Tunnels에서 터널(cloudflared 형식)을 만들고 설치 명령의 토큰을 복사합니다.
@@ -94,6 +131,8 @@ data/
 | `TUNNEL_TOKEN` | Cloudflare 터널 토큰; 설정하면 패널에서 바꿀 수 없음 |
 | `OPDS_LIBRARY_WORKERS` | 만화 페이지를 처리할 프로세스 수; 기본은 CPU 코어 수 빼기 1 |
 | `TZ` | 시간대 |
+| `OPDS_LIBRARY_SOURCES` | 켤 만화 다운로드 소스, 쉼표로 구분: `webtoon`, `ehentai`; 기본은 꺼짐 |
+| `EH_MEMBER_ID`, `EH_PASS_HASH`, `EH_SITE` | E-Hentai 로그인 쿠키와 사이트(`e` 또는 `ex`), 선택; 설정하면 패널의 같은 설정보다 우선 |
 
 ## 제한
 
@@ -110,7 +149,7 @@ cd opds-library
 docker build -t opds-library:dev .
 # 이미지 안에서 테스트; OPDS_FEED_DIR에 OPDS 페이지를 종류별로 저장
 docker run --rm -v "$PWD:/src" -v "$PWD/../feeds:/feeds" -w /src -e OPDS_FEED_DIR=/feeds \
-  --entrypoint sh opds-library:dev -c "pip install -q pytest httpx && python -m pytest -q tests"
+  --entrypoint sh opds-library:dev -c "pip install -q pytest && python -m pytest -q tests"
 # Treader 펌웨어의 OPDS 파서로 그 페이지들을 확인 (gcc 필요)
 tools/treader_check.sh ../feeds
 # 화면 문자열의 영어, 한국어 대응

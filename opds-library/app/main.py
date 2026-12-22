@@ -3,29 +3,35 @@
 #
 # 中文：网页面板：首次设置密码、登录、书库（小说和漫画系列）、单本编辑（元数据、封面、TXT 转 EPUB）、上传（分块，
 # 过 Cloudflare 的 100 MB 单请求上限）和任务、设置；OPDS 在 opds.py。面板和 OPDS 用各自的密码。
+# 可选的漫画下载来源（WEBTOON、E-Hentai）的页面也在这里，没打开时都是 404。
 # English: The web panel: first-run password, login, the library (books and comic series), item editing (metadata,
 # cover, TXT to EPUB), uploads (chunked, under Cloudflare's 100 MB request limit) and jobs, settings; OPDS lives in
-# opds.py. The panel and OPDS have separate passwords.
+# opds.py. The panel and OPDS have separate passwords. The optional comic download sources' pages (WEBTOON, E-Hentai)
+# live here too and answer 404 while turned off.
 from __future__ import annotations
 
 import hashlib
 import hmac
+import io
 import logging
 import math
 import re
 import shutil
+import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
 
+import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, URLSafeTimedSerializer
+from PIL import Image, ImageOps
 
-from . import config, db, i18n, jobs, library, opds, tunnel
+from . import config, db, downloads, i18n, jobs, library, opds, sources, tunnel
 from .convert import calibre, comic as comicconv
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -39,6 +45,7 @@ async def lifespan(app: FastAPI):
     db.conn()
     config.load()
     jobs.start()
+    downloads.start()
     tunnel.start()
     tunnel.watchdog()
     yield
@@ -49,6 +56,7 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 app.include_router(opds.router)
 templates = Jinja2Templates(directory=HERE / "templates")
+templates.env.filters["datefmt"] = lambda ts: time.strftime("%Y-%m-%d", time.localtime(ts))
 
 
 # ---- 会话 / Sessions ----
@@ -135,7 +143,7 @@ def render(request: Request, template: str, sid: str | None = None, **ctx) -> HT
     lang = i18n.pick(request, config.load()["lang"])
     ctx.update(request=request, t=i18n.translator(lang), lang=lang, csrf=_csrf(sid) if sid else "",
                version=config.VERSION, path=request.url.path, fmt_size=fmt_size, cover_v=cover_v,
-               number_text=library.number_text)
+               number_text=library.number_text, sources_on=sources.enabled())
     return templates.TemplateResponse(request, template, ctx)
 
 
@@ -612,6 +620,23 @@ async def settings_save(request: Request, section: str):
             token = cfg["tunnel_token"]
         config.update(tunnel_token=token)
         tunnel.start()
+    elif section == "sources" and sources.enabled():
+        cur = cfg["sources"]
+        new = {"check_hours": _num(f, "check_hours", int, 1, 168, cur.get("check_hours") or 6)}
+        if sources.is_on("ehentai"):
+            new.update(eh_site="ex" if f.get("eh_site") == "ex" else "e",
+                       eh_chunk=_num(f, "eh_chunk", int, 20, 500, cur.get("eh_chunk") or 80),
+                       eh_jpn_title=bool(f.get("eh_jpn_title")))
+            if f.get("eh_clear"):
+                new.update(eh_member_id="", eh_pass_hash="", eh_igneous="")
+            else:
+                # 留空就不改（面板不回显 cookie）。/ Empty keeps the old value (the panel never shows cookies).
+                for key in ("eh_member_id", "eh_pass_hash"):
+                    v = re.sub(r"[^0-9A-Za-z]", "", str(f.get(key, "")))
+                    if v:
+                        new[key] = v
+            sources.get("ehentai").forget()
+        config.update(sources=new)
     else:
         raise HTTPException(404)
     return RedirectResponse(f"/settings?saved={section}#{section}", 303)
@@ -621,3 +646,191 @@ async def settings_save(request: Request, section: str):
 def api_tunnel(request: Request):
     need_login(request)
     return tunnel.status()
+
+
+# ---- 下载来源 / Download sources ----
+
+def _source(name: str):
+    if not sources.is_on(name):
+        raise HTTPException(404)
+    return sources.get(name)
+
+
+def _any_source() -> None:
+    if not sources.enabled():
+        raise HTTPException(404)
+
+
+def _err(request: Request, e: sources.SourceError) -> str:
+    tr = i18n.translator(i18n.pick(request, config.load()["lang"]))
+    return tr(e.key) + (f" ({e.detail})" if e.detail else "")
+
+
+@app.get("/sources")
+def sources_home(request: Request):
+    need_login(request)
+    _any_source()
+    return RedirectResponse(f"/sources/{sources.enabled()[0]}", 303)
+
+
+@app.get("/sources/downloads", response_class=HTMLResponse)
+def downloads_page(request: Request):
+    sid = need_login(request)
+    _any_source()
+    return render(request, "downloads.html", sid, subs=downloads.subs(), labels=_labels())
+
+
+def _labels() -> dict:
+    return {n: sources.get(n).LABEL for n in sources.enabled()}
+
+
+@app.get("/api/sources/downloads")
+def api_downloads(request: Request):
+    need_login(request)
+    _any_source()
+    tr = i18n.translator(i18n.pick(request, config.load()["lang"]))
+    labels = _labels()
+    out = []
+    for r in downloads.list_dl(200):
+        name = library.episode_title(r["series"], r["no"], r["ep_title"]) if r["series"] else r["title"]
+        msg = (tr(r["message"]) + (f" ({r['detail']})" if r["detail"] else "")) if r["message"] else ""
+        out.append({"id": r["id"], "source": labels.get(r["source"], r["source"]), "name": name,
+                    "sub": r["ep_title"] if r["series"] else "", "status": r["status"], "progress": r["progress"],
+                    "message": msg, "item": r["item"]})
+    return {"downloads": out}
+
+
+@app.post("/api/sources/downloads/clear")
+async def downloads_clear(request: Request):
+    await need_post(request)
+    _any_source()
+    downloads.clear_finished()
+    return {"ok": True}
+
+
+@app.post("/api/sources/downloads/check")
+async def downloads_check(request: Request):
+    await need_post(request)
+    _any_source()
+    # 查订阅要联网，放到后台。/ Checking subscriptions needs the network, so it runs in the background.
+    threading.Thread(target=downloads.check_subs, kwargs={"force": True}, daemon=True).start()
+    return {"ok": True}
+
+
+@app.post("/api/sources/downloads/{dl_id}/{action}")
+async def downloads_action(request: Request, dl_id: int, action: str):
+    await need_post(request)
+    _any_source()
+    ok = downloads.retry(dl_id) if action == "retry" else downloads.remove(dl_id) if action == "delete" else None
+    if ok is None:
+        raise HTTPException(404)
+    if not ok:
+        raise HTTPException(409)
+    return {"ok": True}
+
+
+@app.get("/sources/{name}", response_class=HTMLResponse)
+def source_page(request: Request, name: str, q: str = "", lang: str = ""):
+    sid = need_login(request)
+    mod = _source(name)
+    langs = getattr(mod, "LANGS", {})
+    if langs:
+        if lang in langs and lang != config.load()["sources"]["webtoon_lang"]:
+            config.update(sources={"webtoon_lang": lang})
+        lang = lang if lang in langs else config.load()["sources"]["webtoon_lang"]
+    items, error = [], ""
+    try:
+        items = mod.search(q, lang)
+    except sources.SourceError as e:
+        error = _err(request, e)
+    return render(request, "source.html", sid, name=name, label=mod.LABEL, q=q, lang=lang, langs=langs,
+                  items=items, error=error, subs=downloads.subs(name) if mod.SUBSCRIBE else [],
+                  labels=_labels())
+
+
+@app.get("/sources/{name}/title", response_class=HTMLResponse)
+def source_title(request: Request, name: str, id: str, queued: int = -1):
+    sid = need_login(request)
+    mod = _source(name)
+    try:
+        info = mod.title(id)
+    except sources.SourceError as e:
+        return render(request, "source_title.html", sid, name=name, label=mod.LABEL, info=None, error=_err(request, e),
+                      labels=_labels())
+    return render(request, "source_title.html", sid, name=name, label=mod.LABEL, info=info, error="",
+                  states=downloads.states(name, info["id"]), subscribed=downloads.is_subscribed(name, info["id"]),
+                  can_sub=mod.SUBSCRIBE, queued=queued, labels=_labels())
+
+
+@app.post("/sources/{name}/download")
+async def source_download(request: Request, name: str):
+    await need_post(request)
+    mod = _source(name)
+    f = await request.form()
+    tid = str(f.get("id", ""))
+    try:
+        info = mod.title(tid)
+    except sources.SourceError as e:
+        raise HTTPException(e.status if 400 <= e.status < 600 else 502, e.key)
+    if f.get("all"):
+        nos = [e["no"] for e in info["episodes"]]
+    else:
+        nos = [int(n) for n in f.getlist("no") if str(n).isdigit()]
+    n = downloads.enqueue(name, info, nos)
+    return RedirectResponse(f"/sources/{name}/title?id={quote(info['id'])}&queued={n}", 303)
+
+
+@app.post("/sources/{name}/subscribe")
+async def source_subscribe(request: Request, name: str):
+    await need_post(request)
+    mod = _source(name)
+    f = await request.form()
+    tid = str(f.get("id", ""))
+    if not mod.SUBSCRIBE:
+        raise HTTPException(400)
+    if f.get("off"):
+        downloads.unsubscribe(name, tid)
+    else:
+        try:
+            info = mod.title(tid)
+        except sources.SourceError as e:
+            raise HTTPException(e.status if 400 <= e.status < 600 else 502, e.key)
+        downloads.subscribe(name, info, backlog=bool(f.get("backlog")))
+    back = str(f.get("back", ""))
+    return RedirectResponse(back if back.startswith("/sources") else f"/sources/{name}/title?id={quote(tid)}", 303)
+
+
+COVER_CACHE_MAX = 600
+
+
+@app.get("/sources/{name}/img")
+def source_img(request: Request, name: str, u: str):
+    # 代取来源的封面（图片服务器要 Referer，浏览器直接拿不到），缩成灰度小图缓存在 tmp/source-covers。
+    # / Fetch a source's cover for the panel (the image servers want a Referer the browser cannot send), shrunk to a
+    # small gray thumbnail cached in tmp/source-covers.
+    need_login(request)
+    mod = _source(name)
+    try:
+        url = httpx.URL(u)
+    except Exception:
+        raise HTTPException(400)
+    if url.scheme != "https" or not mod.IMG_HOST_RE.search(url.host or ""):
+        raise HTTPException(400)
+    cache = config.TMP / "source-covers"
+    key = hashlib.sha256(str(url).encode()).hexdigest()[:32]
+    p = cache / f"{key}.jpg"
+    if not p.exists():
+        try:
+            data = mod.fetch_image(str(url), pace=False)
+            im = Image.open(io.BytesIO(data))
+            im = ImageOps.contain(im.convert("RGB"), library.THUMB, Image.LANCZOS)
+            cache.mkdir(parents=True, exist_ok=True)
+            files = sorted(cache.glob("*.jpg"), key=lambda f: f.stat().st_mtime)
+            for old in files[:max(0, len(files) - COVER_CACHE_MAX)]:
+                old.unlink(missing_ok=True)
+            tmp = p.with_suffix(".part")
+            im.save(tmp, "JPEG", quality=80)
+            tmp.replace(p)
+        except Exception:
+            raise HTTPException(404)
+    return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})

@@ -1,0 +1,61 @@
+{# SPDX-FileCopyrightText: 2026 Treader contributors / SPDX-License-Identifier: Apache-2.0 #}
+{# 中文：下载队列和全部订阅。/ English: The download queue and all subscriptions. #}
+{% extends "base.html" %}
+{% block title %}{{ t("下载队列") }}{% endblock %}
+{% block body %}
+<div class="head">
+  <div>
+    <div class="mono">{{ t("漫画下载") }}</div>
+    <h1>{{ t("下载队列") }}</h1>
+    <p class="muted">{{ t("一次下一话，图片之间会等一会儿。下完照漫画设置转成 CBZ，按系列进漫画书库，OPDS 里就能看到。") }}</p>
+  </div>
+</div>
+{% set name = "" %}
+{% include "_source_tabs.html" %}
+
+<section class="panel">
+  <div class="row">
+    <h2 class="grow">{{ t("下载") }}</h2>
+    <button class="btn small" id="clear-dl">{{ t("清除已完成") }}</button>
+  </div>
+  <table class="jobs"><tbody id="dl"><tr><td class="muted">…</td></tr></tbody></table>
+</section>
+
+{% if subs %}
+<section class="panel">
+  <div class="row">
+    <h2 class="grow">{{ t("订阅") }}</h2>
+    <button class="btn small" id="check-subs">{{ t("现在检查新话") }}</button>
+  </div>
+  <table class="jobs">
+  <tbody>
+  {% for s in subs %}
+    <tr>
+      <td class="kind">{{ labels.get(s.source, s.source) }}</td>
+      <td class="name"><a class="link" href="/sources/{{ s.source }}/title?id={{ s.tid|urlencode }}">{{ s.title }}</a>
+        {% if s.message %}<div class="hint">{{ t(s.message) }}</div>{% endif %}</td>
+      <td class="kind">#{{ s.seen }}</td>
+      <td class="acts">
+        <form method="post" action="/sources/{{ s.source }}/subscribe">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ s.tid }}">
+          <input type="hidden" name="back" value="/sources/downloads">
+          <button class="btn small" name="off" value="1">{{ t("取消订阅") }}</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}
+{% block script %}
+<script>
+window.T = {
+  queued: {{ t("排队中")|tojson }}, running: {{ t("下载中")|tojson }}, done: {{ t("完成")|tojson }},
+  failed: {{ t("失败")|tojson }}, remove: {{ t("删除")|tojson }}, retry: {{ t("重试")|tojson }},
+  open: {{ t("查看")|tojson }}, none: {{ t("下载队列是空的。")|tojson }}, checking: {{ t("正在检查，有新话会排进队列。")|tojson }}
+};
+</script>
+<script src="/static/downloads.js?v={{ version }}"></script>
+{% endblock %}
