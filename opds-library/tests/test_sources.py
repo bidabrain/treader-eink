@@ -64,17 +64,28 @@ WT_TITLE = """<html><head><meta property="og:image" content="https://webtoon-phi
 <p class="day_info">UP EVERY SUNDAY</p></body></html>"""
 
 
+WT_GENRES = """<ul>
+<li><a href="https://www.webtoons.com/en/genres/drama?sortOrder=MANA" class="_genre" data-genre="DRAMA">Drama</a></li>
+<li><a href="https://www.webtoons.com/en/genres/fantasy?sortOrder=MANA" class="_genre" data-genre="FANTASY">Fantasy</a></li>
+<li><a href="https://www.webtoons.com/en/genres/drama?sortOrder=MANA" class="_genre" data-genre="DRAMA">Drama</a></li>
+</ul>"""
+
+
 class FakeWebtoon:
     def __init__(self):
         self.episodes = 2
         self.no_referer = 0
+        self.lists = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         url = str(request.url)
         if "/search" in url:
             return httpx.Response(200, text=WT_SEARCH)
-        if "/ranking/" in url:
+        if "/ranking/" in url or "/originals/" in url or "/genres/" in url:
+            self.lists.append(url)
             return httpx.Response(200, text=WT_SEARCH)
+        if url.endswith("/genres"):
+            return httpx.Response(200, text=WT_GENRES)
         if "/episodeList" in url:
             return httpx.Response(200, text=WT_TITLE)
         if "m.webtoons.com/api/v1/webtoon/95/episodes" in url:
@@ -106,6 +117,7 @@ class FakeEH:
     def __init__(self):
         self.quota = False
         self.bad_server = True
+        self.tall = False
         self.cookies = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -144,9 +156,11 @@ class FakeEH:
         if host == "bad.example.org":
             if self.bad_server:
                 return httpx.Response(500)
-            return httpx.Response(200, content=small_png(), headers={"content-type": "image/png"})
+            data = strip_png(w=700, h=2400) if self.tall else small_png()
+            return httpx.Response(200, content=data, headers={"content-type": "image/png"})
         if host == "good.example.org" or host == "ehgt.org":
-            return httpx.Response(200, content=small_png(), headers={"content-type": "image/png"})
+            data = strip_png(w=700, h=2400) if self.tall else small_png()
+            return httpx.Response(200, content=data, headers={"content-type": "image/png"})
         return httpx.Response(404)
 
 
@@ -220,6 +234,35 @@ def test_webtoon_parsing():
     assert webtoon.parse_ref("hello") == ""
     with pytest.raises(SourceError):
         webtoon.title("../etc")
+
+
+def test_webtoon_store_tabs(client, on):
+    fw, _ = on
+    assert webtoon.parse_genres(WT_GENRES) == [{"key": "drama", "name": "Drama"}, {"key": "fantasy", "name": "Fantasy"}]
+    # 默认是排行 › 趋势；四个分段都在，canvas 作品不进发现页。/ Rankings › Trending by default; all four segments
+    # show and canvas titles stay out of the store.
+    r = client.get("/sources/webtoon", params={"lang": "en"})
+    assert r.status_code == 200
+    for seg in ("seg=rank", "seg=day", "seg=done", "seg=genre"):
+        assert seg in r.text
+    assert "key=popular" in r.text and "Test Tower" in r.text and "Small &amp; Canvas" not in r.text
+    assert fw.lists[-1].endswith("/en/ranking/trending")
+    r = client.get("/sources/webtoon", params={"lang": "en", "seg": "day", "key": "friday"})
+    assert fw.lists[-1].endswith("/en/originals/friday?sortOrder=MANA") and "key=sunday" in r.text
+    client.get("/sources/webtoon", params={"lang": "en", "seg": "done"})
+    assert fw.lists[-1].endswith("/en/originals/complete?sortOrder=MANA")
+    r = client.get("/sources/webtoon", params={"lang": "en", "seg": "genre"})
+    assert fw.lists[-1].endswith("/en/genres/drama?sortOrder=MANA") and "key=fantasy" in r.text
+    client.get("/sources/webtoon", params={"lang": "en", "seg": "genre", "key": "fantasy"})
+    assert fw.lists[-1].endswith("/en/genres/fantasy?sortOrder=MANA")
+    # 链接和下拉框带的是来源语言，不是面板界面语言。/ Links and the dropdown carry the source language, not the
+    # panel's UI language.
+    r = client.get("/sources/webtoon", params={"lang": "zh-hant", "seg": "done"})
+    assert "?lang=zh-hant&seg=genre" in r.text and '<option value="zh-hant" selected>' in r.text
+    client.get("/sources/webtoon", params={"lang": "en"})
+    # 不认识的分段和标签退回默认。/ Unknown segments and tabs fall back to the defaults.
+    assert webtoon.store("en", "nope", "x")["key"] == "trending"
+    assert webtoon.store("en", "rank", "../x")["key"] == "trending"
 
 
 def test_strip_pager_cuts_in_gutters():
@@ -363,3 +406,67 @@ def test_ehentai_settings_hide_cookies(client, on):
     assert "ipb_member_id=12345" in ehentai.cookies("e-hentai.org")
     client.post("/settings/sources", data={"csrf": client.csrf, "eh_clear": "1", "check_hours": "6"})
     assert config.load()["sources"]["eh_member_id"] == ""
+
+
+def test_ehentai_tall_strips_are_cut(client, on):
+    # E-Hentai 画廊是长条图时按 WEBTOON 那样切页，不是整张缩进一屏。/ A gallery of tall strips is cut into pages like
+    # WEBTOON instead of each image being shrunk into one screen.
+    from app.convert.strip import looks_like_strip
+    _, fe = on
+    fe.tall = True
+    fe.bad_server = False
+    config.update(sources={"eh_chunk": 20})
+    tid = ehentai.make_id(GID, TOKEN)
+    downloads.enqueue("ehentai", ehentai.title(tid), [2])
+    run_downloads()
+    rows, _ = db.query_items(kind="comic", series="Test Gallery", order="series")
+    row = [r for r in rows if r["number"] == 2][-1]
+    _, _, info_xml, jpgs = cbz_names(row["id"])
+    assert len(jpgs) > 5                         # 5 张长条切成更多页 / 5 strips become more pages
+    for data in jpgs:
+        im = Image.open(io.BytesIO(data))
+        assert im.width == 684 and im.height <= 1216 * 1.15
+    assert "<Manga>No</Manga>" in info_xml
+    config.update(sources={"eh_chunk": 80})
+
+
+def test_looks_like_strip(tmp_path):
+    from app.convert.strip import looks_like_strip
+    files = []
+    for k, (w, h) in enumerate([(800, 1100), (800, 3000), (800, 2800), (800, 3200)]):
+        f = tmp_path / f"{k}.png"
+        Image.new("L", (w, h), 255).save(f)
+        files.append(f)
+    assert looks_like_strip(files)              # 第一张是普通封面也不影响 / An ordinary cover first does not matter
+    assert not looks_like_strip(files[:1])
+    assert not looks_like_strip([])
+
+
+def test_cancel_downloads(client, on):
+    info = webtoon.title("95")
+    assert downloads.enqueue("webtoon", info, [1, 2]) == 2
+    rows = {r["no"]: r for r in downloads.list_dl()}
+    # 排着的直接取消掉。/ A queued download is cancelled at once.
+    r = client.post(f"/api/sources/downloads/{rows[2]['id']}/cancel", headers={"X-CSRF": client.csrf})
+    assert r.status_code == 200 and downloads.get_dl(rows[2]["id"]) is None
+    # 正在下的：标记后在下一张图之前停下，这一行和临时文件都删掉，书库里不多东西。/ A running one stops before its
+    # next image; the row and files go and nothing reaches the library.
+    before = db.counts()["comic"]
+    row = downloads.get_dl(rows[1]["id"])
+    downloads._set(row["id"], status="running")
+    r = client.post(f"/api/sources/downloads/{row['id']}/cancel", headers={"X-CSRF": client.csrf})
+    assert r.status_code == 200 and row["id"] in downloads._cancel
+    downloads.run(row)
+    assert downloads.get_dl(row["id"]) is None and db.counts()["comic"] == before
+    assert not downloads.work_dir(row["id"]).exists() and not downloads._cancel
+    # 全部取消；完成的不能取消。/ Cancel all; finished downloads cannot be cancelled.
+    downloads.enqueue("webtoon", info, [1, 2])
+    r = client.post("/api/sources/downloads/cancel-all", headers={"X-CSRF": client.csrf})
+    assert r.json()["cancelled"] == 2 and downloads.list_dl() == []
+    downloads.enqueue("webtoon", info, [1])
+    run_downloads()
+    done = downloads.list_dl()[0]
+    assert done["status"] == "done"
+    r = client.post(f"/api/sources/downloads/{done['id']}/cancel", headers={"X-CSRF": client.csrf})
+    assert r.status_code == 409
+    assert "全部取消" in client.get("/sources/downloads").text

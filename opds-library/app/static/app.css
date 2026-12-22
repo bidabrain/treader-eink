@@ -166,4 +166,11 @@ h2.gap { margin-top: 34px; }
 .summary { white-space: pre-wrap; color: var(--muted); font-size: 14px; }
 .eps td { padding: 7px 8px; }
 .eps td:first-child { width: 28px; }
+.segs { display: flex; gap: 22px; margin: 26px 0 10px; font: 500 18px var(--serif); flex-wrap: wrap; }
+.segs a { color: var(--muted); padding-bottom: 4px; }
+.segs a.on { color: var(--ink); border-bottom: 2px solid var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+.chips a { font-size: 13px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); color: var(--muted); }
+.chips a:hover { border-color: var(--blue-strong); color: var(--blue-strong); }
+.chips a.on { background: var(--ink); border-color: var(--ink); color: var(--white); }
 .panel h3 { font: 500 17px var(--serif); margin: 8px 0 0; }

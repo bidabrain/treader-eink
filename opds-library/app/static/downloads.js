@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Treader contributors
 // SPDX-License-Identifier: Apache-2.0
 //
-// 中文：下载队列页：轮询 /api/sources/downloads 显示进度，重试、删除、清除已完成、立即检查订阅。
-// English: The download queue page: polls /api/sources/downloads for progress; retry, delete, clear finished and
-// check subscriptions now.
+// 中文：下载队列页：轮询 /api/sources/downloads 显示进度；取消（排着的和正在下的）、全部取消、重试、删除、清除已完成、
+// 立即检查订阅。
+// English: The download queue page: polls /api/sources/downloads for progress; cancel (queued and running), cancel
+// all, retry, delete, clear finished and check subscriptions now.
 (function () {
   const el = document.getElementById("dl");
   const pills = { queued: "", running: "run", done: "ok", failed: "bad" };
@@ -36,7 +37,15 @@
         const a = document.createElement("a"); a.className = "btn small"; a.textContent = T.open; a.href = "/item/" + d.item; acts.appendChild(a);
       }
       if (d.status === "failed") button(T.retry, async () => { await post(`/api/sources/downloads/${d.id}/retry`); poll(); });
-      if (d.status !== "running") button(T.remove, async () => { await post(`/api/sources/downloads/${d.id}/delete`); poll(); });
+      if (d.status === "queued" || d.status === "running") {
+        button(T.cancel, async (e) => {
+          e.target.disabled = true;
+          if (await post(`/api/sources/downloads/${d.id}/cancel`)) { if (d.status === "running") e.target.textContent = T.cancelling; }
+          poll();
+        });
+      } else {
+        button(T.remove, async () => { await post(`/api/sources/downloads/${d.id}/delete`); poll(); });
+      }
       el.appendChild(tr);
     }
   }
@@ -50,9 +59,14 @@
       const d = await r.json();
       render(d.downloads);
       const live = d.downloads.some((x) => x.status === "queued" || x.status === "running");
+      cancelAll.hidden = !live;
       timer = setTimeout(poll, live ? 2000 : 10000);
     } catch (e) { timer = setTimeout(poll, 5000); }
   }
+  const cancelAll = document.getElementById("cancel-dl");
+  cancelAll.addEventListener("click", async () => {
+    if (confirm(T.cancelAllAsk)) { await post("/api/sources/downloads/cancel-all"); poll(); }
+  });
   document.getElementById("clear-dl").addEventListener("click", async () => { await post("/api/sources/downloads/clear"); poll(); });
   const check = document.getElementById("check-subs");
   if (check) check.addEventListener("click", async () => {

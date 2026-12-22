@@ -78,10 +78,10 @@ then run `docker compose up -d` (with `docker run`, add `-e OPDS_LIBRARY_SOURCES
 
 Usage:
 
-1. Comic downloads › WEBTOON: pick a language and search, or paste a title link (`https://www.webtoons.com/…/list?title_no=…`). Without a search the rankings show.
+1. Comic downloads › WEBTOON: pick a language and search, or paste a title link (`https://www.webtoons.com/…/list?title_no=…`). Without a search, browse by Rankings (Trending, Popular, Originals), By day (Monday to Sunday), Completed and Genres.
 2. Open a title: tick episodes and press "Download selected", or "Download all"; "Select not downloaded" ticks every episode not downloaded yet.
 3. "Subscribe to new episodes": the title is checked every few hours (Settings › Comic downloads, 6 by default) and new episodes download into the library on their own. Tick "Also download all existing episodes" to queue the current ones too.
-4. Comic downloads › Download queue shows progress; failed episodes can be retried. Finished episodes are under Library › Comics with the title name as the series and "<title> 第001话" as each episode's name; ComicInfo also carries the episode's own title.
+4. Comic downloads › Download queue shows progress: queued and running episodes can be cancelled (a running one stops before its next image) and failed ones retried. Finished episodes are under Library › Comics with the title name as the series and "<title> 第001话" as each episode's name; ComicInfo also carries the episode's own title.
 
 Notes:
 
@@ -93,7 +93,7 @@ Notes:
 
 For adults' personal use only. To turn it on, put `OPDS_LIBRARY_SOURCES=ehentai` in `.env` (`webtoon,ehentai` for both) and run `docker compose up -d`.
 
-- Comic downloads › E-Hentai: search by keyword (empty lists the latest uploads) or paste a gallery link (`https://e-hentai.org/g/<gid>/<token>/`), open the gallery and download. A gallery is split into episodes of "Images per episode" (80 by default); a gallery with one episode goes in as a single volume.
+- Comic downloads › E-Hentai: search by keyword (empty lists the latest uploads) or paste a gallery link (`https://e-hentai.org/g/<gid>/<token>/`), open the gallery and download. A gallery is split into episodes of "Images per episode" (80 by default); a gallery with one episode goes in as a single volume. Galleries of tall strips are recognised (median height/width ratio above 2) and cut into pages like WEBTOON instead of shrinking each image into one screen.
 - Sign-in is optional: in Settings › Comic downloads enter the `ipb_member_id` and `ipb_pass_hash` cookies of e-hentai.org from your browser, or add `- EH_MEMBER_ID=…` and `- EH_PASS_HASH=…` under `environment` in `compose.yaml` (the environment wins). Signed in, the image quota is larger; choose exhentai.org as the site (or `EH_SITE=ex`) to download from ExHentai. The cookies are sent only to e-hentai.org / exhentai.org and never shown back in the panel.
 - When the image quota runs out (509), the server's IP is temporarily banned or ExHentai is not signed in, the episode fails and the E-Hentai queue pauses for 10 minutes while WEBTOON carries on. Retry from the download queue once the quota recovers.
 - One request at a time with a random 1–2.5 s pause between images; please do not shorten it. Follow the site's terms and your local laws.

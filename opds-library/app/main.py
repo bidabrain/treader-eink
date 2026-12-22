@@ -708,6 +708,13 @@ async def downloads_clear(request: Request):
     return {"ok": True}
 
 
+@app.post("/api/sources/downloads/cancel-all")
+async def downloads_cancel_all(request: Request):
+    await need_post(request)
+    _any_source()
+    return {"cancelled": downloads.cancel_all()}
+
+
 @app.post("/api/sources/downloads/check")
 async def downloads_check(request: Request):
     await need_post(request)
@@ -721,7 +728,8 @@ async def downloads_check(request: Request):
 async def downloads_action(request: Request, dl_id: int, action: str):
     await need_post(request)
     _any_source()
-    ok = downloads.retry(dl_id) if action == "retry" else downloads.remove(dl_id) if action == "delete" else None
+    acts = {"retry": downloads.retry, "delete": downloads.remove, "cancel": downloads.cancel}
+    ok = acts[action](dl_id) if action in acts else None
     if ok is None:
         raise HTTPException(404)
     if not ok:
@@ -730,7 +738,7 @@ async def downloads_action(request: Request, dl_id: int, action: str):
 
 
 @app.get("/sources/{name}", response_class=HTMLResponse)
-def source_page(request: Request, name: str, q: str = "", lang: str = ""):
+def source_page(request: Request, name: str, q: str = "", lang: str = "", seg: str = "", key: str = ""):
     sid = need_login(request)
     mod = _source(name)
     langs = getattr(mod, "LANGS", {})
@@ -738,14 +746,24 @@ def source_page(request: Request, name: str, q: str = "", lang: str = ""):
         if lang in langs and lang != config.load()["sources"]["webtoon_lang"]:
             config.update(sources={"webtoon_lang": lang})
         lang = lang if lang in langs else config.load()["sources"]["webtoon_lang"]
-    items, error = [], ""
+    # 有关键词就搜索；没有时来源有发现页（WEBTOON）就按分段和标签列，否则列最新的。/ A query searches; without
+    # one a source with a store (WEBTOON) lists the chosen segment and tab, others list the latest.
+    items, error, store = [], "", None
     try:
-        items = mod.search(q, lang)
+        if q.strip() or not hasattr(mod, "store"):
+            items = mod.search(q, lang)
+        else:
+            store = mod.store(lang, seg, key)
+            items = store["items"]
     except sources.SourceError as e:
         error = _err(request, e)
-    return render(request, "source.html", sid, name=name, label=mod.LABEL, q=q, lang=lang, langs=langs,
+        if hasattr(mod, "SEGS") and not q.strip():
+            store = {"seg": seg if seg in dict(mod.SEGS) else "rank", "key": key, "keys": [], "items": []}
+    # 模板里的 lang 是面板界面语言，来源的语言叫 src_lang。/ In templates lang is the panel's UI language; the
+    # source's language is src_lang.
+    return render(request, "source.html", sid, name=name, label=mod.LABEL, q=q, src_lang=lang, langs=langs,
                   items=items, error=error, subs=downloads.subs(name) if mod.SUBSCRIBE else [],
-                  labels=_labels())
+                  labels=_labels(), store=store, segs=getattr(mod, "SEGS", []))
 
 
 @app.get("/sources/{name}/title", response_class=HTMLResponse)

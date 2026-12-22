@@ -40,7 +40,15 @@ SUBSCRIBE = True             # 连载，能订阅新话 / Ongoing series that ca
 LANGS = {"en": "English", "zh-hant": "繁體中文", "es": "Español", "fr": "Français", "de": "Deutsch",
          "th": "ภาษาไทย", "id": "Indonesia"}
 DEFAULT_LANG = "en"
-RANKS = ("trending", "popular", "originals")
+# 发现页的分段和每段里的小标签，照 TreaderOS 的 WEBTOON 客户端：排行（趋势、人气、原创）、星期（周一到周日连载）、
+# 完结、类型（从网站读，名字是网站那种语言）。/ Store segments and the tabs inside each, after TreaderOS's WEBTOON
+# client: rankings (trending, popular, originals), weekdays (series updating Monday to Sunday), completed, and genres
+# (read from the site, named in the site's language).
+SEGS = [("rank", t("排行")), ("day", t("星期")), ("done", t("完结")), ("genre", t("类型"))]
+RANKS = [("trending", t("趋势")), ("popular", t("人气")), ("originals", t("原创"))]
+DAYS = [("monday", t("周一")), ("tuesday", t("周二")), ("wednesday", t("周三")), ("thursday", t("周四")),
+        ("friday", t("周五")), ("saturday", t("周六")), ("sunday", t("周日"))]
+STORE_ITEMS = 120
 DELAY = (0.4, 1.2)           # 两张图之间随机等几秒 / Random pause between images, in seconds
 CACHE_TTL = 600
 CACHE_MAX = 200
@@ -145,6 +153,19 @@ def parse_cards(page: str) -> list[dict]:
     return out
 
 
+_GENRE_RE = re.compile(r'href="[^"]*/genres/([a-z_]+)\?sortOrder=[A-Z]+"[^>]*data-genre="[A-Z_]+"[^>]*>(.*?)</a>', re.S)
+
+
+def parse_genres(page: str) -> list[dict]:
+    # 类型页顶上的类型列表。/ The genre list at the top of the genres page.
+    out, seen = [], set()
+    for key, name in _GENRE_RE.findall(page):
+        if key not in seen:
+            seen.add(key)
+            out.append({"key": key, "name": _text(name)})
+    return out
+
+
 def parse_title(page: str) -> dict:
     author = _first(r'<div class="author_area">(.*?)<button', page) or _first(r'<h2 class="author">(.*?)</h2>', page)
     author = re.sub(r"\s*,\s*", ", ", author.replace("\n", " ")).strip(", ")
@@ -203,15 +224,37 @@ def _lang(lang: str) -> str:
     return lang if lang in LANGS else DEFAULT_LANG
 
 
-def rank(lang: str, key: str = "trending") -> list[dict]:
-    key = key if key in RANKS else "trending"
-    return [c for c in _get(f"{BASE}/{_lang(lang)}/ranking/{key}", parse=parse_cards) if not c["canvas"]]
+def store(lang: str, seg: str = "rank", key: str = "") -> dict:
+    # 发现页一段的列表：返回这段的小标签（keys）、选中的 key 和作品。/ One store segment: its tabs (keys), the chosen
+    # key and the titles.
+    lang = _lang(lang)
+    seg = seg if seg in dict(SEGS) else "rank"
+    keys: list[dict] = []
+    if seg == "rank":
+        keys = [{"key": k, "name": n} for k, n in RANKS]
+        key = key if key in dict(RANKS) else "trending"
+        url = f"{BASE}/{lang}/ranking/{key}"
+    elif seg == "day":
+        keys = [{"key": k, "name": n} for k, n in DAYS]
+        key = key if key in dict(DAYS) else DAYS[time.localtime().tm_wday][0]
+        url = f"{BASE}/{lang}/originals/{key}?sortOrder=MANA"
+    elif seg == "done":
+        key = ""
+        url = f"{BASE}/{lang}/originals/complete?sortOrder=MANA"
+    else:
+        keys = _get(f"{BASE}/{lang}/genres", parse=parse_genres)
+        if not keys:
+            raise SourceError(502, t("读不到类型列表（网页可能改版了）"))
+        key = key if any(k["key"] == key for k in keys) else keys[0]["key"]
+        url = f"{BASE}/{lang}/genres/{key}?sortOrder=MANA"
+    items = [c for c in _get(url, parse=parse_cards) if not c["canvas"]][:STORE_ITEMS]
+    return {"seg": seg, "key": key, "keys": keys, "items": items}
 
 
 def search(q: str, lang: str = DEFAULT_LANG) -> list[dict]:
     q = (q or "").strip()[:60]
     if not q:
-        return rank(lang)
+        return store(lang)["items"]
     ref = parse_ref(q)
     if ref and not q.isdigit():
         return [{"id": ref, "title": q, "author": "", "genre": "", "cover": "", "canvas": ref.startswith("c"),

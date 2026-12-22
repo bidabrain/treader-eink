@@ -16,6 +16,7 @@
 <section class="panel">
   <div class="row">
     <h2 class="grow">{{ t("下载") }}</h2>
+    <button class="btn small danger" id="cancel-dl" hidden>{{ t("全部取消") }}</button>
     <button class="btn small" id="clear-dl">{{ t("清除已完成") }}</button>
   </div>
   <table class="jobs"><tbody id="dl"><tr><td class="muted">…</td></tr></tbody></table>
@@ -54,6 +55,8 @@
 window.T = {
   queued: {{ t("排队中")|tojson }}, running: {{ t("下载中")|tojson }}, done: {{ t("完成")|tojson }},
   failed: {{ t("失败")|tojson }}, remove: {{ t("删除")|tojson }}, retry: {{ t("重试")|tojson }},
+  cancel: {{ t("取消")|tojson }}, cancelling: {{ t("正在取消")|tojson }},
+  cancelAllAsk: {{ t("取消所有排着和正在下的话？已经下好的不受影响。")|tojson }},
   open: {{ t("查看")|tojson }}, none: {{ t("下载队列是空的。")|tojson }}, checking: {{ t("正在检查，有新话会排进队列。")|tojson }}
 };
 </script>

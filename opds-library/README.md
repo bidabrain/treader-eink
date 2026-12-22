@@ -79,10 +79,10 @@ OPDS_LIBRARY_SOURCES=webtoon
 
 使用：
 
-1. 漫画下载 › WEBTOON：选语言，搜索作品，或者直接粘贴作品链接（`https://www.webtoons.com/…/list?title_no=…`）。不搜时显示排行。
+1. 漫画下载 › WEBTOON：选语言，搜索作品，或者直接粘贴作品链接（`https://www.webtoons.com/…/list?title_no=…`）。不搜时按排行（趋势、人气、原创）、星期（周一到周日连载）、完结、类型分页浏览。
 2. 打开作品：勾选要下的话点“下载选中”，或者“全部下载”；“选没下的”一次勾上还没下过的话。
 3. “订阅新话”：之后每隔几小时（设置 › 漫画下载，默认 6 小时）检查一次，有新话就自动下载入库。勾上“把已有的话也全部下载”会把现有的话一起排上。
-4. 漫画下载 › 下载队列 看进度，失败的可以重试。下好的话在 书库 › 漫画 里，系列名是作品名，每话标题是“作品名 第001话”，ComicInfo 里还有那一话自己的标题。
+4. 漫画下载 › 下载队列 看进度：排着的和正在下的可以取消（正在下的在下一张图之前停下），失败的可以重试。下好的话在 书库 › 漫画 里，系列名是作品名，每话标题是“作品名 第001话”，ComicInfo 里还有那一话自己的标题。
 
 说明：
 
@@ -94,7 +94,7 @@ OPDS_LIBRARY_SOURCES=webtoon
 
 只给成年人自己用。打开：`.env` 里写 `OPDS_LIBRARY_SOURCES=ehentai`（两个都要就写 `webtoon,ehentai`），再 `docker compose up -d`。
 
-- 漫画下载 › E-Hentai：搜索关键词（空着是最新上传），或粘贴画廊链接（`https://e-hentai.org/g/<gid>/<token>/`），打开画廊下载。一部画廊按“一话几张图”（默认 80）切成几话入库；只有一话时作为单本入库。
+- 漫画下载 › E-Hentai：搜索关键词（空着是最新上传），或粘贴画廊链接（`https://e-hentai.org/g/<gid>/<token>/`），打开画廊下载。一部画廊按“一话几张图”（默认 80）切成几话入库；只有一话时作为单本入库。画廊是竖长条图时自动认出来（图片高宽比的中位数超过 2），像 WEBTOON 一样切页，不会整张缩进一屏。
 - 登录是可选的：在 设置 › 漫画下载 填浏览器里 e-hentai.org 的 `ipb_member_id` 和 `ipb_pass_hash` 两个 cookie，或者在 `compose.yaml` 的 `environment` 里加 `- EH_MEMBER_ID=…`、`- EH_PASS_HASH=…`（环境变量优先）。登录后图片额度更多；站点选 exhentai.org（或 `EH_SITE=ex`）就从 ExHentai 下。cookie 只发给 e-hentai.org / exhentai.org，面板不回显。
 - 图片额度用完（509）、服务器 IP 被暂时封禁、ExHentai 没登录上时，这一话标成失败，E-Hentai 的队列暂停 10 分钟，WEBTOON 照常下。额度恢复后在下载队列里点重试。
 - 一次只发一个请求，图片之间随机等 1～2.5 秒，请不要改小。请遵守站点条款和当地法律。

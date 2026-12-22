@@ -1,6 +1,7 @@
 {# SPDX-FileCopyrightText: 2026 Treader contributors / SPDX-License-Identifier: Apache-2.0 #}
-{# 中文：一个下载来源的搜索页：关键词或粘贴链接，WEBTOON 还有语言、排行和订阅。/ English: A download source's search
-   page: keywords or a pasted link; WEBTOON also has the language, rankings and subscriptions. #}
+{# 中文：一个下载来源的搜索页：关键词或粘贴链接；WEBTOON 还有语言、订阅和发现页的分段（排行、星期、完结、类型）与
+   小标签。/ English: A download source's search page: keywords or a pasted link; WEBTOON also has the language,
+   subscriptions and the store segments (rankings, weekdays, completed, genres) with their tabs. #}
 {% extends "base.html" %}
 {% block title %}{{ label }}{% endblock %}
 {% block body %}
@@ -10,8 +11,9 @@
     <h1>{{ label }}</h1>
   </div>
   <form class="search row" method="get">
-    {% if langs %}<select name="lang" class="narrow-select" onchange="this.form.submit()">
-      {% for k, v in langs.items() %}<option value="{{ k }}" {{ 'selected' if k == lang }}>{{ v }}</option>{% endfor %}
+    {% if store %}<input type="hidden" name="seg" value="{{ store.seg }}">{% endif %}
+    {% if langs %}<select name="lang" class="narrow-select" onchange="this.form.q.value = ''; this.form.submit()">
+      {% for k, v in langs.items() %}<option value="{{ k }}" {{ 'selected' if k == src_lang }}>{{ v }}</option>{% endfor %}
     </select>{% endif %}
     <input type="search" name="q" value="{{ q }}" class="grow" placeholder="{{ t('搜索作品，或粘贴作品链接') }}">
   </form>
@@ -30,7 +32,19 @@
   </a>
 {% endfor %}
 </div>
-<h2 class="gap">{{ t("搜索结果") if q else t("排行") }}</h2>
+{% endif %}
+
+{% if q %}
+<h2 class="gap">{{ t("搜索结果") }}</h2>
+{% elif store %}
+<nav class="segs">
+  {% for k, n in segs %}<a href="?lang={{ src_lang|urlencode }}&seg={{ k }}" class="{{ 'on' if store.seg == k }}">{{ t(n) }}</a>{% endfor %}
+</nav>
+{% if store["keys"] %}
+<nav class="chips">
+  {% for k in store["keys"] %}<a href="?lang={{ src_lang|urlencode }}&seg={{ store.seg }}&key={{ k.key|urlencode }}" class="{{ 'on' if store.key == k.key }}">{{ t(k.name) }}</a>{% endfor %}
+</nav>
+{% endif %}
 {% endif %}
 
 {% if not items and not error %}<div class="empty">{{ t("没有找到。") }}</div>{% endif %}
