@@ -3,8 +3,9 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
-## 下一版（开发中 / in development）
+## Treader 2.0.6
 
+- 界面统一成新风格：圆角按钮和开关、加粗页头、山影插图和新图标，首页、书库、漫画、统计、设置、升级、传书、USB、OPDS、文件管理都一样；修韩文升级页提示显示成缺字框、韩文 145% 统计数字叠在一起。/ The UI is unified in a new style: rounded buttons and switches, bold page headers, mountain illustrations and new icons across home, library, comics, statistics, settings, upgrade, transfer, USB, OPDS and file manager; fixed the Korean upgrade hint showing missing-glyph boxes and Korean statistics numbers overlapping at 145%.
 - 修正有的 EPUB（以及 CBZ 漫画）打开时报“文件格式、压缩或加密暂不支持”、书架上也不出封面：这些包里每个文件都带一个 ZIP 保留标志位（“增强压缩”位），数据其实是普通 deflate，现在照常读。书架上记成“没有封面”的书，每次升级固件后会重新找一次封面，以前读不开、后来能读的书不会一直空着。/ Fixed some EPUBs (and CBZ comics) failing with "File format, compression or encryption not supported" and showing no cover: every entry in these archives carries a reserved ZIP flag ("enhanced deflate") while the data is plain deflate, which is now read as usual. Books recorded as having no cover are looked up again after each firmware update, so a book that failed once and reads now does not stay blank.
 
 ## Treader 2.0.5
