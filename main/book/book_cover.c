@@ -26,6 +26,7 @@
 #include "book_image.h"
 #include "book_mobi.h"
 #include "comic_store.h"
+#include "esp_app_desc.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -49,8 +50,17 @@ typedef struct {
     char magic[4];
     uint32_t src_size;
     uint32_t src_mtime;
-    uint16_t w, h;
+    uint16_t w, h;   // 没有封面时 w 为 0，h 记写下它的固件 / With no cover w is 0 and h tags the firmware that wrote it
 } cover_head_t;
+
+// 当前固件的标记（取 ELF 摘要两字节）。“没有封面”只对写下它的那版固件有效，换了固件重新找一次：
+// 第一次可能是读不开或解析不全，之后的固件也许能找到。
+// / This firmware's tag (two bytes of the ELF digest). A "no cover" record only holds for the firmware that wrote
+// it and is looked up again after an update: the first try may have failed to read or parse the book.
+static uint16_t fw_tag(void) {
+    const uint8_t* sha = esp_app_get_description()->app_elf_sha256;
+    return (uint16_t)(sha[0] | sha[1] << 8);
+}
 
 typedef struct {
     uint32_t key;
@@ -157,7 +167,11 @@ book_cover_state_t book_cover_load(const char* book) {
     cache_path(book, path, sizeof(path));
     FILE* f = fopen(path, "rb");
     cover_head_t head;
-    bool fresh = f && fread(&head, sizeof(head), 1, f) == 1 && !memcmp(head.magic, "TRC1", 4) &&
+    // 有图的记录一直有效（TRC1 是旧版格式）；“没有封面”只认这版固件写的 TRC2。
+    // / Records with an image stay valid (TRC1 is the older format); "no cover" counts only as TRC2 from this firmware.
+    bool fresh = f && fread(&head, sizeof(head), 1, f) == 1 &&
+                 (!memcmp(head.magic, "TRC2", 4) || !memcmp(head.magic, "TRC1", 4)) &&
+                 (head.w || (!memcmp(head.magic, "TRC2", 4) && head.h == fw_tag())) &&
                  head.src_size == (uint32_t)st.st_size && head.src_mtime == (uint32_t)st.st_mtime;
     if (!fresh) {
         if (f) fclose(f);
@@ -432,8 +446,8 @@ static void write_cache(const char* book, const struct stat* st, const uint8_t* 
     char path[PATH_MAX_LEN], tmp[PATH_MAX_LEN + 8];
     cache_path(book, path, sizeof(path));
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
-    cover_head_t head = {.magic = {'T', 'R', 'C', '1'}, .src_size = (uint32_t)st->st_size,
-                         .src_mtime = (uint32_t)st->st_mtime, .w = px ? BOOK_COVER_W : 0, .h = px ? BOOK_COVER_H : 0};
+    cover_head_t head = {.magic = {'T', 'R', 'C', '2'}, .src_size = (uint32_t)st->st_size,
+                         .src_mtime = (uint32_t)st->st_mtime, .w = px ? BOOK_COVER_W : 0, .h = px ? BOOK_COVER_H : fw_tag()};
     FILE* f = fopen(tmp, "wb");
     if (!f) return;
     bool ok = fwrite(&head, sizeof(head), 1, f) == 1 && (!px || fwrite(px, 1, PX_BYTES, f) == PX_BYTES);

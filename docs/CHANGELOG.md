@@ -3,6 +3,10 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## 下一版（开发中 / in development）
+
+- 修正有的 EPUB（以及 CBZ 漫画）打开时报“文件格式、压缩或加密暂不支持”、书架上也不出封面：这些包里每个文件都带一个 ZIP 保留标志位（“增强压缩”位），数据其实是普通 deflate，现在照常读。书架上记成“没有封面”的书，每次升级固件后会重新找一次封面，以前读不开、后来能读的书不会一直空着。/ Fixed some EPUBs (and CBZ comics) failing with "File format, compression or encryption not supported" and showing no cover: every entry in these archives carries a reserved ZIP flag ("enhanced deflate") while the data is plain deflate, which is now read as usual. Books recorded as having no cover are looked up again after each firmware update, so a book that failed once and reads now does not stay blank.
+
 ## Treader 2.0.5
 
 - Metalio：修静置一会儿画面发灰发黑。刷完马上一起断驱动和高压，不再留只撤 VCOM、高压还开着的空档；整屏 GC16、定期补全和出错恢复改用完整 48 相波形表；串口读到新的出厂 VCOM 后整屏刷一次（都照 TreaderOS 和 Metalio 官方固件）。/ Metalio: fixed still images drifting gray after a while. The drive and the rails now drop together right after each update, with no gap where VCOM is released but the rails are still up; full GC16, the periodic cleanup and recovery use the full 48-phase waveform tables; a newly read factory VCOM triggers one full refresh (all after TreaderOS and the Metalio stock firmware).
