@@ -235,16 +235,19 @@ static void format_size(uint64_t bytes, char* out, size_t cap) {
 
 typedef struct { int line, bar, bar_h, legend, step, files, files_h, note; } geo_t;
 
-// 从上往下：已用一行、占用条、图例（各类加“可用”）、文件管理、提示。放不下时图例行距收紧，给提示留两行。
+// 从上往下：已用一行、占用条、图例（各类加“可用”）、文件管理、提示。放不下时图例行距收紧，给提示留两行；
+// 最大两档再把文件管理收成一行、占用条压矮，省下的高度给图例。
 // Top to bottom: the used line, the bar, the legend (the kinds plus "free"), the file manager row and the message. When
-// it does not fit, the legend tightens so the message keeps two lines.
+// it does not fit, the legend tightens so the message keeps two lines; at the two
+// largest sizes the file manager row drops its second line and the bar gets thinner, giving the legend that height.
 static geo_t geo(void) {
     geo_t g;
+    const bool big = ui_scale_pct >= 130;
     g.line = TR_HEAD_BOTTOM;
-    g.bar = g.line + TR_S(54);
-    g.bar_h = TR_S(38);
-    g.legend = g.bar + g.bar_h + TR_S(24);
-    g.files_h = TR_S(100);
+    g.bar = g.line + TR_S(big ? 46 : 54);
+    g.bar_h = TR_S(big ? 30 : 38);
+    g.legend = g.bar + g.bar_h + TR_S(big ? 14 : 24);
+    g.files_h = TR_S(big ? 72 : 100);
     const int room = BTN_Y - TR_S(16) - 2 * TR_S(36) - TR_S(12) - g.files_h - TR_S(12) - g.legend;
     g.step = room / (K_COUNT + 1) < TR_S(54) ? room / (K_COUNT + 1) : TR_S(54);
     g.files = g.legend + (K_COUNT + 1) * g.step + TR_S(12);
@@ -309,7 +312,8 @@ static void draw_usage(uint8_t* fb, const geo_t* g) {
     format_size(s_usage.free, size, sizeof(size));
     draw_legend(fb, g->legend + K_COUNT * g->step, g->step, UI_GRAY_WHITE, T("可用"), "", size);
     tr_hline(fb, g->files - TR_S(6), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
-    tr_item(fb, g->files, g->files_h, T("文件管理"), T("改名、删除、新建文件夹"), TR_W - TR_MARGIN - TR_S(30), false, false);
+    tr_item(fb, g->files, g->files_h, T("文件管理"),
+            ui_scale_pct >= 130 ? NULL : T("改名、删除、新建文件夹"), TR_W - TR_MARGIN - TR_S(30), false, false);
     tr_chevron_small(fb, TR_W - TR_MARGIN - TR_S(6), g->files + g->files_h / 2, TR_S(8), TR_GRAY_SECONDARY);
 }
 
