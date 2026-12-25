@@ -100,8 +100,8 @@ jobs:
             0x10000 Read_Pico.bin
           cp Read_Pico.bin "../out/treader-metalio-${ver}-upgrade.bin"
           cd ../build
-          # TF 卡文件包：仓库 sdcard/ 里的全部内容（字体、拼音词库、空文件夹），第一次刷机解压到 TF 卡根目录。
-          # The TF card pack: everything in the repo's sdcard/ (font, pinyin lexicon, empty folders), unzipped to the
+          # TF 卡文件包：仓库 sdcard/ 里的全部内容（字体、拼音词库、字典、空文件夹），第一次刷机解压到 TF 卡根目录。
+          # The TF card pack: everything in the repo's sdcard/ (font, pinyin lexicon, dictionaries, empty folders), unzipped to the
           # card root after the first flash.
           python3 - "../sdcard" "../out/treader-${ver}-sdcard.zip" <<'PY'
           import os, sys, zipfile
@@ -175,7 +175,7 @@ jobs:
             - `treader-metalio-${{ steps.pkg.outputs.version }}-full.bin`、`treader-metalio-${{ steps.pkg.outputs.version }}-upgrade.bin`：同上。第一次刷之前先用网页刷机备份整片 flash（只有它能恢复原厂固件）；不要整片擦除。
 
             两块板通用：
-            - `treader-${{ steps.pkg.outputs.version }}-sdcard.zip`：TF 卡文件（中文字体、拼音词库和文件夹）。**第一次刷机必须**：解压后把里面的全部内容复制到 FAT32 TF 卡根目录，否则会缺字、不能输入中文。
+            - `treader-${{ steps.pkg.outputs.version }}-sdcard.zip`：TF 卡文件（中文字体、拼音词库、字典和文件夹）。**第一次刷机必须**：解压后把里面的全部内容复制到 FAT32 TF 卡根目录，否则会缺字、不能输入中文。
 
             界面有中文、English、한국어，第一次开机选，之后在 设置 › 显示与阅读 › 语言 里改。
 
