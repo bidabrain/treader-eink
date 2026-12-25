@@ -54,7 +54,7 @@ It is based on MindReset's official [Read Pico demo firmware](https://github.com
 - Auto-lock: 1, 2, 5 or 10 minutes, or never; lock passcode: 4 digits, off by default; once on, it is required at boot and on every unlock
 
 **System**
-- The settings home lists one item per row: Display & reading, Language, Wallpaper, Transfer, Online update, Wi-Fi, Proxy, Content sources, Power & device
+- The settings home lists one item per row: Display & reading, Language, Wallpaper, Transfer, Online update, Wi-Fi, Proxy, Content sources, Storage, Power & device
 - Wi-Fi keeps several networks and joins a saved one with a tap, like a phone; when the current network fails it tries the other saved ones
 - LAN proxy (Settings → Proxy): when on, online updates and other connections go through a SOCKS5 or HTTP proxy on your LAN; LAN addresses connect directly and time sync bypasses the proxy, details in [docs/TREADER.md](docs/TREADER.md#局域网代理--lan-proxy)
 - Display size: Normal / Large / Extra large (100% / 115% / 130%), enlarging text, icons and buttons like Android does; the reading body font size is set separately; text depth is adjustable
@@ -198,7 +198,7 @@ Writing takes about a minute, then the device restarts; settings, progress and b
 
 Copy the old card's contents to the new one as they are, and books, reading progress, comic progress and saved Wi-Fi all come along. A Mac is used below.
 
-**1. Format the new card as FAT32** (the firmware does not read exFAT; new cards of 64 GB and up usually ship as exFAT and must be reformatted). The easiest way is to put the new card in the device and format it under Settings > Power & device > SD card. For a 32 KB allocation unit (faster with large files), format it on the computer:
+**1. Format the new card as FAT32** (the firmware does not read exFAT; new cards of 64 GB and up usually ship as exFAT and must be reformatted). The easiest way is to put the new card in the device and format it under Settings > Storage. For a 32 KB allocation unit (faster with large files), format it on the computer:
 
 ```
 diskutil list                                              # find the new card by its size, e.g. /dev/disk4; make sure it is the right one

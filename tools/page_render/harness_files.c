@@ -40,6 +40,11 @@ static void add(const char* name, bool dir, uint32_t size) {
     snprintf(e->name, sizeof(e->name), "%s", name);
     e->dir = dir;
     e->size = size;
+#ifndef HR_BASELINE
+    char path[PATH_CAP];
+    snprintf(path, sizeof(path), "%s/%s", s_dir, name);
+    e->prot = is_protected(path);
+#endif
 }
 
 void hr_scenes(void) {
@@ -48,15 +53,15 @@ void hr_scenes(void) {
     s_view = V_LIST;
     snprintf(s_dir, sizeof(s_dir), "%s", ROOT);
     s_count = 0;
-    add(".treader", true, 0);
     add("books", true, 0);
     add("comics", true, 0);
     add("fonts", true, 0);
     add("ime", true, 0);
-    add("treader", true, 0);
     add("update", true, 0);
     add("wallpapers", true, 0);
     add("README.txt", false, 412);
+    add(".treader", true, 0);
+    add("treader", true, 0);
     shot("root");
     snprintf(s_dir, sizeof(s_dir), "%s/books", ROOT);
     s_count = 0;
@@ -70,15 +75,31 @@ void hr_scenes(void) {
         add(name, false, 300000u + 1000u * (uint32_t)i);
     }
     s_page = 0;
+    hr_allow_fit();   // 长文件名本来就会截断 / Long file names are cut on purpose
     shot("books");
     s_page = 1;
     shot("books_page2");
     s_page = 0;
     snprintf(s_msg, sizeof(s_msg), "%s", T("已删除"));
+    hr_allow_fit();   // 长文件名本来就会截断 / Long file names are cut on purpose
     shot("books_message");
     s_msg[0] = 0;
+    // 各种类型的图标。/ An icon for every type.
+    snprintf(s_dir, sizeof(s_dir), "%s/downloads", ROOT);
+    s_count = 0;
+    add("NotoSerif.ttf", false, 9437184);
+    add("One Piece 1001.cbz", false, 31457280);
+    add("firmware.bin", false, 4250624);
+    add("sunset.jpg", false, 734003);
+    add("Dune.epub", false, 2097152);
+    add("Vol. 3", false, 900);
+    shot("types");
+    snprintf(s_dir, sizeof(s_dir), "%s/books", ROOT);
     s_count = 0;
     shot("empty");
+    s_list_err = true;
+    shot("no_card");
+    s_list_err = false;
     snprintf(s_item, sizeof(s_item), "%s/books/A Tale of Two Cities - Charles Dickens (Illustrated Edition).epub", ROOT);
     s_item_dir = false;
     memset(&s_item_st, 0, sizeof(s_item_st));

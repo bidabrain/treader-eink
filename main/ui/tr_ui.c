@@ -770,6 +770,34 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         thick_line(fb, x + P(5), y + P(8), x + P(15), y + P(8), c);
         thick_line(fb, x + P(15), y + P(8), x + P(18), y + P(12), c);
         break;
+    case TR_ICON_BOOK:
+        // 一本合上的书：封面框、书脊和封面上一道短线。/ A closed book: the cover frame, its spine and a short title line.
+        ui_draw_round_rect(fb, (EpdRect){x + P(8), y + P(5), P(25), P(30)}, P(3), c);
+        ui_draw_round_rect(fb, (EpdRect){x + P(8) + 1, y + P(5) + 1, P(25) - 2, P(30) - 2}, P(3) - 1, c);
+        thick_line(fb, x + P(14), y + P(6), x + P(14), y + P(34), c);
+        thick_line(fb, x + P(19), y + P(13), x + P(28), y + P(13), c);
+        break;
+    case TR_ICON_FILE:
+        // 普通文件：右上角折起的纸，里面两行字。/ A plain file: a sheet with the top-right corner folded and two lines.
+        thick_line(fb, x + P(9), y + P(5), x + P(23), y + P(5), c);
+        thick_line(fb, x + P(23), y + P(5), x + P(31), y + P(13), c);
+        thick_line(fb, x + P(31), y + P(13), x + P(31), y + P(35), c);
+        thick_line(fb, x + P(31), y + P(35), x + P(9), y + P(35), c);
+        thick_line(fb, x + P(9), y + P(35), x + P(9), y + P(5), c);
+        thick_line(fb, x + P(23), y + P(5), x + P(23), y + P(13), c);
+        thick_line(fb, x + P(23), y + P(13), x + P(31), y + P(13), c);
+        thick_line(fb, x + P(14), y + P(21), x + P(26), y + P(21), c);
+        thick_line(fb, x + P(14), y + P(28), x + P(26), y + P(28), c);
+        break;
+    case TR_ICON_CARD:
+        // TF 卡：右上角切掉的卡片，顶上三道触点。/ A TF card: an outline with the top-right corner cut and three contacts.
+        thick_line(fb, x + P(9), y + P(5), x + P(24), y + P(5), c);
+        thick_line(fb, x + P(24), y + P(5), x + P(31), y + P(12), c);
+        thick_line(fb, x + P(31), y + P(12), x + P(31), y + P(35), c);
+        thick_line(fb, x + P(31), y + P(35), x + P(9), y + P(35), c);
+        thick_line(fb, x + P(9), y + P(35), x + P(9), y + P(5), c);
+        for (int k = 0; k < 3; k++) thick_line(fb, x + P(14 + 5 * k), y + P(11), x + P(14 + 5 * k), y + P(17), c);
+        break;
     case TR_ICON_MONITOR:
         // 显示器：屏幕框和底座。/ A monitor: the screen frame and its stand.
         ui_draw_round_rect(fb, (EpdRect){x + P(4), y + P(7), P(32), P(21)}, P(2), c);

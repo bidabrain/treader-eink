@@ -2,27 +2,39 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * TF 卡：显示状态和容量，重新挂载，格式化。格式化前有两步确认，做完建好 Treader 用的文件夹。
- * 从设置页进入，不在菜单里。Metro 样式：页头写“电源与设备”，点页头返回；状态是列表项，按钮在屏幕底部一排；
- * 格式化的确认是从顶上落下的白条，下面的页面压暗。
+ * 存储管理：TF 卡用了多少、各类文件各占多少（一条分段的占用条加图例），进入文件管理，重新挂载，格式化。格式化前有
+ * 两步确认，做完建好 Treader 用的文件夹。从设置首页进入，不在菜单里。Metro 样式：页头写“设置”，点页头返回；按钮在
+ * 屏幕底部一排；格式化的确认是从顶上落下的白条，下面的页面压暗。
+ * 占用统计：已用和可用问文件系统；各类文件用 FatFs 逐个目录加起来（按簇取整），分在每次 on_tick 里做一小段，不挡
+ * 触摸；“其他”是已用减去各类。结果记在内存里，卡没换、可用空间没变就不重算。
  *
- * TF card: status and capacity, remount and format. Formatting needs two confirmations and then creates the
- * folders Treader uses. Opened from Settings; not in the menu. Metro style: the header names "power & device" and
- * a tap on it goes back; the status is list items, the buttons a row at the screen bottom; the format confirmation
- * is a band dropping from the top over the dimmed page.
+ * Storage: how much of the TF card is used and by what (a segmented usage bar with a legend), the way into the file
+ * manager, remount and format. Formatting needs two confirmations and then creates the folders Treader uses. Opened
+ * from the settings home; not in the menu. Metro style: the header names "settings" and a tap on it goes back; the
+ * buttons are a row at the screen bottom; the format confirmation is a band dropping from the top over the dimmed page.
+ * Usage: used and free come from the filesystem; each kind is summed folder by folder through FatFs (rounded up to
+ * clusters), a short slice per on_tick so touches are not held up; "other" is used minus the kinds. The result stays in
+ * memory and is not recomputed while the card and its free space are unchanged.
  *
- * 冻结：格式化只在用户两次确认后执行；后台联网任务在跑时拒绝；格式化前先切回内置字体，不留卡上的句柄。
+ * 冻结：格式化只在用户两次确认后执行；后台联网任务在跑时拒绝；格式化前先切回内置字体，不留卡上的句柄；统计打开的
+ * 目录在重新挂载、格式化、锁屏、拔卡和离页前都要关掉。
  * Frozen: format only after two user confirmations; refuse while a background network job runs; switch to the
- * built-in font first so no card handle stays open.
+ * built-in font first so no card handle stays open; folders opened by the usage scan are closed before remounting,
+ * formatting, locking, media loss and leaving the page.
  */
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 
 #include "app.h"
 #include "book_cover.h"
+#include "esp_attr.h"
 #include "esp_log.h"
+#include "esp_timer.h"
+#include "esp_vfs_fat.h"
+#include "ff.h"
 #include "pinyin_ime.h"
 #include "tr_board.h"
 #include "tr_lock.h"
@@ -39,6 +51,7 @@
 #define BTN_Y TR_BOTTOM_BUTTON_Y(false)
 
 extern const app_desc_t app_tr_settings;
+extern const app_desc_t app_tr_files;
 
 typedef enum { V_INFO, V_ASK, V_WORKING } view_t;
 
@@ -64,11 +77,147 @@ static bool card_ok(void) {
     return s_info_err == ESP_OK && s_info.mounted;
 }
 
-/* ---- 绘制 / Drawing ---- */
+/* ---- 占用统计 / Usage scan ---- */
 
-// 放大后状态行压矮（值挪到名字右边），给文件夹说明和按钮留位置。/ At larger sizes the status rows get shorter (the
-// value moves right of the name), leaving room for the folder notes and buttons.
-static int info_h(void) { return ui_scale_pct != 100 ? TR_S(64) : TR_ITEM_H; }
+typedef enum { K_BOOKS, K_COMICS, K_FONTS, K_WALL, K_DATA, K_OTHER, K_COUNT } kind_t;
+
+// 图例的名字、对应的文件夹和占用条上的灰度，从深到浅。/ Legend names, their folders and the bar grays, dark to light.
+static const struct { const char* label; const char* dirs; uint8_t gray; } KINDS[K_COUNT] = {
+    [K_BOOKS] = {N_("书籍"), "books", 0x00},
+    [K_COMICS] = {N_("漫画"), "comics", 0x40},
+    [K_FONTS] = {N_("字体和词库"), "fonts, ime", 0x70},
+    [K_WALL] = {N_("壁纸"), "wallpapers", 0x90},
+    [K_DATA] = {N_("缓存和数据"), ".treader", 0xB0},
+    [K_OTHER] = {N_("其他"), "", 0xD0},
+};
+
+// 要走的文件夹；不在这里的都归“其他”，不用走。/ Folders to walk; anything else is "other" and needs no walk.
+static const struct { const char* dir; kind_t kind; } ROOTS[] = {
+    {"/books", K_BOOKS}, {"/comics", K_COMICS}, {"/fonts", K_FONTS}, {"/assets", K_FONTS}, {"/ime", K_FONTS},
+    {"/wallpapers", K_WALL}, {"/.treader", K_DATA}, {"/treader", K_DATA},
+};
+#define ROOT_COUNT ((int)(sizeof(ROOTS) / sizeof(ROOTS[0])))
+#define SCAN_DEPTH 8
+// 每次 on_tick 最多统计这么久。/ Longest slice per on_tick.
+#define SCAN_SLICE_US 30000
+
+typedef struct {
+    bool running;
+    int drive, root, depth;          // depth 是打开着几层目录 / How many folder levels are open
+    kind_t kind[SCAN_DEPTH];
+    int path_len[SCAN_DEPTH];        // 每层目录路径的长度 / Path length at each level
+    FF_DIR dir[SCAN_DEPTH];
+    FILINFO info;
+    char path[520];
+    uint64_t sum[K_COUNT];
+} scan_t;
+EXT_RAM_BSS_ATTR static scan_t s_scan;
+
+// 上次的结果；total、used 每次都问文件系统，sized 为真时 size 有效。/ The last result: total and used always come from
+// the filesystem; size is valid while sized is true.
+static struct {
+    uint64_t total, free, size[K_COUNT];
+    uint64_t scanned_free;           // 统计时的可用空间 / Free space when scanned
+    uint32_t gen;                    // 统计时的挂载代数 / Mount generation when scanned
+    bool sized;
+} s_usage;
+
+static uint64_t used_bytes(void) { return s_usage.total > s_usage.free ? s_usage.total - s_usage.free : 0; }
+
+// 挂载时记下的可用空间不会更新，这里问文件系统。/ The free space noted at mount goes stale; ask the filesystem.
+static void usage_refresh(void) {
+    uint64_t total = 0, free_bytes = 0;
+    if (!card_ok()) { s_usage.total = s_usage.free = 0; return; }
+    if (esp_vfs_fat_info("/sdcard", &total, &free_bytes) != ESP_OK || !total) {
+        total = s_info.capacity_bytes;
+        free_bytes = s_info.free_bytes;
+    }
+    s_usage.total = total;
+    s_usage.free = free_bytes;
+}
+
+static bool usage_current(void) {
+    return s_usage.sized && s_usage.gen == tr_board_sd_generation() && s_usage.scanned_free == s_usage.free;
+}
+
+static void scan_stop(void) {
+    while (s_scan.depth > 0) f_closedir(&s_scan.dir[--s_scan.depth]);
+    s_scan.running = false;
+}
+
+static uint64_t cluster_bytes(const FF_DIR* d) {
+#if FF_MAX_SS != FF_MIN_SS
+    return (uint64_t)d->obj.fs->csize * d->obj.fs->ssize;
+#else
+    return (uint64_t)d->obj.fs->csize * FF_MIN_SS;
+#endif
+}
+
+// 打开 s_scan.path 这个文件夹；打不开就跳过（它占的归进“其他”）。/ Open the folder at s_scan.path; one that fails is
+// skipped and its space ends up in "other".
+static void scan_push(kind_t kind) {
+    if (s_scan.depth >= SCAN_DEPTH || f_opendir(&s_scan.dir[s_scan.depth], s_scan.path) != FR_OK) return;
+    s_scan.kind[s_scan.depth] = kind;
+    s_scan.path_len[s_scan.depth] = (int)strlen(s_scan.path);
+    // 文件夹自己至少占一簇。/ A folder itself takes at least one cluster.
+    s_scan.sum[kind] += cluster_bytes(&s_scan.dir[s_scan.depth]);
+    s_scan.depth++;
+}
+
+static void scan_start(void) {
+    scan_stop();
+    s_scan.drive = tr_board_sd_fat_drive();
+    s_scan.root = 0;
+    memset(s_scan.sum, 0, sizeof(s_scan.sum));
+    s_usage.gen = tr_board_sd_generation();
+    s_scan.running = s_scan.drive >= 0;
+}
+
+// 统计一小段；全部做完返回真。/ Scan one slice; true once everything is done.
+static bool scan_step(void) {
+    const int64_t until = esp_timer_get_time() + SCAN_SLICE_US;
+    while (esp_timer_get_time() < until) {
+        if (!s_scan.depth) {
+            if (s_scan.root == ROOT_COUNT) return true;
+            snprintf(s_scan.path, sizeof(s_scan.path), "%d:%s", s_scan.drive, ROOTS[s_scan.root].dir);
+            scan_push(ROOTS[s_scan.root++].kind);
+            continue;
+        }
+        const int top = s_scan.depth - 1;
+        FF_DIR* d = &s_scan.dir[top];
+        if (f_readdir(d, &s_scan.info) != FR_OK || !s_scan.info.fname[0]) {
+            f_closedir(d);
+            s_scan.depth--;
+            continue;
+        }
+        const kind_t kind = s_scan.kind[top];
+        if (!(s_scan.info.fattrib & AM_DIR)) {
+            const uint64_t unit = cluster_bytes(d);
+            s_scan.sum[kind] += ((uint64_t)s_scan.info.fsize + unit - 1) / unit * unit;
+            continue;
+        }
+        const int len = s_scan.path_len[top];
+        const int n = snprintf(s_scan.path + len, sizeof(s_scan.path) - (size_t)len, "/%s", s_scan.info.fname);
+        // 点开头的文件夹是设备自己的缓存（比如 comics/.treader 里的漫画封面）。/ Dot folders are the device's own cache
+        // (such as the comic covers in comics/.treader).
+        if (n < (int)sizeof(s_scan.path) - len) scan_push(s_scan.info.fname[0] == '.' ? K_DATA : kind);
+    }
+    return false;
+}
+
+static void scan_finish(void) {
+    scan_stop();
+    usage_refresh();
+    uint64_t known = 0;
+    for (int i = 0; i < K_OTHER; i++) known += s_usage.size[i] = s_scan.sum[i];
+    s_usage.size[K_OTHER] = used_bytes() > known ? used_bytes() - known : 0;
+    s_usage.scanned_free = s_usage.free;
+    s_usage.sized = true;
+    ESP_LOGI(TAG, "usage: %llu of %llu KB, other %llu KB", (unsigned long long)(used_bytes() / 1024),
+             (unsigned long long)(s_usage.total / 1024), (unsigned long long)(s_usage.size[K_OTHER] / 1024));
+}
+
+/* ---- 绘制 / Drawing ---- */
 
 static const char* state_text(void) {
     if (s_info_err == ESP_ERR_NOT_FINISHED) return T("正在检测…");
@@ -78,60 +227,109 @@ static const char* state_text(void) {
     return T("已插入，未挂载");
 }
 
+static void format_size(uint64_t bytes, char* out, size_t cap) {
+    if (bytes >= 1024ull * 1024 * 1024) snprintf(out, cap, "%.2f GB", bytes / 1073741824.0);
+    else if (bytes >= 1024 * 1024) snprintf(out, cap, "%.1f MB", bytes / 1048576.0);
+    else snprintf(out, cap, "%u KB", (unsigned)((bytes + 1023) / 1024));
+}
+
+typedef struct { int line, bar, bar_h, legend, step, files, files_h, note; } geo_t;
+
+// 从上往下：已用一行、占用条、图例（各类加“可用”）、文件管理、提示。放不下时图例行距收紧，给提示留两行。
+// Top to bottom: the used line, the bar, the legend (the kinds plus "free"), the file manager row and the message. When
+// it does not fit, the legend tightens so the message keeps two lines.
+static geo_t geo(void) {
+    geo_t g;
+    g.line = TR_HEAD_BOTTOM;
+    g.bar = g.line + TR_S(54);
+    g.bar_h = TR_S(38);
+    g.legend = g.bar + g.bar_h + TR_S(24);
+    g.files_h = TR_S(100);
+    const int room = BTN_Y - TR_S(16) - 2 * TR_S(36) - TR_S(12) - g.files_h - TR_S(12) - g.legend;
+    g.step = room / (K_COUNT + 1) < TR_S(54) ? room / (K_COUNT + 1) : TR_S(54);
+    g.files = g.legend + (K_COUNT + 1) * g.step + TR_S(12);
+    g.note = g.files + g.files_h + TR_S(12);
+    return g;
+}
+
+// 占用条：两头是圆的，从左起按比例一段一段，段间留白缝；很小的一类也画出一小段。没统计完时已用的整段画一种灰。
+// The usage bar: round ends, proportional segments from the left with white gaps; a tiny kind still gets a sliver. Until
+// the scan is done the used part is one plain gray.
+static void draw_bar(uint8_t* fb, EpdRect r) {
+    const int gap = 2, sliver = TR_S(6), rad = r.height / 2;
+    int x = 0;
+    for (int i = 0; i < K_COUNT; i++) {
+        const uint64_t bytes = s_usage.sized ? s_usage.size[i] : i ? 0 : used_bytes();
+        const uint8_t gray = s_usage.sized ? KINDS[i].gray : 0x90;
+        if (!bytes || !s_usage.total) continue;
+        int w = (int)((double)bytes / (double)s_usage.total * r.width + 0.5);
+        if (w < sliver) w = sliver;
+        for (int k = 0; k < w && x < r.width; k++, x++) {
+            if (k >= w - gap) continue;
+            // 圆头：越靠两端这一列越矮。/ Round ends: columns get shorter toward either end.
+            const int edge = x < rad ? rad - x : x >= r.width - rad ? x - (r.width - rad) + 1 : 0;
+            const int half = edge ? (int)sqrtf((float)(rad * rad - edge * edge)) : rad;
+            if (half > 0) epd_fill_rect((EpdRect){r.x + x, r.y + rad - half, 1, 2 * half}, gray, fb);
+        }
+    }
+    ui_draw_round_rect(fb, r, rad, UI_GRAY_BLACK);
+    ui_draw_round_rect(fb, (EpdRect){r.x + 1, r.y + 1, r.width - 2, r.height - 2}, rad - 1, UI_GRAY_BLACK);
+}
+
+// 图例一行：同色圆点、名字、文件夹名（放得下才写）、大小。/ A legend row: a dot in the segment's gray, the name, the
+// folder names when they fit, and the size.
+static void draw_legend(uint8_t* fb, int y, int h, uint8_t gray, const char* label, const char* dirs, const char* size) {
+    const int px = TR_S(28), sub = TR_S(24), r = TR_S(9), cy = y + h / 2, tx = TR_MARGIN + TR_S(34);
+    epd_fill_circle(TR_MARGIN + r, cy, r, UI_GRAY_BLACK, fb);
+    epd_fill_circle(TR_MARGIN + r, cy, r - 2, gray, fb);
+    tr_text(fb, tx, cy - px / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_LEFT, false);
+    tr_text(fb, TR_W - TR_MARGIN, cy - px / 2 - TR_S(2), px, size, EPD_DRAW_ALIGN_RIGHT, false);
+    const int dx = tx + ttf_text_width_px(px, label) + TR_S(16);
+    const int right = TR_W - TR_MARGIN - ttf_text_width_px(px, size) - TR_S(16);
+    if (dirs[0] && dx + ttf_text_width_px(sub, dirs) <= right)
+        tr_text_dim(fb, dx, cy - sub / 2, sub, dirs, EPD_DRAW_ALIGN_LEFT);
+}
+
+static void draw_usage(uint8_t* fb, const geo_t* g) {
+    char used[24], total[24], line[96];
+    format_size(used_bytes(), used, sizeof(used));
+    snprintf(total, sizeof(total), "%.1f GB", s_usage.total / 1073741824.0);
+    snprintf(line, sizeof(line), T("已使用 %s / %s"), used, total);
+    const int px = TR_S(30), left = TR_MARGIN + ttf_text_width_px(px, T("TF 卡")) + TR_S(24);
+    tr_text(fb, TR_MARGIN, g->line, px, T("TF 卡"), EPD_DRAW_ALIGN_LEFT, false);
+    const int fit = tr_fit_shrink(line, px, TR_W - TR_MARGIN - left);
+    tr_text(fb, TR_W - TR_MARGIN, g->line + (px - fit), fit, line, EPD_DRAW_ALIGN_RIGHT, true);
+    draw_bar(fb, (EpdRect){TR_MARGIN, g->bar, TR_W - 2 * TR_MARGIN, g->bar_h});
+    char size[24];
+    for (int i = 0; i < K_COUNT; i++) {
+        if (s_usage.sized) format_size(s_usage.size[i], size, sizeof(size));
+        else snprintf(size, sizeof(size), "…");
+        draw_legend(fb, g->legend + i * g->step, g->step, KINDS[i].gray, T(KINDS[i].label), KINDS[i].dirs, size);
+    }
+    format_size(s_usage.free, size, sizeof(size));
+    draw_legend(fb, g->legend + K_COUNT * g->step, g->step, UI_GRAY_WHITE, T("可用"), "", size);
+    tr_hline(fb, g->files - TR_S(6), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+    tr_item(fb, g->files, g->files_h, T("文件管理"), T("改名、删除、新建文件夹"), TR_W - TR_MARGIN - TR_S(30), false, false);
+    tr_chevron_small(fb, TR_W - TR_MARGIN - TR_S(6), g->files + g->files_h / 2, TR_S(8), TR_GRAY_SECONDARY);
+}
+
 static void draw_info(uint8_t* fb) {
-    char line[96];
-    const int h = info_h();
-    int y = TR_HEAD_BOTTOM;
-    tr_item(fb, y, h, T("状态"), state_text(), TR_W - TR_MARGIN, false, false);
-    y += h;
+    const geo_t g = geo();
+    int note = g.note;
     if (card_ok()) {
-        snprintf(line, sizeof(line), "%.1f GB", s_info.capacity_bytes / 1073741824.0);
-        tr_item(fb, y, h, T("容量"), line, TR_W - TR_MARGIN, false, false);
-        snprintf(line, sizeof(line), "%.1f GB", s_info.free_bytes / 1073741824.0);
-        tr_item(fb, y + h, h, T("可用"), line, TR_W - TR_MARGIN, false, false);
-    }
-    // 文件夹说明的位置不随有没有卡变，插拔卡时不跳。/ The folder notes keep their place with or without a card, so
-    // nothing jumps on insert or removal.
-    y = TR_HEAD_BOTTOM + 3 * h + TR_S(16);
-    // 放大后行距收紧，给提示和按钮留出位置。/ At larger sizes the lines get tighter, leaving room for the message and
-    // buttons.
-    const bool tight = ui_scale_pct != 100;
-    const int head = y, step = tight ? TR_S(34) : TR_S(40);
-    // Metro 段落小标题，下面是不带底色的说明。/ A Metro section caption over plain notes with no fill.
-    tr_text_on(fb, TR_MARGIN, head, TR_S(24), T("Treader 用到的文件夹"), EPD_DRAW_ALIGN_LEFT, true, TR_GRAY_SECONDARY,
-               UI_GRAY_WHITE);
-    static const char* const LINES[] = {
-        N_("books　书籍（TXT、EPUB、MOBI、AZW3）"),
-        N_("comics　漫画（CBZ，一部多话放一个子文件夹）"),
-        N_("fonts　中文字体（TTF）"),
-        N_("ime　拼音词库"),
-        N_("wallpapers　锁屏壁纸（JPG、PNG）"),
-    };
-    const int lines = (int)(sizeof(LINES) / sizeof(LINES[0]));
-    const int card_y = head + TR_S(40), card_h = lines * step;
-    for (int i = 0; i < lines; i++) {
-        char t[96];
-        snprintf(t, sizeof(t), "%s", T(LINES[i]));
-        // 放大后一行放不下就缩小字号（最小回到正常档的大小附近），不截断。/ A line too long at larger sizes
-        // shrinks (down to about the normal size) rather than being cut.
-        int px = TR_S(28);
-        while (px > 24 && ttf_text_width_px(px, t) > TR_W - 2 * TR_MARGIN) px--;
-        tr_fit(t, px, TR_W - 2 * TR_MARGIN);
-        tr_text(fb, TR_MARGIN, card_y + i * step + (TR_S(28) - px) / 2, px, t, EPD_DRAW_ALIGN_LEFT, false);
-    }
-    const int note = card_y + card_h + TR_S(10);
-    // 提示在说明下面放不下（碰到按钮）时，顶替说明那一行。/ When the message does not fit below the note (it would
-    // reach the buttons), it takes the note's line instead.
-    const int msg_lines = s_msg[0] ? tr_wrap(NULL, TR_MARGIN, 0, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40), s_msg, 2) : 0;
-    const bool replace = s_info.present && msg_lines && note + TR_S(46) + msg_lines * TR_S(40) > BTN_Y - TR_S(8);
-    if (!replace)
+        draw_usage(fb, &g);
+    } else {
+        tr_item(fb, TR_HEAD_BOTTOM, TR_ITEM_H, T("TF 卡"), state_text(), TR_W - TR_MARGIN, false, false);
+        note = TR_HEAD_BOTTOM + TR_ITEM_H + TR_S(16);
         tr_text_dim(fb, TR_MARGIN, note, TR_S(26), T("书、图片和缓存只存在 TF 卡上，不占系统存储。"), EPD_DRAW_ALIGN_LEFT);
-    if (s_msg[0])
-        tr_wrap(fb, TR_MARGIN, replace ? note : note + TR_S(46), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(40), s_msg, 2);
+        note += TR_S(46);
+    }
+    const char* msg = s_msg[0] ? s_msg : card_ok() && !s_usage.sized && s_scan.running ? T("正在统计各类文件…") : "";
+    if (msg[0]) tr_wrap(fb, TR_MARGIN, note, TR_W - 2 * TR_MARGIN, TR_S(26), TR_S(36), msg, 2);
     if (s_info.present) {
-        // 格式化是这一页的主要操作，黑底。/ Formatting is the page's main action, filled black.
+        // 格式化删掉所有东西，不用黑底强调。/ Formatting erases everything, so it is not emphasized in black.
         const char* labels[2] = {T("重新挂载"), T("格式化 TF 卡")};
-        const bool filled[2] = {false, true};
+        const bool filled[2] = {false, s_info.needs_format};
         tr_buttons(fb, BTN_Y, labels, filled, 2);
     }
 }
@@ -182,7 +380,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     ui_clear_page(fb);
     tr_status_bar(fb);
     // 格式化进行中不能返回，页头不写上一层。/ No way back while formatting, so the header names no level above.
-    tr_header(fb, s_view == V_WORKING ? NULL : T("电源与设备"), T("TF 卡"));
+    tr_header(fb, s_view == V_WORKING ? NULL : T("设置"), T("存储管理"));
     if (s_view == V_WORKING)
         tr_text(fb, TR_W / 2, TR_S(560), TR_S(36), T("正在格式化，请勿拔卡…"), EPD_DRAW_ALIGN_CENTER, true);
     else draw_info(fb);
@@ -214,6 +412,8 @@ static bool make_dirs(void) {
 
 // 格式化：先让出所有卡上的句柄和缓存，再格式化、建目录。/ Release card handles and caches, then format and create folders.
 static void do_format(void) {
+    scan_stop();
+    s_usage.sized = false;
     if (ttf_font_ready() && !ttf_font_is_builtin()) ttf_font_open_builtin();
     book_cover_release();
     pinyin_ime_unload();
@@ -228,6 +428,7 @@ static void do_format(void) {
     }
     ESP_LOGI(TAG, "format: %s", esp_err_to_name(err));
     refresh();
+    usage_refresh();
 }
 
 /* ---- 事件 / Events ---- */
@@ -252,6 +453,11 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
         ctx->request_app = &app_tr_settings;
         return APP_REDRAW_NONE;
     }
+    const geo_t g = geo();
+    if (card_ok() && y >= g.files && y < g.files + g.files_h) {
+        ctx->request_app = &app_tr_files;
+        return APP_REDRAW_NONE;
+    }
     const int b = tr_buttons_hit(BTN_Y, 2, x, y);
     if (b < 0) return APP_REDRAW_NONE;
     const bool left = b == 0;
@@ -261,6 +467,8 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
         return APP_REDRAW_PAGE;
     }
     if (left) {
+        scan_stop();
+        s_usage.sized = false;
         // 重新挂载前同样先放开卡上的字体。/ Release the card font before remounting too.
         if (ttf_font_ready() && !ttf_font_is_builtin()) ttf_font_open_builtin();
         book_cover_release();
@@ -268,6 +476,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
         s_remounting = tr_board_sd_remount() == ESP_ERR_NOT_FINISHED;
         snprintf(s_msg, sizeof(s_msg), s_remounting ? T("正在挂载…") : T("挂载失败"));
         refresh();
+        usage_refresh();
         return APP_REDRAW_PAGE;
     }
     s_msg[0] = 0;
@@ -296,12 +505,26 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
     refresh();
     if (s_remounting && s_info_err != ESP_ERR_NOT_FINISHED) {
         s_remounting = false;
+        usage_refresh();
         snprintf(s_msg, sizeof(s_msg), card_ok() ? T("已挂载") : T("挂载失败，可以试试格式化"));
         return APP_REDRAW_PAGE;
     }
-    if (before.present != s_info.present || before.mounted != s_info.mounted || before_err != s_info_err)
+    if (before.present != s_info.present || before.mounted != s_info.mounted || before_err != s_info_err) {
+        usage_refresh();
         return s_view == V_INFO ? APP_REDRAW_PAGE : APP_REDRAW_NONE;
-    return APP_REDRAW_NONE;
+    }
+    // 卡在、结果过期就接着统计；锁屏打断的醒来后从头来。/ With a card and a stale result keep scanning; a scan cut
+    // short by the lock starts over after waking.
+    if (!card_ok() || s_remounting) return APP_REDRAW_NONE;
+    if (s_scan.running && s_usage.gen != tr_board_sd_generation()) scan_stop();
+    if (!s_scan.running) {
+        if (usage_current()) return APP_REDRAW_NONE;
+        scan_start();
+        if (!s_scan.running) return APP_REDRAW_NONE;
+    }
+    if (!scan_step()) return APP_REDRAW_NONE;
+    scan_finish();
+    return s_view == V_INFO ? APP_REDRAW_PAGE : APP_REDRAW_NONE;
 }
 
 static void on_enter(app_ctx_t* ctx) {
@@ -311,22 +534,42 @@ static void on_enter(app_ctx_t* ctx) {
     s_remounting = false;
     s_msg[0] = 0;
     refresh();
+    usage_refresh();
+    // 换过卡或可用空间变了，旧的分类就不对了。/ A changed card or free space makes the old breakdown wrong.
+    if (!usage_current()) s_usage.sized = false;
+    if (card_ok() && !s_usage.sized) scan_start();
+}
+
+static void on_lock(app_ctx_t* ctx) {
+    (void)ctx;
+    scan_stop();
+}
+
+static void on_media_lost(app_ctx_t* ctx) {
+    (void)ctx;
+    scan_stop();
+    s_usage.sized = false;
+    refresh();
+    usage_refresh();
 }
 
 static void page_on_exit(app_ctx_t* ctx) {
     (void)ctx;
+    scan_stop();
     s_view = V_INFO;
     s_armed = false;
 }
 
 const app_desc_t app_tr_card = {
-    .title = N_("TF 卡"),
-    .detail = N_("状态、重新挂载与格式化"),
+    .title = N_("存储管理"),
+    .detail = N_("空间占用、文件管理与格式化"),
     .enter_full = true,
     .tab_nav = true,
     .render = render,
     .on_enter = on_enter,
     .on_exit = page_on_exit,
+    .on_lock = on_lock,
+    .on_media_lost = on_media_lost,
     .on_touch = on_touch,
     .on_key = on_key,
     .on_tick = on_tick,

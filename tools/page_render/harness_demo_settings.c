@@ -97,6 +97,9 @@ void hr_scenes(void) {
 #ifndef HR_BASELINE
     s_wifi_count = 2;   // 家里和公司两个保存的网络 / Two saved networks: home and office
 #endif
+#ifndef HR_BASELINE
+    snprintf(s_card, sizeof(s_card), HR_T("可用 %.1f GB"), 41.2);
+#endif
     s_message[0] = 0;
     app_settings_set_lock_idle(1);   // 2 分钟 / 2 minutes
     app_settings_pin_set("2580");

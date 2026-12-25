@@ -76,6 +76,9 @@ static void edit(edit_t e, const char* text, const char* name) {
 void hr_scenes(void) {
     s_ctx.fb = hr_fb;
     snprintf(s_wifi, sizeof(s_wifi), "HomeNetwork-5G");
+#ifndef HR_BASELINE
+    snprintf(s_card, sizeof(s_card), HR_T("可用 %.1f GB"), 41.2);
+#endif
     s_message[0] = 0;
 
     hr_allow_fit();

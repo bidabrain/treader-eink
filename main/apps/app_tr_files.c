@@ -3,16 +3,19 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * 文件管理：按文件夹浏览整张 TF 卡，看文件大小和修改时间，改名、删除（文件夹连里面的东西一起）、新建文件夹。
- * 从设置 › 电源与设备进入，不在菜单里。
+ * 从设置 › 存储管理进入，不在菜单里。
  *
  * File manager: browse the whole TF card by folder, see sizes and modification times, rename, delete (folders with
- * everything in them) and create folders. Opened from Settings › Power & device; not in the menu.
+ * everything in them) and create folders. Opened from Settings › Storage; not in the menu.
  *
- * Metro 样式：页头写上一层（根目录是“电源与设备”，其余是上一层文件夹），点页头返回；文件是不带分隔线的列表项，
- * 大小在右边；按钮在屏幕底部一排；删除的确认是从顶上落下的白条，下面压暗。
- * Metro style: the header names the level above ("power & device" at the root, else the parent folder) and a tap on
- * it goes back; files are list items with no dividers and the size on the right; buttons are a row at the screen
- * bottom; the delete confirmation is a band dropping from the top over the dimmed page.
+ * 样式同设置首页：页头写上一层（根目录是“存储管理”，其余是上一层文件夹），点页头返回；一行一项，左边按类型画图标，
+ * 名字下面写类型和大小（根目录里 Treader 的文件夹写用途），文件夹右边有箭头；系统文件夹排在最后、颜色变淡。文件详情是
+ * 图标加名字，信息放在浅灰圆角区里；按钮在屏幕底部一排；删除的确认是从顶上落下的白条，下面压暗。
+ * Styled like the settings home: the header names the level above ("storage" at the root, else the parent folder) and
+ * a tap on it goes back; one item per row with an icon for its type, the type and size under the name (Treader's own
+ * folders at the root say what they are for) and a chevron on folders; system folders come last and are paler. A file's
+ * details are its icon and name over a light gray rounded information area; buttons are a row at the screen bottom; the
+ * delete confirmation is a band dropping from the top over the dimmed page.
  *
  * 冻结：删除要点两次确认；系统文件夹（.treader、treader/ 和点开头的）只能看，不能删、改名或在里面新建；正在读的书和
  * 正在用的字体不能删或改名；删书、删漫画时一起清掉它们的进度和分页缓存；后台联网任务在跑时不改卡上的东西。
@@ -62,12 +65,13 @@
 #define DEPTH_MAX 8
 
 #define LIST_Y (TR_HEAD_BOTTOM + TR_S(50))
-#define ROW_H TR_S(80)
-#define INFO_H TR_S(76)
+// 放大后行距收紧，一页多排几项。/ At larger sizes rows get tighter so a page holds more.
+#define ROW_H (ui_scale_pct >= 130 ? TR_S(73) : ui_scale_pct > 100 ? TR_S(80) : TR_S(88))
+#define INFO_H TR_S(68)
 #define BTN_Y TR_BOTTOM_BUTTON_Y(false)
 #define PAGER_Y (BTN_Y - TR_S(80))
 
-extern const app_desc_t app_tr_settings;
+extern const app_desc_t app_tr_card;
 
 typedef enum { V_LIST, V_ITEM, V_ASK, V_EDIT } view_t;
 typedef enum { EDIT_RENAME, EDIT_MKDIR } edit_t;
@@ -75,6 +79,7 @@ typedef enum { EDIT_RENAME, EDIT_MKDIR } edit_t;
 typedef struct {
     char name[256];
     bool dir;
+    bool prot;       // 系统的，只能看 / System item, view-only
     uint32_t size;
 } entry_t;
 
@@ -154,12 +159,17 @@ static bool valid_name(const char* name) {
 static int compare(const void* a, const void* b) {
     const entry_t* x = a;
     const entry_t* y = b;
+    // 系统的排最后，再是文件夹在前。/ System items last, then folders first.
+    if (x->prot != y->prot) return x->prot ? 1 : -1;
     if (x->dir != y->dir) return x->dir ? -1 : 1;
     return strcasecmp(x->name, y->name);
 }
 
 static int per_page(void) {
-    const int n = (PAGER_Y - TR_S(30) - LIST_Y) / ROW_H;
+    // 一页放得下就用到按钮上方，不留翻页器的位置。/ When everything fits one page, use the room down to the buttons and
+    // leave none for the pager.
+    const int full = (BTN_Y - TR_S(16) - LIST_Y) / ROW_H;
+    const int n = s_count <= full ? full : (PAGER_Y - TR_S(12) - LIST_Y) / ROW_H;
     return n > 1 ? n : 1;
 }
 
@@ -181,6 +191,7 @@ static void list_dir(void) {
         struct stat st;
         if (stat(path, &st)) continue;
         it->dir = S_ISDIR(st.st_mode);
+        it->prot = is_protected(path);
         it->size = it->dir ? 0 : (uint32_t)st.st_size;
         s_count++;
     }
@@ -336,99 +347,198 @@ static void header(uint8_t* fb, const char* crumb, const char* title) {
     tr_header(fb, crumb, title);
 }
 
-// 底部一排两格（和 tr_buttons 一样的位置）；空的那格不画。/ Two slots at the bottom (where tr_buttons puts them); an
-// empty slot is left out.
-static void two_buttons(uint8_t* fb, const char* left, bool left_filled, const char* right, bool right_filled) {
-    const int w = (TR_W - 2 * TR_MARGIN - TR_S(20)) / 2;
-    if (left) tr_pill(fb, (EpdRect){TR_MARGIN, BTN_Y, w, TR_BUTTON_H}, left, left_filled, TR_BUTTON_PX);
-    if (right) tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - w, BTN_Y, w, TR_BUTTON_H}, right, right_filled, TR_BUTTON_PX);
+// 底部的按钮：系统文件夹里没有，根目录只有“新建文件夹”（占整行），其余再加“这个文件夹…”。返回个数。
+// The bottom buttons: none inside system folders, only "new folder" (full width) at the root, plus "this folder…"
+// elsewhere. Returns the count.
+static int list_buttons(const char** labels) {
+    if (is_protected(s_dir)) return 0;
+    labels[0] = T("新建文件夹");
+    if (at_root()) return 1;
+    labels[1] = T("这个文件夹…");
+    return 2;
+}
+
+// 扩展名（不带点）；没有、太长或不像扩展名时返回 NULL。/ The extension without its dot, or NULL when there is none, it is
+// too long or does not look like one.
+static const char* ext_of(const char* name) {
+    const char* dot = strrchr(name, '.');
+    if (!dot || dot == name || !dot[1] || strlen(dot + 1) > 5) return NULL;
+    bool letter = false;
+    for (const char* p = dot + 1; *p; ++p) {
+        const char c = *p | 0x20;
+        if (c >= 'a' && c <= 'z') letter = true;
+        else if (*p < '0' || *p > '9') return NULL;
+    }
+    return letter ? dot + 1 : NULL;
+}
+
+// 类型：扩展名大写，没有就写“文件”。/ The type: the extension in capitals, or "file" without one.
+static void type_text(const char* name, char* out, size_t cap) {
+    const char* ext = ext_of(name);
+    snprintf(out, cap, "%s", ext ? ext : T("文件"));
+    if (!ext) return;
+    for (char* p = out; *p; ++p) if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 'a' + 'A');
+}
+
+static tr_icon_t item_icon(const char* path, bool dir) {
+    const char* name = base_name(path);
+    if (dir) return TR_ICON_FOLDER;
+    if (has_ext(name, ".cbz")) return TR_ICON_COMIC;
+    if (has_ext(name, ".ttf") || has_ext(name, ".otf") || has_ext(name, ".ttc")) return TR_ICON_FONT;
+    if (has_ext(name, ".jpg") || has_ext(name, ".jpeg") || has_ext(name, ".png") || has_ext(name, ".bmp"))
+        return TR_ICON_IMAGE;
+    // books 外面的 TXT 多半是说明。/ A TXT outside books is most likely a note.
+    if (book_format_is_book(name) && (!has_ext(name, ".txt") || !strncmp(path, ROOT "/books/", strlen(ROOT "/books/"))))
+        return TR_ICON_BOOK;
+    return TR_ICON_FILE;
+}
+
+// 文件夹名字下面的说明：系统的写只能查看，根目录里 Treader 的文件夹写用途。/ The line under a folder: view-only for
+// system ones, the purpose for Treader's folders at the root.
+static const char* dir_note(const entry_t* e) {
+    static const struct { const char* name; const char* note; } NOTES[] = {
+        {"books", N_("书籍")}, {"comics", N_("漫画")}, {"fonts", N_("字体")}, {"ime", N_("拼音词库")},
+        {"wallpapers", N_("壁纸")}, {"update", N_("固件升级包")},
+    };
+    if (e->prot) return T("系统文件夹，只能查看");
+    if (at_root())
+        for (size_t i = 0; i < sizeof(NOTES) / sizeof(NOTES[0]); ++i)
+            if (!strcasecmp(e->name, NOTES[i].name)) return T(NOTES[i].note);
+    return T("文件夹");
+}
+
+static void draw_row(uint8_t* fb, int y, const entry_t* e, const char* path, bool last) {
+    const int px = TR_S(32), sub = TR_S(24), tx = TR_MARGIN + TR_S(64);
+    const int right = TR_W - TR_MARGIN - (e->dir ? TR_S(30) : 0);
+    const uint8_t ink = e->prot ? TR_GRAY_UNSELECTED : UI_GRAY_BLACK;
+    tr_icon_sized(fb, item_icon(path, e->dir), TR_MARGIN + TR_S(20), y + ROW_H / 2, 40, ink, UI_GRAY_WHITE);
+    char name[256], line[64];
+    snprintf(name, sizeof(name), "%s", e->name);
+    if (e->dir) {
+        snprintf(line, sizeof(line), "%s", dir_note(e));
+    } else {
+        // 类型写在下面，名字就不带扩展名，长书名多露出几个字。/ The type is on the second line, so the name drops its
+        // extension and long titles show more.
+        const char* ext = ext_of(name);
+        char type[16], size[24];
+        type_text(name, type, sizeof(type));
+        format_size(e->size, size, sizeof(size));
+        snprintf(line, sizeof(line), "%s · %s", type, size);
+        if (ext) name[ext - name - 1] = 0;
+    }
+    tr_fit(name, px, right - tx);
+    const int top = y + (ROW_H - px - sub - TR_S(8)) / 2 - TR_S(2);
+    tr_text_on(fb, tx, top, px, name, EPD_DRAW_ALIGN_LEFT, false, ink, UI_GRAY_WHITE);
+    tr_text_on(fb, tx, top + px + TR_S(8), sub, line, EPD_DRAW_ALIGN_LEFT, false, e->prot ? ink : TR_GRAY_SECONDARY,
+               UI_GRAY_WHITE);
+    if (e->dir) tr_chevron_small(fb, TR_W - TR_MARGIN - TR_S(6), y + ROW_H / 2, TR_S(8), TR_GRAY_SECONDARY);
+    if (!last) tr_hline(fb, y + ROW_H, tx, TR_W - TR_MARGIN - tx, true);
 }
 
 static void draw_list(uint8_t* fb) {
-    header(fb, at_root() ? T("电源与设备") : parent_label(s_dir), dir_label(s_dir));
-    // 路径或者上一步的结果。/ The path, or the result of the last step.
-    if (s_msg[0]) tr_text(fb, TR_MARGIN, TR_HEAD_BOTTOM, TR_S(26), s_msg, EPD_DRAW_ALIGN_LEFT, false);
-    else tr_text_dim(fb, TR_MARGIN, TR_HEAD_BOTTOM, TR_S(24), tr_tail_fit(s_dir, TR_S(24), TR_W - 2 * TR_MARGIN),
-                     EPD_DRAW_ALIGN_LEFT);
-    if (s_list_err) {
-        tr_text_dim(fb, TR_W / 2, LIST_Y + TR_S(120), TR_S(30), T("没有 TF 卡，或这个文件夹打不开"), EPD_DRAW_ALIGN_CENTER);
-    } else if (!s_count) {
-        tr_text_dim(fb, TR_W / 2, LIST_Y + TR_S(120), TR_S(30), T("空文件夹"), EPD_DRAW_ALIGN_CENTER);
+    header(fb, at_root() ? T("存储管理") : parent_label(s_dir), dir_label(s_dir));
+    // 上一步的结果，平时写有几项。/ The last step's result, otherwise how many items there are.
+    if (s_msg[0]) {
+        tr_message(fb, TR_MARGIN, TR_HEAD_BOTTOM, TR_HEAD_BOTTOM - TR_S(10), TR_W - 2 * TR_MARGIN, TR_S(26), s_msg,
+                   EPD_DRAW_ALIGN_LEFT, false);
+    } else if (s_count) {
+        int dirs = 0;
+        for (int i = 0; i < s_count; ++i) dirs += s_entries[i].dir;
+        char line[64];
+        if (s_truncated) snprintf(line, sizeof(line), T("只列出前 %d 项"), ENTRY_MAX);
+        else snprintf(line, sizeof(line), T("文件夹 %d · 文件 %d"), dirs, s_count - dirs);
+        tr_text_dim(fb, TR_MARGIN, TR_HEAD_BOTTOM, TR_S(24), line, EPD_DRAW_ALIGN_LEFT);
+    }
+    if (s_list_err || !s_count) {
+        const int y = LIST_Y + TR_S(200);
+        tr_icon_sized(fb, s_list_err ? TR_ICON_CARD : TR_ICON_FOLDER, TR_W / 2, y, 96, TR_GRAY_UNSELECTED, UI_GRAY_WHITE);
+        char text[96];
+        snprintf(text, sizeof(text), "%s", s_list_err ? T("没有 TF 卡，或这个文件夹打不开") : T("空文件夹"));
+        const int px = tr_fit_shrink(text, TR_S(30), TR_W - 2 * TR_MARGIN);
+        tr_text_dim(fb, TR_W / 2, y + TR_S(76), px, text, EPD_DRAW_ALIGN_CENTER);
     }
     const int first = s_page * per_page();
     for (int i = 0; i < per_page() && first + i < s_count; ++i) {
         const entry_t* e = &s_entries[first + i];
-        const int y = LIST_Y + i * ROW_H;
-        char path[PATH_CAP], right[24], name[256];
+        char path[PATH_CAP];
         if (snprintf(path, sizeof(path), "%s/%s", s_dir, e->name) >= (int)sizeof(path)) continue;
-        // Metro 列表项：文件夹名字粗体、后面带 /，文件的大小灰色写在右边；系统文件夹整行变灰。
-        // Metro items: folders bold with a trailing /, a file's size gray on the right; system folders are gray.
-        if (e->dir) right[0] = 0;
-        else format_size(e->size, right, sizeof(right));
-        if (snprintf(name, sizeof(name), "%s%s", e->name, e->dir ? "/" : "") >= (int)sizeof(name)) name[sizeof(name) - 2] = 0;
-        const bool prot = is_protected(path);
-        // 大小自己画在右边，名字只用剩下的宽度（长名字不压到大小上）。/ The size is drawn here on the right and the
-        // name gets only the width left, so a long name never runs into it.
-        const int vw = right[0] ? ttf_text_width_px(TR_ITEM_SUB_PX, right) + TR_S(24) : 0;
-        tr_item(fb, y, ROW_H, name, NULL, TR_W - TR_MARGIN - vw, e->dir && !prot, prot);
-        if (right[0])
-            tr_text_dim(fb, TR_W - TR_MARGIN, y + (ROW_H - TR_ITEM_SUB_PX) / 2 - TR_S(2), TR_ITEM_SUB_PX, right,
-                        EPD_DRAW_ALIGN_RIGHT);
-    }
-    if (s_truncated) {
-        char line[64];
-        snprintf(line, sizeof(line), T("只列出前 %d 项"), ENTRY_MAX);
-        tr_text_dim(fb, TR_W / 2, PAGER_Y - TR_S(40), TR_S(22), line, EPD_DRAW_ALIGN_CENTER);
+        draw_row(fb, LIST_Y + i * ROW_H, e, path, i + 1 == per_page() || first + i + 1 == s_count);
     }
     if (pages() > 1) tr_pager(fb, PAGER_Y, s_page, pages());
-    const bool locked = is_protected(s_dir);
-    two_buttons(fb, locked ? NULL : T("新建文件夹"), false, at_root() ? NULL : T("这个文件夹…"), false);
+    const char* labels[2];
+    const bool filled[2] = {false, false};
+    const int n = s_list_err ? 0 : list_buttons(labels);
+    if (n) tr_buttons(fb, BTN_Y, labels, filled, n);
 }
 
-static void info_row(uint8_t* fb, int y, const char* label, const char* value) {
-    tr_item(fb, y, INFO_H, label, value, TR_W - TR_MARGIN, false, false);
+// 信息区里的一行：灰色的名目在左，值在右。/ One line of the information area: a gray label left, the value right.
+static void info_row(uint8_t* fb, int y, int h, const char* label, const char* value) {
+    const int px = TR_S(28), in = TR_MARGIN + TR_S(24), ty = y + (h - px) / 2 - TR_S(2);
+    tr_text_on(fb, in, ty, px, label, EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY, TR_GRAY_SURFACE);
+    char v[PATH_CAP];
+    const int w = TR_W - 2 * in - ttf_text_width_px(px, label) - TR_S(24);
+    snprintf(v, sizeof(v), "%s", tr_tail_fit(value, px, w));
+    tr_text_on(fb, TR_W - in, ty, px, v, EPD_DRAW_ALIGN_RIGHT, false, UI_GRAY_BLACK, TR_GRAY_SURFACE);
 }
 
 static void draw_item(uint8_t* fb) {
     header(fb, parent_label(s_item), s_item_dir ? T("文件夹") : T("文件"));
-    // 完整名字折行写在标题下面。/ The full name wraps below the title.
-    const int lines = tr_wrap(fb, TR_MARGIN, TR_HEAD_BOTTOM, TR_W - 2 * TR_MARGIN, TR_S(32), TR_S(46), base_name(s_item), 3);
-    char line[96];
-    const char* ext = strrchr(base_name(s_item), '.');
-    if (s_item_dir) snprintf(line, sizeof(line), "%s", T("文件夹"));
-    else if (ext && ext[1]) {
-        snprintf(line, sizeof(line), "%s", ext + 1);
-        for (char* p = line; *p; ++p) if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 'a' + 'A');
-    } else snprintf(line, sizeof(line), "%s", T("文件"));
-    int y = TR_HEAD_BOTTOM + (lines > 0 ? lines : 1) * TR_S(46) + TR_S(20);
-    info_row(fb, y, T("类型"), line);
-    y += INFO_H;
+    // 图标在左，完整名字在右边折行。/ The icon on the left with the full name wrapping beside it.
+    const int icon = 72, side = TR_S(icon), nx = TR_MARGIN + side + TR_S(20), nw = TR_W - TR_MARGIN - nx;
+    const int lh = TR_S(44), px = TR_S(32);
+    int lines = tr_wrap(NULL, nx, 0, nw, px, lh, base_name(s_item), 3);
+    if (lines < 1) lines = 1;
+    const int text_h = lines * lh, block = text_h > side ? text_h : side;
+    tr_icon_sized(fb, item_icon(s_item, s_item_dir), TR_MARGIN + side / 2, TR_HEAD_BOTTOM + block / 2, icon, UI_GRAY_BLACK,
+                  UI_GRAY_WHITE);
+    tr_wrap(fb, nx, TR_HEAD_BOTTOM + (block - text_h) / 2 + (lh - px) / 2 - TR_S(2), nw, px, lh, base_name(s_item), 3);
+
+    const char* label[4];
+    char value[4][PATH_CAP];
+    int n = 0;
+    label[n] = T("类型");
+    if (s_item_dir) snprintf(value[n], sizeof(value[n]), "%s", T("文件夹"));
+    else type_text(base_name(s_item), value[n], sizeof(value[n]));
+    n++;
     if (!s_item_dir) {
-        format_size((uint64_t)s_item_st.st_size, line, sizeof(line));
-        info_row(fb, y, T("大小"), line);
-        y += INFO_H;
+        label[n] = T("大小");
+        format_size((uint64_t)s_item_st.st_size, value[n++], sizeof(value[0]));
     }
     if (s_item_st.st_mtime > 946684800) {
         struct tm tm;
         localtime_r(&s_item_st.st_mtime, &tm);
-        strftime(line, sizeof(line), "%Y-%m-%d %H:%M", &tm);
-        info_row(fb, y, T("修改时间"), line);
-        y += INFO_H;
+        label[n] = T("修改时间");
+        strftime(value[n++], sizeof(value[0]), "%Y-%m-%d %H:%M", &tm);
     }
-    char dir[PATH_CAP];
-    snprintf(dir, sizeof(dir), "%s", s_item);
-    char* slash = strrchr(dir, '/');
-    if (slash) *slash = 0;
-    info_row(fb, y, T("位置"), tr_tail_fit(dir, TR_ITEM_SUB_PX, TR_W - 2 * TR_MARGIN - TR_S(200)));
-    y += INFO_H + TR_S(24);
+    // 位置从“TF 卡”写起，不写挂载点 /sdcard。/ The location starts at "TF card" rather than the /sdcard mount point.
+    label[n] = T("位置");
+    const char* rel = s_item + strlen(ROOT);
+    const char* slash = strrchr(rel, '/');
+    snprintf(value[n++], sizeof(value[0]), "%s%.*s", T("TF 卡"), slash ? (int)(slash - rel) : 0, rel);
+
     const char* why = locked_reason();
     const char* note = why;
-    const char* name = base_name(s_item);
-    if (!note && !s_item_dir && (book_format_is_book(name)))
+    if (!note && !s_item_dir && book_format_is_book(base_name(s_item)))
         note = T("改名后这本书的阅读进度会从头算；删除时进度一起删掉。");
     if (s_msg[0]) note = s_msg;
-    if (note) tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42), note, 3);
-    if (!why) two_buttons(fb, T("改名"), false, T("删除"), true);
+    const int note_px = TR_S(26), note_lh = TR_S(36), w = TR_W - 2 * TR_MARGIN;
+    const int note_h = note ? tr_wrap(NULL, TR_MARGIN, 0, w, note_px, note_lh, note, 3) * note_lh : 0;
+
+    // 大字号、长名字时信息行压矮，说明不碰按钮。/ With large sizes and long names the rows get shorter, so the note stays
+    // clear of the buttons.
+    int y = TR_HEAD_BOTTOM + block + TR_S(20);
+    const int pad = TR_S(10), gap = TR_S(20);
+    const int fit = (BTN_Y - TR_S(12) - note_h - gap - 2 * pad - y) / n;
+    const int h = fit < INFO_H ? fit : INFO_H;
+    tr_surface(fb, (EpdRect){TR_MARGIN, y, w, n * h + 2 * pad});
+    for (int i = 0; i < n; ++i) info_row(fb, y + pad + i * h, h, label[i], value[i]);
+    y += n * h + 2 * pad + gap;
+    if (note) tr_wrap(fb, TR_MARGIN, y, w, note_px, note_lh, note, 3);
+    if (!why) {
+        const char* labels[2] = {T("改名"), T("删除")};
+        const bool filled[2] = {false, false};
+        tr_buttons(fb, BTN_Y, labels, filled, 2);
+    }
 }
 
 // 删除确认条：从顶上落下，问一句、名字、说明，下面“删除 / 再点一次确认”（黑底，在左）和“取消”；点过一次后按钮
@@ -507,7 +617,7 @@ static app_redraw_t back(app_ctx_t* ctx) {
     if (s_view == V_ASK) { s_view = V_ITEM; s_armed = false; return APP_REDRAW_PAGE; }
     if (s_view == V_ITEM) { s_view = V_LIST; s_msg[0] = 0; return APP_REDRAW_PAGE; }
     s_msg[0] = 0;
-    if (at_root()) { ctx->request_app = &app_tr_settings; return APP_REDRAW_NONE; }
+    if (at_root()) { ctx->request_app = &app_tr_card; return APP_REDRAW_NONE; }
     go_up();
     return APP_REDRAW_PAGE;
 }
@@ -519,15 +629,16 @@ static bool busy(void) {
 }
 
 static app_redraw_t list_touch(int x, int y) {
-    const int b = tr_buttons_hit(BTN_Y, 2, (uint16_t)x, (uint16_t)y);
+    const char* labels[2];
+    const int n = s_list_err ? 0 : list_buttons(labels);
+    const int b = n ? tr_buttons_hit(BTN_Y, n, (uint16_t)x, (uint16_t)y) : -1;
     if (b >= 0) {
         if (b == 0) {
-            if (is_protected(s_dir) || busy()) return APP_REDRAW_PAGE;
+            if (busy()) return APP_REDRAW_PAGE;
             snprintf(s_item, sizeof(s_item), "%s", s_dir);
             open_edit(EDIT_MKDIR, V_LIST);
             return APP_REDRAW_PAGE;
         }
-        if (at_root()) return APP_REDRAW_NONE;
         open_item(s_dir);
         return APP_REDRAW_PAGE;
     }

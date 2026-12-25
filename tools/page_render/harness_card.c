@@ -31,7 +31,23 @@ static void shot_ask(const char* name) {
     hr_shot(name);
 }
 
+#ifndef HR_BASELINE
+// 占用：各类多少 MB（最后的“其他”照实填），统计完了的样子。/ Usage in MB per kind, as after a finished scan.
+static void usage(uint64_t total, const uint32_t mb[K_COUNT]) {
+    uint64_t used = 0;
+    for (int i = 0; i < K_COUNT; i++) used += s_usage.size[i] = (uint64_t)mb[i] << 20;
+    s_usage.total = total;
+    s_usage.free = total - used;
+    s_usage.sized = true;
+}
+#endif
+
 void hr_scenes(void) {
+#ifndef HR_BASELINE
+    static const uint32_t MIXED[K_COUNT] = {1290, 9340, 86, 41, 512, 730};
+    static const uint32_t TINY[K_COUNT] = {3, 0, 30, 1, 2, 1};
+    static const uint32_t FULL[K_COUNT] = {4000, 24000, 80, 200, 900, 1236};
+#endif
     memset(&s_info, 0, sizeof(s_info));
     s_info_err = ESP_OK;
     s_info.present = s_info.mounted = true;
@@ -39,13 +55,31 @@ void hr_scenes(void) {
     s_info.free_bytes = 12884901888ull;
     s_view = V_INFO;
     s_msg[0] = 0;
+#ifndef HR_BASELINE
+    usage(31902400512ull, MIXED);
+#endif
     shot("info");
+#ifndef HR_BASELINE
+    usage(63864569856ull, TINY);
+    shot("info_tiny");
+    usage(31902400512ull, FULL);
+    shot("info_full");
+    usage(31902400512ull, MIXED);
+    s_usage.sized = false;
+    s_scan.running = true;
+    shot("scanning");
+    s_scan.running = false;
+    s_usage.sized = true;
+#endif
     snprintf(s_msg, sizeof(s_msg), HR_T("格式化完成，但有文件夹没建好，请重新挂载后再试。"));
     shot("info_message");
     s_msg[0] = 0;
     s_info.mounted = false;
     s_info.needs_format = true;
     shot("needs_format");
+    snprintf(s_msg, sizeof(s_msg), "%s", HR_T("挂载失败，可以试试格式化"));
+    shot("mount_failed");
+    s_msg[0] = 0;
     memset(&s_info, 0, sizeof(s_info));
     shot("no_card");
     s_info.present = s_info.mounted = true;

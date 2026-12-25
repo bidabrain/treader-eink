@@ -3,6 +3,10 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## 下一版（开发中 / in development）
+
+- 设置首页新增“存储管理”：用一条分段的占用条显示 TF 卡上书籍、漫画、字体和词库、壁纸、缓存和数据、其他各占多少，还剩多少；重新挂载和格式化也在这里。文件管理从“电源与设备”挪到存储管理里，原来的 TF 卡页并进来了。文件管理重新排版：按类型画图标，名字下面写类型和大小，常用文件夹写明用途，系统文件夹排到最后，文件详情更清楚。/ The settings home gains Storage: a segmented bar shows how much of the SD card books, comics, fonts and lexicon, wallpaper, cache and data, and other files take, and how much is free; remount and format are here too. Files moved from Power & device into Storage, which replaces the SD card page. Files has a new layout: an icon per type, type and size under each name, the purpose of the usual folders, system folders last and clearer file details.
+
 ## Treader 2.0.6
 
 - 界面统一成新风格：圆角按钮和开关、加粗页头、山影插图和新图标，首页、书库、漫画、统计、设置、升级、传书、USB、OPDS、文件管理都一样；修韩文升级页提示显示成缺字框、韩文 145% 统计数字叠在一起。/ The UI is unified in a new style: rounded buttons and switches, bold page headers, mountain illustrations and new icons across home, library, comics, statistics, settings, upgrade, transfer, USB, OPDS and file manager; fixed the Korean upgrade hint showing missing-glyph boxes and Korean statistics numbers overlapping at 145%.

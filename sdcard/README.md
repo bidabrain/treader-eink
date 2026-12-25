@@ -21,7 +21,7 @@ TF 卡根目录/
 - 从 Treader 1.x 升级上来的卡上可能还有 `tomato/`、`hupu/`、`rednote/`、`weibo/`、`x/`、`webtoon/`、`weixin/`、`treader/totp/`、`.treader/cache/`、`.treader/trash/`，2.0 不再用它们，可以在电脑上整个删掉；`books/` 里下载过的书照常能读。
 - 各文件夹里的 `.gitkeep` 只是为了让 git 保留空文件夹，设备会忽略它，复制过去也没关系。
 - 放进本文件夹 `books/`、`comics/`、`wallpapers/`、`update/` 的文件不会被 git 提交。
-- 已经刷好 Treader 的话，也可以在 设置 → 电源与设备 → TF 卡 里格式化，设备会建好同样的文件夹，然后再从这里复制 `fonts/` 和 `ime/`。
+- 已经刷好 Treader 的话，也可以在 设置 → 存储管理 里格式化，设备会建好同样的文件夹，然后再从这里复制 `fonts/` 和 `ime/`。
 
 ## 字体部署 / Font deployment
 

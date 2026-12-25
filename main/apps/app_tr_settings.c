@@ -3,16 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * 设置：首页按设计稿是大标题“设置.”下一行一项（图标、名字、箭头）：显示与阅读、语言、壁纸、传书、在线升级，
- * 后面是 Wi-Fi、代理、内容来源、电源与设备。语言、壁纸、在线升级、Wi-Fi、内容来源直接打开各自页面
+ * 后面是 Wi-Fi、代理、内容来源、存储管理、电源与设备。语言、壁纸、在线升级、Wi-Fi、内容来源、存储管理直接打开各自页面
  * （Wi-Fi 打开传书页的选网界面，只管保存的网络，不开传书服务），其余点进二级页。
- * 二级页里：字体、睡眠、TF 卡、文件管理、概览等跳到各自页面；代理地址和认证在本页用键盘编辑；
+ * 二级页里：字体、睡眠、概览等跳到各自页面；代理地址和认证在本页用键盘编辑；
  * “关于 Treader”在本页显示。
  *
  * English: Settings. Per the design, the home is the large title "Settings." over one item per row (icon, name,
- * chevron): display & reading, language, wallpaper, transfer, online update, then Wi-Fi, proxy, content sources and
- * power & device. Language, wallpaper, update, Wi-Fi and content sources open their own pages (Wi-Fi opens the transfer
+ * chevron): display & reading, language, wallpaper, transfer, online update, then Wi-Fi, proxy, content sources,
+ * storage and power & device. Language, wallpaper, update, Wi-Fi, content sources and storage open their own pages (Wi-Fi opens the transfer
  * page's network picker, managing saved networks without the transfer service); the rest open second-level pages.
- * There: font, sleep, TF card, files and overview jump to their own pages; the proxy address and sign-in are edited
+ * There: font, sleep and overview jump to their own pages; the proxy address and sign-in are edited
  * here with the keyboard; "About Treader" shows here.
  *
  * 冻结：底部标签固定是阅读、书库、漫画、设置，本页不提供隐藏或排序；内容来源只有 OPDS 书源，没有服务器、WebDAV 同步和
@@ -35,6 +35,7 @@
 #include "tr_pin.h"
 #include "esp_app_desc.h"
 #include "esp_attr.h"
+#include "esp_vfs_fat.h"
 #include "tr_board.h"
 #include "read_pico_transfer.h"
 #include "settings.h"
@@ -78,7 +79,6 @@ void app_transfer_open_wifi(void);
 extern const app_desc_t app_usb;
 extern const app_desc_t app_tr_wall;
 extern const app_desc_t app_tr_card;
-extern const app_desc_t app_tr_files;
 extern const app_desc_t app_opds;
 void app_opds_open_sources(void);
 extern const app_desc_t app_tr_update;
@@ -88,9 +88,9 @@ typedef enum {
     P_TIME, P_TZ, P_TSET, P_TURN, P_LIGHT
 } page_t;
 
-// 首页各项：设计稿的五项在前，Wi-Fi、代理、内容来源、电源与设备跟在后面。/ Home items: the design's five first,
-// then Wi-Fi, proxy, content sources and power & device.
-typedef enum { C_DISPLAY, C_LANG, C_WALL, C_XFER, C_UPDATE, C_NET, C_PROXY, C_SOURCE, C_POWER, C_COUNT } cat_t;
+// 首页各项：设计稿的五项在前，Wi-Fi、代理、内容来源、存储管理、电源与设备跟在后面。/ Home items: the design's five first,
+// then Wi-Fi, proxy, content sources, storage and power & device.
+typedef enum { C_DISPLAY, C_LANG, C_WALL, C_XFER, C_UPDATE, C_NET, C_PROXY, C_SOURCE, C_STORAGE, C_POWER, C_COUNT } cat_t;
 
 // 二级页的行，从上往下等高排；section 非空时在上方画分组名。/ Sub-page rows, stacked at equal heights; section
 // draws a group name above.
@@ -102,7 +102,7 @@ typedef struct {
 
 enum {
     R_LIGHT, R_SIZE, R_FONT, R_TAROT, R_TURN, R_FTURN, R_DEPTH,
-    R_SLEEP, R_IDLE, R_PIN, R_TIME, R_CARD, R_FILES, R_ABOUT,
+    R_SLEEP, R_IDLE, R_PIN, R_TIME, R_ABOUT,
     R_TAUTO, R_TZONE, R_TSET,
     R_PX_ON, R_PX_TYPE, R_PX_ADDR, R_PX_USER, R_PX_PASS,
 };
@@ -140,8 +140,6 @@ static const row_t POWER_ROWS[] = {
     {R_IDLE, NULL, N_("自动锁屏")},
     {R_PIN, NULL, N_("锁屏密码")},
     {R_TIME, NULL, N_("时间与时区")},
-    {R_CARD, NULL, N_("TF 卡")},
-    {R_FILES, NULL, N_("文件管理")},
     {R_ABOUT, NULL, N_("关于 Treader")},
 };
 static const row_t TIME_ROWS[] = {
@@ -174,6 +172,7 @@ static const struct { const char* title; const char* hint; const char* go; } EDI
 static edit_t s_edit;
 static char s_wifi[33];
 static int s_wifi_count;
+static char s_card[40];   // 存储管理一行右边的可用空间 / Free space shown on the storage row
 static tr_net_proxy_t s_px;
 // 代理的用户名要先于密码填完才一起保存，单独存一份。/ The proxy user name is typed before the password and saved
 // together, so it has its own buffer.
@@ -189,7 +188,19 @@ EXT_RAM_BSS_ATTR static tr_kbd_t s_kbd;
 
 /* ---- 数据 / Data ---- */
 
+// 可用空间问文件系统（挂载时记下的不会更新）。/ Ask the filesystem for free space (the value noted at mount goes stale).
+static void load_card(void) {
+    tr_sd_info_t info = {0};
+    uint64_t total = 0, free_bytes = 0;
+    if (tr_board_sd_get_info(&info) != ESP_OK || !info.mounted)
+        snprintf(s_card, sizeof(s_card), "%s", !info.present ? T("没有插卡") : T("需要处理"));
+    else if (esp_vfs_fat_info("/sdcard", &total, &free_bytes) == ESP_OK)
+        snprintf(s_card, sizeof(s_card), T("可用 %.1f GB"), free_bytes / 1073741824.0);
+    else s_card[0] = 0;
+}
+
 static void load(void) {
+    load_card();
     bool configured = false;
     if (read_pico_transfer_get_current_wifi(s_wifi, &configured, NULL) != ESP_OK || !configured) s_wifi[0] = 0;
     // 保存了几个网络（卡上的加上 NVS 里的）。/ How many networks are saved (the card's plus the NVS one).
@@ -202,13 +213,6 @@ static void load(void) {
 
 static void font_name(char* out, size_t cap) {
     snprintf(out, cap, "%s", ttf_font_is_builtin() ? T("内置字体") : ttf_font_display_name());
-}
-
-static void card_value(char* out, size_t cap) {
-    tr_sd_info_t info = {0};
-    esp_err_t err = tr_board_sd_get_info(&info);
-    if (err == ESP_OK && info.mounted) snprintf(out, cap, T("可用 %.1f GB"), info.free_bytes / 1073741824.0);
-    else snprintf(out, cap, !info.present ? T("没有插卡") : T("需要处理"));
 }
 
 static void row_value(int id, char* out, size_t cap) {
@@ -266,8 +270,6 @@ static void row_value(int id, char* out, size_t cap) {
                  tm.tm_mday % 100, tm.tm_hour % 100, tm.tm_min % 100);
         break;
     }
-    case R_CARD: card_value(tmp, sizeof(tmp)); snprintf(out, cap, "%s ›", tmp); break;
-    case R_FILES: snprintf(out, cap, T("改名、删除、新建文件夹 ›")); break;
     case R_ABOUT: snprintf(out, cap, T("版本、开源致谢 ›")); break;
     default: out[0] = 0; break;
     }
@@ -312,11 +314,12 @@ static int home_row_h(void) {
     return (HOME_BOTTOM - HOME_TOP) / C_COUNT;
 }
 
-// 首页右边的淡色小字：只有 Wi-Fi 和代理有。/ The faint value on the right of a home row: Wi-Fi and proxy only.
+// 首页右边的淡色小字：Wi-Fi、代理和存储管理有。/ The faint value on the right of a home row: Wi-Fi, proxy and storage.
 static void home_value(cat_t c, char* out, size_t cap) {
     out[0] = 0;
     if (c == C_NET) snprintf(out, cap, "%s", s_wifi);
     else if (c == C_PROXY && s_px.on && s_px.host[0]) snprintf(out, cap, "%s", T("已开启"));
+    else if (c == C_STORAGE) snprintf(out, cap, "%s", s_card);
 }
 
 // 右边的细箭头（K 版线条箭头）。/ The fine chevron on the right (the K line arrow).
@@ -329,9 +332,10 @@ static void draw_home(uint8_t* fb) {
     // language page does).
     static const char* const NAMES[C_COUNT] = {N_("显示与阅读"), "语言 / Language / 언어", N_("壁纸"), N_("传书"),
                                                      N_("在线升级"), "Wi-Fi", N_("代理"), N_("内容来源"),
-                                                     N_("电源与设备")};
+                                                     N_("存储管理"), N_("电源与设备")};
     static const tr_icon_t ICONS[C_COUNT] = {TR_ICON_FONT, TR_ICON_GLOBE, TR_ICON_IMAGE, TR_ICON_SYNC, TR_ICON_CLOUD,
-                                                   TR_ICON_WIFI, TR_ICON_PROXY, TR_ICON_SOURCE, TR_ICON_POWER};
+                                                   TR_ICON_WIFI, TR_ICON_PROXY, TR_ICON_SOURCE, TR_ICON_CARD,
+                                                   TR_ICON_POWER};
     tr_title(fb, T("设置."));
     draw_message(fb);
     const int h = home_row_h(), tx = TR_MARGIN + TR_S(76), px = TR_S(34);
@@ -1169,6 +1173,7 @@ static app_redraw_t touch_home(app_ctx_t* ctx, uint16_t y) {
         app_opds_open_sources();
         ctx->request_app = &app_opds;
         return APP_REDRAW_NONE;
+    case C_STORAGE: ctx->request_app = &app_tr_card; return APP_REDRAW_NONE;
     case C_POWER: return open_page(P_POWER);
     default: return APP_REDRAW_NONE;
     }
@@ -1262,8 +1267,6 @@ static app_redraw_t touch_row(app_ctx_t* ctx, int id) {
         }
         tset_begin();
         return open_page(P_TSET);
-    case R_CARD: ctx->request_app = &app_tr_card; return APP_REDRAW_NONE;
-    case R_FILES: ctx->request_app = &app_tr_files; return APP_REDRAW_NONE;
     case R_ABOUT: about_turn(0); return open_page(P_ABOUT);
     case R_TAROT:
         app_settings_set_tarot(!app_settings_tarot());

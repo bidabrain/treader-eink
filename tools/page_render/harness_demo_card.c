@@ -1,8 +1,8 @@
 /*
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
- * 中文：TF 卡页的演示截图（设计文档用）：状态和容量、格式化确认。
- * English: Demo shots of the TF card page for the design doc: status and capacity, format confirmation.
+ * 中文：存储管理页的演示截图（设计文档用）：空间占用、格式化确认。
+ * English: Demo shots of the storage page for the design doc: space usage, format confirmation.
  * 冻结：只在电脑上跑。/ Frozen: host-only.
  */
 #include "app_tr_card.c"   // 按 -I 找：当前源码或 SRC_ROOT / Found via -I: current sources or SRC_ROOT
@@ -40,6 +40,11 @@ void hr_scenes(void) {
     s_info.capacity_bytes = 62537072640ull;
     s_info.free_bytes = 44238163558ull;
     s_msg[0] = 0;
+    static const uint32_t MB[K_COUNT] = {2310, 13870, 86, 64, 640, 480};
+    s_usage.total = 62524489728ull;
+    s_usage.free = s_usage.total;
+    for (int i = 0; i < K_COUNT; i++) s_usage.free -= s_usage.size[i] = (uint64_t)MB[i] << 20;
+    s_usage.sized = true;
     s_view = V_INFO;
     shot("ui56");
     // 已点过一次“清空并格式化”。/ "Erase" already tapped once.
