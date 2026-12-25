@@ -1771,6 +1771,10 @@ static int ko_glyph(uint32_t codepoint) {
     return stbtt_FindGlyphIndex(&ko_info, (int)codepoint);
 }
 
+bool ttf_font_has_glyph(uint32_t codepoint) {
+    return ttf_font_ready() && (glyph_index(codepoint) != 0 || ko_glyph(codepoint) != 0);
+}
+
 // 粗体多出来的像素宽：字重每高出常规 100 加大约字高的 1/40。/ Extra pixels for bold: about 1/40 of the pixel
 // height per 100 of weight above regular.
 static int ko_bold_px(int pixel_height) {

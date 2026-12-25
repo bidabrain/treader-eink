@@ -72,6 +72,7 @@
 #include <string.h>
 
 #include "app_registry.h"
+#include "tr_dict.h"
 #include "tr_nav.h"
 #include "display.h"
 #include "esp_heap_caps.h"
@@ -280,6 +281,7 @@ static bool poll_media(app_ctx_t* ctx, const app_desc_t* current,
     if (ready && !s_boot_cleanup) {
         s_boot_cleanup = true;
         tr_update_boot_cleanup();
+        tr_dict_make_folder();
     }
     const bool inserted = info.present && !s_last_present;
     s_last_present = info.present;
@@ -290,6 +292,7 @@ static bool poll_media(app_ctx_t* ctx, const app_desc_t* current,
         s_media_gen++;
         *mounted = true;
         *invalidated = false;
+        tr_dict_make_folder();
         pinyin_ime_unload();
         book_cover_release();
         if (current->on_exit) current->on_exit(ctx);

@@ -1,0 +1,5 @@
+@SRC@/main/app/auto_turn.c
+@SRC@/main/book/book_layout.c
+@SRC@/main/book/hyphen_en.c
+@SRC@/main/book/dict.c
+@SRC@/main/app/tr_dict.c

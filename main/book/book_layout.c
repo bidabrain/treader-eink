@@ -385,8 +385,29 @@ typedef struct {
     int x, y, best;
     const html_obj_t* obj;
     EpdRect rect;
+    // 找字：离点最近的字的字节位置；或者收集一段字节占的矩形，每行一个。/ Text: the byte offset of the character nearest
+    // the point, or the rectangles a byte range covers, one per row.
+    bool text;
+    size_t off, from, to;
+    EpdRect* rects;
+    int count, cap;
 } probe_t;
 static probe_t s_probe;
+
+static void probe_text(size_t off, int x, int y, int w, int h, int slack) {
+    if (s_probe.rects) {
+        if (off < s_probe.from || off >= s_probe.to || w <= 0) return;
+        EpdRect* last = s_probe.count ? &s_probe.rects[s_probe.count - 1] : NULL;
+        if (last && last->y == y) { last->width = x + w - last->x; return; }
+        if (s_probe.count < s_probe.cap) s_probe.rects[s_probe.count++] = (EpdRect){x, y, w, h};
+        return;
+    }
+    if (s_probe.y < y || s_probe.y >= y + h) return;
+    const int d = s_probe.x < x ? x - s_probe.x : s_probe.x >= x + w ? s_probe.x - (x + w - 1) : 0;
+    if (d > slack || d >= s_probe.best) return;
+    s_probe.best = d;
+    s_probe.off = off;
+}
 
 static void probe_box(const html_obj_t* o, int x, int y, int w, int h, int slack) {
     if (!s_probe.on || !o) return;
@@ -1031,6 +1052,7 @@ static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
         const int gw = glyph_width(st, glyph);
         // 链接的字点着小，左右上下各放宽半个字。/ Link glyphs are small targets; allow half a character around them.
         if (!fb) probe_box(st.link, seg.x + seg.width, top, gw, r->height, s_px / 2);
+        if (!fb && s_probe.text) probe_text(i, seg.x + seg.width, top, gw, s_probe.rects ? r->px : r->height, s_px / 2);
         seg.width += gw;
         prev = cp;
         i += n;
@@ -1115,6 +1137,23 @@ const html_obj_t* book_layout_object_at(size_t page, EpdRect rect, int x, int y,
     s_probe.on = false;
     if (s_probe.obj && hit) *hit = s_probe.rect;
     return s_probe.obj;
+}
+
+size_t book_layout_text_at(size_t page, EpdRect rect, int x, int y) {
+    if (!page_args_ok(page, rect)) return SIZE_MAX;
+    s_probe = (probe_t){.text = true, .x = x, .y = y, .best = INT_MAX, .off = SIZE_MAX};
+    paint_page(NULL, page, rect);
+    s_probe.text = false;
+    return s_probe.off;
+}
+
+int book_layout_range_rects(size_t page, EpdRect rect, size_t from, size_t to, EpdRect* out, int cap) {
+    if (!page_args_ok(page, rect) || !out || cap <= 0 || from >= to) return 0;
+    s_probe = (probe_t){.text = true, .from = from, .to = to, .rects = out, .cap = cap};
+    paint_page(NULL, page, rect);
+    const int n = s_probe.count;
+    s_probe = (probe_t){0};
+    return n;
 }
 
 size_t book_layout_image_at(size_t page, EpdRect rect, int x, int y, EpdRect* hit) {

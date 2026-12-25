@@ -86,6 +86,9 @@ void ttf_draw_text_px_bw(
 
 void ttf_measure_line(int size, const char* text, int* above, int* below);
 void ttf_measure_line_px(int pixel_height, const char* text, int* above, int* below);
+/// 当前字体（或韩文子集）有没有这个字；缺的会画成方框。/ Whether the current font (or the Korean subset) has a character;
+/// missing ones draw as a box.
+bool ttf_font_has_glyph(uint32_t codepoint);
 int ttf_text_width_px(int pixel_height, const char* text);
 void ttf_set_weight(int wght);
 int ttf_get_weight(void);

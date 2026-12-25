@@ -1,0 +1,12 @@
+This dictionary is distributed under Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0).
+https://creativecommons.org/licenses/by-sa/4.0/
+
+It is built from the following sources:
+
+  * wikt-ko-def: Korean Wiktionary via kaikki.org (wiktextract)
+  * wikt-ko-en: English Wiktionary (Korean entries) via kaikki.org (wiktextract)
+  * wikt-ko-to-en: Korean Wiktionary via kaikki.org (wiktextract)
+
+Source archive: https://github.com/DanielGregorini/koreader-dicts/releases/download/v1.5.0/ko-en.zip
+Changes made for Treader (tools/dict/pack_dicts.py): broken labels (error-*) removed; bookname changed; recompressed; .tdx index added.
+This modified version is licensed under CC BY-SA 4.0 too.

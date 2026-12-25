@@ -34,6 +34,7 @@ It is based on MindReset's official [Read Pico demo firmware](https://github.com
 - Reading home: the device boots here. A large clock with this week's weekdays, a "Continue reading" card (tap to pick up where you left off), reading statistics (bars for the seven days of this week) and covers of recent books; tap the statistics for details: minutes today, the day streak, hours this month, books finished this month, total time, a heatmap of the year and the books read longest. The bottom bar has four fixed tabs: Reading, Library, Comics, Settings
 - Reading statistics count only while the book or comic reader is open and you turn pages or tap; 3 minutes without an action does not count, and neither do the lock screen or sleep. They are kept in `.treader/stats.bin` on the SD card, and nothing is recorded without a card. While the clock is unset only the totals grow, not the days
 - Online sources (OPDS): add Calibre, Kavita, Komga, Project Gutenberg and other OPDS catalogs from the library's top right or "Settings → Content sources", browse and search them level by level, and download EPUB, AZW3, MOBI or TXT into the library; accounts are stored encrypted on the SD card
+- Long-press lookup: turn it on in "Settings → Content sources → Dictionary" and holding a word while reading shows its definition, offline; works in Chinese, English and Korean books with StarDict dictionaries, and the SD card template includes English-Chinese, English-Korean, Chinese-English and Korean-English
 - Books downloaded through Tomato or WeRead in 1.x that are still in `books/` open as plain TXT / EPUB
 
 **Comics**
@@ -113,6 +114,7 @@ Format it as FAT32 and copy **everything** in the repository's [`sdcard/`](sdcar
 | --- | --- | --- |
 | `fonts/` | repo `sdcard/fonts/` | The default font Resource Han Rounded (full Chinese, English and Korean, 29 MB), **required**, otherwise book titles and text will have missing characters; ChillDuanSans and Noto Sans CJK come along as options. Your own TTF fonts go here too |
 | `ime/` | repo `sdcard/ime/` | Pinyin dictionary (about 1 MB), required for typing Chinese |
+| `dict/` | repo `sdcard/dict/` | StarDict dictionaries (about 50 MB), needed only for long-press lookup; put your own in unpacked, one folder each |
 | `books/` | your own or web upload | TXT, EPUB, MOBI, AZW3 |
 | `comics/` | your own or web upload | CBZ comics; put all episodes of one comic in the same subfolder. Web uploads are converted automatically; files you copy in yourself must contain JPEG / PNG images |
 | `wallpapers/` | your own or web upload | Lock screen wallpapers, JPG/PNG, at most 2 MB each, 684×1216 portrait recommended |

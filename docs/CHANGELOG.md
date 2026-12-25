@@ -3,9 +3,10 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
-## 下一版（开发中 / in development）
+## Treader 2.0.7
 
 - 设置首页新增“存储管理”：用一条分段的占用条显示 TF 卡上书籍、漫画、字体和词库、壁纸、缓存和数据、其他各占多少，还剩多少；重新挂载和格式化也在这里。文件管理从“电源与设备”挪到存储管理里，原来的 TF 卡页并进来了。文件管理重新排版：按类型画图标，名字下面写类型和大小，常用文件夹写明用途，系统文件夹排到最后，文件详情更清楚。/ The settings home gains Storage: a segmented bar shows how much of the SD card books, comics, fonts and lexicon, wallpaper, cache and data, and other files take, and how much is free; remount and format are here too. Files moved from Power & device into Storage, which replaces the SD card page. Files has a new layout: an icon per type, type and size under each name, the purpose of the usual folders, system folders last and clearer file details.
+- 读书时可以长按查词：设置 → 内容来源 → 字典 里打开（默认关），TXT、EPUB、MOBI、AZW3 都能用，不联网。英文认得变形，中文取最长的词，韩文会去掉助词和词尾；弹框里可以缩短、加长选中的范围，翻页看完整释义。英文书、中文书、韩文书分别选译成哪种语言。字典用 StarDict 格式，放 TF 卡 `dict/`（没有会自动建）；`sdcard/dict/` 带了英译中、英译韩、中译英、韩译英四本。打开后长按图片看大图，长按空白处照旧进目录。/ Long-press lookup while reading: turn it on in Settings → Content sources → Dictionary (off by default); it works offline in TXT, EPUB, MOBI and AZW3. English inflections are recognised, Chinese takes the longest word, and Korean particles and endings are stripped; the popup can shorten or lengthen the selection and page through the full definition. English, Chinese and Korean books each choose a target language. Dictionaries are StarDict folders in `dict/` on the TF card (created automatically); `sdcard/dict/` brings four: English-Chinese, English-Korean, Chinese-English and Korean-English. With it on, holding a picture opens it full size and holding a blank area still opens the contents.
 
 ## Treader 2.0.6
 

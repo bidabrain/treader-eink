@@ -65,7 +65,7 @@ static esp_err_t s_info_err;
 // Treader 在卡上用到的文件夹。/ Folders Treader uses on the card.
 static const char* const DIRS[] = {
     "/sdcard/books", "/sdcard/comics", "/sdcard/fonts", "/sdcard/ime", "/sdcard/wallpapers",
-    "/sdcard/update",
+    "/sdcard/update", "/sdcard/dict",
 };
 
 static void refresh(void) {
@@ -85,7 +85,7 @@ typedef enum { K_BOOKS, K_COMICS, K_FONTS, K_WALL, K_DATA, K_OTHER, K_COUNT } ki
 static const struct { const char* label; const char* dirs; uint8_t gray; } KINDS[K_COUNT] = {
     [K_BOOKS] = {N_("书籍"), "books", 0x00},
     [K_COMICS] = {N_("漫画"), "comics", 0x40},
-    [K_FONTS] = {N_("字体和词库"), "fonts, ime", 0x70},
+    [K_FONTS] = {N_("字体和词库"), "fonts, ime, dict", 0x70},
     [K_WALL] = {N_("壁纸"), "wallpapers", 0x90},
     [K_DATA] = {N_("缓存和数据"), ".treader", 0xB0},
     [K_OTHER] = {N_("其他"), "", 0xD0},
@@ -93,7 +93,7 @@ static const struct { const char* label; const char* dirs; uint8_t gray; } KINDS
 
 // 要走的文件夹；不在这里的都归“其他”，不用走。/ Folders to walk; anything else is "other" and needs no walk.
 static const struct { const char* dir; kind_t kind; } ROOTS[] = {
-    {"/books", K_BOOKS}, {"/comics", K_COMICS}, {"/fonts", K_FONTS}, {"/assets", K_FONTS}, {"/ime", K_FONTS},
+    {"/books", K_BOOKS}, {"/comics", K_COMICS}, {"/fonts", K_FONTS}, {"/assets", K_FONTS}, {"/ime", K_FONTS}, {"/dict", K_FONTS},
     {"/wallpapers", K_WALL}, {"/.treader", K_DATA}, {"/treader", K_DATA},
 };
 #define ROOT_COUNT ((int)(sizeof(ROOTS) / sizeof(ROOTS[0])))
@@ -406,6 +406,7 @@ static bool make_dirs(void) {
               "comics/      CBZ comics; one subfolder per series\n"
               "fonts/       Chinese TTF font (copy sdcard/fonts from the repo)\n"
               "ime/         pinyin lexicon (copy sdcard/ime from the repo)\n"
+              "dict/        StarDict dictionaries, one unpacked folder each\n"
               "wallpapers/  lock-screen wallpapers, JPG or PNG\n"
               "update/      firmware for TF-card updates (Read_Pico.bin or treader-full.bin)\n"
               ".treader/    reading progress and other data kept by the device\n", f);

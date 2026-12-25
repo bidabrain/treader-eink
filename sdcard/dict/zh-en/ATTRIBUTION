@@ -1,0 +1,8 @@
+CC-CEDICT, the community-maintained Chinese-English dictionary published by MDBG
+https://www.mdbg.net/chinese/dictionary?page=cedict
+Licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+StarDict conversion: https://github.com/scillidan/share_cc-cedict
+
+Source archive: https://github.com/scillidan/share_cc-cedict/releases/download/20261130/CC-CEDICT-20261130-stardict-mergesyns.zip
+Changes made for Treader (tools/dict/pack_dicts.py): pinyin headwords removed, spaced headword lines joined or dropped; bookname changed; recompressed; .tdx index added.
+This modified version is licensed under CC BY-SA 4.0 too.

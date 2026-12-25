@@ -117,6 +117,7 @@
 #include "tr_board.h"
 #include "read_pico_search.h"
 #include "settings.h"
+#include "tr_dict.h"
 #include "tr_kbd.h"
 #include "tr_nav.h"
 #include "auto_turn.h"
@@ -270,6 +271,10 @@ static bool s_note_open;
 static char s_note[1024];
 static size_t s_note_chapter = SIZE_MAX;
 static EpdRect s_note_go, s_note_close;
+// 脚注或查词弹框开着：不预渲染、不自动翻页、不晃动翻页。/ A footnote or lookup popup is up: no page preparation, auto turn or
+// shake turn.
+static bool popup_open(void) { return s_note_open || tr_dict_is_open(); }
+extern const app_desc_t app_dict;
 static uint32_t s_file_size;
 static int s_px, s_turns, s_unsaved;
 static int64_t s_poll_ms, s_last_turn_ms, s_size_settle_ms, s_sensor_ms;
@@ -1041,6 +1046,17 @@ static app_redraw_t close_note(void) {
     invalidate_prep();
     return APP_REDRAW_PAGE;
 }
+static app_redraw_t open_toc(app_ctx_t* ctx) {
+    save_progress();
+    s_view = TOC;
+    ctx->leaf = toc_leaf();
+    return APP_REDRAW_PAGE;
+}
+static app_redraw_t close_lookup(void) {
+    tr_dict_close();
+    invalidate_prep();
+    return APP_REDRAW_PAGE;
+}
 
 /* ---- 绘制与预渲染 / Drawing and preparation ---- */
 // 胶囊进度条：圆头浅灰底，已读部分圆头黑色。/ Capsule track: a round-ended light gray track and a round-ended black fill.
@@ -1226,7 +1242,7 @@ static void ensure_prep(void) {
     }
 }
 static bool kick_prep(void) {
-    if (!s_prep_task || s_view != READING || s_image_open || s_note_open || s_toolbar || s_clear_confirm ||
+    if (!s_prep_task || s_view != READING || s_image_open || popup_open() || s_toolbar || s_clear_confirm ||
         s_page + 1 >= book_layout_page_count() || s_next_page == (int)s_page + 1) return false;
     s_prep_page = (int)s_page + 1;
     xSemaphoreTake(s_prep_done, 0);
@@ -1261,6 +1277,16 @@ static void draw_note(uint8_t* fb) {
         s_note_go = (EpdRect){s_note_close.x - TR_S(16) - btn_w, by, btn_w, btn_h};
         tr_pill(fb, s_note_go, T("转到原处"), false, TR_S(26));
     } else s_note_go = (EpdRect){0};
+}
+// 查词：正在查的词下面画粗线，再画弹框；词在下半页就把弹框放到上面。/ Lookup: a thick line under the word, then the popup,
+// which goes to the top when the word is in the lower half.
+static void draw_lookup(uint8_t* fb) {
+    size_t from, to;
+    EpdRect marks[6];
+    tr_dict_range(&from, &to);
+    const int n = book_layout_range_rects(s_page, body_rect(), from, to, marks, 6);
+    for (int i = 0; i < n; ++i) epd_fill_rect((EpdRect){marks[i].x, marks[i].y + marks[i].height + 3, marks[i].width, 5}, UI_GRAY_BLACK, fb);
+    tr_dict_draw(fb);
 }
 static void draw_image(uint8_t* fb) {
     ui_clear_page(fb);
@@ -1458,6 +1484,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     if (s_view == READING && s_text) {
         draw_reader(fb, s_page);
         if (s_note_open) draw_note(fb);
+        if (tr_dict_is_open()) draw_lookup(fb);
     } else if (s_view == TOC) {
         ui_clear_page(fb);
         tr_status_bar(fb);
@@ -1696,6 +1723,7 @@ static void free_book(void) {
     invalidate_prep();
     free_image();
     s_note_open = false;
+    tr_dict_close();   // 弹框借着正文 / The popup borrows the text
     book_layout_free();
     free(s_text);
     html_blocks_free(s_blocks, s_block_count);
@@ -2606,6 +2634,7 @@ static void book_on_exit(app_ctx_t* ctx) {
     // either for a notification or for this lock).
     lock_draw();
     free_book();
+    tr_dict_shutdown();
     if (s_prep_task) { vTaskDelete(s_prep_task); s_prep_task = NULL; }
     unlock_draw();
     free(s_shelf);
@@ -2624,6 +2653,8 @@ static void book_on_lock(app_ctx_t* ctx) {
     if (!s_text) return;
     lock_draw();
     save_progress();
+    // 锁着时不占查词的内存和文件。/ Hold no lookup memory or files while locked.
+    if (tr_dict_is_open()) { tr_dict_close(); invalidate_prep(); }
     unlock_draw();
 }
 // 先停止使用旧卡句柄与字体预渲染，主循环随后切换内置字体。
@@ -2634,6 +2665,7 @@ static void book_on_media_lost(app_ctx_t* ctx) {
     lock_draw();
     save_progress();
     free_book();
+    tr_dict_shutdown();
     unlock_draw();
     s_view = SHELF;
     s_count = s_visible_count = 0;
@@ -2799,6 +2831,42 @@ static app_redraw_t image_gesture(const ui_gesture_event_t* ev) {
     if (s_zoom_cy > s_image_height) s_zoom_cy = s_image_height;
     return APP_REDRAW_PAGE;
 }
+// 开着字典时的长按：图片打开大图，字上查词，空白处照旧打开目录。/ A long press with the dictionary on: pictures open the image
+// view, text is looked up, and blank areas open the contents as before.
+static app_redraw_t long_press(app_ctx_t* ctx, int x, int y) {
+    const EpdRect body = body_rect();
+    lock_draw();
+    const size_t block = book_layout_image_at(s_page, body, x, y, NULL);
+    const html_obj_t* obj = block == SIZE_MAX ? book_layout_object_at(s_page, body, x, y, NULL) : NULL;
+    size_t off = block == SIZE_MAX ? book_layout_text_at(s_page, body, x, y) : SIZE_MAX;
+    unlock_draw();
+    if (block != SIZE_MAX) return open_image(ctx, block);
+    if (obj && obj->src && obj->pixels && obj->place != HTML_OBJ_LINK) return open_image_src(ctx, SIZE_MAX - 1, obj->src);
+    if (off == SIZE_MAX || !tr_dict_open(s_text, s_text_len, off)) return open_toc(ctx);
+    // 按着的那个字在下半页，弹框就放上面。/ With the pressed character in the lower half the popup goes to the top.
+    EpdRect mark;
+    lock_draw();
+    if (book_layout_range_rects(s_page, body, off, off + 1, &mark, 1)) tr_dict_place(mark.y + mark.height / 2 > UI_LOCK_HEIGHT / 2);
+    unlock_draw();
+    invalidate_prep();
+    return APP_REDRAW_PAGE;
+}
+static app_redraw_t lookup_gesture(app_ctx_t* ctx, const ui_gesture_event_t* ev) {
+    if (ev->type == UI_GESTURE_SWIPE_L || ev->type == UI_GESTURE_SWIPE_R)
+        return tr_dict_turn(ev->type == UI_GESTURE_SWIPE_L ? 1 : -1) ? APP_REDRAW_PAGE : APP_REDRAW_NONE;
+    if (ev->type != UI_GESTURE_TAP) return APP_REDRAW_NONE;
+    switch (tr_dict_touch(ev->x0, ev->y0)) {
+    case TR_DICT_REDRAW: return APP_REDRAW_PAGE;
+    case TR_DICT_CLOSE: return close_lookup();
+    case TR_DICT_TOC: close_lookup(); return open_toc(ctx);
+    case TR_DICT_SETTINGS:
+        close_lookup();
+        save_progress();
+        ctx->request_app = &app_dict;
+        return APP_REDRAW_NONE;
+    default: return APP_REDRAW_NONE;
+    }
+}
 static app_redraw_t gesture_event(app_ctx_t* ctx, const ui_gesture_event_t* ev) {
     // 碰屏幕就重新计时。/ Any touch restarts the auto-turn countdown.
     s_auto_ms = ctx->now_ms;
@@ -2812,6 +2880,10 @@ static app_redraw_t gesture_event(app_ctx_t* ctx, const ui_gesture_event_t* ev) 
         if (ev->type != UI_GESTURE_TAP) return APP_REDRAW_NONE;
         if (s_note_chapter != SIZE_MAX && ui_rect_hit(s_note_go, ev->x0, ev->y0)) return follow_note(ctx);
         return close_note();
+    }
+    if (tr_dict_is_open()) {
+        s_pressed_control = -1;
+        return lookup_gesture(ctx, ev);
     }
     EpdRect start_rect = {0}, end_rect = {0};
     int start = control_at(ctx, ev->x0, ev->y0, &start_rect);
@@ -2833,10 +2905,7 @@ static app_redraw_t gesture_event(app_ctx_t* ctx, const ui_gesture_event_t* ev) 
             return APP_REDRAW_PAGE;
         }
         if (s_view == READING && !s_toolbar && !s_clear_confirm && ui_rect_hit(body_rect(), ev->x0, ev->y0)) {
-            save_progress();
-            s_view = TOC;
-            ctx->leaf = toc_leaf();
-            return APP_REDRAW_PAGE;
+            return app_settings_dict_on() ? long_press(ctx, ev->x0, ev->y0) : open_toc(ctx);
         }
     }
     if (ev->type == UI_GESTURE_TAP && !s_scan_pending) {
@@ -2867,6 +2936,10 @@ static app_redraw_t on_key(app_ctx_t* ctx, int key) {
     s_pressed_control = -1;
     if (s_image_open && (key == UI_KEY_1 || key == UI_KEY_2 || key == UI_KEY_3)) return close_image();
     if (s_note_open && (key == UI_KEY_1 || key == UI_KEY_2 || key == UI_KEY_3)) return close_note();
+    if (tr_dict_is_open()) {
+        if (key == UI_KEY_3) return tr_dict_turn(1) ? APP_REDRAW_PAGE : APP_REDRAW_NONE;
+        return key == UI_KEY_1 || key == UI_KEY_2 ? close_lookup() : APP_REDRAW_NONE;
+    }
     if (s_resume_path[0]) {
         if (key == UI_KEY_1 || key == UI_KEY_3) {
             return resume_choice(ctx, key == UI_KEY_3);
@@ -2928,7 +3001,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
     if (ctx->consumed) return APP_REDRAW_NONE;
     // 定时自动翻页：工具条、插图、确认框开着时暂停，翻到书尾就停，碰一下屏幕再继续。
     // Timed auto turn: paused by the toolbar, images and dialogs; stops at the end until the next touch.
-    const bool auto_on = s_view == READING && s_text && !s_toolbar && !s_image_open && !s_note_open && !s_clear_confirm &&
+    const bool auto_on = s_view == READING && s_text && !s_toolbar && !s_image_open && !popup_open() && !s_clear_confirm &&
                          s_auto_level > 0 && !s_auto_done;
     // 刚开始、或隔了很久才又跑到这里（锁屏、菜单）：从现在重新计时，不立刻翻。
     // Just started, or a long gap since the last tick (lock screen, menu): restart the countdown instead of turning.
@@ -2942,6 +3015,8 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
         if (r == APP_REDRAW_NONE) { s_auto_done = true; auto_turn_set_active(false); }
         return r;
     }
+    // 新字典第一次用：弹框开着时一段一段建索引。/ A new dictionary's first use: index it in slices while the popup is up.
+    if (tr_dict_tick()) return APP_REDRAW_PAGE;
     if (s_save_failed && ctx->now_ms - s_save_retry_ms >= 15000) {
         s_save_retry_ms = ctx->now_ms;
         bool failed = s_save_failed;
@@ -2995,7 +3070,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
     }
     if (s_size_settle_ms && ctx->now_ms >= s_size_settle_ms) {
         s_size_settle_ms = 0;
-        if (s_view == READING && !s_image_open && !s_note_open) return paint_reading(ctx, MODE_GL16);
+        if (s_view == READING && !s_image_open && !popup_open()) return paint_reading(ctx, MODE_GL16);
     }
     if (s_view == READING && !s_image_open && s_text && !book_layout_complete() &&
         !s_toolbar && !(ctx->touch && ctx->touch->touched)) {
@@ -3020,7 +3095,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
         if (!tr_board_shake_armed()) sensor_set(ctx, true);
         const int shaken = tr_board_shake_read();
         if (shaken >= 0) {
-            bool suppressed = s_view != READING || s_image_open || s_note_open || s_toolbar || s_clear_confirm ||
+            bool suppressed = s_view != READING || s_image_open || popup_open() || s_toolbar || s_clear_confirm ||
                               (ctx->touch && ctx->touch->touched) || ctx->now_ms - s_last_turn_ms < 800;
             if (book_shake_feed(&s_shake, shaken > 0, suppressed, ctx->now_ms)) return turn_page(ctx, 1);
         }
@@ -3038,6 +3113,7 @@ static app_redraw_t on_page(app_ctx_t* ctx, int dir) {
     s_auto_ms = ctx->now_ms;
     s_auto_done = false;
     s_pressed_control = -1;
+    if (tr_dict_is_open()) return tr_dict_turn(dir) ? APP_REDRAW_PAGE : APP_REDRAW_NONE;
     if (s_image_open || s_note_open || s_resume_path[0] || s_scan_pending || s_clear_confirm || s_batch_confirm)
         return APP_REDRAW_NONE;
     if (s_view == READING) {

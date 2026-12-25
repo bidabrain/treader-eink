@@ -3,25 +3,25 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * 设置：首页按设计稿是大标题“设置.”下一行一项（图标、名字、箭头）：显示与阅读、语言、壁纸、传书、在线升级，
- * 后面是 Wi-Fi、代理、内容来源、存储管理、电源与设备。语言、壁纸、在线升级、Wi-Fi、内容来源、存储管理直接打开各自页面
+ * 后面是 Wi-Fi、代理、内容来源、存储管理、电源与设备。语言、壁纸、在线升级、Wi-Fi、存储管理直接打开各自页面
  * （Wi-Fi 打开传书页的选网界面，只管保存的网络，不开传书服务），其余点进二级页。
  * 二级页里：字体、睡眠、概览等跳到各自页面；代理地址和认证在本页用键盘编辑；
  * “关于 Treader”在本页显示。
  *
  * English: Settings. Per the design, the home is the large title "Settings." over one item per row (icon, name,
  * chevron): display & reading, language, wallpaper, transfer, online update, then Wi-Fi, proxy, content sources,
- * storage and power & device. Language, wallpaper, update, Wi-Fi, content sources and storage open their own pages (Wi-Fi opens the transfer
+ * storage and power & device. Language, wallpaper, update, Wi-Fi and storage open their own pages (Wi-Fi opens the transfer
  * page's network picker, managing saved networks without the transfer service); the rest open second-level pages.
  * There: font, sleep and overview jump to their own pages; the proxy address and sign-in are edited
  * here with the keyboard; "About Treader" shows here.
  *
- * 冻结：底部标签固定是阅读、书库、漫画、设置，本页不提供隐藏或排序；内容来源只有 OPDS 书源，没有服务器、WebDAV 同步和
- * 验证器设置，也不开网页填写。原因：Treader 2.0 只做本地阅读，联网内容去掉了，由 TreaderOS 承担；OPDS 只是把书下载
- * 到本地书库，所以加回来了。
+ * 冻结：底部标签固定是阅读、书库、漫画、设置，本页不提供隐藏或排序；内容来源只有 OPDS 书源和离线字典，没有服务器、WebDAV
+ * 同步和验证器设置，也不开网页填写。原因：Treader 2.0 只做本地阅读，联网内容去掉了，由 TreaderOS 承担；OPDS 只是把书
+ * 下载到本地书库，字典只读 TF 卡上的文件、不联网，所以放在这里。
  * Frozen: the tab bar is fixed to reading, the library, comics and settings, with no hiding or ordering here; content
- * sources are OPDS catalogs only, with no servers, WebDAV sync or authenticator settings, and no web form. Reason:
- * Treader 2.0 is local reading only; online content was removed and TreaderOS covers it; OPDS came back because it
- * only downloads books into the local library.
+ * sources are OPDS catalogs and offline dictionaries only, with no servers, WebDAV sync or authenticator settings, and
+ * no web form. Reason: Treader 2.0 is local reading only; online content was removed and TreaderOS covers it; OPDS only
+ * downloads books into the local library, and dictionaries are files on the TF card read without any network.
  */
 
 #include <stdio.h>
@@ -81,11 +81,12 @@ extern const app_desc_t app_tr_wall;
 extern const app_desc_t app_tr_card;
 extern const app_desc_t app_opds;
 void app_opds_open_sources(void);
+extern const app_desc_t app_dict;
 extern const app_desc_t app_tr_update;
 
 typedef enum {
     P_HOME, P_PROXY, P_DISPLAY, P_TRANSFER, P_POWER, P_ABOUT,
-    P_TIME, P_TZ, P_TSET, P_TURN, P_LIGHT
+    P_TIME, P_TZ, P_TSET, P_TURN, P_LIGHT, P_SOURCE
 } page_t;
 
 // 首页各项：设计稿的五项在前，Wi-Fi、代理、内容来源、存储管理、电源与设备跟在后面。/ Home items: the design's five first,
@@ -155,6 +156,7 @@ static const row_t* display_rows(void) { return has_light() ? DISPLAY_ROWS : DIS
 static int display_count(void) { return has_light() ? COUNT(DISPLAY_ROWS) : COUNT(DISPLAY_ROWS) - 1; }
 
 static page_t s_page;
+static bool s_open_source;    // 从书源、字典页返回到“内容来源” / Back to "Content sources" from its pages
 static bool s_open_transfer;  // 书库的传书按钮要求打开“传书”/ The library's transfer button asked for "Transfer"
 
 // 键盘编辑：代理地址、用户名→密码。/ Keyboard edits: the proxy address, and user name then password.
@@ -389,6 +391,13 @@ static void draw_transfer(uint8_t* fb) {
                  tr_net_busy() ? T("后台正在联网，完成后再用") : T("连电脑当 U 盘，拷大文件更方便"), true);
     tr_wrap(fb, TR_MARGIN, CAT_TOP + 2 * CAT_H + TR_S(28), TR_W - 2 * TR_MARGIN, TR_S(26), TR_S(38),
             T("Wi-Fi 传书一边传一边能用设备，只收书、字体和漫画；USB 传书整张卡都能管理，但传输期间设备暂停，结束后重启恢复。"), 4);
+}
+
+static void draw_source(uint8_t* fb) {
+    draw_back_title(fb, T("内容来源"));
+    draw_cat(fb, CAT_TOP, CAT_H, TR_ICON_SOURCE, T("网上书源"), T("OPDS 目录，下载到书库"), false);
+    draw_cat(fb, CAT_TOP + CAT_H, CAT_H, TR_ICON_BOOK, T("字典"),
+             app_settings_dict_on() ? T("长按查词，已开启") : T("长按查词，已关闭"), true);
 }
 
 // 列表下面的说明：只画到标签栏上方放得下的行数。/ The note under a list: only as many lines as fit above the tab bar.
@@ -1004,6 +1013,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
         draw_rows(fb, display_rows(), display_count(), ROWS_TOP, rows_h(display_count()));
         break;
     case P_TRANSFER: draw_transfer(fb); break;
+    case P_SOURCE: draw_source(fb); break;
     case P_POWER:
         draw_back_title(fb, T("电源与设备"));
         draw_message(fb);
@@ -1169,10 +1179,7 @@ static app_redraw_t touch_home(app_ctx_t* ctx, uint16_t y) {
         ctx->request_app = &app_transfer;
         return APP_REDRAW_NONE;
     case C_XFER: return open_page(P_TRANSFER);
-    case C_SOURCE:
-        app_opds_open_sources();
-        ctx->request_app = &app_opds;
-        return APP_REDRAW_NONE;
+    case C_SOURCE: return open_page(P_SOURCE);
     case C_STORAGE: ctx->request_app = &app_tr_card; return APP_REDRAW_NONE;
     case C_POWER: return open_page(P_POWER);
     default: return APP_REDRAW_NONE;
@@ -1182,6 +1189,13 @@ static app_redraw_t touch_home(app_ctx_t* ctx, uint16_t y) {
 static int row_hit(const row_t* rows, int n, uint16_t y, int top, int h) {
     if (y < top || y >= top + n * h) return -1;
     return rows[(y - top) / h].id;
+}
+
+static app_redraw_t touch_source(app_ctx_t* ctx, uint16_t y) {
+    if (y < CAT_TOP || y >= CAT_TOP + 2 * CAT_H) return APP_REDRAW_NONE;
+    if (y < CAT_TOP + CAT_H) { app_opds_open_sources(); ctx->request_app = &app_opds; }
+    else ctx->request_app = &app_dict;
+    return APP_REDRAW_NONE;
 }
 
 static app_redraw_t touch_transfer(app_ctx_t* ctx, uint16_t y) {
@@ -1320,6 +1334,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     int id = -1;
     switch (s_page) {
     case P_TRANSFER: return touch_transfer(ctx, y);
+    case P_SOURCE: return touch_source(ctx, y);
     case P_PROXY: id = row_hit(PROXY_ROWS, COUNT(PROXY_ROWS), y, ROWS_TOP, rows_h(COUNT(PROXY_ROWS))); break;
     case P_DISPLAY: id = row_hit(display_rows(), display_count(), y, ROWS_TOP, rows_h(display_count())); break;
     case P_LIGHT: return touch_light(x, y);
@@ -1374,13 +1389,14 @@ static app_redraw_t on_key(app_ctx_t* ctx, int key) {
 /* ---- 生命周期 / Lifecycle ---- */
 
 void app_tr_settings_request_transfer(void) { s_open_transfer = true; }
+void app_tr_settings_open_source(void) { s_open_source = true; }
 
 static void on_enter(app_ctx_t* ctx) {
     (void)ctx;
     s_edit = E_NONE;
     s_power_ask = POWER_ASK_NONE;
-    s_page = s_open_transfer ? P_TRANSFER : P_HOME;
-    s_open_transfer = false;
+    s_page = s_open_transfer ? P_TRANSFER : s_open_source ? P_SOURCE : P_HOME;
+    s_open_transfer = s_open_source = false;
     s_message[0] = 0;
     load();
 }

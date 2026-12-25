@@ -45,6 +45,12 @@ size_t book_layout_image_at(size_t page, EpdRect rect, int x, int y, EpdRect* hi
 /// in the text, returning it and optional bounds; links allow half a character around and the nearest wins; NULL when
 /// nothing is hit; use the drawing lock.
 const html_obj_t* book_layout_object_at(size_t page, EpdRect rect, int x, int y, EpdRect* hit);
+/// 点中的字在正文里的字节位置（左右放宽半个字），没点中字返回 SIZE_MAX；与绘制使用相同锁。/ The byte offset of the
+/// character at a point (half a character of slack sideways), SIZE_MAX when no text is there; use the drawing lock.
+size_t book_layout_text_at(size_t page, EpdRect rect, int x, int y);
+/// 一段正文在这一页上占的矩形（高是字高），每行一个，返回个数；与绘制使用相同锁。/ The rectangles a byte range covers on the page,
+/// one per row and as tall as the characters; returns how many. Use the drawing lock.
+int book_layout_range_rects(size_t page, EpdRect rect, size_t from, size_t to, EpdRect* out, int cap);
 /// 分页缓存的钥匙：排版参数、正文、块、样式段和图片大小的散列，salt 由调用方给（字体）。没排版返回 0。
 /// The page cache key: a hash of layout settings, text, blocks, runs and image sizes, with a caller salt (the font).
 /// 0 without a layout.

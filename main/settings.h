@@ -44,6 +44,16 @@ void app_settings_set_pickup_wake(bool on);
 /// 壁纸锁屏上的今日塔罗。默认开。/ The daily tarot on the wallpaper lock face. Defaults on.
 bool app_settings_tarot(void);
 void app_settings_set_tarot(bool on);
+/// 长按查词。默认关：长按仍打开目录。/ Long-press word lookup. Defaults off: a long press still opens the contents.
+bool app_settings_dict_on(void);
+void app_settings_set_dict_on(bool on);
+/// 一种语言的书译成什么：lang 是 dict_lang_t（1 英 2 中 3 韩），返回 0 自动、1～3 目标语言、4 不查。
+/// What a book language translates to: lang is a dict_lang_t (1 English, 2 Chinese, 3 Korean); returns 0 automatic, 1-3
+/// the target language, 4 no lookup.
+#define APP_DICT_AUTO 0
+#define APP_DICT_NONE 4
+uint8_t app_settings_dict_target(int lang);
+void app_settings_set_dict_target(int lang, uint8_t target);
 /// 书库用封面网格（否则列表）。/ Library shows a cover grid (otherwise a list).
 bool app_settings_shelf_grid(void);
 void app_settings_set_shelf_grid(bool on);

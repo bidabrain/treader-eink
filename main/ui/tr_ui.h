@@ -50,6 +50,8 @@ extern uint8_t tr_gray_secondary;
 /// 套用文字深浅：正文字重（含阅读正文）、粗体字重和次要文字灰度。/ Apply a text-darkness level: body weight (reading
 /// text included), bold weight and the secondary-text gray.
 void tr_text_depth_apply(uint8_t level);
+/// 现在的粗体字重，给自己量粗体宽度的地方用。/ The current bold weight, for callers measuring bold text themselves.
+int tr_bold_weight(void);
 
 /// 底部标签栏上的功能，也是它们在底部的位置。/ Features on the bottom bar, which is also their position there.
 typedef enum {

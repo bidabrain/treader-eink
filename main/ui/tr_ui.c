@@ -49,6 +49,8 @@ static void text_with_weight(uint8_t* fb, int x, int y, int px, const char* text
     if (bold) ttf_set_weight(old);
 }
 
+int tr_bold_weight(void) { return s_bold; }
+
 void tr_text(uint8_t* fb, int x, int y_top, int px, const char* text, enum EpdFontFlags align, bool bold) {
     if (text && text[0]) text_with_weight(fb, x, y_top, px, text, align, bold, false);
 }

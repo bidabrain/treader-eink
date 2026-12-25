@@ -399,6 +399,7 @@ static const char* dir_note(const entry_t* e) {
     static const struct { const char* name; const char* note; } NOTES[] = {
         {"books", N_("书籍")}, {"comics", N_("漫画")}, {"fonts", N_("字体")}, {"ime", N_("拼音词库")},
         {"wallpapers", N_("壁纸")}, {"update", N_("固件升级包")},
+        {"dict", N_("字典")},
     };
     if (e->prot) return T("系统文件夹，只能查看");
     if (at_root())

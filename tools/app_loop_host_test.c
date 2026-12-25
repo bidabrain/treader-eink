@@ -12,6 +12,9 @@
 #include <stdio.h>
 #include <string.h>
 
+// 挂载后建 dict 文件夹，这里不碰文件系统。/ The dict folder is made after mounting; no filesystem here.
+bool tr_dict_make_folder(void) { return true; }
+
 static jmp_buf done;
 typedef struct { int x, y, count, error; } sample_t;
 static sample_t samples[32];

@@ -272,6 +272,14 @@ int main(void) {
         book_layout_draw_page(&fb, i, r, 10);
     }
     assert(strcmp(drawn, text) == 0);
+    // 按坐标取字，再由字节范围取回矩形：跨行时每行一个，别页的不算。/ Pick a character by point and get rectangles back from a
+    // byte range: one per row, other pages excluded.
+    assert(book_layout_text_at(0, r, 12, 3) == 3 && book_layout_text_at(1, r, 1, 3) == 12);
+    assert(book_layout_text_at(0, r, 30, 3) == SIZE_MAX);
+    EpdRect marks[4];
+    assert(book_layout_range_rects(0, r, 3, 9, marks, 4) == 2);
+    assert(marks[0].x == 10 && marks[0].width == 10 && marks[1].x == 0 && marks[1].width == 10 && marks[1].y > marks[0].y);
+    assert(book_layout_range_rects(1, r, 3, 9, marks, 4) == 0);
     // 英文词不切开：“iiW”放不下就整个换行，汉字前后都能断。/ English words stay whole: "iiW" moves down as one, and
     // a break is allowed on either side of a Han character.
     const char mixed[] = "Wi甲iiW";

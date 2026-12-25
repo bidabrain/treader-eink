@@ -28,6 +28,8 @@
 #define NVS_KEY_PICKUP "pickup"
 #define NVS_KEY_TAROT "tarot_on"
 #define NVS_KEY_SHELF_GRID "shelfgrid"
+#define NVS_KEY_DICT_ON "dict_on"
+static const char* const NVS_KEY_DICT_TO[3] = {"dict_en", "dict_zh", "dict_ko"};
 #define NVS_KEY_FAST_TURN "fastturn"
 #define NVS_KEY_TEXT_DEPTH "txtdepth2"
 #define NVS_KEY_LANG "lang"
@@ -68,6 +70,8 @@ static uint8_t s_last_wake;
 static uint8_t s_last_boot;
 static bool s_pickup_wake;
 static bool s_tarot = true;
+static bool s_dict_on;
+static uint8_t s_dict_to[3];
 static bool s_shelf_grid;
 static bool s_fast_turn;
 static uint8_t s_text_depth;
@@ -161,6 +165,10 @@ void app_settings_init(void) {
     if (nvs_get_u8(h, NVS_KEY_PICKUP, &pickup) == ESP_OK) s_pickup_wake = pickup != 0;
     uint8_t tarot = 1;
     if (nvs_get_u8(h, NVS_KEY_TAROT, &tarot) == ESP_OK) s_tarot = tarot != 0;
+    uint8_t dict = 0;
+    if (nvs_get_u8(h, NVS_KEY_DICT_ON, &dict) == ESP_OK) s_dict_on = dict != 0;
+    for (int i = 0; i < 3; ++i)
+        if (nvs_get_u8(h, NVS_KEY_DICT_TO[i], &dict) == ESP_OK && dict <= APP_DICT_NONE) s_dict_to[i] = dict;
     uint8_t grid = 0;
     if (nvs_get_u8(h, NVS_KEY_SHELF_GRID, &grid) == ESP_OK) s_shelf_grid = grid != 0;
     uint8_t fast = 0;
@@ -287,6 +295,26 @@ void app_settings_set_tarot(bool on) {
     if (s_tarot == on) return;
     s_tarot = on;
     nvs_put_u8(NVS_KEY_TAROT, on ? 1 : 0);
+}
+
+bool app_settings_dict_on(void) {
+    return s_dict_on;
+}
+
+void app_settings_set_dict_on(bool on) {
+    if (s_dict_on == on) return;
+    s_dict_on = on;
+    nvs_put_u8(NVS_KEY_DICT_ON, on ? 1 : 0);
+}
+
+uint8_t app_settings_dict_target(int lang) {
+    return lang >= 1 && lang <= 3 ? s_dict_to[lang - 1] : APP_DICT_NONE;
+}
+
+void app_settings_set_dict_target(int lang, uint8_t target) {
+    if (lang < 1 || lang > 3 || target > APP_DICT_NONE || s_dict_to[lang - 1] == target) return;
+    s_dict_to[lang - 1] = target;
+    nvs_put_u8(NVS_KEY_DICT_TO[lang - 1], target);
 }
 
 bool app_settings_shelf_grid(void) {

@@ -10,6 +10,7 @@ TF 卡根目录/
 ├── comics/         放 CBZ 漫画；一部漫画的多话放进同一个子文件夹
 ├── fonts/          默认字体 ResourceHanRoundedSC-Medium.ttf（源样圆体，中英韩全字，必需，否则缺字）；ChillDuanSansVF.ttf、NotoSansCJKsc-VF.ttf（可选，在设备“字体”页选用）；自己的 TTF 也放这里
 ├── ime/            拼音词库 pinyin-v1.bin（输入中文必需）
+├── dict/           长按查词用的 StarDict 字典，一本一个文件夹，已带四本（约 50 MB，不用查词可以不复制）
 ├── wallpapers/     锁屏壁纸，JPG/PNG，单张不超过 2 MB，建议 684×1216 竖图
 └── update/         TF 卡升级用，放编译出的 Read_Pico.bin 或 treader-full.bin；在线升级下载的升级包也先放这里
 ```
@@ -81,3 +82,18 @@ Put TTF files in the card's `fonts/` (or `assets/fonts/`), or upload them on the
   This is the Simplified Chinese (SC) build: Japanese kana and Korean Hangul are covered, but Han characters use Simplified Chinese forms. For Japanese kanji forms use the same project's `NotoSansCJKjp-VF.ttf` (similar size, download it into `fonts/` yourself).
 - 字体文件约 34 MB，TF 卡文件包因此变大；已经刷好的设备不用重刷，把这个文件复制到 TF 卡的 `fonts/` 就行。
   The font is about 34 MB, so the TF card pack grows; devices already set up need no reflash, just copy this file into the card's `fonts/` folder.
+
+## 字典来源与许可 / Dictionary sources and licenses
+
+| 文件夹 / Folder | 方向 / Direction | 来源 / Sources |
+| --- | --- | --- |
+| `dict/en-zh/` | 英译中 / English-Chinese | Princeton WordNet 3.0, Chinese Open Wordnet, Wiktionary |
+| `dict/en-ko/` | 英译韩 / English-Korean | Wiktionary |
+| `dict/ko-en/` | 韩译英 / Korean-English | Wiktionary |
+| `dict/zh-en/` | 中译英 / Chinese-English | CC-CEDICT |
+
+前三本由 [koreader-dicts](https://github.com/DanielGregorini/koreader-dicts) 的发行包整理而来，中译英来自 [share_cc-cedict](https://github.com/scillidan/share_cc-cedict)；改动、来源和许可写在每个文件夹的 `ATTRIBUTION`、`LICENSE` 里；它们适用 CC BY-SA 4.0，不适用本仓库主体的 Apache-2.0。复制时请连同这些文件一起保留。
+
+The first three are prepared from the [koreader-dicts](https://github.com/DanielGregorini/koreader-dicts) releases and Chinese-English from [share_cc-cedict](https://github.com/scillidan/share_cc-cedict); the changes, sources and licenses are in each folder's `ATTRIBUTION` and `LICENSE`. They are under CC BY-SA 4.0, not the repository's Apache-2.0 license. Keep those files when copying.
+
+自己的字典：要 StarDict 格式，解压后一本一个文件夹放进 `dict/`。 / Your own dictionaries: StarDict format, unpacked, one folder each inside `dict/`.

@@ -79,6 +79,7 @@
 #define EDIT_PX TR_S(24)
 
 extern const app_desc_t app_tr_settings;
+void app_tr_settings_open_source(void);
 
 typedef enum { V_SOURCES, V_FORM, V_EDIT, V_FEED, V_BOOK, V_WAIT } view_t;
 // 键盘在改什么：表单的四个字段，或者搜索词。/ What the keyboard edits: one of the four form fields, or search terms.
@@ -704,6 +705,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
 /* ---- 事件 / Events ---- */
 
 static app_redraw_t leave(app_ctx_t* ctx) {
+    if (s_from == FROM_SETTINGS) app_tr_settings_open_source();
     ctx->request_app = s_from == FROM_SETTINGS ? &app_tr_settings
                      : tr_nav_tab_app(s_from == FROM_COMICS ? TR_TAB_COMIC : TR_TAB_LIBRARY);
     return APP_REDRAW_NONE;

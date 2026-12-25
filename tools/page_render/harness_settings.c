@@ -88,6 +88,10 @@ void hr_scenes(void) {
     page(P_HOME, "home_message");
     s_message[0] = 0;
 #ifndef HR_BASELINE
+    page(P_SOURCE, "source");
+#endif
+    s_message[0] = 0;
+#ifndef HR_BASELINE
     // 状态栏右上角的 Wi-Fi 名：普通的和 32 字节长的。/ The Wi-Fi name at the status bar's top right: a normal one and a
     // 32-byte one.
     s_wifi_count = 3;

@@ -1,1 +1,3 @@
 @SRC@/main/app/auto_turn.c
+@SRC@/main/book/dict.c
+@SRC@/main/app/tr_dict.c
