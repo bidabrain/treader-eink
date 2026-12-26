@@ -99,6 +99,11 @@ int main(int argc, char **argv) {
     assert(strcmp(title, "Chapter 2 End") == 0); book_close(); roundtrip(s, strlen(s));
     s = "第一章 开始\n你好\n第二章 结束\n再见\n";
     write_bytes(s, strlen(s)); assert(book_open(path) == ESP_OK); assert(book_chapter_count() == 2); book_close();
+    // “第 2 章”这样带空格的标题也算（半角、全角空格），“第 二次”这样的正文不算。/ Titles with blanks such as "第 2 章" count
+    // (ASCII and ideographic spaces); body text such as "第 二次" does not.
+    s = "第1章 开始\n第 二次见面\n第 2 章 中间\n第 3\n第　三十　章 结束\n再见\n";
+    write_bytes(s, strlen(s)); assert(book_open(path) == ESP_OK); assert(book_chapter_count() == 3);
+    assert(book_chapter_title(1, title, sizeof(title)) == ESP_OK && !strcmp(title, "第 2 章 中间")); book_close(); roundtrip(s, strlen(s));
     char *large = malloc(300000); assert(large);
     for (size_t i = 0; i < 100000; ++i) memcpy(large + i * 3, "中", 3);
     write_bytes(large, 300000); roundtrip(large, 300000); free(large);

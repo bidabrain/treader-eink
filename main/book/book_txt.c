@@ -64,6 +64,8 @@ static esp_err_t reset(reader_t *r, book_txt_t *b, uint32_t offset) {
     clearerr(b->file);
     return fseek(b->file, (long)offset, SEEK_SET) ? ESP_FAIL : ESP_OK;
 }
+// 章节标题：“Chapter 12”，或“第”+ 数字 + 章节卷回集部篇；“第”、数字和“章”之间可以有空格（“第 12 章”）。
+// A chapter title: "Chapter 12", or 第 + a number + one of 章节卷回集部篇; blanks may separate the three ("第 12 章").
 static bool heading(const char *s) {
     if (!strncmp(s, "Chapter", 7)) {
         s += 7; while (*s == ' ' || *s == '\t') ++s;
@@ -73,6 +75,7 @@ static bool heading(const char *s) {
     s += 3; bool number = false;
     while (*s) {
         uint32_t cp; size_t n = utf8_one((const unsigned char *)s, strlen(s), &cp);
+        if (cp == ' ' || cp == '\t' || cp == 0xa0 || cp == 0x3000) { s += n; continue; }
         char token[5] = {0}; memcpy(token, s, n);
         if ((cp >= '0' && cp <= '9') || (n == 3 && strstr("零一二三四五六七八九十百千万两", token))) { number = true; s += n; }
         else return number && n == 3 && strstr("章节卷回集部篇", token);
