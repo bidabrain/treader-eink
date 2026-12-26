@@ -255,6 +255,13 @@ void tr_kbd_open(tr_kbd_t* kbd, const char* initial, bool native, const char* go
     kbd->letters = kbd->mode;
 }
 
+void tr_kbd_close(tr_kbd_t* kbd) {
+    // 打的可能是密码，用 volatile 清，免得被优化掉。/ The text may be a password; wipe through volatile so it is not optimized out.
+    volatile uint8_t* p = (volatile uint8_t*)kbd;
+    for (size_t i = 0; i < sizeof(*kbd); i++) p[i] = 0;
+    pinyin_ime_unload();
+}
+
 /* ---- 绘制 / Drawing ---- */
 
 // 键宽受屏宽限制：放大后字比键宽就缩一点字号，不截断（100% 时都放得下，不变）。

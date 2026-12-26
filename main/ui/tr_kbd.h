@@ -75,6 +75,9 @@ typedef struct {
 /// Open the keyboard; with native, start in the UI language's input method (Chinese loads the pinyin lexicon and
 /// falls back to English), otherwise in English.
 void tr_kbd_open(tr_kbd_t* kbd, const char* initial, bool native, const char* go_label);
+/// 收起键盘：清掉打的字，放掉拼音词库（1 MB 多，下次用拼音再从 TF 卡读）。/ Close the keyboard: wipe the typed text and drop
+/// the pinyin lexicon (over 1 MB, read from the card again when pinyin is next used).
+void tr_kbd_close(tr_kbd_t* kbd);
 void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd);
 tr_kbd_result_t tr_kbd_touch(tr_kbd_t* kbd, uint16_t x, uint16_t y);
 /// 键盘区域（局部刷新用）。/ Keyboard area for partial refresh.

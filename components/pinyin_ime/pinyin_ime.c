@@ -156,6 +156,8 @@ bool pinyin_ime_load(const char* path) {
     uint32_t bytes = ok ? rd32(header + 12) : 0;
     ok = ok && count && count <= IME_MAX_ENTRIES && bytes > count * 8 && bytes <= IME_MAX_BYTES;
     uint8_t* blob = ok ? IME_ALLOC(bytes) : NULL;
+    // 内存不够不算词库坏了，下次再试。/ Running out of memory is not a bad lexicon; try again next time.
+    if (ok && !blob) { fclose(f); return false; }
     ok = ok && blob && fread(blob, 1, bytes, f) == bytes && fgetc(f) == EOF;
     fclose(f);
     if (ok) {

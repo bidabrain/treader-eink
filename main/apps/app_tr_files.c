@@ -299,7 +299,7 @@ static void finish_edit(void) {
         }
         snprintf(s_msg, sizeof(s_msg), "%s", ok ? T("已改名") : T("改名失败，可能已有同名的文件或文件夹"));
     }
-    memset(&s_kbd, 0, sizeof(s_kbd));
+    tr_kbd_close(&s_kbd);
     list_dir();
     s_view = V_LIST;
 }
@@ -614,7 +614,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
 /* ---- 事件 / Events ---- */
 
 static app_redraw_t back(app_ctx_t* ctx) {
-    if (s_view == V_EDIT) { memset(&s_kbd, 0, sizeof(s_kbd)); s_view = s_edit_from; return APP_REDRAW_PAGE; }
+    if (s_view == V_EDIT) { tr_kbd_close(&s_kbd); s_view = s_edit_from; return APP_REDRAW_PAGE; }
     if (s_view == V_ASK) { s_view = V_ITEM; s_armed = false; return APP_REDRAW_PAGE; }
     if (s_view == V_ITEM) { s_view = V_LIST; s_msg[0] = 0; return APP_REDRAW_PAGE; }
     s_msg[0] = 0;
@@ -668,7 +668,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
         const tr_kbd_result_t res = tr_kbd_touch(&s_kbd, x, y);
         if (res == TR_KBD_SUBMIT) {
             if (!busy()) finish_edit();
-            else { memset(&s_kbd, 0, sizeof(s_kbd)); s_view = V_LIST; }
+            else { tr_kbd_close(&s_kbd); s_view = V_LIST; }
             return APP_REDRAW_PAGE;
         }
         if (res != TR_KBD_CHANGED) return APP_REDRAW_NONE;
@@ -743,7 +743,7 @@ static void on_enter(app_ctx_t* ctx) {
 
 static void page_on_exit(app_ctx_t* ctx) {
     (void)ctx;
-    memset(&s_kbd, 0, sizeof(s_kbd));
+    tr_kbd_close(&s_kbd);
     free(s_entries);
     s_entries = NULL;
     s_count = 0;
@@ -752,7 +752,7 @@ static void page_on_exit(app_ctx_t* ctx) {
 // 卡拔掉了：放掉列表，回到根目录。/ The card went away: drop the list and return to the root.
 static void on_media_lost(app_ctx_t* ctx) {
     (void)ctx;
-    memset(&s_kbd, 0, sizeof(s_kbd));
+    tr_kbd_close(&s_kbd);
     s_view = V_LIST;
     snprintf(s_dir, sizeof(s_dir), "%s", ROOT);
     s_count = 0;

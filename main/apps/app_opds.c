@@ -49,6 +49,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "opds.h"
+#include "mem_reclaim.h"
 #include "read_pico_wifi_vault.h"
 #include "tr_i18n.h"
 #include "tr_kbd.h"
@@ -209,9 +210,14 @@ static bool start_failed(esp_err_t err) {
     return true;
 }
 
+// 联网前腾内存：目录一次可能要 1 MB 连续内存，TLS 也要几十 KB。/ Make room before going online: a catalog may take 1 MB in one
+// block and TLS tens of KB more.
+static void make_room(void) { mem_reclaim_room(FEED_MAX + 256 * 1024, "opds"); }
+
 // 读一页目录；push 时成功后压进路径。/ Read one catalog page; with push it joins the path on success.
 static bool start_feed(const char* url, bool push) {
     const opds_source_t* s = cur_src();
+    make_room();
     if (start_failed(tr_net_start_fetch(url, s->user, s->pass, FEED_MAX))) return false;
     copy(s_pending, sizeof(s_pending), url);
     s_push = push;
@@ -231,6 +237,7 @@ static void start_search(void) {
     }
     // 先读搜索描述，拿到模板再搜。/ Read the search description first, then search with its template.
     const opds_source_t* s = cur_src();
+    make_room();
     if (start_failed(tr_net_start_fetch(s_feed.search, s->user, s->pass, 64 * 1024))) return;
     go_wait(W_SEARCH_DESC);
 }
@@ -290,6 +297,7 @@ static void start_save(int acq) {
     const size_t limit = book_store_file_limit(&root);
     const opds_source_t* s = cur_src();
     const size_t cap = comic ? COMIC_MAX : BOOK_MAX;
+    make_room();
     if (start_failed(tr_net_start_save(e->acq[acq].href, s->user, s->pass, path, limit && limit < cap ? limit : cap)))
         return;
     s_saved_comic = comic;
@@ -402,7 +410,7 @@ static void finish_edit(void) {
     case F_PASS: copy(s_form.pass, sizeof(s_form.pass), t); break;
     case F_SEARCH: copy(s_terms, sizeof(s_terms), t); break;
     }
-    wifi_vault_wipe(&s_kbd, sizeof(s_kbd));
+    tr_kbd_close(&s_kbd);
     if (s_field == F_SEARCH) {
         s_view = V_FEED;
         if (s_terms[0]) start_search();
@@ -759,7 +767,7 @@ static app_redraw_t leave(app_ctx_t* ctx) {
 static app_redraw_t back(app_ctx_t* ctx) {
     switch (s_view) {
     case V_EDIT:
-        wifi_vault_wipe(&s_kbd, sizeof(s_kbd));
+        tr_kbd_close(&s_kbd);
         s_view = s_field == F_SEARCH ? V_FEED : V_FORM;
         return APP_REDRAW_PAGE;
     case V_FORM: s_view = V_SOURCES; s_msg[0] = 0; return APP_REDRAW_PAGE;
@@ -954,7 +962,7 @@ static void forget_all(void) {
     s_wait = W_NONE;
     opds_feed_free(&s_feed);
     memset(&s_feed, 0, sizeof(s_feed));
-    wifi_vault_wipe(&s_kbd, sizeof(s_kbd));
+    tr_kbd_close(&s_kbd);
     wifi_vault_wipe(&s_form, sizeof(s_form));
     wifi_vault_wipe(s_src, sizeof(s_src));
     s_src_n = 0;

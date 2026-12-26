@@ -41,3 +41,7 @@ size_t mem_reclaim(const char* why) {
              (unsigned)free_before, (unsigned)heap_caps_get_free_size(PSRAM_CAPS));
     return after;
 }
+
+void mem_reclaim_room(size_t want, const char* why) {
+    if (heap_caps_get_largest_free_block(PSRAM_CAPS) < want) mem_reclaim(why);
+}

@@ -6,6 +6,7 @@ User-visible changes by date and author; Git retains implementation history. See
 ## 下一版（开发中） / Next version (in development)
 
 - 新增番茄版：普通版的全部功能，加番茄小说，和普通版同一个版本号、同时发布，文件名多 `fanqie-`。入口在 书库 › 网上书源（或 设置 › 内容来源 › 网上书源）的“番茄小说”：搜索书名或作者，按分类看榜单和简介，把 TXT 下载进书库，检查并下载新章节（阅读位置保留）。右边“设置”可以填自己的 Tomato-Novel-Downloader 地址、密码和榜单地址，留空用默认服务器。在线升级和 TF 卡升级各认各的版本；要换版本用刷机页选“升级”，设置和书都保留。/ A new Fanqie edition: everything in the regular one plus Fanqie novels, with the same version number, released together, and `fanqie-` in its file names. Open "Fanqie Novels" in Library › Online sources (or Settings › Content sources › Online sources): search by title or author, browse rankings by category with introductions, download TXT into the library, and check for and download new chapters (keeping the reading position). "Settings" on the right takes your own Tomato-Novel-Downloader address, password and ranking address; empty fields use the default servers. Online and TF card upgrades accept only their own edition; to switch, choose Upgrade on the flasher page, which keeps settings and books.
+- 收起键盘就放掉拼音词库（1.1 MB 内存），网上书源联网前内存不够时先放掉可重建的缓存，搜索和读目录时不容易再报内存不足。/ Closing the keyboard releases the pinyin lexicon (1.1 MB of memory), and online sources drop rebuildable caches first when memory is short, so searching and reading catalogs is less likely to run out of memory.
 - 网上书源列表一屏放不下时可以翻页。/ The online source list now has pages when it does not fit one screen.
 
 ## Treader 2.0.8

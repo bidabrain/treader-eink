@@ -28,3 +28,6 @@ void mem_reclaim_unregister(mem_reclaim_fn fn);
 /// Call every release function, logging the reason and the largest free block before and after; returns the block
 /// after.
 size_t mem_reclaim(const char* why);
+/// 最大连续块不到 want 字节时才回收；联网、解析这类要大块内存的事开始前调用。/ Reclaim only when the largest free block is
+/// under want bytes; call before work that needs big blocks, such as networking and parsing.
+void mem_reclaim_room(size_t want, const char* why);

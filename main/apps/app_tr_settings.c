@@ -1071,7 +1071,7 @@ static app_redraw_t finish_edit(void) {
         memset(s_px_user, 0, sizeof(s_px_user));
         s_px_user_set = false;
     }
-    memset(&s_kbd, 0, sizeof(s_kbd));
+    tr_kbd_close(&s_kbd);
     snprintf(s_message, sizeof(s_message), err == ESP_OK ? T("已保存") : T("保存失败"));
     load();
     s_edit = E_NONE;
@@ -1079,7 +1079,7 @@ static app_redraw_t finish_edit(void) {
 }
 
 static app_redraw_t touch_edit(app_ctx_t* ctx, uint16_t x, uint16_t y) {
-    if (y < TR_S(160) && x < TR_S(120)) { s_edit = E_NONE; memset(&s_kbd, 0, sizeof(s_kbd)); return APP_REDRAW_PAGE; }
+    if (y < TR_S(160) && x < TR_S(120)) { s_edit = E_NONE; tr_kbd_close(&s_kbd); return APP_REDRAW_PAGE; }
     tr_kbd_result_t res = tr_kbd_touch(&s_kbd, x, y);
     if (res == TR_KBD_CHANGED) {
         render(ctx, ctx->fb);
@@ -1393,7 +1393,7 @@ static app_redraw_t on_key(app_ctx_t* ctx, int key) {
     (void)ctx;
     if (key != UI_KEY_1) return APP_REDRAW_NONE;
     if (s_power_ask) { s_power_ask = POWER_ASK_NONE; return APP_REDRAW_PAGE; }
-    if (s_edit != E_NONE) { s_edit = E_NONE; memset(&s_kbd, 0, sizeof(s_kbd)); return APP_REDRAW_PAGE; }
+    if (s_edit != E_NONE) { s_edit = E_NONE; tr_kbd_close(&s_kbd); return APP_REDRAW_PAGE; }
     return s_page == P_HOME ? APP_REDRAW_NONE : go_back();
 }
 
@@ -1414,7 +1414,7 @@ static void on_enter(app_ctx_t* ctx) {
 
 static void page_on_exit(app_ctx_t* ctx) {
     (void)ctx;
-    memset(&s_kbd, 0, sizeof(s_kbd));
+    tr_kbd_close(&s_kbd);
     s_edit = E_NONE;
 }
 

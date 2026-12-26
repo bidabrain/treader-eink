@@ -746,7 +746,7 @@ static void refresh_search_matches(void) {
 static void search_finish(app_ctx_t* ctx, bool apply) {
     s_view = s_search_parent;
     if (apply) copy_text(s_search_draft, sizeof(s_search_draft), s_search_kbd.text);
-    memset(&s_search_kbd, 0, sizeof(s_search_kbd));
+    tr_kbd_close(&s_search_kbd);
     if (apply) {
         memcpy(s_query, s_search_draft, sizeof(s_query));
         refresh_search_matches();
@@ -2627,7 +2627,7 @@ static void book_on_exit(app_ctx_t* ctx) {
     auto_turn_set_active(false);
     reading_stats_pause(ctx->now_ms, reading_stats_wall());
     s_resume_path[0] = 0;
-    if (s_view == SEARCH) { memset(&s_search_kbd, 0, sizeof(s_search_kbd)); s_view = SHELF; }
+    if (s_view == SEARCH) { tr_kbd_close(&s_search_kbd); s_view = SHELF; }
     s_pressed_control = -1;
     save_progress();
     sensor_set(ctx, false);

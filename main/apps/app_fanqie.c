@@ -33,7 +33,6 @@
 #include "esp_timer.h"
 #include "fanqie.h"
 #include "mem_reclaim.h"
-#include "pinyin_ime.h"
 #include "read_pico_wifi_vault.h"
 #include "tr_i18n.h"
 #include "tr_kbd.h"
@@ -182,10 +181,7 @@ static void log_mem(const char* when) {
 static void try_start(void) {
     if (tr_net_busy()) return;
     s_queued = false;
-    // 拼音词库有 1 MB 多，搜索词打完就用不上了；TLS 和解析回应要用这些内存。/ The pinyin lexicon is over 1 MB and idle once
-    // the terms are typed; TLS and parsing the reply need that memory.
-    pinyin_ime_unload();
-    if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) < JOB_ROOM) mem_reclaim("fanqie");
+    mem_reclaim_room(JOB_ROOM, "fanqie");
     log_mem("start");
     fq_req_t req = {.op = s_op, .server = &m->server};
     if (s_op == FQ_SEARCH) req.text = m->terms;
@@ -577,7 +573,7 @@ static void open_edit(field_t f) {
 static app_redraw_t finish_edit(void) {
     char text[TR_KBD_TEXT_MAX];
     fq_copy(text, sizeof(text), m->kbd.text);
-    wifi_vault_wipe(&m->kbd, sizeof(m->kbd));
+    tr_kbd_close(&m->kbd);
     s_view = s_wait_from;
     app_redraw_t out = APP_REDRAW_PAGE;
     if (s_field == F_SEARCH) {
@@ -740,7 +736,7 @@ static app_redraw_t back(app_ctx_t* ctx) {
     s_msg[0] = 0;
     switch (s_view) {
     case V_EDIT:
-        wifi_vault_wipe(&m->kbd, sizeof(m->kbd));
+        tr_kbd_close(&m->kbd);
         s_view = s_wait_from;
         return APP_REDRAW_PAGE;
     case V_BOOK:
@@ -959,6 +955,7 @@ static void page_on_exit(app_ctx_t* ctx) {
     s_run = s_queued = false;
     book_cover_drop_pending();
     if (!m) return;
+    tr_kbd_close(&m->kbd);
     wifi_vault_wipe(m, sizeof(*m));
     heap_caps_free(m);
     m = NULL;
