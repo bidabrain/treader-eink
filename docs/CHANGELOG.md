@@ -3,7 +3,7 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
-## 下一版（开发中） / Next version (in development)
+## Treader 2.0.11
 
 - TXT 的章节标题写成“第 2 章”（中间有空格）时也能识别，这类书不再显示成 Part 1、Part 2。已经在读的这类书会按章节重新分，进度可能要重新翻到原来的位置。/ TXT chapter titles written with spaces, such as "第 2 章", are recognized, so these books no longer show as Part 1, Part 2. Such books already being read are divided by chapter again, so you may need to find your place once.
 
