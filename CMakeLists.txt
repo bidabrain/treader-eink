@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 # Treader 版本号，显示在“关于 Treader”和概览页。/ Treader version shown on About and Overview.
-set(PROJECT_VER "2.0.7")
+set(PROJECT_VER "2.0.8")
 
 # 板型：idf.py -DBOARD=<板型>（boards/ 下的目录名），或环境变量 TREADER_BOARD；都没给时是 read-pico，照旧
 # idf.py build 编出来的还是小纸 Pico。用 tools/build_board.py 每块板各用一个构建目录。
