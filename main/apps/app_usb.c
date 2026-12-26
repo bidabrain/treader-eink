@@ -268,10 +268,10 @@ static void draw_meters(uint8_t* fb) {
         epd_fill_rect((EpdRect){0, y, TR_W, METER_H}, UI_GRAY_WHITE, fb);
         // 组间细线：读数区是白底，局刷时线不变，不会闪。/ Hairlines between groups; the meters sit on white and the lines
         // do not change on area updates.
-        tr_hline(fb, y, TR_MARGIN, CW, true);
+        tr_item_rules(fb, y, METER_H, 0);
         tr_item(fb, y, METER_H, labels[i], values[i], TR_W - TR_MARGIN, false, false);
     }
-    tr_hline(fb, METER_TOP + 3 * METER_H - 2, TR_MARGIN, CW, true);
+    tr_item_rules(fb, METER_TOP + 3 * METER_H - 1, METER_H, 0);
 }
 
 static void draw_run(uint8_t* fb) {

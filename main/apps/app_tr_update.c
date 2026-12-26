@@ -604,6 +604,7 @@ static void draw_list(uint8_t* fb) {
         const fw_file_t* fw = &s_files[i];
         const int y = LIST_TOP + i * ROW_H;
         if (!row_fits(i)) break;
+        tr_item_rules(fb, y, ROW_H, 1);
         // 不能用的文件名字变灰，原因写在下面。/ An unusable file has a gray name with the reason below.
         if (fw->problem) snprintf(line, sizeof(line), "%s", fw->problem);
         else snprintf(line, sizeof(line), T("版本 %s · %s · %.1f MB%s"), fw->version, fw->date, fw->app_size / 1048576.0,

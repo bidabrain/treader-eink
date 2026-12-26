@@ -98,15 +98,15 @@ static void draw_all(uint8_t* fb, const char* title, const char* hint, int n, bo
     for (int i = 0; i < 12; i++) {
         const int k = KEYS[i];
         if (k == 10 && !cancel) continue;
-        // Material 3 数字键盘：数字键是浅灰圆角块（键盘只在整屏刷新时画），取消和删除是深灰描边。
-        // Material 3 keypad: digits sit on light gray rounded keys (the pad is only drawn on full refreshes); cancel
+        // 数字键和键盘的键一样是浅灰圆角块（键盘只在整屏刷新时画），取消和删除是深灰描边。
+        // Digits are light gray rounded keys like the keyboard (the pad is only drawn on full refreshes); cancel
         // and delete are dark gray outlines.
         const EpdRect r = key_rect(i);
         if (k <= 9) {
-            ui_fill_round_rect(fb, r, TR_S(24), TR_GRAY_SURFACE);
+            ui_fill_round_rect(fb, r, TR_S(10), TR_GRAY_SURFACE);
         } else {
-            ui_draw_round_rect(fb, r, TR_S(24), TR_GRAY_OUTLINE);
-            ui_draw_round_rect(fb, ui_inset_rect(r, 1), TR_S(24) - 1, TR_GRAY_OUTLINE);
+            ui_draw_round_rect(fb, r, TR_RADIUS_BUTTON, TR_GRAY_OUTLINE);
+            ui_draw_round_rect(fb, ui_inset_rect(r, 1), TR_RADIUS_BUTTON - 1, TR_GRAY_OUTLINE);
         }
         char label[8];
         if (k <= 9) snprintf(label, sizeof(label), "%d", k);

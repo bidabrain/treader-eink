@@ -589,7 +589,7 @@ static void draw_edit(uint8_t* fb) {
                     EPD_DRAW_ALIGN_LEFT);
     // K 版输入框：圆角细框。/ K-style text field: a rounded hairline frame.
     const EpdRect f = {TR_MARGIN, fy, TR_W - 2 * TR_MARGIN, fh};
-    tr_frame_round(fb, f);
+    tr_field(fb, f);
     const char* tail = tr_tail_fit(s_kbd.text, TR_S(34), f.width - TR_S(60));
     const int ty = f.y + (fh - TR_S(34)) / 2 - TR_S(2);
     tr_text(fb, f.x + TR_S(20), ty, TR_S(34), tail, EPD_DRAW_ALIGN_LEFT, false);

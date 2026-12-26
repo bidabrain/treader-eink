@@ -278,6 +278,7 @@ static void draw_sleep_page(uint8_t* framebuffer) {
 
     // 按键唤醒一直开着；放不下时这一行先省掉。/ Key wake is always on; this row is the first to go when space runs out.
     int y = g.rows_y;
+    tr_item_rules(framebuffer, y, g.row_h, g.rows);
     if (g.rows == SLEEP_WAKE_ALL) {
         sleep_wake_row(framebuffer, y, g.row_h, T(k_chip_btn[0]), true, T("开"), false);
         y += g.row_h;

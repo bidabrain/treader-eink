@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * 中文：阅读首页（底栏第一格“阅读”，开机、中键回到这里）。从上到下：大号时钟和这一周的星期、继续阅读卡片、阅读
- * 统计（这周七天的扁柱子，具体数字在详情页）、最近读过的几本封面。继续阅读和最近阅读里书和漫画
+ * 统计（这周七天的细柱子，具体数字在详情页）、最近读过的几本封面。继续阅读和最近阅读里书和漫画
  * 按打开的先后混排（recent_reads），漫画封面是第一张图。点继续阅读或封面打开那本书或那一话，点统计进统计详情页。
  * 时钟每分钟只刷时钟那一块；统计在进页和换天时重算。
  *
  * English: The reading home (the first tab, "Reading"; boot and the home key come here). Top to bottom: a large
- * clock with this week's weekdays, the continue-reading card, reading statistics (flat bars for the seven days of
+ * clock with this week's weekdays, the continue-reading card, reading statistics (slim bars for the seven days of
  * this week; the figures are on the details page), and covers of a few recent books.
  * Continue reading and the recent covers mix books and comics in the order they were opened (recent_reads); a comic's
  * cover is its first image. Tapping the continue card or a cover opens that book or episode; tapping the statistics opens the details page. The clock
@@ -52,7 +52,6 @@ extern const app_desc_t app_tr_stats;
 #define WEEK_ROW 36
 #define WEEK_PX 21
 #define CLOCK_H (4 * WEEK_ROW + 8)
-#define CARD_RADIUS TR_S(28)
 
 static const char* const WEEKDAYS[7] = {N_("周一"), N_("周二"), N_("周三"), N_("周四"), N_("周五"), N_("周六"), N_("周日")};
 
@@ -220,25 +219,21 @@ static void draw_header(uint8_t* fb) {
         snprintf(date, sizeof(date), "%04d/%02d/%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
     else snprintf(date, sizeof(date), "%s", T("时间未设置"));
     tr_text(fb, TR_W - TR_MARGIN, HEAD_Y - TR_S(4), TR_S(30), date, EPD_DRAW_ALIGN_RIGHT, true);
-    epd_fill_rect((EpdRect){TR_MARGIN, RULE_Y, TR_W - 2 * TR_MARGIN, 1}, UI_GRAY_BLACK, fb);
+    epd_fill_rect((EpdRect){TR_MARGIN, RULE_Y, TR_W - 2 * TR_MARGIN, 1}, TR_GRAY_LINE, fb);
 }
 
-// 继续阅读卡片右边整条竖直的黑条，箭头在条中间；左边浅灰，接缝是直的，外侧圆角跟卡片一样。整张卡都能点。
-// The continue card's full-height black strip on the right with the arrow in its middle; the left part is light gray,
-// the join is straight and the outer corners round like the card. The whole card is tappable.
+// 继续阅读卡片右边留给圆形箭头的宽度。整张卡都能点。/ Room on the right of the continue card for the round arrow; the
+// whole card is tappable.
 #define CONT_STRIP_W TR_S(64)
 
-static void draw_card_strip(uint8_t* fb, EpdRect r) {
-    const int sx = r.x + r.width - CONT_STRIP_W;
-    ui_fill_round_rect(fb, r, CARD_RADIUS, UI_GRAY_BLACK);
-    ui_fill_round_rect(fb, (EpdRect){r.x, r.y, r.width - CONT_STRIP_W + CARD_RADIUS, r.height}, CARD_RADIUS,
-                       TR_GRAY_SURFACE);
-    epd_fill_rect((EpdRect){sx, r.y, CARD_RADIUS, r.height}, UI_GRAY_BLACK, fb);
-    // 箭头用粗线画（字形里的 › 太小）。/ The arrow is drawn with thick lines (the › glyph is too small).
-    const int a = TR_S(14), t = TR_S(6), cx = sx + CONT_STRIP_W / 2 + a / 2 - t / 2, cy = r.y + r.height / 2;
-    for (int i = 0; i < t; i++) {
-        epd_draw_line(cx - a + i - t / 2, cy - a, cx + i - t / 2, cy, UI_GRAY_WHITE, fb);
-        epd_draw_line(cx + i - t / 2, cy, cx - a + i - t / 2, cy + a, UI_GRAY_WHITE, fb);
+static void draw_card_arrow(uint8_t* fb, EpdRect r) {
+    const int cx = r.x + r.width - CONT_STRIP_W / 2, cy = r.y + r.height / 2, a = TR_S(10), h = TR_S(7);
+    epd_fill_circle(cx, cy, TR_S(21), UI_GRAY_BLACK, fb);
+    // 3 像素粗的箭头。/ A 3 px thick arrow.
+    for (int d = -1; d <= 1; d++) {
+        epd_draw_line(cx - a, cy + d, cx + a, cy + d, UI_GRAY_WHITE, fb);
+        epd_draw_line(cx + a - h + d, cy - h, cx + a + d, cy, UI_GRAY_WHITE, fb);
+        epd_draw_line(cx + a + d, cy, cx + a - h + d, cy + h, UI_GRAY_WHITE, fb);
     }
 }
 
@@ -251,7 +246,8 @@ static bool s_tight;
 static void draw_continue(uint8_t* fb, int y) {
     const int h = CONT_H;
     s_cont_rect = (EpdRect){TR_MARGIN, y, TR_W - 2 * TR_MARGIN, h};
-    draw_card_strip(fb, s_cont_rect);
+    tr_surface(fb, s_cont_rect);
+    draw_card_arrow(fb, s_cont_rect);
     const int pad = s_tight ? TR_S(14) : TR_S(20), ch = h - 2 * pad, cw = s_tight ? ch * 2 / 3 : TR_S(92);
     const int tx = TR_MARGIN + pad + cw + TR_S(20), right = TR_W - TR_MARGIN - CONT_STRIP_W - pad;
     if (!s_recent_n) {
@@ -272,12 +268,6 @@ static void draw_continue(uint8_t* fb, int y) {
     tr_text_on(fb, tx, y + ly, TR_S(22), T("继续阅读"), EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY,
                TR_GRAY_SURFACE);
     tr_fit(title, TR_S(32), right - tx);
-    // 书名右边、进度条上面的留白里铺一片山影，不碰文字和进度。/ Hills in the space right of the title and above the
-    // progress bar, clear of the text and the bar.
-    const int rx = tx + ttf_text_width_px(TR_S(32), title) + TR_S(40);
-    const int ridge_x = rx > tx + (right - tx) / 3 ? rx : tx + (right - tx) / 3;
-    if (right - ridge_x > TR_S(80))
-        tr_ridge(fb, (EpdRect){ridge_x, y + pad, right + pad - ridge_x, py - TR_S(16) - pad}, TR_GRAY_SURFACE);
     tr_text_on(fb, tx, y + tty, TR_S(32), title, EPD_DRAW_ALIGN_LEFT, true, UI_GRAY_BLACK, TR_GRAY_SURFACE);
     if (!s_tight)
         tr_text_on(fb, tx, y + TR_S(88), TR_S(22), fmt, EPD_DRAW_ALIGN_LEFT, false, TR_GRAY_SECONDARY,
@@ -289,8 +279,8 @@ static void draw_continue(uint8_t* fb, int y) {
     tr_text_on(fb, right, y + py - TR_S(12), TR_S(22), pct, EPD_DRAW_ALIGN_RIGHT, true, UI_GRAY_BLACK, TR_GRAY_SURFACE);
 }
 
-// 统计卡片：标题和这周七天的扁柱子，具体数字在“详情”里的阅读统计页。
-// The statistics card: the title and this week's flat bars; the figures are on the statistics page behind "Details".
+// 统计卡片：标题和这周七天的细柱子，具体数字在“详情”里的阅读统计页。
+// The statistics card: the title and this week's slim bars; the figures are on the statistics page behind "Details".
 // 柱子至少这么高；下面还有空就再高一点。/ The bars are at least this tall, taller when there is room below.
 #define STATS_BARS_H TR_S(56)
 #define STATS_BARS_MAX TR_S(84)
@@ -302,19 +292,18 @@ static int stats_h(void) {
 }
 
 static int draw_stats(uint8_t* fb, int y) {
-    const int x0 = TR_MARGIN, w = TR_W - 2 * TR_MARGIN, pad = TR_S(22), h = stats_h();
+    const int x0 = TR_MARGIN, w = TR_W - 2 * TR_MARGIN, h = stats_h();
     s_stats_rect = (EpdRect){x0, y, w, h};
-    ui_draw_round_rect(fb, s_stats_rect, CARD_RADIUS, TR_GRAY_LINE);
-    tr_text(fb, x0 + pad, y + TR_S(16), TR_S(28), T("阅读统计"), EPD_DRAW_ALIGN_LEFT, true);
-    tr_text_dim(fb, x0 + w - pad, y + TR_S(20), TR_S(22), T("详情 ›"), EPD_DRAW_ALIGN_RIGHT);
-    const int fy = y + TR_S(62), inner = w - 2 * pad;
+    tr_text(fb, x0, y + TR_S(16), TR_S(28), T("阅读统计"), EPD_DRAW_ALIGN_LEFT, true);
+    tr_text_dim(fb, x0 + w, y + TR_S(20), TR_S(22), T("详情 ›"), EPD_DRAW_ALIGN_RIGHT);
+    const int fy = y + TR_S(62);
     if (!s_has_stats) {
-        tr_message(fb, x0 + pad, fy + TR_S(20), fy + TR_S(4), inner, TR_S(24), T("插上 TF 卡后开始记录阅读时间"),
+        tr_message(fb, x0, fy + TR_S(20), fy + TR_S(4), w, TR_S(24), T("插上 TF 卡后开始记录阅读时间"),
                    EPD_DRAW_ALIGN_LEFT, false);
         return y + h;
     }
     if (!s_sum.dated) {
-        tr_message(fb, x0 + pad, fy + TR_S(20), fy + TR_S(4), inner, TR_S(22), T("时间设好后按天统计"),
+        tr_message(fb, x0, fy + TR_S(20), fy + TR_S(4), w, TR_S(22), T("时间设好后按天统计"),
                    EPD_DRAW_ALIGN_LEFT, false);
         return y + h;
     }
@@ -323,20 +312,25 @@ static int draw_stats(uint8_t* fb, int y) {
     uint32_t top = 1800;
     for (int i = 0; i < 7; i++)
         if (s_sum.week_s[i] > top) top = s_sum.week_s[i];
-    const int gap = TR_S(18), bw = (inner - TR_S(8) - 6 * gap) / 7, base = fy + s_bars_h;
+    const int cell = w / 7, bw = TR_S(24), base = fy + s_bars_h;
     for (int i = 0; i < 7; i++) {
-        const int bx = x0 + pad + TR_S(4) + i * (bw + gap);
+        const int cx = x0 + i * cell + cell / 2;
         const bool today = i == s_sum.today_wday;
         int hh = (int)((uint64_t)s_sum.week_s[i] * (uint32_t)s_bars_h / top);
         if (s_sum.week_s[i] && hh < TR_S(4)) hh = TR_S(4);
-        if (hh) epd_fill_rect((EpdRect){bx, base - hh, bw, hh}, today ? UI_GRAY_BLACK : 0xA0, fb);
+        if (hh) {
+            // 顶上圆角、底边平直：圆角矩形多画一截，再把底线以下擦掉。/ Rounded top, flat base: draw a taller rounded bar,
+            // then clear what runs below the base.
+            const int r = hh < TR_S(6) ? hh : TR_S(6);
+            ui_fill_round_rect(fb, (EpdRect){cx - bw / 2, base - hh, bw, hh + r}, r, today ? UI_GRAY_BLACK : 0x88);
+            epd_fill_rect((EpdRect){cx - bw / 2, base, bw, r + 1}, UI_GRAY_WHITE, fb);
+        }
         char lab[16];
         snprintf(lab, sizeof(lab), "%s", T(WEEKDAYS[i]));
-        const int lpx = tr_fit_shrink(lab, TR_S(18), bw + gap);
-        tr_text_on(fb, bx + bw / 2, base + TR_S(8), lpx, lab, EPD_DRAW_ALIGN_CENTER, today,
+        const int lpx = tr_fit_shrink(lab, TR_S(18), cell);
+        tr_text_on(fb, cx, base + TR_S(8), lpx, lab, EPD_DRAW_ALIGN_CENTER, today,
                    today ? UI_GRAY_BLACK : TR_GRAY_SECONDARY, UI_GRAY_WHITE);
     }
-    epd_fill_rect((EpdRect){x0 + pad, base, inner, 1}, TR_GRAY_LINE, fb);
     return y + h;
 }
 
@@ -397,10 +391,6 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     if (!s_tight && spare > 0) s_bars_h += spare < STATS_BARS_MAX - STATS_BARS_H ? spare : STATS_BARS_MAX - STATS_BARS_H;
     if (tagline) {
         tr_text_dim(fb, TR_MARGIN, y, TR_S(22), T("在书中，遇见更大的世界"), EPD_DRAW_ALIGN_LEFT);
-        // 标语右边一片淡山影，压在时钟区下面（时钟每分钟局刷只擦自己那块，碰不到这里）。/ Faint hills right of the
-        // tagline, below the clock area (the per-minute clock update clears only its own block and never reaches here).
-        const int rx = TR_MARGIN + ttf_text_width_px(TR_S(22), T("在书中，遇见更大的世界")) + TR_S(24);
-        if (TR_W - rx > TR_S(160)) tr_ridge(fb, (EpdRect){rx, y - TR_S(6), TR_W - rx, TR_S(46)}, UI_GRAY_WHITE);
         y += TR_S(44);
     } else {
         y += TR_S(14);

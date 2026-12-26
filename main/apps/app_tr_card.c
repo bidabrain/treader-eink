@@ -311,7 +311,7 @@ static void draw_usage(uint8_t* fb, const geo_t* g) {
     }
     format_size(s_usage.free, size, sizeof(size));
     draw_legend(fb, g->legend + K_COUNT * g->step, g->step, UI_GRAY_WHITE, T("可用"), "", size);
-    tr_hline(fb, g->files - TR_S(6), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
+    tr_item_rules(fb, g->files - TR_S(6), g->files_h + TR_S(6), 1);
     tr_item(fb, g->files, g->files_h, T("文件管理"),
             ui_scale_pct >= 130 ? NULL : T("改名、删除、新建文件夹"), TR_W - TR_MARGIN - TR_S(30), false, false);
     tr_chevron_small(fb, TR_W - TR_MARGIN - TR_S(6), g->files + g->files_h / 2, TR_S(8), TR_GRAY_SECONDARY);
@@ -323,6 +323,7 @@ static void draw_info(uint8_t* fb) {
     if (card_ok()) {
         draw_usage(fb, &g);
     } else {
+        tr_item_rules(fb, TR_HEAD_BOTTOM, TR_ITEM_H, 1);
         tr_item(fb, TR_HEAD_BOTTOM, TR_ITEM_H, T("TF 卡"), state_text(), TR_W - TR_MARGIN, false, false);
         note = TR_HEAD_BOTTOM + TR_ITEM_H + TR_S(16);
         tr_text_dim(fb, TR_MARGIN, note, TR_S(26), T("书、图片和缓存只存在 TF 卡上，不占系统存储。"), EPD_DRAW_ALIGN_LEFT);

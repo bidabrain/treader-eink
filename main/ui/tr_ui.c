@@ -37,7 +37,7 @@ void tr_text_depth_apply(uint8_t level) {
 
 
 #define TAB_ICON_Y (TR_TABS_Y + TR_S(38))
-#define TAB_LABEL_Y (TR_TABS_Y + TR_S(70))
+#define TAB_LABEL_Y (TR_TABS_Y + TR_S(72))
 
 /* ---- 文字 / Text ---- */
 
@@ -355,8 +355,26 @@ static void round_outline(uint8_t* fb, EpdRect r, int radius, uint8_t c) {
 }
 
 void tr_frame_round(uint8_t* fb, EpdRect r) { round_outline(fb, r, TR_RADIUS, UI_GRAY_BLACK); }
+void tr_field(uint8_t* fb, EpdRect r) { round_outline(fb, r, TR_RADIUS_BUTTON, UI_GRAY_BLACK); }
 
-void tr_surface(uint8_t* fb, EpdRect r) { ui_fill_round_rect(fb, r, TR_RADIUS_CARD, TR_GRAY_SURFACE); }
+void tr_surface(uint8_t* fb, EpdRect r) {
+    epd_fill_rect(r, TR_GRAY_SURFACE, fb);
+    epd_fill_rect((EpdRect){r.x, r.y, TR_S(4), r.height}, UI_GRAY_BLACK, fb);
+}
+
+void tr_title_rule(uint8_t* fb, int y) {
+    epd_fill_rect((EpdRect){TR_MARGIN, y + TR_S(1), TR_W - 2 * TR_MARGIN, 1}, TR_GRAY_LINE, fb);
+    epd_fill_rect((EpdRect){TR_MARGIN, y, TR_S(42), TR_S(4)}, UI_GRAY_BLACK, fb);
+}
+
+void tr_item_rules(uint8_t* fb, int top, int h, int n) {
+    for (int i = 0; i <= n; i++) {
+        const int y = top + i * h;
+        // 最后一条贴着标签栏的黑线就不画。/ Skip the last one when it would sit right on the tab bar's rule.
+        if (i == n && y > TR_TABS_Y - TR_S(24) && y <= TR_TABS_Y) break;
+        epd_fill_rect((EpdRect){TR_MARGIN, y, TR_W - 2 * TR_MARGIN, 1}, TR_GRAY_LINE, fb);
+    }
+}
 
 void tr_text_light(uint8_t* fb, int x, int y_top, int px, const char* text, enum EpdFontFlags align) {
     if (!text || !text[0]) return;
@@ -445,18 +463,18 @@ void tr_switch(uint8_t* fb, int right, int cy, bool on) {
     }
 }
 
-void tr_ring(uint8_t* fb, int cx, int cy, int r, const char* label) {
-    const int t = 2;
-    for (int d = 0; d < t; d++) epd_draw_circle(cx, cy, r - d, UI_GRAY_BLACK, fb);
-    if (label && label[0]) {
-        const int px = r;
-        tr_text(fb, cx, cy - px / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_CENTER, false);
-    }
+void tr_key(uint8_t* fb, int cx, int cy, int r, const char* label, bool pressed) {
+    const EpdRect box = {cx - r, cy - r, 2 * r, 2 * r};
+    ui_fill_round_rect(fb, box, TR_S(10), pressed ? UI_GRAY_BLACK : TR_GRAY_SURFACE);
+    if (label && label[0])
+        tr_text_on(fb, cx, cy - r / 2 - TR_S(2), r, label, EPD_DRAW_ALIGN_CENTER, false,
+                   pressed ? UI_GRAY_WHITE : UI_GRAY_BLACK, pressed ? UI_GRAY_BLACK : TR_GRAY_SURFACE);
 }
 
 int tr_band(uint8_t* fb, int h) {
     epd_fill_rect((EpdRect){0, 0, TR_W, h}, UI_GRAY_WHITE, fb);
     epd_fill_rect((EpdRect){0, h - 2, TR_W, 2}, UI_GRAY_BLACK, fb);
+    tr_title_rule(fb, TR_S(145));
     return TR_S(96);
 }
 
@@ -495,10 +513,9 @@ void tr_status_bar(uint8_t* fb) {
     if (pct >= 0) {
         // 电池外框、正极帽和电量填充。/ Battery outline, terminal and fill.
         const int bw = TR_S(40), bh = TR_S(22), bx = TR_W - TR_MARGIN - TR_S(44), by = TR_STATUS_Y + TR_S(6);
-        epd_draw_rect((EpdRect){bx, by, bw, bh}, UI_GRAY_BLACK, fb);
-        epd_draw_rect((EpdRect){bx + 1, by + 1, bw - 2, bh - 2}, UI_GRAY_BLACK, fb);
+        round_outline(fb, (EpdRect){bx, by, bw, bh}, TR_S(6), UI_GRAY_BLACK);
         epd_fill_rect((EpdRect){bx + bw, by + TR_S(7), TR_S(4), bh - 2 * TR_S(7)}, UI_GRAY_BLACK, fb);
-        epd_fill_rect((EpdRect){bx + 4, by + 4, (bw - 8) * pct / 100, bh - 8}, UI_GRAY_BLACK, fb);
+        ui_fill_round_rect(fb, (EpdRect){bx + 4, by + 4, (bw - 8) * pct / 100, bh - 8}, TR_S(2), UI_GRAY_BLACK);
         char label[16];
         snprintf(label, sizeof(label), "%d%%", pct);
         tr_text(fb, bx - TR_S(10), TR_STATUS_Y, TR_S(28), label, EPD_DRAW_ALIGN_RIGHT, false);
@@ -516,6 +533,7 @@ void tr_status_bar(uint8_t* fb) {
 
 void tr_title(uint8_t* fb, const char* title) {
     tr_text(fb, TR_MARGIN, TR_TITLE_Y, TR_S(52), title, EPD_DRAW_ALIGN_LEFT, true);
+    tr_title_rule(fb, TR_S(145));
 }
 
 void tr_title_fit(uint8_t* fb, const char* title, int right) {
@@ -523,6 +541,7 @@ void tr_title_fit(uint8_t* fb, const char* title, int right) {
     while (px > TR_S(30) && ttf_text_width_px(px, title) > right - TR_MARGIN) px -= 2;
     // 缩小后按大标题的中线对齐。/ A smaller title stays centered on the large title's middle.
     tr_text(fb, TR_MARGIN, TR_TITLE_Y + (TR_S(52) - px) / 2, px, title, EPD_DRAW_ALIGN_LEFT, true);
+    tr_title_rule(fb, TR_S(145));
 }
 
 /* ---- 图标 / Icons ---- */
@@ -546,34 +565,30 @@ static void thick_circle(uint8_t* fb, int cx, int cy, int r, uint8_t c) {
     for (int d = -1; d <= stroke_hi(); d++) epd_draw_circle(cx, cy, r + d, c, fb);
 }
 
-// 3 像素粗的圆，只画 y < y_max 的点。/ A 3 px circle, plotting only points with y < y_max.
-static void thick_arc_above(uint8_t* fb, int cx, int cy, int r, int y_max, uint8_t c) {
-    for (int rr = r - 1; rr <= r + stroke_hi(); rr++) {
-        int f = 1 - rr, ddx = 1, ddy = -2 * rr, px = 0, py = rr;
-        for (;;) {
-            const int pts[8][2] = {{px, py}, {-px, py}, {px, -py}, {-px, -py}, {py, px}, {-py, px}, {py, -px}, {-py, -px}};
-            for (int k = 0; k < 8; k++)
-                if (cy + pts[k][1] < y_max) epd_draw_pixel(cx + pts[k][0], cy + pts[k][1], c, fb);
-            if (px >= py) break;
-            if (f >= 0) { py--; ddy += 2; f += ddy; }
-            px++; ddx += 2; f += ddx;
-        }
+// 与线条同粗的圆角框。/ A rounded frame as thick as the strokes.
+static void thick_frame(uint8_t* fb, int x, int y, int w, int h, int radius, uint8_t c) {
+    for (int d = 0; d < 2 + stroke_hi(); d++)
+        ui_draw_round_rect(fb, (EpdRect){x + d, y + d, w - 2 * d, h - 2 * d}, radius > d ? radius - d : 0, c);
+}
+
+// 顶上左右各约 42 度的一段弧，用短线连成。/ An arc of about 42 degrees either side of the top, joined from short lines.
+static void thick_arc_top(uint8_t* fb, int cx, int cy, int r, uint8_t c) {
+    int px = 0, py = 0;
+    for (int k = -8; k <= 8; k++) {
+        const float a = (float)k * 0.73f / 8.0f;
+        const int nx = cx + (int)lroundf(sinf(a) * r), ny = cy - (int)lroundf(cosf(a) * r);
+        if (k > -8) thick_line(fb, px, py, nx, ny, c);
+        px = nx;
+        py = ny;
     }
 }
 
-// 设计稿图标用 24 格的线条路径画；这里坐标是 24 格的十分之一，换算到 40 像素格。
-// The design's icons are line paths on a 24-unit grid; coordinates here are tenths of that grid, mapped onto 40 px.
-// 图标随显示大小放大：P() 换算 40 格上的长度，G() 换算 24 格的十分之一。
-// Icons scale with the display size: P() maps lengths on the 40 px grid, G() tenths of the 24-unit grid.
+// 图标画在 40×40 的格子里，随显示大小放大：P() 换算格子上的长度。
+// Icons are drawn on a 40x40 grid and scale with the display size; P() maps lengths on that grid.
 // s_icon_px 是图标格子的基准边长（默认 40）；tr_icon_sized 临时改小，画成跟文字一样高的小图标。/ s_icon_px is the icon
 // grid's base side (40 by default); tr_icon_sized lowers it for small icons as tall as the text.
 static int s_icon_px = 40;
 #define P(v) TR_S((v) * s_icon_px / 40)
-#define G(v) TR_S((v) * s_icon_px / 240)
-static void seg24(uint8_t* fb, int x, int y, int ax, int ay, int bx, int by, uint8_t c) {
-    thick_line(fb, x + G(ax), y + G(ay), x + G(bx), y + G(by), c);
-}
-
 void tr_icon_sized(uint8_t* fb, tr_icon_t icon, int cx, int cy, int base, uint8_t ink, uint8_t bg) {
     const int old = s_icon_px;
     s_icon_px = base;
@@ -598,34 +613,48 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         thick_line(fb, x + P(23), y + P(33), x + P(23), y + P(24), c);
         thick_line(fb, x + P(17), y + P(24), x + P(23), y + P(24), c);
         break;
+    case TR_ICON_READ:
+        // 翻开的书：两页顶边和底边微微弯向中缝。/ An open book: the page tops and bottoms bend slightly to the spine.
+        for (int k = -1; k <= 1; k += 2) {
+            thick_line(fb, cx + k * P(15), y + P(8), cx + k * P(8), y + P(7), c);
+            thick_line(fb, cx + k * P(8), y + P(7), cx, y + P(11), c);
+            thick_line(fb, cx + k * P(15), y + P(31), cx + k * P(8), y + P(30), c);
+            thick_line(fb, cx + k * P(8), y + P(30), cx, y + P(34), c);
+            thick_line(fb, cx + k * P(15), y + P(8), cx + k * P(15), y + P(31), c);
+        }
+        thick_line(fb, cx, y + P(11), cx, y + P(34), c);
+        break;
     case TR_ICON_BOOKS:
-        // 书架：三本竖书和一本斜靠的。/ Shelf: three upright books and one leaning.
-        seg24(fb, x, y, 50, 40, 50, 200, c);
-        seg24(fb, x, y, 90, 40, 90, 200, c);
-        seg24(fb, x, y, 130, 40, 130, 200, c);
-        seg24(fb, x, y, 165, 45, 200, 195, c);
+        // 书架：一本厚书、一本薄书和一本斜靠的，下面一块隔板。/ Shelf: a thick book, a thin one and one leaning, on a board.
+        thick_line(fb, x + P(7), y + P(6), x + P(15), y + P(6), c);
+        thick_line(fb, x + P(7), y + P(6), x + P(7), y + P(33), c);
+        thick_line(fb, x + P(15), y + P(6), x + P(15), y + P(33), c);
+        thick_line(fb, x + P(7), y + P(12), x + P(15), y + P(12), c);
+        thick_line(fb, x + P(20), y + P(6), x + P(20), y + P(33), c);
+        thick_line(fb, x + P(25), y + P(8), x + P(31), y + P(7), c);
+        thick_line(fb, x + P(25), y + P(8), x + P(30), y + P(33), c);
+        thick_line(fb, x + P(31), y + P(7), x + P(36), y + P(32), c);
+        thick_line(fb, x + P(4), y + P(34), x + P(37), y + P(34), c);
         break;
     case TR_ICON_SETTINGS:
-        // 两根滑杆，各一个圆钮。/ Two sliders, each with a round knob.
-        seg24(fb, x, y, 40, 70, 125, 70, c);
-        seg24(fb, x, y, 175, 70, 200, 70, c);
-        seg24(fb, x, y, 40, 170, 65, 170, c);
-        seg24(fb, x, y, 115, 170, 200, 170, c);
-        epd_fill_circle(x + G(150), y + G(70), P(5), bg, fb);
-        thick_circle(fb, x + G(150), y + G(70), P(4), c);
-        epd_fill_circle(x + G(90), y + G(170), P(5), bg, fb);
-        thick_circle(fb, x + G(90), y + G(170), P(4), c);
+        // 三根滑杆，各一个圆钮。/ Three sliders, each with a round knob.
+        for (int k = 0; k < 3; k++) {
+            const int ky = y + P(9 + 11 * k), kx = x + P(k == 1 ? 14 : 27);
+            thick_line(fb, x + P(5), ky, x + P(35), ky, c);
+            epd_fill_circle(kx, ky, P(5), bg, fb);
+            thick_circle(fb, kx, ky, P(4), c);
+        }
         break;
     case TR_ICON_SEARCH:
-        thick_circle(fb, x + G(110), y + G(110), P(11), c);
-        seg24(fb, x, y, 157, 157, 200, 200, c);
+        thick_circle(fb, x + P(17), y + P(17), P(11), c);
+        thick_line(fb, x + P(25), y + P(25), x + P(34), y + P(34), c);
         break;
     case TR_ICON_SYNC:
-        thick_circle(fb, cx, cy, P(12), c);
-        epd_fill_rect((EpdRect){cx + P(4), cy - P(14), P(12), P(10)}, bg, fb);
-        epd_fill_rect((EpdRect){cx - P(16), cy + P(4), P(12), P(10)}, bg, fb);
-        epd_fill_triangle(cx + P(6), cy - P(14), cx + P(16), cy - P(8), cx + P(8), cy - P(2), c, fb);
-        epd_fill_triangle(cx - P(6), cy + P(14), cx - P(16), cy + P(8), cx - P(8), cy + P(2), c, fb);
+        // 上下两支方向相反的半边箭头。/ Two half arrows pointing opposite ways.
+        thick_line(fb, x + P(6), y + P(15), x + P(34), y + P(15), c);
+        thick_line(fb, x + P(27), y + P(8), x + P(34), y + P(15), c);
+        thick_line(fb, x + P(6), y + P(26), x + P(34), y + P(26), c);
+        thick_line(fb, x + P(6), y + P(26), x + P(13), y + P(33), c);
         break;
     case TR_ICON_TOC:
         for (int i = 0; i < 3; i++) {
@@ -634,11 +663,8 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         }
         break;
     case TR_ICON_MENU:
-        for (int i = 0; i < 4; i++) {
-            int gx = x + P(7) + P((i % 2) * 15), gy = y + P(7) + P((i / 2) * 15);
-            epd_draw_rect((EpdRect){gx, gy, P(11), P(11)}, c, fb);
-            epd_draw_rect((EpdRect){gx + 1, gy + 1, P(11) - 2, P(11) - 2}, c, fb);
-        }
+        for (int i = 0; i < 4; i++)
+            thick_frame(fb, x + P(5) + P((i % 2) * 17), y + P(5) + P((i / 2) * 17), P(13), P(13), P(2), c);
         break;
     case TR_ICON_REFRESH:
         epd_draw_rect((EpdRect){x + P(7), y + P(7), P(26), P(26)}, c, fb);
@@ -647,12 +673,10 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         thick_line(fb, x + P(20), y + P(14), x + P(20), y + P(26), c);
         break;
     case TR_ICON_COMIC:
-        // 一页分格漫画：圆角外框、横分格和竖分格。/ A manga page: rounded frame with a horizontal and a vertical gutter.
-        ui_draw_round_rect(fb, (EpdRect){x + P(5), y + P(5), P(30), P(30)}, P(4), c);
-        ui_draw_round_rect(fb, (EpdRect){x + P(5) + 1, y + P(5) + 1, P(30) - 2, P(30) - 2}, P(4) - 1, c);
-        ui_draw_round_rect(fb, (EpdRect){x + P(5) + 2, y + P(5) + 2, P(30) - 4, P(30) - 4}, P(4) - 2, c);
-        seg24(fb, x, y, 30, 120, 130, 120, c);
-        seg24(fb, x, y, 130, 30, 130, 210, c);
+        // 一页分格漫画：上面一整格，下面两格。/ A manga page: one wide panel over two.
+        thick_frame(fb, x + P(5), y + P(5), P(30), P(30), P(4), c);
+        thick_line(fb, x + P(6), y + P(17), x + P(33), y + P(17), c);
+        thick_line(fb, x + P(23), y + P(17), x + P(23), y + P(33), c);
         break;
     case TR_ICON_FONT:
         // “Aa”：大 A 和小 a 的笔画。/ "Aa": strokes of a large and a small A.
@@ -664,23 +688,14 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         thick_line(fb, x + P(26), y + P(28), x + P(32), y + P(28), c);
         break;
     case TR_ICON_WIFI:
-        // 三道弧：只画圆在 y+24 以上的部分（以前画整圆再涂掉下半边，涂得不够，底下露出两段弧）。
-        // Three arcs: only the parts of the circles above y+24 (painting the lower half over used to leave two
-        // stray arcs showing below).
-        thick_arc_above(fb, cx, y + P(33), P(26), y + P(24), c);
-        thick_arc_above(fb, cx, y + P(33), P(18), y + P(24), c);
-        thick_arc_above(fb, cx, y + P(33), P(10), y + P(24), c);
-        epd_fill_rect((EpdRect){x - P(8), y - P(2), P(6), P(30)}, bg, fb);
-        epd_fill_rect((EpdRect){x + P(42), y - P(2), P(6), P(30)}, bg, fb);
+        for (int k = 0; k < 3; k++) thick_arc_top(fb, cx, y + P(31), P(10 + 7 * k), c);
         epd_fill_circle(cx, y + P(31), P(3), c, fb);
         break;
     case TR_ICON_SOURCE:
-        // 两层服务器。/ A two-unit server.
+        // 两层服务器，左边各一个指示灯。/ A two-unit server with a light on the left of each.
         for (int k = 0; k < 2; k++) {
-            ui_draw_round_rect(fb, (EpdRect){x + P(7), y + P(6) + P(k * 17), P(26), P(11)}, P(3), c);
-            ui_draw_round_rect(fb, (EpdRect){x + P(7) + 1, y + P(6) + P(k * 17) + 1, P(26) - 2, P(11) - 2}, P(3) - 1,
-                               c);
-            thick_line(fb, x + P(12), y + P(11) + P(k * 17), x + P(14), y + P(11) + P(k * 17), c);
+            thick_frame(fb, x + P(4), y + P(6) + P(k * 16), P(32), P(12), P(3), c);
+            epd_fill_circle(x + P(12), y + P(12) + P(k * 16), P(2), c, fb);
         }
         break;
     case TR_ICON_USB:
@@ -703,17 +718,18 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         thick_line(fb, cx, y + P(5), cx, y + P(19), c);
         break;
     case TR_ICON_PROXY:
-        // 代理：设备圆点，中间一个方框，对面圆点，三者连成线。/ Proxy: a device dot, a box in between and a far dot,
-        // joined by lines.
-        epd_fill_circle(x + P(6), cy, P(3), c, fb);
-        epd_fill_circle(x + P(34), cy, P(3), c, fb);
-        thick_line(fb, x + P(9), cy, x + P(14), cy, c);
-        thick_line(fb, x + P(26), cy, x + P(31), cy, c);
-        ui_draw_round_rect(fb, (EpdRect){x + P(14), cy - P(8), P(12), P(16)}, P(3), c);
-        ui_draw_round_rect(fb, (EpdRect){x + P(14) + 1, cy - P(8) + 1, P(12) - 2, P(16) - 2}, P(3) - 1, c);
+        // 代理：三个圆点两两相连。/ Proxy: three nodes joined to each other.
+        thick_line(fb, x + P(20), y + P(9), x + P(7), y + P(31), c);
+        thick_line(fb, x + P(20), y + P(9), x + P(33), y + P(31), c);
+        thick_line(fb, x + P(7), y + P(31), x + P(33), y + P(31), c);
+        for (int k = 0; k < 3; k++) {
+            const int nx = x + P(k == 0 ? 20 : k == 1 ? 7 : 33), ny = y + P(k ? 31 : 9);
+            epd_fill_circle(nx, ny, P(4), bg, fb);
+            thick_circle(fb, nx, ny, P(4), c);
+        }
         break;
     case TR_ICON_GLOBE:
-        // 地球：圆、竖着的椭圆经线、两条纬线。/ Globe: a circle, an upright ellipse meridian and two parallels.
+        // 地球：圆、竖着的椭圆经线和赤道。/ Globe: a circle, an upright ellipse meridian and the equator.
         thick_circle(fb, cx, cy, P(14), c);
         for (int k = 0; k < 240; k++) {
             const float t = (float)k * 6.28318f / 240.0f;
@@ -721,26 +737,22 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
             for (int d = -1; d <= stroke_hi(); d++) epd_draw_pixel(ex + d, ey, c, fb);
         }
         thick_line(fb, cx - P(14), cy, cx + P(14), cy, c);
-        thick_line(fb, cx - P(11), cy - P(7), cx + P(11), cy - P(7), c);
-        thick_line(fb, cx - P(11), cy + P(7), cx + P(11), cy + P(7), c);
         break;
     case TR_ICON_IMAGE:
-        // 图片：圆角框里一座山和一个太阳。/ Picture: a hill and a sun in a rounded frame.
-        ui_draw_round_rect(fb, (EpdRect){x + P(5), y + P(8), P(30), P(24)}, P(3), c);
-        ui_draw_round_rect(fb, (EpdRect){x + P(5) + 1, y + P(8) + 1, P(30) - 2, P(24) - 2}, P(3) - 1, c);
-        epd_fill_triangle(x + P(8), y + P(29), x + P(18), y + P(16), x + P(26), y + P(29), c, fb);
-        epd_fill_triangle(x + P(20), y + P(29), x + P(27), y + P(21), x + P(32), y + P(29), c, fb);
-        epd_fill_circle(x + P(27), y + P(15), P(3), c, fb);
+        // 图片：圆角框里一道山脊线和一个太阳。/ Picture: a ridge line and a sun in a rounded frame.
+        thick_frame(fb, x + P(4), y + P(6), P(32), P(28), P(3), c);
+        thick_line(fb, x + P(6), y + P(29), x + P(16), y + P(18), c);
+        thick_line(fb, x + P(16), y + P(18), x + P(23), y + P(26), c);
+        thick_line(fb, x + P(23), y + P(26), x + P(26), y + P(22), c);
+        thick_line(fb, x + P(26), y + P(22), x + P(34), y + P(30), c);
+        epd_fill_circle(x + P(28), y + P(14), P(3), c, fb);
         break;
     case TR_ICON_CLOUD:
-        // 云里一个向上箭头。/ An up arrow in a cloud.
-        epd_fill_circle(x + P(14), y + P(22), P(8), c, fb);
-        epd_fill_circle(x + P(23), y + P(17), P(10), c, fb);
-        epd_fill_circle(x + P(29), y + P(24), P(7), c, fb);
-        epd_fill_rect((EpdRect){x + P(8), y + P(22), P(24), P(9)}, c, fb);
-        thick_line(fb, x + P(20), y + P(14), x + P(20), y + P(27), bg);
-        thick_line(fb, x + P(15), y + P(19), x + P(20), y + P(14), bg);
-        thick_line(fb, x + P(25), y + P(19), x + P(20), y + P(14), bg);
+        // 圆圈里一个向上箭头。/ An up arrow in a circle.
+        thick_circle(fb, cx, cy, P(15), c);
+        thick_line(fb, x + P(20), y + P(12), x + P(20), y + P(28), c);
+        thick_line(fb, x + P(20), y + P(12), x + P(13), y + P(19), c);
+        thick_line(fb, x + P(20), y + P(12), x + P(27), y + P(19), c);
         break;
     case TR_ICON_FILTER:
         // 漏斗。/ A funnel.
@@ -798,7 +810,7 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         thick_line(fb, x + P(31), y + P(12), x + P(31), y + P(35), c);
         thick_line(fb, x + P(31), y + P(35), x + P(9), y + P(35), c);
         thick_line(fb, x + P(9), y + P(35), x + P(9), y + P(5), c);
-        for (int k = 0; k < 3; k++) thick_line(fb, x + P(14 + 5 * k), y + P(11), x + P(14 + 5 * k), y + P(17), c);
+        for (int k = 0; k < 3; k++) epd_fill_rect((EpdRect){x + P(14 + 5 * k), y + P(11), 2, P(7)}, c, fb);
         break;
     case TR_ICON_MONITOR:
         // 显示器：屏幕框和底座。/ A monitor: the screen frame and its stand.
@@ -817,7 +829,6 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
         break;
     }
 }
-#undef G
 #undef P
 
 /* ---- 标签栏 / Tab bar ---- */
@@ -825,44 +836,32 @@ void tr_icon_on(uint8_t* fb, tr_icon_t icon, int cx, int cy, uint8_t c, uint8_t 
 EpdRect tr_tab_area(void) { return (EpdRect){0, TR_TABS_Y, TR_W, TR_H - TR_TABS_Y}; }
 
 static const char* const TAB_LABELS[TR_TAB_MAX] = {N_("阅读"), N_("书库"), N_("漫画"), N_("设置")};
-static const tr_icon_t TAB_ICONS[TR_TAB_MAX] = {TR_ICON_HOME, TR_ICON_BOOKS, TR_ICON_COMIC, TR_ICON_SETTINGS};
+static const tr_icon_t TAB_ICONS[TR_TAB_MAX] = {TR_ICON_READ, TR_ICON_BOOKS, TR_ICON_COMIC, TR_ICON_SETTINGS};
 
 const char* tr_tab_label(tr_tab_t tab) { return tab < TR_TAB_MAX ? T(TAB_LABELS[tab]) : ""; }
 tr_icon_t tr_tab_icon(tr_tab_t tab) { return tab < TR_TAB_MAX ? TAB_ICONS[tab] : TR_ICON_MENU; }
 
 void tr_tab_bar(uint8_t* fb, tr_tab_t active) {
-    // 浅灰底，格子之间一道细竖线；图标在左、名字在右，选中的名字加粗变黑、下面一道短黑线，其余深灰。哪一格的
-    // 图标加名字放不下（放大显示、长的英文名）就整排改成图标在上、名字在下。
-    // Light gray surface with a thin divider between cells; icon on the left and label on the right, the active label
-    // bold and black over a short black underline, the others dark gray. When any cell cannot fit icon and label side
-    // by side (larger display sizes, long English names) the whole row stacks the label under the icon.
+    // 白底，顶上一道黑线；四格等分，图标在上、名字在下。选中的图标反白在黑胶囊里，名字加粗；其余深灰。
+    // White under a black rule; four equal cells with the icon above its label. The active icon is white in a black
+    // capsule with a bold label; the others are dark gray.
     const EpdRect area = tr_tab_area();
-    epd_fill_rect(area, TR_GRAY_SURFACE, fb);
-    const int n = TR_TAB_MAX, cell = TR_W / n;
-    const int px = TR_S(28), icon = TR_S(40), gap = TR_S(8), mid = area.y + area.height / 2;
-    bool inline_row = true;
-    for (int i = 0; i < n && inline_row; i++) {
-        const int w = icon + gap + ttf_text_width_px(px, tr_tab_label((tr_tab_t)i));
-        inline_row = w <= cell - TR_S(20);
-    }
+    epd_fill_rect(area, UI_GRAY_WHITE, fb);
+    epd_fill_rect((EpdRect){0, area.y, TR_W, 2}, UI_GRAY_BLACK, fb);
+    const int n = TR_TAB_MAX, cell = TR_W / n, cap_w = TR_S(68), cap_h = TR_S(48);
     for (int i = 0; i < n; i++) {
         const int cx = i * cell + cell / 2;
         const bool on = i == (int)active;
-        const char* label = tr_tab_label((tr_tab_t)i);
         const uint8_t ink = on ? UI_GRAY_BLACK : TR_GRAY_SECONDARY;
-        if (i) epd_fill_rect((EpdRect){i * cell, mid - TR_S(16), 1, TR_S(32)}, TR_GRAY_LINE, fb);
-        int line_x, line_w, line_y;
-        if (inline_row) {
-            const int w = icon + gap + ttf_text_width_px(px, label), x = cx - w / 2;
-            tr_icon_on(fb, tr_tab_icon((tr_tab_t)i), x + icon / 2, mid, ink, TR_GRAY_SURFACE);
-            tr_text_on(fb, x + icon + gap, mid - px * 3 / 4 + TR_S(4), px, label, EPD_DRAW_ALIGN_LEFT, on, ink, TR_GRAY_SURFACE);
-            line_x = x; line_w = w; line_y = mid + TR_S(28);
-        } else {
-            tr_icon_on(fb, tr_tab_icon((tr_tab_t)i), cx, TAB_ICON_Y, ink, TR_GRAY_SURFACE);
-            tr_text_on(fb, cx, TAB_LABEL_Y, px, label, EPD_DRAW_ALIGN_CENTER, on, ink, TR_GRAY_SURFACE);
-            line_w = TR_S(56); line_x = cx - line_w / 2; line_y = TAB_LABEL_Y + px + TR_S(8);
-        }
-        if (on) epd_fill_rect((EpdRect){line_x, line_y, line_w, TR_S(4)}, UI_GRAY_BLACK, fb);
+        if (on)
+            ui_fill_round_rect(fb, (EpdRect){cx - cap_w / 2, TAB_ICON_Y - cap_h / 2, cap_w, cap_h}, cap_h / 2,
+                               UI_GRAY_BLACK);
+        tr_icon_on(fb, tr_tab_icon((tr_tab_t)i), cx, TAB_ICON_Y, on ? UI_GRAY_WHITE : ink,
+                   on ? UI_GRAY_BLACK : UI_GRAY_WHITE);
+        char label[48];
+        snprintf(label, sizeof(label), "%s", tr_tab_label((tr_tab_t)i));
+        const int px = tr_fit_shrink(label, TR_S(28), cell - TR_S(8));
+        tr_text_on(fb, cx, TAB_LABEL_Y + (TR_S(28) - px) / 2, px, label, EPD_DRAW_ALIGN_CENTER, on, ink, UI_GRAY_WHITE);
     }
 }
 
@@ -975,16 +974,19 @@ int tr_badge(uint8_t* fb, int right, int y, const char* label, bool filled, int 
 }
 
 void tr_pill(uint8_t* fb, EpdRect r, const char* label, bool filled, int px) {
-    // K 版按钮：圆角 TR_RADIUS；主要操作黑底白字，其余白底 2 像素黑色细框黑字。/ K button: TR_RADIUS corners; the main
+    // 窄键（Wi-Fi 密码的字母键）用小圆角，不然成了药丸。/ Narrow keys (the Wi-Fi password letters) take small corners, or
+    // they would turn into capsules.
+    const int radius = r.width < TR_S(64) ? TR_RADIUS : TR_RADIUS_BUTTON;
+    // K 版按钮：圆角 TR_RADIUS_BUTTON；主要操作黑底白字，其余白底 2 像素黑色细框黑字。/ K button: TR_RADIUS_BUTTON corners; the main
     // action is black with white text, others white with a 2 px black hairline frame and black text.
     if (filled) {
-        ui_fill_round_rect(fb, r, TR_RADIUS, UI_GRAY_BLACK);
+        ui_fill_round_rect(fb, r, radius, UI_GRAY_BLACK);
         tr_text_inv(fb, r.x + r.width / 2, r.y + (r.height - px) / 2 - 2, px, label, EPD_DRAW_ALIGN_CENTER, true);
     } else {
         // 里面铺白：放在灰底信息区上也是白底按钮，字边不发灰。/ White inside, so on a gray area it is still a white button
         // and the text edges stay clean.
-        ui_fill_round_rect(fb, r, TR_RADIUS, UI_GRAY_WHITE);
-        round_outline(fb, r, TR_RADIUS, UI_GRAY_BLACK);
+        ui_fill_round_rect(fb, r, radius, UI_GRAY_WHITE);
+        round_outline(fb, r, radius, UI_GRAY_BLACK);
         tr_text(fb, r.x + r.width / 2, r.y + (r.height - px) / 2 - 2, px, label, EPD_DRAW_ALIGN_CENTER, false);
     }
 }
@@ -1135,41 +1137,6 @@ void tr_chevron_small(uint8_t* fb, int cx, int cy, int size, uint8_t c) {
     for (int d = 0; d < 2; d++) {
         epd_draw_line(cx - size / 2 + d, cy - size, cx + size / 2 + d, cy, c, fb);
         epd_draw_line(cx + size / 2 + d, cy, cx - size / 2 + d, cy + size, c, fb);
-    }
-}
-
-/* ---- 山影 / Ridges ---- */
-
-// 0..1 的平滑台阶。/ A smooth step from 0 to 1.
-static float smooth(float a, float b, float u) {
-    if (u <= a) return 0;
-    if (u >= b) return 1;
-    const float t = (u - a) / (b - a);
-    return t * t * (3 - 2 * t);
-}
-
-// 一层山的轮廓高度（0..1），几道正弦叠起来，每层相位不同，画出来每次都一样。/ One layer's outline height (0..1): a few
-// sines added, phases differing per layer, identical every time it is drawn.
-static float ridge_h(float u, int layer) {
-    const float p = (float)layer * 1.9f;
-    return 0.55f + 0.22f * sinf(u * 4.6f + p) + 0.12f * sinf(u * 10.9f + 0.8f + p) + 0.03f * sinf(u * 27.0f + 2.1f * p);
-}
-
-void tr_ridge(uint8_t* fb, EpdRect r, uint8_t bg) {
-    if (r.width <= 0 || r.height <= 0) return;
-    // 远山浅一级、近山再深一级，都从左边贴地慢慢升起，锚在右下角；只铺纯灰，不抖点，墨水屏上没有网纹。
-    // The far hills one level darker than the fill and the near ones one more, both rising from flat on the left and
-    // anchored bottom-right; plain grays with no dithering, so no screen pattern on e-ink.
-    const uint8_t far = bg >= 0x10 ? bg - 0x10 : 0, near = bg >= 0x20 ? bg - 0x20 : 0;
-    const int bottom = r.y + r.height;
-    for (int layer = 0; layer < 2; layer++) {
-        const uint8_t c = layer ? near : far;
-        for (int x = 0; x < r.width; x++) {
-            const float u = (float)x / (float)r.width;
-            const float env = layer ? 0.55f * smooth(0.35f, 1.0f, u) : smooth(0.05f, 0.75f, u);
-            const int h = (int)((float)r.height * env * ridge_h(u, layer));
-            if (h > 0) epd_fill_rect((EpdRect){r.x + x, bottom - h, 1, h}, c, fb);
-        }
     }
 }
 

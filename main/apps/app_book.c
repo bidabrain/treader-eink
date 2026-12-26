@@ -79,6 +79,11 @@
  * the batch confirmation and the resume question become bands dropping from the top (the main action black on the
  * left, close / cancel on the right); toolbar tools become thin circles, size and auto turn use circle steppers, and
  * the panel's top edge is a thick black line. Functions, hit areas and refresh modes are unchanged.
+ * Treader 2.0 修订（2026-12-26，纸页版界面）：继续阅读卡片铺直角浅灰底加左侧黑竖线，工具条的圆圈键改成浅灰方块，阅读页脚是细线加
+ * 圆点。松开这些灰底控件时改用 GL16 局部刷新（DU 还原不了浅灰），按下仍是 DU；热区不变。
+ * Treader 2.0 revision (2026-12-26, the paper look): the continue card is a square light gray area with a black bar on
+ * its left, the toolbar circles become light gray squares and the reader footer is a thin line with a dot. Releasing
+ * these gray controls uses a GL16 area update (DU cannot restore light gray); presses stay DU and hit areas are unchanged.
  */
 #include <dirent.h>
 #include <errno.h>
@@ -338,19 +343,13 @@ static void text_option_icon(uint8_t* fb, EpdRect r, const char* label, bool act
     if (active) epd_fill_rect((EpdRect){x, y + px + TR_S(8), ttf_text_width_px(px, label), TR_S(3)}, UI_GRAY_BLACK, fb);
 }
 static void text_option(uint8_t* fb, EpdRect r, const char* label, bool active) { text_option_icon(fb, r, label, active, -1); }
-// 细线圆圈键；按下时整圈填黑。/ A thin circle key; pressed, the circle fills black.
-static void ring_key(uint8_t* fb, int cx, int cy, int r, const char* label, bool pressed) {
-    if (!pressed) { tr_ring(fb, cx, cy, r, label); return; }
-    epd_fill_circle(cx, cy, r, UI_GRAY_BLACK, fb);
-    if (label && label[0]) tr_text_inv(fb, cx, cy - r / 2 - TR_S(2), r, label, EPD_DRAW_ALIGN_CENTER, false);
-}
 // 方框按钮，字放不下就缩小。/ A square button whose label shrinks to fit.
 static void pill_fit(uint8_t* fb, EpdRect r, const char* label, bool filled, int px) {
     while (px > 18 && ttf_text_width_px(px, label) > r.width - TR_S(16)) px--;
     tr_pill(fb, r, label, filled, px);
 }
-// 自动翻页一行（Metro）：“自动翻页”在左，− / + 是细线圆圈键，落在 auto_turn_row_hit 的两个热区正中，档位写在中间。
-// The Metro auto-turn row: "自动翻页" on the left, − / + as thin circle keys centered on auto_turn_row_hit's two hit
+// 自动翻页一行（Metro）：“自动翻页”在左，− / + 是浅灰方块键，落在 auto_turn_row_hit 的两个热区正中，档位写在中间。
+// The Metro auto-turn row: "自动翻页" on the left, − / + as light gray square keys centered on auto_turn_row_hit's two hit
 // areas, the level between them.
 #define AUTO_MINUS_X 300   // auto_turn.c 的 − 键左边 / Left of auto_turn.c's minus key
 #define AUTO_PLUS_X (UI_LOCK_WIDTH - UI_MARGIN - AUTO_TURN_BTN_W)
@@ -358,8 +357,8 @@ static void draw_auto_row(uint8_t* fb, int y, int level) {
     const int cy = y + AUTO_TURN_ROW_H / 2, r = AUTO_TURN_ROW_H / 2, w = AUTO_TURN_BTN_W;
     const int minus_x = AUTO_MINUS_X, plus_x = AUTO_PLUS_X;
     tr_text(fb, UI_MARGIN, cy - TR_S(14) - TR_S(2), TR_S(28), T("自动翻页"), EPD_DRAW_ALIGN_LEFT, false);
-    tr_ring(fb, minus_x + w / 2, cy, r, "−");
-    tr_ring(fb, plus_x + w / 2, cy, r, "+");
+    tr_key(fb, minus_x + w / 2, cy, r, "−", false);
+    tr_key(fb, plus_x + w / 2, cy, r, "+", false);
     char label[16];
     if (level > 0) snprintf(label, sizeof(label), T("%d 秒"), level * AUTO_TURN_STEP_S);
     else snprintf(label, sizeof(label), T("关"));
@@ -589,7 +588,7 @@ static EpdRect row_rect(int row, bool toc) {
 // 工具条：0 目录、1 字号−、2 字号+、3 菜单、4 排版、5 书架、6 顶部返回、7 自动翻页−、8 自动翻页+、9 上一章、10 下一章。
 // Toolbar: 0 TOC, 1 size-, 2 size+, 3 menu, 4 layout, 5 shelf, 6 top back, 7 auto turn -, 8 auto turn +,
 // 9 previous chapter, 10 next chapter.
-// 宽度占满内容区不放大，只放大高度；自动翻页那行的热区跟着 auto_turn 放大后的按钮。字号的 A− / A+ 圆圈和自动翻页的
+// 宽度占满内容区不放大，只放大高度；自动翻页那行的热区跟着 auto_turn 放大后的按钮。字号的 A− / A+ 方块和自动翻页的
 // − / + 排在同两列，热区也一样。
 // Widths fill the content area and stay; heights scale. The auto-turn row's press areas follow auto_turn's scaled
 // buttons. The size circles A− / A+ sit in the same two columns as auto turn's − / +, with the same press areas.
@@ -1082,7 +1081,14 @@ static void draw_footer(uint8_t* fb, size_t page) {
                  percent(page));
     else snprintf(pages, sizeof(pages), "%u/… · %u%%", (unsigned)page + 1, percent(page));
     copy_text(name, sizeof(name), s_save_failed ? T("进度未保存，稍后重试") : s_title);
-    capsule(fb, x0, top + TR_S(2), x1 - x0, h, percent(page));
+    // 2 像素的黑轨道，已读部分粗一点，末端一个圆点。/ A 2 px black track, slightly thicker where read, ending in a dot.
+    const int cy = top + TR_S(2) + h / 2, dot = TR_S(5), bar = TR_S(4), w = x1 - x0;
+    int at = x0 + w * (int)percent(page) / 100;
+    if (at < x0 + dot) at = x0 + dot;
+    if (at > x1 - dot) at = x1 - dot;
+    epd_fill_rect((EpdRect){x0, cy - 1, w, 2}, UI_GRAY_BLACK, fb);
+    epd_fill_rect((EpdRect){x0, cy - bar / 2, at - x0, bar}, UI_GRAY_BLACK, fb);
+    epd_fill_circle(at, cy, dot, UI_GRAY_BLACK, fb);
     fit_text(name, px, x1 - x0 - ttf_text_width_px(px, pages) - TR_S(24));
     tr_text(fb, x0, top + TR_S(18), px, name, EPD_DRAW_ALIGN_LEFT, false);
     tr_text(fb, x1, top + TR_S(18), px, pages, EPD_DRAW_ALIGN_RIGHT, false);
@@ -1186,26 +1192,27 @@ static void draw_toolbar(uint8_t* fb, size_t page) {
         static const tr_icon_t icons[4] = {TR_ICON_TOC, TR_ICON_MENU, TR_ICON_REFRESH, TR_ICON_BOOKS};
         static const char* const labels[4] = {N_("目录"), N_("菜单"), N_("排版"), N_("书库")};
         for (int k = 0; k < 4; ++k) {
-            // 细线圆圈里画图标，名字在圈下；按下时圆圈填黑、图标变白。/ The icon in a thin circle with the name
-            // below; pressed, the circle fills black and the icon turns white.
+            // 浅灰方块里画图标，名字在下面；按下时方块填黑、图标变白。/ The icon in a light gray square with the name
+            // below; pressed, the square fills black and the icon turns white.
             const EpdRect r = tool_rect(tools[k]);
             const int cx = r.x + r.width / 2, cy = r.y + TR_S(40);
             const bool pressed = s_pressed_control == 200 + tools[k];
-            ring_key(fb, cx, cy, TR_S(32), NULL, pressed);
+            tr_key(fb, cx, cy, TR_S(34), NULL, pressed);
             // 排版用“Aa”当图标。/ Layout uses "Aa" as its icon.
             if (tools[k] == 4) {
-                if (pressed) tr_text_inv(fb, cx, cy - TR_S(17), TR_S(28), "Aa", EPD_DRAW_ALIGN_CENTER, true);
-                else tr_text(fb, cx, cy - TR_S(17), TR_S(28), "Aa", EPD_DRAW_ALIGN_CENTER, true);
-            } else tr_icon(fb, icons[k], cx, cy, pressed);
+                tr_text_on(fb, cx, cy - TR_S(17), TR_S(28), "Aa", EPD_DRAW_ALIGN_CENTER, true,
+                           pressed ? UI_GRAY_WHITE : UI_GRAY_BLACK, pressed ? UI_GRAY_BLACK : TR_GRAY_SURFACE);
+            } else tr_icon_on(fb, icons[k], cx, cy, pressed ? UI_GRAY_WHITE : UI_GRAY_BLACK,
+                              pressed ? UI_GRAY_BLACK : TR_GRAY_SURFACE);
             tr_text(fb, cx, r.y + TR_S(82), TR_S(26), T(labels[k]), EPD_DRAW_ALIGN_CENTER, false);
         }
-        // 字号一行：和自动翻页同样排法，名字在左，A− / A+ 圆圈键，字号写在两键中间。/ The size row is laid out like
-        // auto turn: the name on the left, A− / A+ circle keys and the size between them.
+        // 字号一行：和自动翻页同样排法，名字在左，A− / A+ 方块键，字号写在两键中间。/ The size row is laid out like
+        // auto turn: the name on the left, A− / A+ square keys and the size between them.
         const EpdRect minus = tool_rect(1), plus = tool_rect(2);
         const int row_cy = minus.y + minus.height / 2, key_r = AUTO_TURN_ROW_H / 2;
         tr_text(fb, UI_MARGIN, row_cy - TR_S(14) - TR_S(2), TR_S(28), T("字号"), EPD_DRAW_ALIGN_LEFT, false);
-        ring_key(fb, minus.x + minus.width / 2, row_cy, key_r, "A−", s_pressed_control == 201);
-        ring_key(fb, plus.x + plus.width / 2, row_cy, key_r, "A+", s_pressed_control == 202);
+        tr_key(fb, minus.x + minus.width / 2, row_cy, key_r, "A−", s_pressed_control == 201);
+        tr_key(fb, plus.x + plus.width / 2, row_cy, key_r, "A+", s_pressed_control == 202);
         char size_hint[24];
         snprintf(size_hint, sizeof(size_hint), "%d", s_px);
         tr_text(fb, (minus.x + minus.width + plus.x) / 2, row_cy - TR_S(17) - TR_S(2), TR_S(34), size_hint,
@@ -1405,8 +1412,8 @@ static void draw_shelf(app_ctx_t* ctx, uint8_t* fb) {
         // 继续阅读（Metro）：没有底色的一段，上面一行小号粗体灰字“继续阅读”，下面小封面、书名和进度；按下时描直角框。
         // Continue reading (Metro): a section with no fill, a small bold gray "继续阅读" caption above the small cover,
         // title and progress; pressed, a square outline.
-        // K 版：书和进度铺在一块浅灰底上，书名右边的留白画淡山影。/ K style: the book and its progress sit on a light
-        // gray area, with faint hills in the space right of the title.
+        // K 版：书和进度铺在一块浅灰底上，左边一条黑竖线。/ K style: the book and its progress sit on a light
+        // gray area with a black bar down its left edge.
         const shelf_entry_t* e = &s_shelf[continue_index()];
         const EpdRect c = card_rect();
         char title[128], pct[16];
@@ -1420,11 +1427,6 @@ static void draw_shelf(app_ctx_t* ctx, uint8_t* fb) {
         tr_surface(fb, area);
         if (s_pressed_control == CONTROL_CARD) square_outline(fb, area, UI_GRAY_BLACK);
         tr_fit(title, TR_S(32), tw);
-        const int title_w = ttf_text_width_px(TR_S(32), title);
-        const int ridge_x = tx + title_w + TR_S(30) > tx + tw / 2 ? tx + title_w + TR_S(30) : tx + tw / 2;
-        if (area.x + area.width - ridge_x > TR_S(80))
-            tr_ridge(fb, (EpdRect){ridge_x, area.y + TR_S(4), area.x + area.width - TR_S(4) - ridge_x, TR_S(50)},
-                     TR_GRAY_SURFACE);
         tr_book_mini_cover(fb, (EpdRect){c.x, top, TR_S(70), TR_S(96)}, e->path, title, done);
         tr_text_on(fb, tx, top + TR_S(4), TR_S(32), title, EPD_DRAW_ALIGN_LEFT, true, UI_GRAY_BLACK, TR_GRAY_SURFACE);
         snprintf(pct, sizeof(pct), "%u%%", e->has_progress ? e->pct : 0);
@@ -2796,7 +2798,9 @@ static int control_at(app_ctx_t* ctx, uint16_t x, uint16_t y, EpdRect* rect) {
 static app_redraw_t paint_control(app_ctx_t* ctx, EpdRect rect) {
     render(ctx, ctx->fb);
     s_area = rect;
-    s_mode = MODE_DU;
+    // 按下用 DU；松开时工具条的方块键和书库的继续阅读要还原浅灰底，DU 会刷成白的，改用灰阶。/ Presses use DU; releases
+    // restore the light gray of the toolbar keys and the shelf's continue card, which DU would leave white, so use grays.
+    s_mode = s_pressed_control < 0 && (s_toolbar || s_view == SHELF) ? MODE_GL16 : MODE_DU;
     return APP_REDRAW_AREA;
 }
 // 看大图：点图在装进屏幕和放大两倍之间切换（放大时以点的地方为中心）；放大后滑动挪半屏；点图外面回到正文。

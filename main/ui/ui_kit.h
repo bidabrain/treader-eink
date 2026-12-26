@@ -64,7 +64,7 @@ extern "C" {
 #define UI_MARGIN 40
 #define UI_GAP UI_S(12)
 #define UI_PAD UI_S(16)
-#define UI_BTN_RADIUS UI_S(14)
+#define UI_BTN_RADIUS UI_S(20)
 #define UI_CHIP_RADIUS UI_S(8)
 #define UI_BTN_H UI_S(84)
 #define UI_ROW_H UI_S(68)

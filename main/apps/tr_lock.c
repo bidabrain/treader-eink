@@ -422,8 +422,8 @@ bool tr_lock_draw(uint8_t* fb) {
     if (!s_card.ok) return false;
     ui_clear_page(fb);
     tr_logo_lock(fb, LOGO_X, LOGO_Y, false, UI_GRAY_BLACK, UI_GRAY_WHITE);
-    // Material 3 填充卡片：封面、书名、作者和进度都在浅灰底的大卡片里；锁屏整屏刷新，灰底不受 DU 影响。
-    // A Material 3 filled card: cover, title, author and progress on one light gray card; the lock screen refreshes
+    // 封面、书名、作者和进度都在直角浅灰底的大卡片里，左边一条黑竖线；锁屏整屏刷新，灰底不受 DU 影响。
+    // Cover, title, author and progress sit on one square light gray card with a black bar on its left; the lock screen refreshes
     // as a whole page, so DU never touches the gray.
     // 文字和间距随显示大小放大，封面是缓存的图片，大小不变；卡片下面的标语放不下原位置时，挪到卡片和底部提示的正中。
     // Text and gaps scale with the display size; the cover is a cached image and keeps its size. When the motto no
@@ -431,7 +431,7 @@ bool tr_lock_draw(uint8_t* fb) {
     tr_text_dim(fb, TR_MARGIN, TR_S(120), TR_S(30), T("正在读"), EPD_DRAW_ALIGN_LEFT);
     const int cover_y = TR_S(164) + TR_S(16), title_y = cover_y + BOOK_COVER_H + TR_S(50);
     const EpdRect card = {TR_MARGIN - 16, TR_S(164), TR_W - 2 * TR_MARGIN + 32, title_y + TR_S(214) - TR_S(164)};
-    ui_fill_round_rect(fb, card, TR_S(28), TR_GRAY_SURFACE);
+    tr_surface(fb, card);
     tr_book_cover(fb, (EpdRect){TR_MARGIN, cover_y, BOOK_COVER_W, BOOK_COVER_H}, s_card.path, s_card.title,
                   s_card.author, s_card.format, false);
     char line[128];

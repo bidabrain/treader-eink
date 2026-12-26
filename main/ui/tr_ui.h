@@ -63,7 +63,7 @@ typedef enum {
     TR_ICON_MENU, TR_ICON_REFRESH, TR_ICON_COMIC, TR_ICON_FONT, TR_ICON_WIFI, TR_ICON_SOURCE, TR_ICON_POWER,
     TR_ICON_USB, TR_ICON_PROXY, TR_ICON_GLOBE, TR_ICON_IMAGE, TR_ICON_CLOUD, TR_ICON_FILTER, TR_ICON_SORT,
     TR_ICON_CHECKBOX, TR_ICON_FOLDER, TR_ICON_MONITOR, TR_ICON_CARD,
-    TR_ICON_BOOK, TR_ICON_FILE,
+    TR_ICON_BOOK, TR_ICON_FILE, TR_ICON_READ,
 } tr_icon_t;
 
 /// 文字，按行上沿定位；bold 用可变字体 700 字重。/ Text by line top; bold uses VF weight 700.
@@ -122,6 +122,11 @@ void tr_title(uint8_t* fb, const char* title);
 /// 同 tr_title，但到 right 放不下时缩小字号（最小 30）。/ Like tr_title, but shrinks (down to 30) when it does not
 /// fit before right.
 void tr_title_fit(uint8_t* fb, const char* title, int right);
+/// 标题下的分隔：左边一段短黑线接一条细灰线，y 是短黑线的上沿。tr_title、tr_title_fit 和 tr_band 会自己画。/ The rule
+/// under a title: a short black bar on a thin gray line, y is the bar's top. tr_title, tr_title_fit and tr_band draw it.
+void tr_title_rule(uint8_t* fb, int y);
+/// n 个等高列表项的细灰分隔线，含最上和最下两条。/ Thin gray rules around n equal list items, including both ends.
+void tr_item_rules(uint8_t* fb, int top, int h, int n);
 /// 单选圆点：选中是实心点外加一圈。/ Radio button: a ring, with a solid dot when selected.
 void tr_radio(uint8_t* fb, int cx, int cy, bool on);
 
@@ -147,10 +152,10 @@ void tr_radio(uint8_t* fb, int cx, int cy, bool on);
 #define TR_LIGHT_WEIGHT 300
 /// 页头大标题的字重（K 版用半粗）。/ Header title weight (semi-bold in the K style).
 #define TR_HEAD_WEIGHT 620
-/// K 版圆角：按钮、标记用 TR_RADIUS，灰底信息区用 TR_RADIUS_CARD。/ K corner radii: TR_RADIUS for buttons and badges,
-/// TR_RADIUS_CARD for gray information areas.
+/// 圆角：选中和按下的描边、弹框用 TR_RADIUS，按钮用 TR_RADIUS_BUTTON；灰底信息区是直角。/ Corner radii: TR_RADIUS for
+/// selected and pressed outlines and popups, TR_RADIUS_BUTTON for buttons; gray information areas have square corners.
 #define TR_RADIUS TR_S(8)
-#define TR_RADIUS_CARD TR_S(14)
+#define TR_RADIUS_BUTTON TR_S(20)
 /// Metro 按钮的高度和描边宽度。/ Metro button height and frame width.
 #define TR_BUTTON_H TR_S(84)
 #define TR_BUTTON_PX TR_S(30)
@@ -177,22 +182,21 @@ int tr_items_h(int top, int bottom, int n);
 void tr_switch(uint8_t* fb, int right, int cy, bool on);
 /// 开关的宽度（排右侧文字时让出位置）。/ Switch width (to keep text clear of it).
 int tr_switch_width(void);
-/// 细线圆圈键，圆心 (cx, cy)，半径 r；label 非空时写在圈里。/ Thin outline circle key at (cx, cy) with radius r; label,
-/// if any, sits inside.
-void tr_ring(uint8_t* fb, int cx, int cy, int r, const char* label);
+/// 浅灰圆角方块键，中心 (cx, cy)，半边长 r；label 非空时写在中间，按下时整块变黑、字变白。松开后要用灰阶刷新，DU 会把
+/// 灰底刷成白的。/ A light gray rounded square key centered at (cx, cy), r is half its side; label, if any, sits inside;
+/// pressed, it fills black with white text. Releasing needs a gray refresh: DU would leave the gray white.
+void tr_key(uint8_t* fb, int cx, int cy, int r, const char* label, bool pressed);
 /// 从顶上落下的整条确认框：白底，底边一条粗黑线，返回内容开始的 y。h 是整条的高度。
 /// A confirmation band dropping from the top: white with a thick black bottom edge; h is the band height. Returns
 /// where content starts.
 int tr_band(uint8_t* fb, int h);
 /// K 版圆角细框（2 像素黑线，半径 TR_RADIUS）。/ The K rounded hairline frame (2 px black, TR_RADIUS corners).
 void tr_frame_round(uint8_t* fb, EpdRect r);
-/// 浅灰圆角信息区（TR_GRAY_SURFACE，半径 TR_RADIUS_CARD），只在整页刷新的地方用。/ A light gray rounded information
-/// area (TR_GRAY_SURFACE, TR_RADIUS_CARD corners), only where the page refreshes whole.
+/// 输入框：同样的细框，圆角同按钮。/ A text field: the same hairline frame with button corners.
+void tr_field(uint8_t* fb, EpdRect r);
+/// 浅灰直角信息区，左边一条黑竖线，只在整页刷新的地方用。/ A light gray square information area with a black bar down its
+/// left edge, only where the page refreshes whole.
 void tr_surface(uint8_t* fb, EpdRect r);
-/// 程序画的远近两层山影，锚在 r 的右下角，从左边贴地升起；bg 是底色，山比它深一、两级。只铺在留白处，文字另画。
-/// Procedural far and near hills anchored at r's bottom-right, rising from flat on the left; bg is the fill underneath
-/// and the hills are one and two levels darker. Only for empty space; text is drawn separately.
-void tr_ridge(uint8_t* fb, EpdRect r, uint8_t bg);
 /// 斜线箭头（翻页器、章节键用）：dir 1 朝右、-1 朝左，size 是半高。/ A slanted arrow (pager, chapter keys): dir 1 points
 /// right, -1 left; size is the half height.
 void tr_chevron(uint8_t* fb, int cx, int cy, int size, int dir);
@@ -206,7 +210,7 @@ int tr_buttons_hit(int y, int n, uint16_t x, uint16_t y_touch);
 /// 功能名和图标。/ Feature label and icon.
 const char* tr_tab_label(tr_tab_t tab);
 tr_icon_t tr_tab_icon(tr_tab_t tab);
-/// 底部标签栏：书库、漫画、设置。/ Bottom bar: library, comics, settings.
+/// 底部标签栏：阅读、书库、漫画、设置。/ Bottom bar: reading, library, comics, settings.
 void tr_tab_bar(uint8_t* fb, tr_tab_t active);
 /// 命中的格子（功能号），未命中返回 -1。/ Hit cell (a feature id), or -1.
 int tr_tab_hit(uint16_t x, uint16_t y);

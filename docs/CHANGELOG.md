@@ -3,6 +3,10 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## 下一版（开发中） / Next version (in development)
+
+- 界面换成“纸页”风格：底部标签栏图标在上、文字在下，当前一格是黑色胶囊；一级页标题下有短黑线接细灰线；图标重画得更粗更清楚；浅灰信息区改成直角、左边一条黑竖线；设置、书源、字典、Wi-Fi 等列表加细灰分隔线；阅读和漫画工具条的圆圈键改成浅灰方块，按钮和输入框圆角加大；首页去掉山影，统计图改成细柱。功能和点按位置不变。/ The UI moves to a "paper" look: the bottom tabs put the icon above the label with a black capsule on the current one; top-level titles get a short black bar on a thin gray line; icons are redrawn heavier and clearer; light gray information areas are square with a black bar on the left; lists in Settings, online sources, the dictionary, Wi-Fi and others gain thin gray dividers; the round keys in the reader and comics toolbars become light gray squares, with larger corners on buttons and text fields; the home page drops the hills and its chart uses slim bars. Features and touch positions are unchanged.
+
 ## Treader 2.0.7
 
 - 设置首页新增“存储管理”：用一条分段的占用条显示 TF 卡上书籍、漫画、字体和词库、壁纸、缓存和数据、其他各占多少，还剩多少；重新挂载和格式化也在这里。文件管理从“电源与设备”挪到存储管理里，原来的 TF 卡页并进来了。文件管理重新排版：按类型画图标，名字下面写类型和大小，常用文件夹写明用途，系统文件夹排到最后，文件详情更清楚。/ The settings home gains Storage: a segmented bar shows how much of the SD card books, comics, fonts and lexicon, wallpaper, cache and data, and other files take, and how much is free; remount and format are here too. Files moved from Power & device into Storage, which replaces the SD card page. Files has a new layout: an icon per type, type and size under each name, the purpose of the usual folders, system folders last and clearer file details.

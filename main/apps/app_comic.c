@@ -30,6 +30,9 @@
  * confirmation band ("确认删除" black on the left, "取消" on the right) instead of "tap again to delete"; toolbar
  * tools become thin circles, auto turn uses circle steppers and the panel's top edge is a thick black line.
  * Functions and refresh modes are unchanged.
+ * Treader 2.0 修订（2026-12-26，纸页版界面）：继续看卡片铺直角浅灰底加左侧黑竖线，工具条的圆圈键改成浅灰方块，热区不变。
+ * Treader 2.0 revision (2026-12-26, the paper look): the continue card is a square light gray area with a black bar on
+ * its left and the toolbar circles become light gray squares; hit areas are unchanged.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -187,16 +190,16 @@ static void text_option(uint8_t* fb, EpdRect r, const char* label, bool active) 
     if (active) epd_fill_rect((EpdRect){x, y + px + TR_S(8), ttf_text_width_px(px, label), TR_S(3)}, UI_GRAY_BLACK, fb);
 }
 
-// 自动翻页一行（Metro）：“自动翻页”在左，− / + 是细线圆圈键，落在 auto_turn_row_hit 的两个热区正中，档位写在中间。
-// The Metro auto-turn row: "自动翻页" on the left, − / + as thin circle keys centered on auto_turn_row_hit's two hit
+// 自动翻页一行（Metro）：“自动翻页”在左，− / + 是浅灰方块键，落在 auto_turn_row_hit 的两个热区正中，档位写在中间。
+// The Metro auto-turn row: "自动翻页" on the left, − / + as light gray square keys centered on auto_turn_row_hit's two hit
 // areas, the level between them.
 #define AUTO_MINUS_X 300   // auto_turn.c 的 − 键左边 / Left of auto_turn.c's minus key
 #define AUTO_PLUS_X (TR_W - TR_MARGIN - AUTO_TURN_BTN_W)
 static void draw_auto_row(uint8_t* fb, int y, int level) {
     const int cy = y + AUTO_TURN_ROW_H / 2, r = AUTO_TURN_ROW_H / 2, w = AUTO_TURN_BTN_W;
     tr_text(fb, TR_MARGIN, cy - TR_S(14) - TR_S(2), TR_S(28), T("自动翻页"), EPD_DRAW_ALIGN_LEFT, false);
-    tr_ring(fb, AUTO_MINUS_X + w / 2, cy, r, "−");
-    tr_ring(fb, AUTO_PLUS_X + w / 2, cy, r, "+");
+    tr_key(fb, AUTO_MINUS_X + w / 2, cy, r, "−", false);
+    tr_key(fb, AUTO_PLUS_X + w / 2, cy, r, "+", false);
     char label[16];
     if (level > 0) snprintf(label, sizeof(label), T("%d 秒"), level * AUTO_TURN_STEP_S);
     else snprintf(label, sizeof(label), T("关"));
@@ -838,8 +841,8 @@ static void draw_shelf(uint8_t* fb) {
     if (s_last[0]) {
         // Metro：没有底色的一段，上面一行小号粗体灰字“继续看”，下面小封面、标题和进度。/ Metro: a section with no
         // fill, a small bold gray "继续看" caption above the small cover, title and progress.
-        // K 版：和书库的继续阅读一样，铺在浅灰底上，标题右边的留白画淡山影。/ K style: like the library's continue
-        // reading, on a light gray area with faint hills in the space right of the title.
+        // K 版：和书库的继续阅读一样，铺在带黑竖线的浅灰底上。/ K style: like the library's continue
+        // reading, on a light gray area with a black bar.
         const int right = card.x + card.width - TR_S(10), top = card.y + TR_S(38), tx = card.x + MINI_W + TR_S(22);
         tr_text(fb, card.x, card.y, TR_S(24), T("继续看"), EPD_DRAW_ALIGN_LEFT, true);
         tr_text(fb, card.x + card.width, card.y, TR_S(24), T("接着看 →"), EPD_DRAW_ALIGN_RIGHT, true);
@@ -848,11 +851,6 @@ static void draw_shelf(uint8_t* fb) {
         char title[200];
         snprintf(title, sizeof(title), "%s", s_last_title);
         tr_fit(title, TR_S(32), right - tx);
-        const int title_w = ttf_text_width_px(TR_S(32), title);
-        const int ridge_x = tx + title_w + TR_S(30) > tx + (right - tx) / 2 ? tx + title_w + TR_S(30) : tx + (right - tx) / 2;
-        if (area.x + area.width - ridge_x > TR_S(80))
-            tr_ridge(fb, (EpdRect){ridge_x, area.y + TR_S(4), area.x + area.width - TR_S(4) - ridge_x, TR_S(50)},
-                     TR_GRAY_SURFACE);
         draw_cover(fb, (EpdRect){card.x, top, MINI_W, MINI_H}, s_last_owner, s_last_title, true);
         tr_text_on(fb, tx, top + TR_S(4), TR_S(32), title, EPD_DRAW_ALIGN_LEFT, true, UI_GRAY_BLACK, TR_GRAY_SURFACE);
         const int pct = s_last_pages ? (s_last_page + 1) * 100 / s_last_pages : 0;
@@ -1322,9 +1320,9 @@ static void draw_reader(uint8_t* fb) {
 }
 
 // 工具条（盖在漫画页上的一层）：顶部像 Metro 页头（小号灰字“‹ 漫画”，下面细体标题），底部面板上沿一条粗黑线，里面页码、
-// 进度、细线圆圈工具、自动翻页和上一话 / 下一话方框按钮。
+// 进度、浅灰方块工具、自动翻页和上一话 / 下一话方框按钮。
 // The toolbar, a layer over the comic page: the top looks like the Metro header (a small gray "‹ 漫画" over the
-// title in light type); the bottom panel has a thick black top edge and holds pages, progress, thin circle tools,
+// title in light type); the bottom panel has a thick black top edge and holds pages, progress, light gray square tools,
 // auto turn and the square previous / next episode buttons.
 static void draw_toolbar(uint8_t* fb) {
     char label[200];
@@ -1347,18 +1345,19 @@ static void draw_toolbar(uint8_t* fb) {
     tr_progress(fb, TR_MARGIN, SEEK_Y, TR_W - 2 * TR_MARGIN, s_page_count ? (s_cur + 1) * 100 / s_page_count : 0);
     const int col = (TR_W - 2 * TR_MARGIN) / 3;
     for (int i = 0; i < 3; i++) {
-        // 每个工具：细线圆圈里画图标，名字在圈下。/ Each tool: the icon in a thin circle with the name below.
+        // 每个工具：浅灰方块里画图标，名字在下面。/ Each tool: the icon in a light gray square, its name below.
         const int cx = TR_MARGIN + col * i + col / 2, cy = TOOL_Y + TR_S(22);
-        tr_ring(fb, cx, cy, TR_S(32), NULL);
+        tr_key(fb, cx, cy, TR_S(34), NULL, false);
         const char* name;
         if (i == 0) {
-            tr_icon(fb, TR_ICON_TOC, cx, cy, false);
+            tr_icon_on(fb, TR_ICON_TOC, cx, cy, UI_GRAY_BLACK, TR_GRAY_SURFACE);
             name = s_vol_index >= 0 ? T("话列表") : T("详情");
         } else if (i == 1) {
-            tr_text(fb, cx, cy - TR_S(17) - TR_S(2), TR_S(30), s_rtl ? "←" : "→", EPD_DRAW_ALIGN_CENTER, true);
+            tr_text_on(fb, cx, cy - TR_S(17) - TR_S(2), TR_S(30), s_rtl ? "←" : "→", EPD_DRAW_ALIGN_CENTER, true,
+                       UI_GRAY_BLACK, TR_GRAY_SURFACE);
             name = s_rtl ? T("右→左") : T("左→右");
         } else {
-            tr_icon(fb, TR_ICON_COMIC, cx, cy, false);
+            tr_icon_on(fb, TR_ICON_COMIC, cx, cy, UI_GRAY_BLACK, TR_GRAY_SURFACE);
             name = T("漫画");
         }
         tr_text(fb, cx, TOOL_Y + TR_S(62), TR_S(26), name, EPD_DRAW_ALIGN_CENTER, false);

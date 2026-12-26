@@ -260,6 +260,7 @@ static void draw_fonts(uint8_t* fb, const font_geom_t* g, int leaf) {
     const int first = leaf * g->per_page;
     tr_text_on(fb, TR_MARGIN, g->label_y, FONT_LABEL_PX, T("TF 卡和内置字体"), EPD_DRAW_ALIGN_LEFT, true,
                TR_GRAY_SECONDARY, UI_GRAY_WHITE);
+    tr_item_rules(fb, g->list_y, g->item_h, n - first < g->per_page ? n - first : g->per_page);
     for (int row = 0; row < g->per_page; row++) {
         const int index = first + row;
         if (index >= n) break;

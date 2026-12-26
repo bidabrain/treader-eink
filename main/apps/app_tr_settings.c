@@ -346,7 +346,7 @@ static void draw_home(uint8_t* fb) {
         tr_icon(fb, ICONS[i], TR_MARGIN + TR_S(20), y + h / 2, false);
         const char* name = i == C_LANG ? NAMES[i] : T(NAMES[i]);
         tr_text(fb, tx, y + (h - px) / 2 - TR_S(2), px, name, EPD_DRAW_ALIGN_LEFT, false);
-        draw_chevron(fb, y, h);
+        tr_chevron(fb, TR_W - TR_MARGIN - TR_S(6), y + h / 2, TR_S(7), 1);
         char value[64];
         home_value((cat_t)i, value, sizeof(value));
         if (!value[0]) continue;
@@ -357,23 +357,17 @@ static void draw_home(uint8_t* fb) {
     // 组间细线：壁纸之后、在线升级之后（显示 / 传书升级 / 联网设备三组）。/ Hairlines between groups: after wallpaper
     // and after online update (display, transfer and update, network and device).
     for (int i = 0; i < C_COUNT - 1; i++)
-        if (i == C_WALL || i == C_UPDATE) tr_hline(fb, HOME_TOP + (i + 1) * h, TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
-    // 最后一行和标签栏之间够空才画淡山影，锚在右下。/ Faint hills only when there is room between the last row and the
-    // tab bar, anchored bottom-right.
-    const int last = HOME_TOP + C_COUNT * h, room = TR_TABS_Y - last;
-    if (room >= TR_S(56)) {
-        const int rh = room - TR_S(8) < TR_S(80) ? room - TR_S(8) : TR_S(80);
-        tr_ridge(fb, (EpdRect){0, TR_TABS_Y - rh, TR_W, rh}, UI_GRAY_WHITE);
-    }
+        if (i == C_WALL || i == C_UPDATE) tr_hline(fb, HOME_TOP + (i + 1) * h, tx, TR_W - TR_MARGIN - tx, true);
 }
 
 // 一行大分类（首页和传书页共用）。h 比标准行矮时内容整体上移居中。/ One large category row (home and the
 // transfer page share it). When h is below the standard height the content moves up to stay centred.
 static void draw_cat(uint8_t* fb, int y, int h, tr_icon_t icon, const char* name, const char* summary, bool last) {
-    // Metro 列表项：大字名字，下面一行灰色摘要；不画图标、箭头和分隔线。/ Metro list item: the name in large type
-    // with a gray summary below; no icon, chevron or divider.
+    // Metro 列表项：大字名字，下面一行灰色摘要；不画图标；上下各一条细灰线，相邻两行共用。/ Metro list
+    // item: the name in large type with a gray summary below, no icon; a thin rule above and below, shared by neighbors.
     (void)icon;
     (void)last;
+    tr_item_rules(fb, y, h, 1);
     tr_item(fb, y, h, name, summary, TR_W - TR_MARGIN - TR_S(30), false, false);
     draw_chevron(fb, y, h);
 }
@@ -429,6 +423,7 @@ static bool strip_chevron(char* v) {
 // Rows from top, h each: the gray value under the name; a switch row says on or off, with the square switch on the
 // right.
 static void draw_rows(uint8_t* fb, const row_t* rows, int n, int top, int h) {
+    tr_item_rules(fb, top, h, n);
     for (int i = 0; i < n; i++) {
         const row_t* r = &rows[i];
         const int y = top + i * h;
@@ -478,7 +473,7 @@ static void draw_edit(uint8_t* fb) {
     // frame is dark gray.
     EpdRect f = {TR_MARGIN, fy, TR_W - 2 * TR_MARGIN, fh};
     // K 版输入框：圆角细框。/ K-style text field: a rounded hairline frame.
-    tr_frame_round(fb, f);
+    tr_field(fb, f);
     const bool secret = s_edit == E_PX_PASS;
     char shown[TR_KBD_TEXT_MAX];
     if (secret) {
@@ -868,6 +863,10 @@ static void draw_light_page(uint8_t* fb) {
     app_settings_frontlight(&on, &brightness, &warmth);
     s_light_drawn = light_key();
     const light_geo_t g = light_geo();
+    // 细线分开开关、亮度和冷暖三组。/ Thin rules set apart the switch, brightness and warmth.
+    tr_item_rules(fb, g.sw_y, g.row_h, 1);
+    tr_item_rules(fb, g.warm_y, g.row_h, 0);
+    tr_item_rules(fb, g.warm.y + g.warm.height + TR_S(8), g.row_h, 0);
     tr_item(fb, g.sw_y, g.row_h, T("开启前光"), on ? T("开") : T("关"), TR_W - TR_MARGIN - tr_switch_width() - TR_S(24),
             false, false);
     tr_switch(fb, TR_W - TR_MARGIN, g.sw_y + g.row_h / 2, on);

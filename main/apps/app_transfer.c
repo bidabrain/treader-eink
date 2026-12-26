@@ -422,6 +422,8 @@ static void draw_networks(uint8_t* fb) {
     snprintf(note, sizeof(note), "%s", s_scan_pending ? T("正在扫描，请稍候…") : s_network_message[0] ? s_network_message : count);
     fit_label(note, NET_TEXT_PX, ui_content_width());
     tr_text_dim(fb, TR_MARGIN, g.note_y, NET_TEXT_PX, note, EPD_DRAW_ALIGN_LEFT);
+    const int shown = (int)(s_network_count - s_network_page * g.rows);
+    if (s_network_count) tr_item_rules(fb, g.list_y, g.row_h, shown < g.rows ? shown : g.rows);
     for (int row = 0; row < g.rows; ++row) {
         size_t index = s_network_page * g.rows + row;
         if (index >= s_network_count) break;
@@ -500,6 +502,8 @@ static void draw_saved(uint8_t* fb) {
     else snprintf(note, sizeof(note), T("%d 个网络 · 第 %d/%d 页"), s_known_count, s_known_page + 1, pages);
     fit_label(note, NET_TEXT_PX, ui_content_width());
     tr_text_dim(fb, TR_MARGIN, g.note_y, NET_TEXT_PX, note, EPD_DRAW_ALIGN_LEFT);
+    const int shown = s_known_count - s_known_page * g.rows;
+    if (s_known_count) tr_item_rules(fb, g.list_y, g.row_h, shown < g.rows ? shown : g.rows);
     for (int row = 0; row < g.rows; ++row) {
         const int index = s_known_page * g.rows + row;
         if (index >= s_known_count) break;
@@ -544,7 +548,7 @@ static void draw_password(uint8_t* fb) {
                EPD_DRAW_ALIGN_LEFT, false);
     // K 版输入框：圆角细框。/ K-style text field: a rounded hairline frame.
     const EpdRect field = g.field;
-    tr_frame_round(fb, field);
+    tr_field(fb, field);
     char shown[PASSWORD_MAX + 1];
     if (s_password_visible) memcpy(shown, s_password, len + 1);
     else { memset(shown, '*', len); shown[len] = 0; }

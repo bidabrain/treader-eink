@@ -520,6 +520,7 @@ static void draw_sources(uint8_t* fb) {
         tr_wrap(fb, TR_MARGIN, LIST_Y + TR_S(60), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42),
                 T("还没有书源。点“添加书源”，填上 OPDS 目录地址；书库要账号的话也填上用户名和密码。"), 4);
     }
+    if (s_src_n) tr_item_rules(fb, LIST_Y, SRC_ROW_H, s_src_n < src_per_page() ? s_src_n : src_per_page());
     for (int i = 0; i < s_src_n && i < src_per_page(); ++i) {
         const int y = LIST_Y + i * SRC_ROW_H;
         char host[96];
@@ -537,6 +538,7 @@ static void draw_form(uint8_t* fb) {
     sub_line(fb, T("点一行修改"));
     static const char* const LABELS[4] = {N_("名称"), N_("地址"), N_("用户名（可不填）"), N_("密码（可不填）")};
     const char* values[4] = {s_form.name, s_form.url, s_form.user, s_form.pass[0] ? "••••••" : ""};
+    tr_item_rules(fb, LIST_Y, FORM_ROW_H, 4);
     for (int i = 0; i < 4; ++i) {
         // Metro 列表项：字段名，下面灰色的值；地址留结尾那段。/ Metro item: the field name with the gray value below;
         // the address keeps its end.
@@ -572,7 +574,7 @@ static void draw_edit(uint8_t* fb) {
     }
     // K 版输入框：圆角细框。/ K-style text field: a rounded hairline frame.
     const EpdRect f = {TR_MARGIN, fy, TR_W - 2 * TR_MARGIN, fh};
-    tr_frame_round(fb, f);
+    tr_field(fb, f);
     const char* tail = tr_tail_fit(s_kbd.text, TR_S(34), f.width - TR_S(60));
     const int ty = f.y + (fh - TR_S(34)) / 2 - TR_S(2);
     tr_text(fb, f.x + TR_S(20), ty, TR_S(34), tail, EPD_DRAW_ALIGN_LEFT, false);
@@ -609,6 +611,10 @@ static void draw_feed(uint8_t* fb) {
         // A book: the title with author and formats below. A sub-catalog: a light gray row with the bold name, then a
         // folder icon and its own description below; the whole row is one entry.
         if (e->acq_count) {
+            // 细线只画在书的上下，浅灰的子目录行自己分得开。/ Thin rules go around books only; the light gray catalog rows
+            // stand apart on their own.
+            if (!i || e[-1].acq_count) tr_item_rules(fb, y, FEED_ROW_H, 0);
+            if (first + i + 1 == s_feed.count || i + 1 == feed_per_page()) tr_item_rules(fb, y + FEED_ROW_H, FEED_ROW_H, 0);
             tr_item(fb, y, FEED_ROW_H, e->title, sub, TR_W - TR_MARGIN, false, false);
             continue;
         }

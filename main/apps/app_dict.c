@@ -114,6 +114,7 @@ static void draw_main(uint8_t* fb) {
     tr_header(fb, T("内容来源"), T("字典"));
     const int h = main_h(), right = TR_W - TR_MARGIN;
     const bool on = app_settings_dict_on();
+    tr_item_rules(fb, TOP, h, 5);
     tr_item(fb, TOP, h, T("长按查词"), on ? T("已开启") : T("关着时长按打开目录"), right - tr_switch_width(), false, false);
     tr_switch(fb, right, TOP + h / 2, on);
     for (int l = 1; l <= 3; ++l) {
@@ -144,6 +145,7 @@ static void draw_lang(uint8_t* fb) {
     tr_header(fb, T("字典"), book_name(s_lang));
     const int h = lang_h(), right = TR_W - TR_MARGIN;
     const dict_lang_t cur = tr_dict_target(s_lang);
+    tr_item_rules(fb, TOP, h, 4);
     for (int i = 0; i < 4; ++i) {
         const dict_lang_t to = TARGETS[i];
         char label[48];
@@ -158,6 +160,7 @@ static void draw_lang(uint8_t* fb) {
     const int n = extra_rows(ids), y = TOP + 4 * h + TR_S(50);
     if (!n) return;
     tr_text_dim(fb, TR_MARGIN, y - TR_S(36), TR_S(24), T("先用哪一本，查不到再查其余的"), EPD_DRAW_ALIGN_LEFT);
+    tr_item_rules(fb, y, h, n);
     for (int i = 0; i < n; ++i) {
         const bool on = dict_first(s_lang, cur) == ids[i];
         tr_item(fb, y + i * h, h, dict_item(ids[i])->name, NULL, right - TR_S(56), on, false);
@@ -169,7 +172,9 @@ static int list_pages(void) { return dict_count() ? (dict_count() + LIST_ROWS - 
 static void draw_list(uint8_t* fb) {
     tr_header(fb, T("字典"), T("TF 卡上的字典"));
     const int h = list_h(), right = TR_W - TR_MARGIN;
+    const int left = dict_count() - s_page * LIST_ROWS;
     if (!dict_count()) draw_status(fb, TOP + TR_S(8));
+    else tr_item_rules(fb, TOP, h, left < LIST_ROWS ? left : LIST_ROWS);
     for (int k = 0; k < LIST_ROWS; ++k) {
         const dict_info_t* d = dict_item(s_page * LIST_ROWS + k);
         if (!d) break;
@@ -190,6 +195,7 @@ static void draw_fix(uint8_t* fb) {
     tr_header(fb, T("TF 卡上的字典"), T("字典方向"));
     if (!d) return;
     const int right = TR_W - TR_MARGIN;
+    tr_item_rules(fb, TOP, TR_ITEM_H, 2);
     tr_item(fb, TOP, TR_ITEM_H, T("词头语言"), lang_name(d->from), right - TR_S(30), false, false);
     tr_item(fb, TOP + TR_ITEM_H, TR_ITEM_H, T("释义语言"), lang_name(d->to), right - TR_S(30), false, false);
     for (int i = 0; i < 2; ++i) tr_chevron_small(fb, right - TR_S(6), TOP + i * TR_ITEM_H + TR_ITEM_H / 2, TR_S(8), TR_GRAY_SECONDARY);

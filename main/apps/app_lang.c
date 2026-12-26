@@ -48,6 +48,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     // 第一次开机还没选，三项都是黑色常规字；之后选中的粗黑，其余灰色。/ Before the first choice all three are plain
     // black; afterwards the chosen one is bold black and the rest gray.
     const tr_lang_t cur = tr_lang();
+    tr_item_rules(fb, LANG_ROW_Y, LANG_ROW_H, TR_LANG_COUNT);
     for (int i = 0; i < TR_LANG_COUNT; i++) {
         const EpdRect r = lang_rect(i);
         const bool on = !s_first && i == (int)cur;

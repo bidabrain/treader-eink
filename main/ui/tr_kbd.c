@@ -267,7 +267,10 @@ static int label_px(const char* label, int px, int key_w) {
 
 void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd) {
     epd_fill_rect(tr_kbd_area(), UI_GRAY_WHITE, fb);
-    tr_hline(fb, TR_KBD_TOP, 0, TR_W, false);
+    // 上沿和标题下的分隔一样：短黑线接细灰线。/ The top edge matches the rule under a title: a short black bar on a thin
+    // gray line.
+    epd_fill_rect((EpdRect){0, TR_KBD_TOP + TR_S(1), TR_W, 1}, TR_GRAY_LINE, fb);
+    tr_title_rule(fb, TR_KBD_TOP);
     if (composing_mode(kbd)) {
         tr_text(fb, TR_MARGIN, COMP_Y, TR_S(30), kbd->comp, EPD_DRAW_ALIGN_LEFT, true);
         int xs[TR_KBD_CANDS], ws[TR_KBD_CANDS];
@@ -314,7 +317,7 @@ void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd) {
                 epd_fill_rect((EpdRect){cx - d, cy - half + d, 2 * d + 1, 1}, ink, fb);
             epd_fill_rect((EpdRect){cx - TR_S(6), cy, TR_S(12) + 1, TR_S(14)}, ink, fb);
         } else if (k->id == K_GO) {
-            ui_fill_round_rect(fb, k->r, TR_RADIUS, UI_GRAY_BLACK);
+            ui_fill_round_rect(fb, k->r, TR_RADIUS_BUTTON, UI_GRAY_BLACK);
             const int px = label_px(label, TR_S(30), k->r.width);
             tr_text_inv(fb, cx, k->r.y + (k->r.height - px) / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_CENTER, true);
         } else if (k->id >= K_FN_LEFT && k->id != K_SPACE) {
@@ -323,7 +326,7 @@ void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd) {
             const int px = label_px(label, TR_S(28), k->r.width);
             tr_text(fb, cx, k->r.y + (k->r.height - px) / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_CENTER, false);
         } else {
-            ui_fill_round_rect(fb, k->r, TR_RADIUS, KEY_GRAY);
+            ui_fill_round_rect(fb, k->r, TR_S(10), KEY_GRAY);
             const int px = label_px(label, k->id == K_SPACE ? TR_S(30) : TR_S(36), k->r.width);
             tr_text_on(fb, cx, k->r.y + (k->r.height - px) / 2 - TR_S(2), px, label, EPD_DRAW_ALIGN_CENTER, false,
                        UI_GRAY_BLACK, KEY_GRAY);
