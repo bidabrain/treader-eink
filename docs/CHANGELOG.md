@@ -6,6 +6,7 @@ User-visible changes by date and author; Git retains implementation history. See
 ## 下一版（开发中） / Next version (in development)
 
 - 界面换成“纸页”风格：底部标签栏图标在上、文字在下，当前一格是黑色胶囊；一级页标题下有短黑线接细灰线；图标重画得更粗更清楚；浅灰信息区改成直角、左边一条黑竖线；设置、书源、字典、Wi-Fi 等列表加细灰分隔线；阅读和漫画工具条的圆圈键改成浅灰方块，按钮和输入框圆角加大；首页去掉山影，统计图改成细柱。功能和点按位置不变。/ The UI moves to a "paper" look: the bottom tabs put the icon above the label with a black capsule on the current one; top-level titles get a short black bar on a thin gray line; icons are redrawn heavier and clearer; light gray information areas are square with a black bar on the left; lists in Settings, online sources, the dictionary, Wi-Fi and others gain thin gray dividers; the round keys in the reader and comics toolbars become light gray squares, with larger corners on buttons and text fields; the home page drops the hills and its chart uses slim bars. Features and touch positions are unchanged.
+- 存储管理新增“重置”：一次清掉阅读进度和统计、封面和其他缓存、保存的 Wi-Fi、网上书源、锁屏密码和全部设置，重启后从选语言开始；书、漫画、字体、拼音词库、字典和壁纸图片都保留。要点两次确认，设了锁屏密码还要先输对。/ Storage gains "Reset": it clears reading progress and statistics, covers and other caches, saved Wi-Fi, online sources, the lock PIN and every setting at once, then restarts into choosing a language; books, comics, fonts, the pinyin lexicon, dictionaries and wallpapers stay. It takes two confirmations, plus the lock PIN when one is set.
 
 ## Treader 2.0.7
 

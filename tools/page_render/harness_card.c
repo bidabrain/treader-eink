@@ -88,6 +88,14 @@ void hr_scenes(void) {
     shot_ask("ask");
     s_armed = true;
     shot_ask("ask_armed");
+#ifndef HR_BASELINE
+    s_ask_reset = true;
+    s_armed = false;
+    shot_ask("reset_ask");
+    s_armed = true;
+    shot_ask("reset_ask_armed");
+    s_ask_reset = false;
+#endif
     s_view = V_WORKING;
     shot("working");
 }

@@ -5,6 +5,8 @@
  * 存储管理：TF 卡用了多少、各类文件各占多少（一条分段的占用条加图例），进入文件管理，重新挂载，格式化。格式化前有
  * 两步确认，做完建好 Treader 用的文件夹。从设置首页进入，不在菜单里。Metro 样式：页头写“设置”，点页头返回；按钮在
  * 屏幕底部一排；格式化的确认是从顶上落下的白条，下面的页面压暗。
+ * 重置：清掉进度、缓存、保存的 Wi-Fi、书源和全部设置，书和自己放的文件都留着；同样两步确认，设了锁屏密码还要输对，
+ * 然后登记并重启，由开机时的 tr_reset 来清。
  * 占用统计：已用和可用问文件系统；各类文件用 FatFs 逐个目录加起来（按簇取整），分在每次 on_tick 里做一小段，不挡
  * 触摸；“其他”是已用减去各类。结果记在内存里，卡没换、可用空间没变就不重算。
  *
@@ -12,13 +14,15 @@
  * manager, remount and format. Formatting needs two confirmations and then creates the folders Treader uses. Opened
  * from the settings home; not in the menu. Metro style: the header names "settings" and a tap on it goes back; the
  * buttons are a row at the screen bottom; the format confirmation is a band dropping from the top over the dimmed page.
+ * Reset: clears progress, caches, saved Wi-Fi, sources and every setting while books and the user's own files stay; the
+ * same two confirmations plus the lock PIN when one is set, then the request is recorded and tr_reset clears at boot.
  * Usage: used and free come from the filesystem; each kind is summed folder by folder through FatFs (rounded up to
  * clusters), a short slice per on_tick so touches are not held up; "other" is used minus the kinds. The result stays in
  * memory and is not recomputed while the card and its free space are unchanged.
  *
- * 冻结：格式化只在用户两次确认后执行；后台联网任务在跑时拒绝；格式化前先切回内置字体，不留卡上的句柄；统计打开的
+ * 冻结：格式化和重置只在用户两次确认后执行；后台联网任务在跑时拒绝；格式化前先切回内置字体，不留卡上的句柄；统计打开的
  * 目录在重新挂载、格式化、锁屏、拔卡和离页前都要关掉。
- * Frozen: format only after two user confirmations; refuse while a background network job runs; switch to the
+ * Frozen: format and reset only after two user confirmations; refuse while a background network job runs; switch to the
  * built-in font first so no card handle stays open; folders opened by the usage scan are closed before remounting,
  * formatting, locking, media loss and leaving the page.
  */
@@ -36,8 +40,12 @@
 #include "esp_vfs_fat.h"
 #include "ff.h"
 #include "pinyin_ime.h"
+#include "settings.h"
+#include "sleep.h"
 #include "tr_board.h"
 #include "tr_lock.h"
+#include "tr_pin.h"
+#include "tr_reset.h"
 #include "tr_time.h"
 #include "tr_ui.h"
 #include "treader_net.h"
@@ -54,9 +62,12 @@ extern const app_desc_t app_tr_settings;
 extern const app_desc_t app_tr_files;
 
 typedef enum { V_INFO, V_ASK, V_WORKING } view_t;
+// 底部的按钮；卡没挂上时没有“重置”。/ The bottom buttons; "reset" needs a mounted card.
+typedef enum { B_REMOUNT, B_RESET, B_FORMAT } button_t;
 
 static view_t s_view;
-static bool s_armed;          // 已经点过一次“清空并格式化” / "Erase" tapped once already
+static bool s_armed;          // 确认条的主要操作已经点过一次 / The band's main action tapped once already
+static bool s_ask_reset;      // 确认的是重置，不是格式化 / The band asks about the reset, not the format
 static bool s_remounting;
 static char s_msg[96];
 static tr_sd_info_t s_info;
@@ -317,6 +328,14 @@ static void draw_usage(uint8_t* fb, const geo_t* g) {
     tr_chevron_small(fb, TR_W - TR_MARGIN - TR_S(6), g->files + g->files_h / 2, TR_S(8), TR_GRAY_SECONDARY);
 }
 
+static int info_buttons(button_t ids[3]) {
+    int n = 0;
+    ids[n++] = B_REMOUNT;
+    if (card_ok()) ids[n++] = B_RESET;
+    ids[n++] = B_FORMAT;
+    return n;
+}
+
 static void draw_info(uint8_t* fb) {
     const geo_t g = geo();
     int note = g.note;
@@ -333,21 +352,29 @@ static void draw_info(uint8_t* fb) {
     if (msg[0]) tr_wrap(fb, TR_MARGIN, note, TR_W - 2 * TR_MARGIN, TR_S(26), TR_S(36), msg, 2);
     if (s_info.present) {
         // 格式化删掉所有东西，不用黑底强调。/ Formatting erases everything, so it is not emphasized in black.
-        const char* labels[2] = {T("重新挂载"), T("格式化 TF 卡")};
-        const bool filled[2] = {false, s_info.needs_format};
-        tr_buttons(fb, BTN_Y, labels, filled, 2);
+        button_t ids[3];
+        const char* labels[3];
+        bool filled[3];
+        const int n = info_buttons(ids);
+        for (int i = 0; i < n; i++) {
+            labels[i] = ids[i] == B_REMOUNT ? T("重新挂载") : ids[i] == B_RESET ? T("重置") : T("格式化 TF 卡");
+            filled[i] = ids[i] == B_FORMAT && s_info.needs_format;
+        }
+        tr_buttons(fb, BTN_Y, labels, filled, n);
     }
 }
 
-// 格式化确认条：从顶上落下，两段说明，“清空并格式化”（黑底，在左）和“取消”；点过一次后按钮下面提醒不能撤销。
+// 格式化和重置共用的确认条：从顶上落下，两段说明，“清空并格式化”或“清除并重启”（黑底，在左）和“取消”；点过一次后按钮下面提醒不能撤销。
 // 高度按说明的行数算，提醒那一行总是留着，点第一次时条不变高。
-// The format band drops from the top with two paragraphs, "erase and format" (filled, left) and "cancel"; after the
+// The band shared by format and reset drops from the top with two paragraphs, "erase and format" or "clear and restart" (filled, left) and "cancel"; after the
 // first tap a line under the buttons warns it cannot be undone. Its height follows the paragraphs; the warning line
 // is always reserved so the band keeps its size on the first tap.
 static const char* ask_text1(void) {
+    if (s_ask_reset) return T("会清掉：阅读进度和统计、封面和其他缓存、保存的 Wi-Fi、网上书源、锁屏密码和全部设置，无法恢复。");
     return T("TF 卡上的所有文件都会被删除，无法恢复：书籍和阅读用的文件、字体、拼音词库、壁纸。");
 }
 static const char* ask_text2(void) {
+    if (s_ask_reset) return T("会保留：书、漫画、字体、拼音词库、字典和壁纸图片。清完自动重启，从选语言开始。");
     return T("格式化后会建好 Treader 需要的文件夹。字体和拼音词库要从电脑重新复制到 fonts 和 ime。");
 }
 #define ASK_W (TR_W - 2 * TR_MARGIN)
@@ -370,10 +397,10 @@ static void draw_ask(uint8_t* fb) {
     for (int y = band_h; y < TR_H; y += 2)
         for (int x = (y / 2) % 2; x < TR_W; x += 2) epd_draw_pixel(x, y, 0x80, fb);
     const int y = tr_band(fb, band_h);
-    tr_text(fb, TR_MARGIN, y, TR_S(44), T("格式化 TF 卡？"), EPD_DRAW_ALIGN_LEFT, true);
+    tr_text(fb, TR_MARGIN, y, TR_S(44), s_ask_reset ? T("恢复成全新状态？") : T("格式化 TF 卡？"), EPD_DRAW_ALIGN_LEFT, true);
     tr_wrap(fb, TR_MARGIN, y + TR_S(80), ASK_W, ASK_PX, ASK_LH, ask_text1(), 5);
     tr_wrap(fb, TR_MARGIN, p2_y, ASK_W, ASK_PX, ASK_LH, ask_text2(), 4);
-    const char* labels[2] = {s_armed ? T("再点一次确认") : T("清空并格式化"), T("取消")};
+    const char* labels[2] = {s_armed ? T("再点一次确认") : s_ask_reset ? T("清除并重启") : T("清空并格式化"), T("取消")};
     const bool filled[2] = {true, false};
     tr_buttons(fb, btn_y, labels, filled, 2);
     if (s_armed)
@@ -437,6 +464,26 @@ static void do_format(void) {
     usage_refresh();
 }
 
+// 重置：设了锁屏密码先输对，免得拿到设备的人用它绕过密码；登记好就重启，清除在开机时做。
+// Reset: with a lock PIN set it must be entered first, so nobody holding the device gets around it; once recorded,
+// restart, and the clearing happens at boot.
+static void do_reset(app_ctx_t* ctx) {
+    if (app_settings_pin_enabled()) {
+        char pin[5];
+        if (tr_pin_pad(ctx->hl, T("重置"), T("输入当前密码"), true, 60000, 0, pin) != TR_PIN_ENTERED) return;
+        const bool ok = app_settings_pin_check(pin);
+        memset(pin, 0, sizeof(pin));
+        if (!ok) { snprintf(s_msg, sizeof(s_msg), "%s", T("密码不对，没有重置")); return; }
+    }
+    refresh();
+    if (!card_ok() || tr_reset_request(s_info.capacity_bytes) != ESP_OK) {
+        snprintf(s_msg, sizeof(s_msg), "%s", T("没能开始重置，请再试一次"));
+        return;
+    }
+    scan_stop();
+    app_restart_now();
+}
+
 /* ---- 事件 / Events ---- */
 
 static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
@@ -452,6 +499,11 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
         if (b != 0) return APP_REDRAW_NONE;
         if (!s_armed) { s_armed = true; return APP_REDRAW_PAGE; }
         s_armed = false;
+        if (s_ask_reset) {
+            s_view = V_INFO;
+            do_reset(ctx);
+            return APP_REDRAW_FULL;
+        }
         s_view = V_WORKING;
         return APP_REDRAW_PAGE;
     }
@@ -464,15 +516,15 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
         ctx->request_app = &app_tr_files;
         return APP_REDRAW_NONE;
     }
-    const int b = tr_buttons_hit(BTN_Y, 2, x, y);
+    button_t ids[3];
+    const int b = tr_buttons_hit(BTN_Y, info_buttons(ids), x, y);
     if (b < 0) return APP_REDRAW_NONE;
-    const bool left = b == 0;
     if (!s_info.present) return APP_REDRAW_NONE;
     if (tr_net_busy()) {
         snprintf(s_msg, sizeof(s_msg), T("后台联网还在进行，等它结束再操作。"));
         return APP_REDRAW_PAGE;
     }
-    if (left) {
+    if (ids[b] == B_REMOUNT) {
         scan_stop();
         s_usage.sized = false;
         // 重新挂载前同样先放开卡上的字体。/ Release the card font before remounting too.
@@ -486,6 +538,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
         return APP_REDRAW_PAGE;
     }
     s_msg[0] = 0;
+    s_ask_reset = ids[b] == B_RESET;
     s_view = V_ASK;
     return APP_REDRAW_PAGE;
 }

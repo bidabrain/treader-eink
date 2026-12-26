@@ -378,6 +378,8 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"代理用户名", {"Proxy user name", "프록시 사용자 이름"}},
     {"休息后再试。", {"Rest, then try again.", "쉬었다가 다시 해 봐요."}},
     {"休息是为了走更远。", {"Rest so you can go further.", "쉬는 건 더 멀리 가기 위해서예요."}},
+    {"会保留：书、漫画、字体、拼音词库、字典和壁纸图片。清完自动重启，从选语言开始。", {"Keeps books, comics, fonts, the pinyin lexicon, dictionaries and wallpapers. Restarts when done and asks for the language.", "책, 만화, 글꼴, 병음 사전, 사전, 배경화면 이미지는 그대로 둬요. 끝나면 다시 시작해 언어 선택부터 시작해요."}},
+    {"会清掉：阅读进度和统计、封面和其他缓存、保存的 Wi-Fi、网上书源、锁屏密码和全部设置，无法恢复。", {"Clears reading progress and statistics, covers and other caches, saved Wi-Fi, online sources, the lock PIN and all settings. This cannot be undone.", "읽기 진도와 통계, 표지 등 캐시, 저장한 Wi-Fi, 온라인 소스, 잠금 비밀번호와 모든 설정을 지워요. 되돌릴 수 없어요."}},
     {"会装上 GitHub 上这个版本号的最新构建，替换当前固件。", {"Installs the latest build of this version from GitHub, replacing the current firmware.", "GitHub에서 이 버전의 최신 빌드를 설치해 현재 펌웨어를 바꿔요."}},
     {"传书", {"Transfer", "책 전송"}},
     {"传书还在占用 Wi-Fi", {"Transfer is using Wi-Fi", "전송이 Wi-Fi를 쓰고 있어요"}},
@@ -721,6 +723,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"密码不对", {"Wrong PIN", "비밀번호가 틀렸어요"}},
     {"密码不对或信号太弱", {"Wrong password or weak signal", "비밀번호가 틀렸거나 신호가 약해요"}},
     {"密码不对，没有关闭", {"Wrong PIN, not turned off", "비밀번호가 틀려 끄지 않았어요"}},
+    {"密码不对，没有重置", {"Wrong PIN; nothing was reset", "비밀번호가 달라 초기화하지 않았어요"}},
     {"密码不对，请重新输入", {"Wrong password; try again", "비밀번호가 틀렸어요. 다시 입력해요"}},
     {"密码不对，还能试 %d 次", {"Wrong PIN, %d tries left", "비밀번호가 틀렸어요. %d번 남았어요"}},
     {"密码可能已更改，请重新输入", {"The password may have changed; enter it again", "비밀번호가 바뀌었을 수 있어요. 다시 입력해요"}},
@@ -839,6 +842,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"思路清晰，适合做决定。", {"A clear mind; good for deciding.", "생각이 맑아요. 결정하기 좋아요."}},
     {"急躁容易伤人伤己。", {"Haste hurts you and others.", "성급함은 남도 나도 다치게 해요."}},
     {"恋人", {"The Lovers", "연인"}},
+    {"恢复成全新状态？", {"Reset to a fresh start?", "처음 상태로 되돌릴까요?"}},
     {"恶魔", {"The Devil", "악마"}},
     {"悉尼", {"Sydney", "시드니"}},
     {"情绪压着，找个出口。", {"Feelings are pent up; let them out.", "감정이 쌓였어요. 풀 곳을 찾아요."}},
@@ -1130,6 +1134,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"正在连接 %s…", {"Connecting to %s…", "%s에 연결 중…"}},
     {"正在连接…", {"Connecting…", "연결 중…"}},
     {"正在连接已保存网络…", {"Connecting to saved network…", "저장된 네트워크에 연결 중…"}},
+    {"正在重置，请勿断电和拔卡…", {"Resetting; keep power and card in…", "초기화 중, 전원과 카드를 빼지 마세요…"}},
     {"正在阅读的书不能删除或改名", {"The book being read can't be deleted or renamed", "읽고 있는 책은 삭제하거나 이름을 바꿀 수 없어요"}},
     {"正常", {"Normal", "보통"}},
     {"此网络认证暂不支持，请选择其他网络", {"This network's security isn't supported, choose another", "이 네트워크의 인증 방식은 지원하지 않아요. 다른 네트워크를 골라요"}},
@@ -1152,6 +1157,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"没有检测到 TF 卡。", {"No SD card found.", "SD 카드를 찾지 못했어요."}},
     {"没有简介", {"No summary", "소개 없음"}},
     {"没查到。可以改一下选中的范围再查。", {"Not found. Change the selection and try again.", "찾지 못했어요. 선택 범위를 바꿔 다시 찾아보세요."}},
+    {"没能开始重置，请再试一次", {"Could not start the reset; try again", "초기화를 시작하지 못했어요. 다시 해 보세요"}},
     {"注释", {"Note", "주석"}},
     {"洛杉矶", {"Los Angeles", "로스앤젤레스"}},
     {"浅睡", {"Light sleep", "얕은 절전"}},
@@ -1174,6 +1180,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"清进度", {"Clear progress", "기록 지우기"}},
     {"清醒独立，看得很透。", {"Clear and independent; you see through.", "냉철하고 독립적이며 꿰뚫어 봐요."}},
     {"清除勾选", {"Clear selection", "선택 해제"}},
+    {"清除并重启", {"Clear and restart", "지우고 다시 시작"}},
     {"清除这部的全部进度", {"Clear all progress for this title", "이 작품의 진행 기록 모두 지우기"}},
     {"清除进度", {"Clear progress", "진행 기록 지우기"}},
     {"清除进度：", {"Clear progress for", "진행 기록 지우기"}},
@@ -1521,6 +1528,8 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"重新扫描 dict 文件夹", {"Rescan the dict folder", "dict 폴더 다시 검색"}},
     {"重新挂载", {"Remount", "다시 마운트"}},
     {"重新提起兴趣，接受邀请。", {"Interest returns; accept an invitation.", "다시 흥미를 찾고 초대를 받아들여요."}},
+    {"重置", {"Reset", "초기화"}},
+    {"重置没有完成，请到存储管理再试一次", {"Reset not finished; try again in Storage", "초기화를 끝내지 못했어요. 저장 공간에서 다시 해 보세요"}},
     {"重试", {"Retry", "다시 시도"}},
     {"重试清理", {"Retry cleanup", "정리 다시 시도"}},
     {"锁屏后", {"After lock", "잠금 후"}},
@@ -1569,4 +1578,4 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"；所选可重试", {"; selected ones can be retried", "; 선택한 항목은 재시도 가능"}},
 };
 
-const int TR_I18N_COUNT = 1557;
+const int TR_I18N_COUNT = 1566;

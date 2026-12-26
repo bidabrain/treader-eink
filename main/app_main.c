@@ -16,6 +16,8 @@
 #include "mem_reclaim.h"
 #include "pinyin_ime.h"
 #include "esp_ota_ops.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include <stdint.h>
 
 #include "app_loop.h"
@@ -29,6 +31,7 @@
 #include "sleep.h"
 #include "tr_board.h"
 #include "tr_i18n.h"
+#include "tr_reset.h"
 #include "tr_ui.h"
 #include "tr_wifi.h"
 #include "ttf_font.h"
@@ -60,13 +63,23 @@ static bool booting_from_soft_sleep(void) {
     return tr_board_boot_by_key();
 }
 
-static void draw_boot_page(uint8_t* fb, bool wake) {
+static void draw_boot_page(uint8_t* fb, bool wake, const char* text) {
     int w, h;
     tr_logo_size(wake, &w, &h);
     const int top = TR_H / 2 - h / 2 - TR_S(40);
     tr_logo(fb, wake, (TR_W - w) / 2, top);
-    tr_text_dim(fb, TR_W / 2, top + h + TR_S(56), TR_S(30), wake ? T("正在载入…") : T("正在启动…"),
-                EPD_DRAW_ALIGN_CENTER);
+    tr_text_dim(fb, TR_W / 2, top + h + TR_S(56), TR_S(30), text, EPD_DRAW_ALIGN_CENTER);
+}
+
+// 存储管理里点过“重置”：清完马上重启，从选语言开始。没清成就说一声，照常开机。
+// "Reset" was chosen in Storage: clear, then restart at once into choosing a language. When it fails, say so and boot
+// as usual.
+static void run_reset(EpdiyHighlevelState* hl, uint8_t* fb) {
+    if (tr_reset_run()) app_restart_now();
+    epd_hl_set_all_white(hl);
+    draw_boot_page(fb, false, T("重置没有完成，请到存储管理再试一次"));
+    update_display_full(hl);
+    vTaskDelay(pdMS_TO_TICKS(3000));
 }
 
 // 选界面语言的页（apps/app_lang.c）。/ The UI language page (apps/app_lang.c).
@@ -103,8 +116,12 @@ void app_main(void) {
     tr_board_boot_rails_on();
     epd_clear();
     epd_hl_set_all_white(&hl);
-    draw_boot_page(framebuffer, booting_from_soft_sleep());
+    const bool reset = tr_reset_pending();
+    const bool wake = !reset && booting_from_soft_sleep();
+    draw_boot_page(framebuffer, wake,
+                   reset ? T("正在重置，请勿断电和拔卡…") : wake ? T("正在载入…") : T("正在启动…"));
     update_display_from_white(&hl);
+    if (reset) run_reset(&hl, framebuffer);
 
     // 再换成设置里的字体；打不开时留着内置字体。/ Then switch to the chosen font; the built-in one stays if it fails.
     const char* font = app_settings_font_path();

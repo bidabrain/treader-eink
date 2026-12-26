@@ -8,10 +8,12 @@
  * gate at boot and on unlock.
  *
  * 冻结：密码开着时，开机和每次从锁屏回来都要先过密码关，过关之前不进任何页面；不操作 30 秒或按电源键回到锁屏睡眠。
- * 输错 5 次以后每次要等一会儿才能再输。忘了密码只能用电脑擦掉 NVS（见 docs/TREADER.md），设备上没有绕过的入口。
+ * 输错 5 次以后每次要等一会儿才能再输。忘了密码只能用电脑擦掉 NVS（见 docs/TREADER.md），设备上没有绕过的入口（存储管理
+ * 里的重置会清掉密码，但要先输对当前密码）。
  * Frozen: with the PIN on, boot and every return from the lock screen pass the gate before any page shows; 30 s
  * without input or the power key go back to the locked sleep. After 5 wrong tries each new try waits a while. A
- * forgotten PIN can only be cleared by erasing NVS from a computer (see docs/TREADER.md); the device has no bypass.
+ * forgotten PIN can only be cleared by erasing NVS from a computer (see docs/TREADER.md); the device has no bypass (the reset in
+ * Storage clears the PIN, but asks for the current one first).
  */
 #pragma once
 

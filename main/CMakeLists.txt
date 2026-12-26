@@ -70,6 +70,8 @@ idf_component_register(
         "app/tr_time.c"
         "app/tr_wifi.c"
         "app/tr_dict.c"
+        "app/tr_reset.c"
+        "book/card_wipe.c"
         "app/auto_turn.c"
         "apps/app_tr_settings.c"
         "apps/app_lang.c"
