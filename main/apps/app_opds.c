@@ -23,6 +23,10 @@
  * its catalog's title, or reads "X 第12话") go into comics/<series>/, so a series downloaded over several visits stays
  * together.
  *
+ * 番茄版在列表第一行多一项“番茄小说”，点开是 app_fanqie.c，右边的“设置”是它的服务器设置；从漫画进来时没有这一行。
+ * The Fanqie edition adds a "Fanqie" row at the top of the list that opens app_fanqie.c, with its server settings under
+ * "settings" on the right; the row is absent when opened from comics.
+ *
  * 冻结：书源列表（含密码）只以加密文件存在 TF 卡上（和保存的 Wi-Fi 同一把钥匙），不进 NVS；下载先写 .part，完整了才
  * 出现在书库；不覆盖同名书，换个名字存；目录不缓存，返回上一层重新读取。
  * Frozen: the source list (passwords included) exists only as an encrypted file on the TF card (the saved Wi-Fi key),
@@ -81,6 +85,11 @@
 extern const app_desc_t app_tr_settings;
 void app_tr_settings_open_source(void);
 
+#ifdef TREADER_FANQIE
+extern const app_desc_t app_fanqie;
+void app_fanqie_open(bool settings, bool from_settings);
+#endif
+
 typedef enum { V_SOURCES, V_FORM, V_EDIT, V_FEED, V_BOOK, V_WAIT } view_t;
 // 键盘在改什么：表单的四个字段，或者搜索词。/ What the keyboard edits: one of the four form fields, or search terms.
 typedef enum { F_NAME, F_URL, F_USER, F_PASS, F_SEARCH } field_t;
@@ -92,7 +101,7 @@ EXT_RAM_BSS_ATTR static opds_source_t s_form;
 EXT_RAM_BSS_ATTR static char s_stack[DEPTH_MAX][OPDS_URL_MAX];   // 走过的目录地址 / Catalog addresses walked
 EXT_RAM_BSS_ATTR static char s_pending[OPDS_URL_MAX];            // 正在读的地址 / Address being read
 EXT_RAM_BSS_ATTR static tr_kbd_t s_kbd;
-static int s_src_n, s_cur, s_form_idx, s_depth, s_page, s_entry;
+static int s_src_n, s_cur, s_form_idx, s_depth, s_page, s_entry, s_src_page;
 static bool s_src_err, s_armed, s_push, s_open_sources, s_open_comics;
 // 从哪儿进来的，离开时回哪儿。/ Where the page was opened from, to return there.
 static enum { FROM_LIBRARY, FROM_SETTINGS, FROM_COMICS } s_from;
@@ -354,7 +363,6 @@ static void finish_wait(const tr_net_status_t* st) {
 
 /* ---- 列表 / Lists ---- */
 
-static int src_per_page(void) { return (BTN_Y - TR_S(20) - LIST_Y) / SRC_ROW_H; }
 static int feed_per_page(void) { return (PAGER_Y - LIST_Y) / FEED_ROW_H; }
 static int feed_pages(void) { return s_feed.count ? (s_feed.count + feed_per_page() - 1) / feed_per_page() : 1; }
 
@@ -506,6 +514,33 @@ static void two_buttons(uint8_t* fb, const char* left, bool left_filled, const c
     two_buttons_icons(fb, left, left_filled, -1, right, right_filled, -1);
 }
 
+// 列表里排在书源前面的行数：番茄版有一行番茄小说。/ Rows above the sources: the Fanqie edition has one.
+static int lead_rows(void) {
+#ifdef TREADER_FANQIE
+    return s_from != FROM_COMICS && !s_src_err;
+#else
+    return 0;
+#endif
+}
+
+// 一页放得下就不分页，放不下留出翻页器。/ No paging when everything fits; otherwise leave room for the pager.
+static int src_per_page(void) {
+    const int all = (BTN_Y - TR_S(20) - LIST_Y) / SRC_ROW_H;
+    return lead_rows() + s_src_n <= all ? all : (PAGER_Y - LIST_Y) / SRC_ROW_H;
+}
+static int src_pages(void) {
+    const int n = lead_rows() + s_src_n, per = src_per_page();
+    return n ? (n + per - 1) / per : 1;
+}
+
+// 书源列表的一行：名字和说明，右边一个小方框按钮。/ A row of the source list: name and note, a small boxed button on the
+// right.
+static void source_row(uint8_t* fb, int row, const char* name, const char* note, const char* button) {
+    const int y = LIST_Y + row * SRC_ROW_H, bw = EDIT_W - TR_S(20), bh = TR_S(56);
+    tr_item(fb, y, SRC_ROW_H, name, note, TR_W - TR_MARGIN - EDIT_W, false, false);
+    tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - bw, y + (SRC_ROW_H - bh) / 2, bw, bh}, button, false, EDIT_PX);
+}
+
 // 书源列表的上一层：从哪儿进来就写哪儿。/ The level above the source list: wherever it was opened from.
 static const char* sources_crumb(void) {
     return s_from == FROM_SETTINGS ? T("内容来源") : s_from == FROM_COMICS ? T("漫画") : T("书库");
@@ -514,22 +549,26 @@ static const char* sources_crumb(void) {
 static void draw_sources(uint8_t* fb) {
     header(fb, sources_crumb(), T("网上书源"));
     sub_line(fb, T("OPDS 书源：Calibre、Kavita、Komga 等书库都能接"));
+    const int lead = lead_rows();
     if (s_src_err) {
         tr_text_dim(fb, TR_W / 2, LIST_Y + TR_S(120), TR_S(30), T("没有 TF 卡"), EPD_DRAW_ALIGN_CENTER);
     } else if (!s_src_n) {
-        tr_wrap(fb, TR_MARGIN, LIST_Y + TR_S(60), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42),
+        tr_wrap(fb, TR_MARGIN, LIST_Y + lead * SRC_ROW_H + TR_S(60), TR_W - 2 * TR_MARGIN, TR_S(28), TR_S(42),
                 T("还没有书源。点“添加书源”，填上 OPDS 目录地址；书库要账号的话也填上用户名和密码。"), 4);
     }
-    if (s_src_n) tr_item_rules(fb, LIST_Y, SRC_ROW_H, s_src_n < src_per_page() ? s_src_n : src_per_page());
-    for (int i = 0; i < s_src_n && i < src_per_page(); ++i) {
-        const int y = LIST_Y + i * SRC_ROW_H;
+    if (s_src_page >= src_pages()) s_src_page = src_pages() - 1;
+    const int per = src_per_page(), first = s_src_page * per, left = lead + s_src_n - first, rows = left < per ? left : per;
+    if (rows) tr_item_rules(fb, LIST_Y, SRC_ROW_H, rows);
+    for (int row = 0; row < rows; ++row) {
+        const int i = first + row - lead;
+#ifdef TREADER_FANQIE
+        if (i < 0) { source_row(fb, row, T("番茄小说"), T("搜索、书城和更新"), T("设置")); continue; }
+#endif
         char host[96];
         host_of(s_src[i].url, host, sizeof(host));
-        // 名字和主机，右边一个小方框“编辑”。/ Name and host, with a small "edit" box on the right.
-        tr_item(fb, y, SRC_ROW_H, s_src[i].name, host, TR_W - TR_MARGIN - EDIT_W, false, false);
-        const int bw = EDIT_W - TR_S(20), bh = TR_S(56);
-        tr_pill(fb, (EpdRect){TR_W - TR_MARGIN - bw, y + (SRC_ROW_H - bh) / 2, bw, bh}, T("编辑"), false, EDIT_PX);
+        source_row(fb, row, s_src[i].name, host, T("编辑"));
     }
+    if (src_pages() > 1) tr_pager(fb, PAGER_Y, s_src_page, src_pages());
     two_buttons(fb, s_src_err ? NULL : T("添加书源"), true, NULL, false);
 }
 
@@ -740,7 +779,8 @@ static app_redraw_t back(app_ctx_t* ctx) {
     }
 }
 
-static app_redraw_t sources_touch(int x, int y) {
+static app_redraw_t sources_touch(app_ctx_t* ctx, int x, int y) {
+    (void)ctx;
     if (y >= BTN_Y && y < BTN_Y + BTN_H) {
         if (tr_buttons_hit(BTN_Y, 2, (uint16_t)x, (uint16_t)y) != 0 || s_src_err) return APP_REDRAW_NONE;
         if (s_src_n >= OPDS_SOURCE_MAX) {
@@ -751,8 +791,23 @@ static app_redraw_t sources_touch(int x, int y) {
         return APP_REDRAW_PAGE;
     }
     if (y < LIST_Y) return APP_REDRAW_NONE;
-    const int row = (y - LIST_Y) / SRC_ROW_H;
-    if (row >= src_per_page() || row >= s_src_n) return APP_REDRAW_NONE;
+    if (src_pages() > 1) {
+        const int by = tr_pager_hit(PAGER_Y, (uint16_t)x, (uint16_t)y), next = s_src_page + by;
+        if (by) {
+            if (next < 0 || next >= src_pages()) return APP_REDRAW_NONE;
+            s_src_page = next;
+            return APP_REDRAW_PAGE;
+        }
+    }
+    const int at = (y - LIST_Y) / SRC_ROW_H, row = s_src_page * src_per_page() + at - lead_rows();
+    if (at >= src_per_page() || row >= s_src_n) return APP_REDRAW_NONE;
+    if (row < 0) {
+#ifdef TREADER_FANQIE
+        app_fanqie_open(x >= TR_W - TR_MARGIN - EDIT_W, s_from == FROM_SETTINGS);
+        ctx->request_app = &app_fanqie;
+#endif
+        return APP_REDRAW_NONE;
+    }
     if (x >= TR_W - TR_MARGIN - EDIT_W) open_form(row);
     else open_source(row);
     return APP_REDRAW_PAGE;
@@ -830,7 +885,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     }
     if (tr_header_hit((uint16_t)x, (uint16_t)y)) return back(ctx);
     switch (s_view) {
-    case V_SOURCES: return sources_touch(x, y);
+    case V_SOURCES: return sources_touch(ctx, x, y);
     case V_FORM: return form_touch(x, y);
     case V_FEED: return feed_touch(x, y);
     case V_WAIT:
@@ -890,6 +945,7 @@ static void on_enter(app_ctx_t* ctx) {
     s_wait = W_NONE;
     s_msg[0] = 0;
     s_cur = -1;
+    s_src_page = 0;
     load_sources();
 }
 

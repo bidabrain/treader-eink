@@ -21,6 +21,7 @@ const STR = {
     file: "文件", type: "类型", version: "版本", project: "工程", built: "编译时间", chip: "芯片", hint: "提示",
     merged: "合并镜像（引导程序 + 分区表 + 主程序）", appOnly: "只有主程序（只能升级）",
     wrongImg: (img, chip) => "⚠️ 镜像是给 " + img + " 的，所选设备是 " + chip, notPico: "⚠️ 工程名不是 Read_Pico，可能不是 Treader",
+    otherEdition: (f) => (f ? "⚠️ 这是番茄版，上面选的是普通版" : "⚠️ 这是普通版，上面选的是番茄版"),
     fileOk: "文件没问题，可以开始", fileBad: (chip) => "这个镜像不是给所选设备（" + chip + "）的，不能刷",
     otherBoard: (n) => "⚠️ 文件名看起来是 " + n + " 的固件",
     wipeAll: "从 0x0 写入整个镜像（清空设置区）", confirmWipe: "会清空设备上的所有设置（Wi-Fi、阅读进度等），确定继续？",
@@ -44,6 +45,7 @@ const STR = {
     file: "File", type: "Type", version: "Version", project: "Project", built: "Build time", chip: "Chip", hint: "Note",
     merged: "Merged image (bootloader + partition table + app)", appOnly: "App only (upgrade only)",
     wrongImg: (img, chip) => "⚠️ The image is for the " + img + "; the chosen device is " + chip, notPico: "⚠️ The project name is not Read_Pico; this may not be Treader",
+    otherEdition: (f) => (f ? "⚠️ This is the Fanqie edition; the regular one is chosen above" : "⚠️ This is the regular edition; the Fanqie one is chosen above"),
     fileOk: "File looks good, ready to start", fileBad: (chip) => "This image is not for the chosen device (" + chip + ") and can't be flashed",
     otherBoard: (n) => "⚠️ The file name looks like firmware for " + n,
     wipeAll: "Writing the whole image from 0x0 (settings area cleared)", confirmWipe: "This erases all settings on the device (Wi-Fi, reading progress and more). Continue?",
@@ -67,6 +69,7 @@ const STR = {
     file: "파일", type: "종류", version: "버전", project: "프로젝트", built: "빌드 시각", chip: "칩", hint: "참고",
     merged: "합친 이미지(부트로더 + 파티션 테이블 + 앱)", appOnly: "앱만(업데이트 전용)",
     wrongImg: (img, chip) => "⚠️ " + img + "용 이미지인데 고른 기기는 " + chip + "입니다", notPico: "⚠️ 프로젝트 이름이 Read_Pico가 아니어서 Treader가 아닐 수 있습니다",
+    otherEdition: (f) => (f ? "⚠️ 판체판 펌웨어입니다. 위에서는 일반판을 골랐습니다" : "⚠️ 일반판 펌웨어입니다. 위에서는 판체판을 골랐습니다"),
     fileOk: "파일 확인 완료, 시작할 수 있습니다", fileBad: (chip) => "고른 기기(" + chip + ")용 이미지가 아니어서 설치할 수 없습니다",
     otherBoard: (n) => "⚠️ 파일 이름이 " + n + "용 펌웨어로 보입니다",
     wipeAll: "0x0부터 이미지 전체 기록 중(설정 영역 지움)", confirmWipe: "기기의 모든 설정(Wi-Fi, 읽기 진도 등)이 지워집니다. 계속할까요?",
@@ -96,10 +99,15 @@ const RELEASE = "https://api.github.com/repos/bidabrain/treader-eink/releases/ta
 // calibration): the whole full image is written from 0x0 instead.
 const DEVICES = {
   pico: { name: { zh: "小纸 Pico", en: "Read Pico", ko: "Read Pico" }, chip: "ESP32-S3", chipId: 9, boot: 0x0, eraseChip: true,
-    files: /^treader-(\d[\w.-]*)-(full|upgrade)\.bin$/, backup: "read-pico-backup-" },
+    files: /^treader-(fanqie-)?(\d[\w.-]*)-(full|upgrade)\.bin$/, backup: "read-pico-backup-" },
   metalio: { name: { zh: "Metalio E-Ink4-Plus", en: "Metalio E-Ink4-Plus", ko: "Metalio E-Ink4-Plus" }, chip: "ESP32-S31", chipId: 32,
-    boot: 0x2000, eraseChip: false, files: /^treader-metalio-(\d[\w.-]*)-(full|upgrade)\.bin$/, backup: "metalio-e-ink4-plus-backup-" },
+    boot: 0x2000, eraseChip: false, files: /^treader-metalio-(fanqie-)?(\d[\w.-]*)-(full|upgrade)\.bin$/, backup: "metalio-e-ink4-plus-backup-" },
 };
+// 版本：普通版，或多了番茄小说的番茄版（发布文件名多 fanqie-，工程名是 Read_Pico_Fanqie）。
+// The edition: regular, or the one with Fanqie novels (fanqie- in release file names, project Read_Pico_Fanqie).
+const editions = () => document.querySelectorAll("input[name=edition]");
+const fanqie = () => ([...editions()].find((r) => r.checked) || {}).value === "fanqie";
+const PROJECTS = { Read_Pico: false, Read_Pico_Fanqie: true };
 const CHIPS = { 9: "ESP32-S3", 32: "ESP32-S31" };
 const radios = () => document.querySelectorAll("input[name=device]");
 const devKey = () => ([...radios()].find((r) => r.checked) || {}).value || "pico";
@@ -107,13 +115,16 @@ const dev = () => DEVICES[devKey()];
 const devName = (d = dev()) => d.name[LANG] || d.name.en;
 
 /* ---- 最新构建 / Latest build ---- */
-// 所选设备的三个文件直接给下载链接，并写上版本和日期；TF 卡文件两块板通用。/ Link the chosen device's three files
-// directly, with version and date; the TF card pack is shared by both boards.
+// 所选设备和版本的三个文件直接给下载链接，并写上版本号和日期；TF 卡文件都通用。/ Link the chosen device and edition's
+// three files directly, with version and date; the TF card pack is shared by all.
 let release = null;
 function showRelease() {
   if (!release) return;
   const d = dev();
-  const pick = (kind) => release.assets.find((a) => (d.files.exec(a.name) || [])[2] === kind);
+  const pick = (kind) => release.assets.find((a) => {
+    const m = d.files.exec(a.name);
+    return m && !!m[1] === fanqie() && m[3] === kind;
+  });
   const links = [["dlFull", pick("full")], ["dlUp", pick("upgrade")], ["dlSd", release.assets.find((a) => a.name.endsWith("-sdcard.zip"))]];
   for (const [id, a] of links) {
     $(id).href = a ? a.browser_download_url : "https://github.com/bidabrain/treader-eink/releases/tag/treader2-latest";
@@ -121,16 +132,16 @@ function showRelease() {
   }
   const f = pick("full") || pick("upgrade");
   const day = (release.published_at || "").slice(0, 10);
-  $("dlVer").textContent = "LATEST " + (f ? d.files.exec(f.name)[1] : "") + (day ? " · " + day : "");
+  $("dlVer").textContent = "LATEST " + (f ? d.files.exec(f.name)[2] : "") + (day ? " · " + day : "");
 }
 fetch(RELEASE)
   .then((r) => (r.ok ? r.json() : null))
   .then((rel) => { release = rel; showRelease(); })
   .catch(() => {});
 
-// 换设备：页面上只给这块板的说明（html 的 data-dev），重新核对已选的文件。也可以用 #metalio 直接打开。
-// Switching devices: the page shows only this board's notes (html data-dev) and rechecks a chosen file. #metalio opens
-// the page with Metalio chosen.
+// 换设备：页面上只给这块板的说明（html 的 data-dev），重新核对已选的文件。也可以用 #metalio、#fanqie 直接打开。
+// Switching devices: the page shows only this board's notes (html data-dev) and rechecks a chosen file. #metalio
+// opens the page with Metalio chosen, #fanqie with the Fanqie edition.
 function setDevice() {
   document.documentElement.dataset.dev = devKey();
   showRelease();
@@ -138,7 +149,8 @@ function setDevice() {
   refreshModes();
 }
 if (location.hash === "#metalio") radios().forEach((r) => { r.checked = r.value === "metalio"; });
-radios().forEach((r) => r.addEventListener("change", setDevice));
+if (location.hash === "#fanqie") editions().forEach((r) => { r.checked = r.value === "fanqie"; });
+[...radios(), ...editions()].forEach((r) => r.addEventListener("change", setDevice));
 
 /* ---- 更新记录 / Changelog ---- */
 // 读同站的 changelog.md（Pages 发布时从 docs/CHANGELOG.md 拷来）。每条是“中文。/ English.”，中文页取前半，英文、
@@ -265,7 +277,8 @@ function showInfo(file, res) {
   ];
   const d = dev();
   if (res.app.chipId !== d.chipId) rows.push([S.chip, S.wrongImg(CHIPS[res.app.chipId] || "#" + res.app.chipId, d.chip)]);
-  if (res.app.project && res.app.project !== "Read_Pico") rows.push([S.hint, S.notPico]);
+  if (res.app.project && !(res.app.project in PROJECTS)) rows.push([S.hint, S.notPico]);
+  else if (res.app.project && PROJECTS[res.app.project] !== fanqie()) rows.push([S.hint, S.otherEdition(PROJECTS[res.app.project])]);
   // 文件名是另一块板的发布名（芯片一样时只能靠名字看出来）。/ The file name is another board's release name (the only
   // clue when the chips match).
   const other = Object.values(DEVICES).find((x) => x !== d && x.files.test(file.name));

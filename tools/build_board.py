@@ -11,6 +11,7 @@ first. Extra arguments go to idf.py as they are. A plain idf.py build still buil
   python tools/build_board.py --list               # 列出板型 / list boards
   python tools/build_board.py read-pico            # 编译 / build
   python tools/build_board.py read-pico flash monitor
+  python tools/build_board.py read-pico --fanqie   # 番茄版，放在 build-<板型>-fanqie/ / Fanqie edition in build-<board>-fanqie/
   python tools/build_board.py read-pico --heap-diag # PSRAM 诊断版，放在 build-<板型>-diag/ / PSRAM diagnostic build in build-<board>-diag/
 """
 import os
@@ -63,14 +64,19 @@ def main():
     # PSRAM 诊断版：单独的构建目录，不和正式版的配置混在一起。/ PSRAM diagnostic build: its own build directory, kept apart
     # from the product configuration.
     diag = "--heap-diag" in rest
-    rest = [a for a in rest if a != "--heap-diag"] or ["build"]
+    # 番茄版：同一份代码多编进番茄小说，也用单独的构建目录。/ The Fanqie edition: the same code plus Fanqie novels, in its
+    # own build directory too.
+    fanqie = "--fanqie" in rest
+    rest = [a for a in rest if a not in ("--heap-diag", "--fanqie")] or ["build"]
     if board not in boards():
         sys.exit("unknown board %r; boards: %s" % (board, ", ".join(boards())))
     prepare_idf(board)
     idf = shutil.which("idf.py") or shutil.which("idf.py.exe")
     cmd = ([idf] if idf else [sys.executable, os.path.join(os.environ.get("IDF_PATH", ""), "tools", "idf.py")])
-    build_dir = os.path.join(ROOT, "build-" + board + ("-diag" if diag else ""))
+    build_dir = os.path.join(ROOT, "build-" + board + ("-fanqie" if fanqie else "") + ("-diag" if diag else ""))
     cmd += ["-C", ROOT, "-B", build_dir, "-DBOARD=" + board, "-DSDKCONFIG=" + os.path.join(build_dir, "sdkconfig")]
+    if fanqie:
+        cmd += ["-DTREADER_FANQIE=1"]
     if diag:
         cmd += ["-DTREADER_HEAP_DIAG=1"]
     sys.exit(subprocess.call(cmd + rest))

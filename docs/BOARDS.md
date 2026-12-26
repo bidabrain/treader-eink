@@ -30,11 +30,22 @@ linked.
 idf.py build                                  # 小纸 Pico，和以前一样 / Read Pico, as before
 python tools/build_board.py --list
 python tools/build_board.py <板型 / board>
+python tools/build_board.py <板型 / board> --fanqie   # 番茄版 / Fanqie edition
 ```
 
 板型按 `-DBOARD=<板型>`、环境变量 `TREADER_BOARD`、默认 `read-pico` 的顺序定。`build_board.py` 每块板一个构建目录
 `build-<板型>/`，配置文件也在里面，换板子编不用 `set-target`。ESP32-S31 的板子编之前由 `prepare_idf()` 给 IDF 打两个补丁
 （`tools/idf_s31_flash_guard.py`、`tools/idf_s31_sleep_clock.py`，照搬 TreaderOS），所以 S31 板子要用 `build_board.py` 编。
+
+`--fanqie` 编番茄版，目录是 `build-<板型>-fanqie/`，主程序叫 `Read_Pico_Fanqie.bin`。默认服务器在编译时从项目根目录的
+`local.properties`（已忽略，不入库）或同名环境变量读 `DOWNLOADER_URL`、`DOWNLOADER_PASSWORD`、`STORE_URL`，混淆后放进固件；
+都不给也能编，只是没有默认下载器。CI 用仓库里同名的 secrets。放进公开固件的值能被人取出来，别用重要密码。
+
+`--fanqie` builds the Fanqie edition into `build-<board>-fanqie/`, with the app named `Read_Pico_Fanqie.bin`. Its default
+servers are read at build time from `DOWNLOADER_URL`, `DOWNLOADER_PASSWORD` and `STORE_URL` in `local.properties` in the
+project root (ignored by Git) or environment variables of the same names, and stored obfuscated; without them it builds
+with no default downloader. CI uses repository secrets of the same names. Values in a public firmware can be extracted,
+so never use an important password.
 
 The board comes from `-DBOARD=<board>`, then the `TREADER_BOARD` environment variable, then the default `read-pico`.
 `build_board.py` gives each board its own build directory `build-<board>/` with its sdkconfig inside, so switching

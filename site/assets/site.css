@@ -319,6 +319,7 @@ input[type=file] { display: none; }
 html[data-dev=pico] .only-metalio, html[data-dev=metalio] .only-pico, html:not([data-dev]) .only-metalio { display: none !important; }
 .device-pick { margin-bottom: 18px; }
 .devices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.device-pick .edition-title { margin-top: 22px; }
 .dev-opt { display: block; border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px 14px 44px; position: relative; cursor: pointer; background: var(--white); }
 .dev-opt input { position: absolute; left: 16px; top: 17px; accent-color: var(--blue-strong); }
 .dev-opt b { display: block; font-size: 15px; }

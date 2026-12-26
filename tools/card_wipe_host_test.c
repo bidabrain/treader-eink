@@ -45,7 +45,7 @@ int main(int argc, char** argv) {
     };
     static const char* const GONE[] = {
         ".treader/progress.bin", ".treader/stats.bin", ".treader/covers/a.bin", ".treader/split/b/1.html",
-        "comics/.treader/progress.txt", "comics/.treader/covers/c.bin", "treader/wifi/known.bin", "treader/opds/sources.bin",
+        "comics/.treader/progress.txt", "comics/.treader/covers/c.bin", "treader/wifi/known.bin", "treader/opds/sources.bin", "treader/fanqie/server.bin",
     };
     for (size_t i = 0; i < sizeof(KEEP) / sizeof(KEEP[0]); i++) put(KEEP[i]);
     for (size_t i = 0; i < sizeof(GONE) / sizeof(GONE[0]); i++) put(GONE[i]);
@@ -58,7 +58,8 @@ int main(int argc, char** argv) {
 
     assert(card_wipe_data(s_root));
     for (size_t i = 0; i < sizeof(KEEP) / sizeof(KEEP[0]); i++) assert(there(KEEP[i]));
-    assert(!there(".treader") && !there("comics/.treader") && !there("treader/wifi") && !there("treader/opds"));
+    assert(!there(".treader") && !there("comics/.treader") && !there("treader/wifi") && !there("treader/opds") &&
+           !there("treader/fanqie"));
 
     // treader/ 里没有别的东西时一起删掉。/ With nothing else in it, treader/ goes too.
     assert(remove(at("treader/totp/secrets.bin")) == 0 && remove(at("treader/totp")) == 0);

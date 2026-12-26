@@ -16,6 +16,13 @@
 # Both boards are built and published together under one version: Read Pico's files are treader-<version>-…, the
 # Metalio E-Ink4-Plus's (ESP32-S31) treader-metalio-<version>-… (the online upgrade picks its own package by that
 # prefix); the TF card pack is shared.
+# 每块板编两个版本：普通版，和多了番茄小说的番茄版（文件名多 fanqie-，在线升级各升各的）。番茄版的默认服务器来自仓库
+# secrets 的 DOWNLOADER_URL、DOWNLOADER_PASSWORD 和可选的 STORE_URL，只在 main 的推送里注入；没设就编出没有默认下载器的
+# 番茄版。
+# Each board is built in two editions: regular, and the one with Fanqie novels (fanqie- in the file names; each edition
+# upgrades only to itself). The Fanqie edition's default servers come from the repository secrets DOWNLOADER_URL,
+# DOWNLOADER_PASSWORD and the optional STORE_URL, injected only for pushes to main; without them it is built with no
+# default downloader.
 name: build
 
 on:
@@ -39,6 +46,13 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        edition: [regular, fanqie]
+    env:
+      FLAG: ${{ matrix.edition == 'fanqie' && '--fanqie' || '' }}
+      SUFFIX: ${{ matrix.edition == 'fanqie' && '-fanqie' || '' }}
+      BIN: ${{ matrix.edition == 'fanqie' && 'Read_Pico_Fanqie.bin' || 'Read_Pico.bin' }}
     # 钉在 v6.1 发布点。release-v6.1 分支会继续演进，LCD LL 接口已经变过一次。
     # Pin to the v6.1 release. The release-v6.1 branch keeps moving; the LCD LL API already changed once.
     container: espressif/idf:v6.1
@@ -47,6 +61,10 @@ jobs:
 
       - name: build
         shell: bash
+        env:
+          DOWNLOADER_URL: ${{ matrix.edition == 'fanqie' && github.event_name == 'push' && secrets.DOWNLOADER_URL || '' }}
+          DOWNLOADER_PASSWORD: ${{ matrix.edition == 'fanqie' && github.event_name == 'push' && secrets.DOWNLOADER_PASSWORD || '' }}
+          STORE_URL: ${{ matrix.edition == 'fanqie' && github.event_name == 'push' && secrets.STORE_URL || '' }}
         run: |
           . $IDF_PATH/export.sh
           # local.properties 不入库，这里也绝不能有。/ local.properties is never committed and must not exist here.
@@ -57,53 +75,58 @@ jobs:
           python tools/i18n/i18n.py check
           # main/ 只经板级接口 tr_board.h 碰硬件。/ main/ reaches hardware only through the board interface tr_board.h.
           python tools/check_board_includes.py
-          idf.py set-target esp32s3 2>&1 | tee configure.log
-          idf.py build
+          python tools/build_board.py read-pico $FLAG build
 
       - name: size
         shell: bash
         run: |
           . $IDF_PATH/export.sh
-          idf.py size
+          python tools/build_board.py read-pico $FLAG size
 
-      # Metalio E-Ink4-Plus：tools/build_board.py 先给 IDF 打 S31 补丁，构建目录 build-metalio-e-ink4-plus/。
+      # Metalio E-Ink4-Plus：tools/build_board.py 先给 IDF 打 S31 补丁，构建目录 build-metalio-e-ink4-plus/
+      # （番茄版后面多 -fanqie）。
       # Metalio E-Ink4-Plus: tools/build_board.py patches IDF for the S31 first; the build directory is
-      # build-metalio-e-ink4-plus/.
+      # build-metalio-e-ink4-plus/ (with -fanqie appended for the Fanqie edition).
       - name: build metalio
         shell: bash
+        env:
+          DOWNLOADER_URL: ${{ matrix.edition == 'fanqie' && github.event_name == 'push' && secrets.DOWNLOADER_URL || '' }}
+          DOWNLOADER_PASSWORD: ${{ matrix.edition == 'fanqie' && github.event_name == 'push' && secrets.DOWNLOADER_PASSWORD || '' }}
+          STORE_URL: ${{ matrix.edition == 'fanqie' && github.event_name == 'push' && secrets.STORE_URL || '' }}
         run: |
           . $IDF_PATH/export.sh
-          python tools/build_board.py metalio-e-ink4-plus build
-          python tools/build_board.py metalio-e-ink4-plus size
+          python tools/build_board.py metalio-e-ink4-plus $FLAG build
+          python tools/build_board.py metalio-e-ink4-plus $FLAG size
 
-      # 合并成一个完整镜像，给网页刷机“完整安装”用；Read_Pico.bin 用来升级。
-      # Merge one full image for the web flasher's full install; Read_Pico.bin is for upgrades.
+      # 合并成一个完整镜像，给网页刷机“完整安装”用；主程序（$BIN）用来升级。
+      # Merge one full image for the web flasher's full install; the app alone ($BIN) is for upgrades.
       - name: package
         id: pkg
         shell: bash
         run: |
           . $IDF_PATH/export.sh
           ver=$(sed -n 's/^set(PROJECT_VER "\(.*\)")/\1/p' CMakeLists.txt)
-          cd build
+          ed=""; [ -z "$SUFFIX" ] || ed="fanqie-"
+          cd "build-read-pico$SUFFIX"
           python -m esptool --chip esp32s3 merge-bin -o treader-full.bin --flash-mode dio --flash-freq 80m \
             --flash-size 16MB 0x0 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin \
-            0x10000 Read_Pico.bin
+            0x10000 "$BIN"
           mkdir -p ../out
-          cp treader-full.bin "../out/treader-${ver}-full.bin"
-          cp Read_Pico.bin "../out/treader-${ver}-upgrade.bin"
+          cp treader-full.bin "../out/treader-${ed}${ver}-full.bin"
+          cp "$BIN" "../out/treader-${ed}${ver}-upgrade.bin"
           # Metalio 的完整镜像从 0x0 开始：前 8 KB 是 0xFF，S31 的引导程序在 0x2000（照 TreaderOS）；网页刷机不碰前 8 KB。
           # Metalio's full image starts at 0x0: 8 KB of 0xFF, then the S31 bootloader at 0x2000 (as in TreaderOS); the
           # web flasher never writes those first 8 KB.
-          cd ../build-metalio-e-ink4-plus
-          python -m esptool --chip esp32s31 merge-bin -o "../out/treader-metalio-${ver}-full.bin" --flash-mode keep \
+          cd "../build-metalio-e-ink4-plus$SUFFIX"
+          python -m esptool --chip esp32s31 merge-bin -o "../out/treader-metalio-${ed}${ver}-full.bin" --flash-mode keep \
             --flash-freq keep --flash-size 16MB 0x2000 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin \
-            0x10000 Read_Pico.bin
-          cp Read_Pico.bin "../out/treader-metalio-${ver}-upgrade.bin"
-          cd ../build
+            0x10000 "$BIN"
+          cp "$BIN" "../out/treader-metalio-${ed}${ver}-upgrade.bin"
+          cd ..
           # TF 卡文件包：仓库 sdcard/ 里的全部内容（字体、拼音词库、字典、空文件夹），第一次刷机解压到 TF 卡根目录。
           # The TF card pack: everything in the repo's sdcard/ (font, pinyin lexicon, dictionaries, empty folders), unzipped to the
-          # card root after the first flash.
-          python3 - "../sdcard" "../out/treader-${ver}-sdcard.zip" <<'PY'
+          # card root after the first flash. 两个版本通用，普通版那边打包。/ Shared by both editions; packed with the regular one.
+          [ -n "$SUFFIX" ] || python3 - sdcard "out/treader-${ver}-sdcard.zip" <<'PY'
           import os, sys, zipfile
           src, dest = sys.argv[1], sys.argv[2]
           with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
@@ -116,20 +139,45 @@ jobs:
                           z.write(os.path.join(root, f), os.path.normpath(os.path.join(rel, f)))
           PY
           # 两块板的文件都在才往下走。/ Go on only when both boards' files are there.
-          for f in "treader-${ver}-full.bin" "treader-${ver}-upgrade.bin" "treader-metalio-${ver}-full.bin" \
-            "treader-metalio-${ver}-upgrade.bin" "treader-${ver}-sdcard.zip"; do test -s "../out/$f"; done
+          for f in "treader-${ed}${ver}-full.bin" "treader-${ed}${ver}-upgrade.bin" "treader-metalio-${ed}${ver}-full.bin" \
+            "treader-metalio-${ed}${ver}-upgrade.bin"; do test -s "out/$f"; done
+          [ -n "$SUFFIX" ] || test -s "out/treader-${ver}-sdcard.zip"
           echo "version=$ver" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: treader-firmware-${{ steps.pkg.outputs.version }}
+          name: treader-firmware-${{ steps.pkg.outputs.version }}${{ env.SUFFIX }}
           path: out/*
           if-no-files-found: error
 
-      # 发布只在 main 上做（PR 只编译、上传构建产物）。/ Publish only on main (pull requests just build and upload).
+  # 发布只在 main 上做（PR 只编译、上传构建产物），两个版本都编好了才发。/ Publish only on main (pull requests just build
+  # and upload), once both editions are built.
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: treader-firmware-*
+          path: out
+          merge-multiple: true
+
+      - name: check files
+        id: pkg
+        shell: bash
+        run: |
+          ver=$(sed -n 's/^set(PROJECT_VER "\(.*\)")/\1/p' CMakeLists.txt)
+          for p in treader- treader-fanqie- treader-metalio- treader-metalio-fanqie-; do
+            for k in full upgrade; do test -s "out/$p$ver-$k.bin"; done
+          done
+          test -s "out/treader-$ver-sdcard.zip"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+
       - name: Prepare releases
         id: rel
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -158,7 +206,6 @@ jobs:
           PY
 
       - name: Publish latest build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: treader2-latest
@@ -174,12 +221,15 @@ jobs:
             Metalio E-Ink4-Plus：
             - `treader-metalio-${{ steps.pkg.outputs.version }}-full.bin`、`treader-metalio-${{ steps.pkg.outputs.version }}-upgrade.bin`：同上。第一次刷之前先用网页刷机备份整片 flash（只有它能恢复原厂固件）；不要整片擦除。
 
-            两块板通用：
+            番茄版（普通版的全部功能，加番茄小说）：
+            - 小纸 Pico 用 `treader-fanqie-${{ steps.pkg.outputs.version }}-*`，Metalio 用 `treader-metalio-fanqie-${{ steps.pkg.outputs.version }}-*`。在线升级各升各的，换版本就刷另一个的升级包，设置和书都保留。
+
+            两块板、两个版本通用：
             - `treader-${{ steps.pkg.outputs.version }}-sdcard.zip`：TF 卡文件（中文字体、拼音词库、字典和文件夹）。**第一次刷机必须**：解压后把里面的全部内容复制到 FAT32 TF 卡根目录，否则会缺字、不能输入中文。
 
             界面有中文、English、한국어，第一次开机选，之后在 设置 › 显示与阅读 › 语言 里改。
 
-            One firmware with a Chinese, English and Korean UI: pick one on first boot, change it later in Settings › Display & reading › Language. Read Pico: `treader-*-full.bin` is the first flash and `treader-*-upgrade.bin` the upgrade. Metalio E-Ink4-Plus: `treader-metalio-*`; back up the whole flash with the web flasher before the first flash and never erase the whole chip. `-sdcard.zip` (both boards) goes to the root of a FAT32 SD card on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/flash.html · Changes: docs/CHANGELOG.md.
+            One firmware with a Chinese, English and Korean UI: pick one on first boot, change it later in Settings › Display & reading › Language. Read Pico: `treader-*-full.bin` is the first flash and `treader-*-upgrade.bin` the upgrade. Metalio E-Ink4-Plus: `treader-metalio-*`; back up the whole flash with the web flasher before the first flash and never erase the whole chip. Files with `fanqie-` are the Fanqie edition (everything in the regular one plus Fanqie novels); each edition updates only to itself. `-sdcard.zip` (shared by all) goes to the root of a FAT32 SD card on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/flash.html · Changes: docs/CHANGELOG.md.
 
             网页刷机：https://bidabrain.github.io/treader-eink/flash.html 。改了什么见 docs/CHANGELOG.md。
           files: out/*
@@ -194,7 +244,7 @@ jobs:
           name: Treader ${{ steps.pkg.outputs.version }}
           body: |
             Treader ${{ steps.pkg.outputs.version }} 第一次构建。之后同一版本号上的修改只更新“最新构建”（treader2-latest）。
-            小纸 Pico 用 `treader-*`，Metalio E-Ink4-Plus 用 `treader-metalio-*`。第一次刷机还要把 `-sdcard.zip` 解压到 TF 卡根目录。刷机见 https://bidabrain.github.io/treader-eink/flash.html 。界面有中文、English、한국어。
-            First build of Treader ${{ steps.pkg.outputs.version }}, with a Chinese, English and Korean UI. Read Pico uses `treader-*`, the Metalio E-Ink4-Plus `treader-metalio-*`. Unzip `-sdcard.zip` to the SD card root on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/flash.html
+            小纸 Pico 用 `treader-*`，Metalio E-Ink4-Plus 用 `treader-metalio-*`；带 `fanqie-` 的是番茄版。第一次刷机还要把 `-sdcard.zip` 解压到 TF 卡根目录。刷机见 https://bidabrain.github.io/treader-eink/flash.html 。界面有中文、English、한국어。
+            First build of Treader ${{ steps.pkg.outputs.version }}, with a Chinese, English and Korean UI. Read Pico uses `treader-*`, the Metalio E-Ink4-Plus `treader-metalio-*`; `fanqie-` marks the Fanqie edition. Unzip `-sdcard.zip` to the SD card root on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/flash.html
           files: out/*
           make_latest: false

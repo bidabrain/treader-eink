@@ -164,6 +164,19 @@ int main(void) {
     assert(!book_progress_load(sd, p.file_size, &q) && book_progress_last_path(out, sizeof(out)));
     assert(book_progress_set_last_path("") == ESP_OK && !book_progress_last_path(out, sizeof(out)) && !out[0]);
 
+    // 文件变大（书更新了）：位置照旧，百分比按新大小重算，不算最近读过。/ A larger file (an updated book) keeps the position,
+    // rescales the percentage and is not a recent read.
+    p.pct = 100;
+    assert(book_progress_save(sd, &p) == ESP_OK && book_progress_load(sd, p.file_size, &q));
+    const uint32_t seq = q.last_open_s, bigger = p.file_size * 2;
+    assert(book_progress_resize(sd, 1, bigger) != ESP_OK && book_progress_load(sd, p.file_size, &q));
+    assert(book_progress_resize(sd, p.file_size, bigger) == ESP_OK && !book_progress_load(sd, p.file_size, &q));
+    reload();
+    assert(book_progress_load(sd, bigger, &q) && q.pct == 50 && q.chapter == p.chapter && q.byte_off == p.byte_off);
+    assert(q.last_open_s == seq && book_progress_resize("/sdcard/books/none.txt", 1, 2) == ESP_OK);
+    assert(book_progress_clear(sd) == ESP_OK);
+    p.pct = 83;
+
     // 路径长度和参数校验。/ Path length and argument checks.
     char long_path[BOOK_STORE_PATH_MAX + 1]; memset(long_path, 'x', sizeof(long_path)); long_path[BOOK_STORE_PATH_MAX] = 0;
     assert(book_progress_save(long_path, &p) == ESP_ERR_INVALID_ARG); long_path[BOOK_STORE_PATH_MAX - 1] = 0;

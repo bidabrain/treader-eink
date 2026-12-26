@@ -41,6 +41,9 @@ tools/buzzer_score_wav
 # Internal plans, reviews and acceptance records are not product deliverables.
 /docs/local/
 
+# 番茄版默认服务器（main/fanqie/default_server.cmake）。/ Default servers of the Fanqie edition.
+/local.properties
+
 # Per-machine IDE config (absolute toolchain paths, serial port)
 .vscode/
 

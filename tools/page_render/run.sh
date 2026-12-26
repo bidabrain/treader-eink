@@ -41,6 +41,9 @@ if [ ${#pages[@]} -eq 0 ]; then
 fi
 for p in "${pages[@]}"; do
     OBJ="$OUT/obj-$p"
+    # 番茄小说页只在番茄版里。/ The Fanqie page exists in the Fanqie edition only.
+    edition=""
+    [ "$p" = fanqie ] && edition="-DTREADER_FANQIE=1 -I$SRC/main/fanqie -Itools/fanqie_stubs"
     mkdir -p "$OBJ"
     (cd main/assets && ld -r -b binary -o "../../$OBJ/builtin_ttf.o" builtin.ttf)
     OBJS="$OBJ/builtin_ttf.o"
@@ -65,7 +68,7 @@ for p in "${pages[@]}"; do
     # older code) are skipped.
     [ -f "tools/page_render/extra_$p.txt" ] && extra=$(sed "s#@SRC@#$SRC#g" "tools/page_render/extra_$p.txt" |
         while read -r f; do [ -f "$f" ] && echo "$f"; done)
-    gcc $CFLAGS $INC "tools/page_render/harness_$p.c" $extra $OBJS -lz -lm \
+    gcc $CFLAGS $INC $edition "tools/page_render/harness_$p.c" $extra $OBJS -lz -lm \
         -Wl,--unresolved-symbols=ignore-all -Wl,--wrap=tr_tab_bar -Wl,--wrap=tr_fit -Wl,--wrap=ttf_draw_text_px \
         -Wl,--wrap=ttf_draw_text_px_bw -Wl,--wrap=tr_icon -Wl,--wrap=tr_icon_on -Wl,--wrap=time -Wl,--wrap=tr_pager -o "$OBJ/render"
     for lang in $LANGS; do

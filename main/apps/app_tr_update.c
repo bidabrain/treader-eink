@@ -156,7 +156,14 @@ static bool read_desc(FILE* f, uint32_t base, fw_file_t* out, uint16_t* chip) {
         snprintf(out->date, sizeof(out->date), "%.15s", (const char*)d);
         memcpy(out->elf_sha, d + 0x30, SHA_KEEP);
     }
-    if (strcmp(project, "Read_Pico")) out->problem = T("不是 Treader 固件");
+    // 项目名分得清普通版和番茄版（见根目录 CMakeLists.txt），只收和正在跑的一样的。/ The project name tells the regular and
+    // Fanqie editions apart (see the root CMakeLists.txt); only the running edition's own is accepted.
+    if (!strcmp(project, esp_app_get_description()->project_name)) return true;
+#ifdef TREADER_FANQIE
+    out->problem = strcmp(project, "Read_Pico") ? T("不是 Treader 固件") : T("这是普通版，番茄版不能用");
+#else
+    out->problem = strcmp(project, "Read_Pico_Fanqie") ? T("不是 Treader 固件") : T("这是番茄版，普通版不能用");
+#endif
     return true;
 }
 

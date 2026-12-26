@@ -75,10 +75,16 @@ esp_err_t tr_net_start_time(void);
 /// treader-metalio-）；版本号一律以数字开头，所以 treader- 不会认成别的板子的包。/ The online package name's start:
 /// treader- on Read Pico, with board.cmake's BOARD_OTA_TAG on other boards (treader-metalio- on Metalio); versions always
 /// start with a digit, so treader- never takes another board's package.
-#ifdef BOARD_OTA_TAG
-#define TR_NET_OTA_PREFIX "treader-" TR_NET_STR(BOARD_OTA_TAG) "-"
+/// 番茄版再多一段 fanqie-，两个版本各升各的。/ The Fanqie edition adds fanqie-, so each edition upgrades to itself only.
+#ifdef TREADER_FANQIE
+#define TR_NET_OTA_EDITION "fanqie-"
 #else
-#define TR_NET_OTA_PREFIX "treader-"
+#define TR_NET_OTA_EDITION ""
+#endif
+#ifdef BOARD_OTA_TAG
+#define TR_NET_OTA_PREFIX "treader-" TR_NET_STR(BOARD_OTA_TAG) "-" TR_NET_OTA_EDITION
+#else
+#define TR_NET_OTA_PREFIX "treader-" TR_NET_OTA_EDITION
 #endif
 
 /// GitHub 上 treader2-latest 发布里的升级包。/ The upgrade package in the treader2-latest GitHub release.
@@ -122,6 +128,51 @@ bool tr_net_take_fetch(uint8_t** data, size_t* len, char* final, size_t cap);
 /// Download an address into the file path in the background (path.part first, renamed when complete), at most max
 /// bytes; progress is the status current / total.
 esp_err_t tr_net_start_save(const char* url, const char* user, const char* pass, const char* path, size_t max);
+
+#ifdef TREADER_FANQIE
+/* ---- 页面自己的后台任务（番茄版）/ A page's own background job (Fanqie edition) ---- */
+
+/// 连上 Wi-Fi 后在后台任务里跑 fn(arg)，同样只有一个任务、同样可以取消；fn 用下面的函数报告状态，返回前要报 DONE 或
+/// FAILED。任务结束（没连上网、启动后被取消也算）时一定调一次 done(arg)，在那里释放 arg；启动失败时不调。
+/// Run fn(arg) on the background task once Wi-Fi is up: still one job at a time and cancellable. fn reports through the
+/// functions below and must report DONE or FAILED before returning. done(arg) is called exactly once when the job ends
+/// (also when Wi-Fi never came up or it was cancelled) and frees arg there; it is not called when starting fails.
+esp_err_t tr_net_start_work(void (*fn)(void* arg), void (*done)(void* arg), void* arg);
+
+typedef struct {
+    const char* url;
+    const char* body;         ///< 非空就是 POST，内容是 JSON / A POST with this JSON when set
+    const char* secret_name;  ///< 带密码的请求头名字 / Name of the header carrying the secret
+    const char* secret;       ///< 只发给 url 的来源，跳到别的主机就不带 / Sent only to url's origin, dropped on redirects elsewhere
+    size_t max;               ///< 最多收多少字节 / Most bytes accepted
+    bool head;                ///< 只要开头 max 字节，后面的不收 / Only the first max bytes are wanted
+    bool finish;              ///< 已取消也要发完（通知服务器收尾）/ Send even when cancelled (to tell the server to wind up)
+} tr_net_req_t;
+
+/// 以下只能在 tr_net_start_work 的 fn 里调用。/ The following are only for use inside a tr_net_start_work fn.
+/// 发请求，内容收进 PSRAM（调用方 heap_caps_free，末尾补 0；out 可空）。401/403 是 ESP_ERR_NOT_ALLOWED，其余非 2xx 是
+/// ESP_ERR_NOT_FOUND，取消是 ESP_ERR_INVALID_STATE；status 写状态码（没连上是 0）。
+/// Send a request and read the body into PSRAM (caller heap_caps_frees; NUL-terminated; out may be NULL). 401/403 give
+/// ESP_ERR_NOT_ALLOWED, other non-2xx ESP_ERR_NOT_FOUND, a cancel ESP_ERR_INVALID_STATE; status gets the code (0 when
+/// never connected).
+esp_err_t tr_net_work_request(const tr_net_req_t* req, uint8_t** out, size_t* out_len, int* status);
+/// 下载成文件：先写 path.part，收完整才改名；image 时只收 JPEG 和 PNG。写卡出错是 ESP_ERR_INVALID_RESPONSE。
+/// Download to a file: path.part first, renamed when complete; image accepts JPEG and PNG only. A card write error is
+/// ESP_ERR_INVALID_RESPONSE.
+esp_err_t tr_net_work_save(const tr_net_req_t* req, const char* path, bool image, void (*progress)(int done, int total));
+void tr_net_work_phase(tr_net_phase_t phase, const char* message);
+void tr_net_work_progress(int current, int total);
+/// 报告失败；err 不是取消时把联网的具体原因接在后面。/ Report a failure, appending the network cause unless it is a cancel.
+void tr_net_work_fail(esp_err_t err, const char* message);
+/// 忘掉前面请求留下的失败原因（换地址重试、一本失败接着下一本）。/ Forget the cause left by earlier requests (before
+/// trying another address or moving on after a failure).
+void tr_net_work_clear_cause(void);
+bool tr_net_work_cancelled(void);
+/// 等 ms 毫秒，被取消时提前返回 false。/ Wait ms milliseconds; false early when cancelled.
+bool tr_net_work_wait(int ms);
+#endif
+/// 让 cJSON 用 PSRAM（只需调用一次）。/ Route cJSON allocations to PSRAM (call once).
+void tr_net_json_use_psram(void);
 
 /* ---- 局域网代理 / LAN proxy ---- */
 

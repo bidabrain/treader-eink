@@ -3,6 +3,11 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## 下一版（开发中） / Next version (in development)
+
+- 新增番茄版：普通版的全部功能，加番茄小说，和普通版同一个版本号、同时发布，文件名多 `fanqie-`。入口在 书库 › 网上书源（或 设置 › 内容来源 › 网上书源）的“番茄小说”：搜索书名或作者，按分类看榜单和简介，把 TXT 下载进书库，检查并下载新章节（阅读位置保留）。右边“设置”可以填自己的 Tomato-Novel-Downloader 地址、密码和榜单地址，留空用默认服务器。在线升级和 TF 卡升级各认各的版本；要换版本用刷机页选“升级”，设置和书都保留。/ A new Fanqie edition: everything in the regular one plus Fanqie novels, with the same version number, released together, and `fanqie-` in its file names. Open "Fanqie Novels" in Library › Online sources (or Settings › Content sources › Online sources): search by title or author, browse rankings by category with introductions, download TXT into the library, and check for and download new chapters (keeping the reading position). "Settings" on the right takes your own Tomato-Novel-Downloader address, password and ranking address; empty fields use the default servers. Online and TF card upgrades accept only their own edition; to switch, choose Upgrade on the flasher page, which keeps settings and books.
+- 网上书源列表一屏放不下时可以翻页。/ The online source list now has pages when it does not fit one screen.
+
 ## Treader 2.0.8
 
 - 界面换成“纸页”风格：底部标签栏图标在上、文字在下，当前一格是黑色胶囊；一级页标题下有短黑线接细灰线；图标重画得更粗更清楚；浅灰信息区改成直角、左边一条黑竖线；设置、书源、字典、Wi-Fi 等列表加细灰分隔线；阅读和漫画工具条的圆圈键改成浅灰方块，按钮和输入框圆角加大；首页去掉山影，统计图改成细柱。功能和点按位置不变。/ The UI moves to a "paper" look: the bottom tabs put the icon above the label with a black capsule on the current one; top-level titles get a short black bar on a thin gray line; icons are redrawn heavier and clearer; light gray information areas are square with a black bar on the left; lists in Settings, online sources, the dictionary, Wi-Fi and others gain thin gray dividers; the round keys in the reader and comics toolbars become light gray squares, with larger corners on buttons and text fields; the home page drops the hills and its chart uses slim bars. Features and touch positions are unchanged.

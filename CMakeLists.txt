@@ -70,9 +70,23 @@ endif()
 if(DEFINED BOARD_OTA_TAG)
     idf_build_set_property(COMPILE_DEFINITIONS "BOARD_OTA_TAG=${BOARD_OTA_TAG}" APPEND)
 endif()
-# 项目名和输出文件名（Read_Pico.bin）照旧：发布和在线升级都认这个名字。/ The project and output names (Read_Pico.bin)
-# stay as they were: releases and the online upgrade look for that name.
-project(Read_Pico)
+# 番茄版：-DTREADER_FANQIE=1（tools/build_board.py 的 --fanqie）。和普通版同一份代码、同一个版本号，只多编进番茄小说
+# （main/fanqie/）；发布文件名多一段 fanqie-，在线升级只找自己这一版的包。
+# The Fanqie edition: -DTREADER_FANQIE=1 (--fanqie in tools/build_board.py). The same code and version as the regular
+# edition, with Fanqie novels (main/fanqie/) built in on top; its release file names carry an extra fanqie- and the
+# online upgrade only looks for its own edition.
+idf_build_set_property(TREADER_FANQIE "${TREADER_FANQIE}")
+# 项目名和输出文件名（Read_Pico.bin）照旧：发布和升级都认这个名字。番茄版用另一个项目名，TF 卡升级和网页刷机据此分得清，
+# 已经发布的普通版也会拒绝它。
+# The project and output names (Read_Pico.bin) stay as they were: releases and upgrades look for that name. The Fanqie
+# edition has its own project name, which tells the two apart for TF card upgrades and the web flasher; regular
+# firmware already released refuses it too.
+if(TREADER_FANQIE)
+    idf_build_set_property(COMPILE_DEFINITIONS "TREADER_FANQIE=1" APPEND)
+    project(Read_Pico_Fanqie)
+else()
+    project(Read_Pico)
+endif()
 
 # 固件描述时间统一为 UTC，与概览页标识一致；保留已有编译缓存启动器。
 # Compile app-description timestamps in UTC to match Overview; preserve any compiler-cache launcher.

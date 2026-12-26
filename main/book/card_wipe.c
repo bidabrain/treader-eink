@@ -47,7 +47,7 @@ static bool wipe_tree(char* path, int depth) {
 }
 
 bool card_wipe_data(const char* root) {
-    static const char* const DIRS[] = {".treader", "comics/.treader", "treader/wifi", "treader/opds"};
+    static const char* const DIRS[] = {".treader", "comics/.treader", "treader/wifi", "treader/opds", "treader/fanqie"};
     char* path = malloc(PATH_CAP);
     if (!path) return false;
     bool ok = true;

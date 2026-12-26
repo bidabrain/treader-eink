@@ -10,8 +10,8 @@
 
 #include <stdbool.h>
 
-/// 清 root（设备上是 /sdcard）下的 .treader、comics/.treader、treader/wifi、treader/opds；treader/ 空了也删。
+/// 清 root（设备上是 /sdcard）下的 .treader、comics/.treader、treader/wifi、treader/opds、treader/fanqie；treader/ 空了也删。
 /// 本来就没有的算成功；有删不掉的返回 false，再调一次会接着清。
-/// Clears .treader, comics/.treader, treader/wifi and treader/opds under root (/sdcard on the device), and treader/
+/// Clears .treader, comics/.treader, treader/wifi, treader/opds and treader/fanqie under root (/sdcard on the device), and treader/
 /// itself once empty. Missing ones count as done; false when something would not go, and another call carries on.
 bool card_wipe_data(const char* root);

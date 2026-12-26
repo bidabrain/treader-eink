@@ -347,8 +347,8 @@ esp_err_t tr_http_get(const char* url, size_t max, bool image, uint8_t** out, si
 // 跟着跳转发 GET，带上认证；成功时停在 200 的响应上，final 写最后的地址。401/403 返回 ESP_ERR_NOT_ALLOWED。
 // GET following redirects with authentication; on success it stops at the 200 reply and final gets the last URL.
 // 401/403 return ESP_ERR_NOT_ALLOWED.
-static esp_err_t auth_begin(esp_http_client_handle_t c, const char* auth, int64_t* length, int* status, char* final,
-                            size_t cap) {
+static esp_err_t auth_begin(esp_http_client_handle_t c, const char* name, const char* auth, int64_t* length, int* status,
+                            char* final, size_t cap) {
     esp_err_t err = ESP_FAIL;
     // 账号只发给最初的主机：跳到别的主机（比如下载用的 CDN）就去掉认证头。/ The account goes only to the first host:
     // a redirect to another one (a download CDN, say) drops the auth header.
@@ -358,8 +358,8 @@ static esp_err_t auth_begin(esp_http_client_handle_t c, const char* auth, int64_
     for (int hop = 0; hop < 5; hop++) {
         here[0] = 0;
         if (esp_http_client_get_url(c, url, sizeof(url)) == ESP_OK) origin_of(url, here, sizeof(here));
-        if (auth && auth[0] && home[0] && !strcasecmp(home, here)) tr_http_header(c, "Authorization", auth);
-        else esp_http_client_delete_header(c, "Authorization");
+        if (auth && auth[0] && home[0] && !strcasecmp(home, here)) tr_http_header(c, name, auth);
+        else esp_http_client_delete_header(c, name);
         err = tr_http_begin(c, NULL, 0, length, status);
         if (err != ESP_OK) break;
         if (*status < 300 || *status >= 400) break;
@@ -381,7 +381,7 @@ esp_err_t tr_net_fetch(const char* url, const char* auth, size_t max, uint8_t** 
     tr_http_header(c, "Accept", "application/atom+xml,application/xml;q=0.9,*/*;q=0.5");
     int64_t length = -1;
     int status = 0;
-    esp_err_t err = auth_begin(c, auth, &length, &status, final, cap);
+    esp_err_t err = auth_begin(c, "Authorization", auth, &length, &status, final, cap);
     if (err == ESP_OK && length > (int64_t)max) err = ESP_ERR_INVALID_SIZE;
     const size_t want = err == ESP_OK && length > 0 ? (size_t)length + 1 : max;
     uint8_t* buf = NULL;
@@ -415,7 +415,7 @@ esp_err_t tr_net_fetch_file(const char* url, const char* auth, const char* path,
     if (!c) return ESP_ERR_NO_MEM;
     int64_t length = -1;
     int status = 0;
-    esp_err_t err = auth_begin(c, auth, &length, &status, NULL, 0);
+    esp_err_t err = auth_begin(c, "Authorization", auth, &length, &status, NULL, 0);
     if (err == ESP_OK && length > (int64_t)max) err = ESP_ERR_INVALID_SIZE;
     FILE* f = err == ESP_OK ? fopen(part, "wb") : NULL;
     if (err == ESP_OK && !f) err = ESP_ERR_INVALID_STATE;
@@ -447,3 +447,127 @@ esp_err_t tr_net_fetch_file(const char* url, const char* auth, const char* path,
     if (err != ESP_OK) remove(part);
     return err;
 }
+
+/* ---- 页面自己的任务用的请求 / Requests for page-supplied jobs ---- */
+
+#ifdef TREADER_FANQIE
+esp_err_t tr_net_work_request(const tr_net_req_t* req, uint8_t** out, size_t* out_len, int* status) {
+    uint8_t* buf = NULL;
+    size_t len = 0;
+    int64_t length = -1;
+    int code = 0;
+    if (out) *out = NULL;
+    if (out_len) *out_len = 0;
+    if (status) *status = 0;
+    const int body_len = req->body ? (int)strlen(req->body) : 0;
+    const bool post = req->body != NULL;
+    esp_http_client_handle_t c = tr_http_take(req->url, TIMEOUT_MS, post ? HTTP_METHOD_POST : HTTP_METHOD_GET, TX_BUF);
+    if (!c) return ESP_ERR_NO_MEM;
+    esp_err_t err;
+    bool cut = false;
+    if (post) {
+        // POST 不跟跳转：密码和内容只给填的那个地址。/ POSTs follow no redirects: the secret and the body go only to the
+        // configured address.
+        tr_http_header(c, "Content-Type", "application/json");
+        if (req->secret && req->secret[0]) tr_http_header(c, req->secret_name, req->secret);
+        err = tr_http_begin(c, req->body, body_len, &length, &code);
+        if (err == ESP_OK && (code == 401 || code == 403)) err = ESP_ERR_NOT_ALLOWED;
+        else if (err == ESP_OK && (code < 200 || code >= 300)) err = ESP_ERR_NOT_FOUND;
+    } else {
+        err = auth_begin(c, req->secret_name ? req->secret_name : "Authorization", req->secret, &length, &code, NULL, 0);
+    }
+    if (req->head && length > (int64_t)req->max) length = -1;
+    if (err == ESP_OK && length > (int64_t)req->max) err = ESP_ERR_INVALID_SIZE;
+    // 知道长度就只申请这么多；分块传输的从 16 KB 起一倍一倍地长，不一上来就要满上限。/ With a known length allocate
+    // just that; a chunked reply starts at 16 KB and doubles instead of asking for the whole limit at once.
+    size_t cap = err == ESP_OK && length > 0 ? (size_t)length + 1 : req->max < 16384 ? req->max : 16384;
+    if (err == ESP_OK && !(buf = heap_caps_malloc(cap + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT))) err = ESP_ERR_NO_MEM;
+    while (err == ESP_OK) {
+        if (!req->finish && tr_net_work_cancelled()) { err = ESP_ERR_INVALID_STATE; break; }
+        if (len >= cap) {
+            if (cap >= req->max) {
+                if (req->head) cut = true;
+                else err = ESP_ERR_INVALID_SIZE;
+                break;
+            }
+            const size_t next = cap * 2 < req->max ? cap * 2 : req->max;
+            uint8_t* grown = heap_caps_realloc(buf, next + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+            if (!grown) { err = ESP_ERR_NO_MEM; break; }
+            buf = grown;
+            cap = next;
+        }
+        const int n = esp_http_client_read(c, (char*)buf + len, (int)(cap - len));
+        if (n < 0) { err = ESP_FAIL; break; }
+        if (n == 0) break;
+        len += (size_t)n;
+    }
+    if (err == ESP_OK && !cut && !esp_http_client_is_complete_data_received(c)) err = ESP_FAIL;
+    if (err != ESP_OK) ESP_LOGW(TAG, "work: %s http=%d", esp_err_to_name(err), code);
+    note(err, code, c);
+    // 只收了开头的连接里还有没读完的内容，不能留着用。/ A connection cut short still holds unread data; do not keep it.
+    tr_http_give(c, err == ESP_OK && !cut);
+    if (status) *status = code;
+    if (err != ESP_OK || !out) { heap_caps_free(buf); return err; }
+    buf[len] = 0;
+    *out = buf;
+    if (out_len) *out_len = len;
+    return ESP_OK;
+}
+
+esp_err_t tr_net_work_save(const tr_net_req_t* req, const char* path, bool image,
+                           void (*progress)(int done, int total)) {
+    char part[300];
+    if (snprintf(part, sizeof(part), "%s.part", path) >= (int)sizeof(part)) return ESP_ERR_INVALID_ARG;
+    esp_http_client_handle_t c = tr_http_take(req->url, image ? IMG_TIMEOUT_MS : TIMEOUT_MS, HTTP_METHOD_GET, TX_BUF);
+    if (!c) return ESP_ERR_NO_MEM;
+    if (image) tr_http_header(c, "Accept", "image/jpeg,image/png;q=0.9");
+    int64_t length = -1;
+    int status = 0;
+    esp_err_t err = auth_begin(c, req->secret_name ? req->secret_name : "Authorization", req->secret, &length, &status, NULL, 0);
+    if (err == ESP_OK && length > (int64_t)req->max) err = ESP_ERR_INVALID_SIZE;
+    char* buf = err == ESP_OK ? heap_caps_malloc(IO_CHUNK, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : NULL;
+    if (err == ESP_OK && !buf) err = ESP_ERR_NO_MEM;
+    FILE* f = err == ESP_OK ? fopen(part, "wb") : NULL;
+    const bool opened = f != NULL;
+    if (err == ESP_OK && !f) err = ESP_ERR_INVALID_RESPONSE;
+    size_t done = 0;
+    while (err == ESP_OK) {
+        if (tr_net_work_cancelled()) { err = ESP_ERR_INVALID_STATE; break; }
+        // 攒满一块再写：图片开头几个字节一定在第一块里，写卡次数也少。/ Fill a whole chunk before writing: an image's
+        // magic is then always in the first one, and the card sees fewer writes.
+        int n = 0;
+        while (n < IO_CHUNK) {
+            const int got = esp_http_client_read(c, buf + n, IO_CHUNK - n);
+            if (got < 0) err = ESP_FAIL;
+            if (got <= 0) break;
+            n += got;
+        }
+        if (err != ESP_OK || !n) break;
+        if (!done && image) {
+            // 只收 JPEG 和 PNG，图床可能给解不了的 WEBP 或 HEIC。/ JPEG and PNG only; hosts may send WEBP or HEIC.
+            const uint8_t* m = (const uint8_t*)buf;
+            const bool jpeg = n > 3 && m[0] == 0xFF && m[1] == 0xD8 && m[2] == 0xFF;
+            const bool png = n > 8 && m[0] == 0x89 && !memcmp(m + 1, "PNG", 3);
+            if (!jpeg && !png) { err = ESP_ERR_NOT_SUPPORTED; break; }
+        }
+        if (done + (size_t)n > req->max) { err = ESP_ERR_INVALID_SIZE; break; }
+        if (fwrite(buf, 1, (size_t)n, f) != (size_t)n) { err = ESP_ERR_INVALID_RESPONSE; break; }
+        done += (size_t)n;
+        if (progress) progress((int)done, length > 0 ? (int)length : 0);
+    }
+    heap_caps_free(buf);
+    if (err == ESP_OK && !esp_http_client_is_complete_data_received(c)) err = ESP_FAIL;
+    if (err == ESP_OK && !done) err = ESP_ERR_INVALID_SIZE;
+    if (f && fclose(f) && err == ESP_OK) err = ESP_ERR_INVALID_RESPONSE;
+    if (err != ESP_OK) ESP_LOGW(TAG, "work save: %s http=%d", esp_err_to_name(err), status);
+    // 写卡出错不是网络的原因，别接在提示后面。/ A card error is no network cause; keep it out of the message.
+    if (err != ESP_ERR_INVALID_RESPONSE) note(err, status, c);
+    tr_http_give(c, err == ESP_OK);
+    if (err == ESP_OK) {
+        remove(path);
+        if (rename(part, path)) err = ESP_ERR_INVALID_RESPONSE;
+    }
+    if (err != ESP_OK && opened) remove(part);
+    return err;
+}
+#endif

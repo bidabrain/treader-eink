@@ -46,6 +46,17 @@ else()
     set(board_srcs "board_pages_none.c")
     set(board_dirs)
 endif()
+# 番茄版多编的部分；普通版里没有这些文件，也没有它们的代码。/ What the Fanqie edition adds; the regular edition has neither
+# these files nor their code.
+idf_build_get_property(treader_fanqie TREADER_FANQIE)
+if(treader_fanqie)
+    set(edition_srcs "fanqie/fanqie_store.c" "fanqie/fanqie_net.c" "apps/app_fanqie.c")
+    set(edition_dirs "fanqie")
+    list(APPEND main_requires espressif__cjson)
+else()
+    set(edition_srcs)
+    set(edition_dirs)
+endif()
 idf_component_register(
     SRCS
         "app_main.c"
@@ -119,8 +130,9 @@ idf_component_register(
         "apps/app_sleep.c"
         "font/ttf_font.c"
         ${board_srcs}
+        ${edition_srcs}
     REQUIRES ${main_requires}
-    INCLUDE_DIRS "." "app" "apps" "font" "ui" "book" ${board_dirs}
+    INCLUDE_DIRS "." "app" "apps" "font" "ui" "book" ${board_dirs} ${edition_dirs}
     EMBED_FILES
         "assets/lock_4bpp.bin"
         "assets/logo_v.bin"
@@ -132,6 +144,13 @@ idf_component_register(
         "apps/wall_upload_en.html"
         "apps/wall_upload_ko.html"
 )
+
+if(treader_fanqie)
+    include("${CMAKE_CURRENT_LIST_DIR}/fanqie/default_server.cmake")
+    idf_build_get_property(treader_root PROJECT_DIR)
+    treader_fanqie_default("${treader_root}" "${CMAKE_CURRENT_BINARY_DIR}")
+    target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+endif()
 
 # 图片解码器碰到损坏的图会让有符号整数溢出，用 -fwrapv 把它定义为回绕（与原来生成的结果一致）。
 # 上游 JPEGDEC 不按本仓库的告警标准写，只对它关掉告警。

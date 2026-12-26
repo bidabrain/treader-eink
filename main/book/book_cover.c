@@ -32,6 +32,9 @@
 #include "esp_timer.h"
 #include "ui_kit.h"
 #include "zip_reader.h"
+#ifdef TREADER_FANQIE
+#include "fanqie.h"
+#endif
 
 #define TAG "book_cover"
 #define COVER_ROOT "/sdcard/.treader"
@@ -110,10 +113,18 @@ static bool has_ext(const char* path, const char* ext) {
     return dot && !strcasecmp(dot, ext);
 }
 
-// 找封面源文件：EPUB、MOBI / AZW3、CBZ 漫画和图片是自己本身；TXT 没有封面。/ Cover source: an EPUB, a MOBI /
-// AZW3, a CBZ comic or an image is its own source; a TXT has no cover.
+// 找封面源文件：EPUB、MOBI / AZW3、CBZ 漫画和图片是自己本身；TXT 没有封面（番茄版下载的除外）。/ Cover source: an EPUB, a MOBI /
+// AZW3, a CBZ comic or an image is its own source; a TXT has no cover (except ones the Fanqie edition downloaded).
 static bool cover_source(const char* book, char* src, size_t cap, bool* epub, struct stat* st) {
     *epub = has_ext(book, ".epub");
+#ifdef TREADER_FANQIE
+    // 番茄下载的 TXT：封面在下载时另存了一张图。/ A TXT from Fanqie: its cover was saved as an image at download.
+    if (has_ext(book, ".txt")) {
+        const size_t dir = strlen(FQ_BOOKS_DIR);
+        return !strncmp(book, FQ_BOOKS_DIR "/", dir + 1) && !strchr(book + dir + 1, '/') &&
+               fq_cover_path(book + dir + 1, src, cap) && stat(src, st) == 0 && st->st_size > 0;
+    }
+#endif
     if (!*epub && !book_mobi_name(book) && !book_image_name(book) && !has_ext(book, ".cbz")) return false;
     snprintf(src, cap, "%s", book);
     return stat(src, st) == 0 && st->st_size > 0;

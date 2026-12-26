@@ -15,13 +15,14 @@
  * 2.0 起一个固件带中英韩三种界面，不再有 -upgrade-en.bin 英文版）；同一个发布里放着几块板子的包，前缀带板子标记、
  * 版本必须以数字开头，绝不能拿别的板子的包；校验不对的文件删掉，绝不改名到位；
  * 不在这里写 flash。2.0 起通道从 treader-latest 换成 treader2-latest：1.x 设备仍读 treader-latest（停在 1.2.21），
- * 不会被在线升级静默换成删了联网内容的 2.0。
+ * 不会被在线升级静默换成删了联网内容的 2.0。番茄版的包也在同一个发布里，前缀多一段 fanqie-，靠同一条规则和普通版分开。
  * Frozen: fetch only this repo's treader2-latest; accept only <TR_NET_OTA_PREFIX><version><TR_NET_OTA_SUFFIX> names
  * (-upgrade.bin; from 2.0 one firmware carries the Chinese, English and Korean UI, so there is no -upgrade-en.bin English
  * build any more); one release holds several boards' packages, so the prefix carries the board tag and the version must
  * start with a digit, never taking another board's package; delete a file that fails verification and never rename it into place; never write flash here. From 2.0
  * the channel moved from treader-latest to treader2-latest: 1.x devices still read treader-latest (held at 1.2.21) and
- * are never silently upgraded to a 2.0 without the online content.
+ * are never silently upgraded to a 2.0 without the online content. The Fanqie edition's packages sit in the same release
+ * with an extra fanqie- in the prefix, kept apart from the regular edition by the same rule.
  */
 
 #include <ctype.h>

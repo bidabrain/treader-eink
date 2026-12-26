@@ -75,8 +75,6 @@ esp_err_t tr_net_fetch_file(const char* url, const char* auth, const char* path,
                             void (*progress)(int done, int total), const volatile bool* cancel);
 /// 按 UTF-8 字符边界截断复制。/ Copy with truncation on a UTF-8 character boundary.
 void tr_net_copy_utf8(char* out, size_t cap, const char* in);
-/// 让 cJSON 用 PSRAM（只需调用一次）。/ Route cJSON allocations to PSRAM (call once).
-void tr_net_json_use_psram(void);
 
 /// 读 GitHub 上 treader2-latest 的升级包信息。/ Read the treader2-latest package info from GitHub.
 esp_err_t tr_net_ota_check(tr_net_ota_info_t* out, const volatile bool* cancel, char* msg, size_t cap);

@@ -26,7 +26,7 @@
 #define TASK_STACK 14336
 #define NET_TIMEOUT_MS 20000
 
-typedef enum { OP_OTA_CHECK, OP_OTA_DOWNLOAD, OP_TIME, OP_FETCH, OP_SAVE } op_t;
+typedef enum { OP_OTA_CHECK, OP_OTA_DOWNLOAD, OP_TIME, OP_FETCH, OP_SAVE, OP_WORK } op_t;
 
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static tr_net_status_t s_status;
@@ -44,6 +44,12 @@ static size_t s_max;
 static uint8_t* s_data;
 static size_t s_data_len;
 static char s_final[TR_NET_URL_MAX];
+#ifdef TREADER_FANQIE
+// 页面自己的任务。/ A page's own job.
+static void (*s_work_fn)(void* arg);
+static void (*s_work_done)(void* arg);
+static void* s_work_arg;
+#endif
 // 每启动一次任务加一；页面据此认出“这是不是我发起的那个任务”。/ Bumped per started job so a page can tell its own job.
 static uint32_t s_seq;
 
@@ -183,6 +189,11 @@ static void job_task(void* arg) {
                   err == ESP_ERR_INVALID_SIZE ? T("文件太大") :
                   err == ESP_ERR_INVALID_STATE ? T("写 TF 卡失败") : T("下载失败"));
         break;
+    case OP_WORK:
+#ifdef TREADER_FANQIE
+        s_work_fn(s_work_arg);
+#endif
+        break;
     case OP_TIME:
         set_phase(TR_NET_CHECKING, T("正在校时"));
         if (tr_net_sync_time(8000)) set_phase(TR_NET_DONE, T("已校时"));
@@ -193,6 +204,9 @@ static void job_task(void* arg) {
     // (a download after a check) need not reconnect.
     tr_net_linger();
 out:
+#ifdef TREADER_FANQIE
+    if (s_op == OP_WORK) s_work_done(s_work_arg);
+#endif
     s_busy = false;
     vTaskDelete(NULL);
 }
@@ -216,6 +230,28 @@ static esp_err_t start(op_t op) {
 }
 
 esp_err_t tr_net_start_time(void) { return start(OP_TIME); }
+
+#ifdef TREADER_FANQIE
+esp_err_t tr_net_start_work(void (*fn)(void* arg), void (*done)(void* arg), void* arg) {
+    // 任务都从主循环任务启动，查完到 start 之间不会有别的任务插进来。/ Jobs start only from the main loop task, so none
+    // slips in between this check and start().
+    if (s_busy) return ESP_ERR_INVALID_STATE;
+    s_work_fn = fn;
+    s_work_done = done;
+    s_work_arg = arg;
+    return start(OP_WORK);
+}
+
+void tr_net_work_phase(tr_net_phase_t phase, const char* message) { set_phase(phase, message); }
+void tr_net_work_progress(int current, int total) { set_progress(current, total); }
+void tr_net_work_fail(esp_err_t err, const char* message) { fail(err, message); }
+void tr_net_work_clear_cause(void) { tr_http_clear_detail(); }
+bool tr_net_work_cancelled(void) { return s_cancel; }
+bool tr_net_work_wait(int ms) {
+    for (int t = 0; t < ms && !s_cancel; t += 100) vTaskDelay(pdMS_TO_TICKS(100));
+    return !s_cancel;
+}
+#endif
 
 // 用户名和密码拼成 Basic 认证头；没有用户名就不认证。/ Build the Basic auth header from the user and password; no user,
 // no authentication.

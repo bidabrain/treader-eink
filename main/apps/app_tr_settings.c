@@ -17,11 +17,14 @@
  *
  * 冻结：底部标签固定是阅读、书库、漫画、设置，本页不提供隐藏或排序；内容来源只有 OPDS 书源和离线字典，没有服务器、WebDAV
  * 同步和验证器设置，也不开网页填写。原因：Treader 2.0 只做本地阅读，联网内容去掉了，由 TreaderOS 承担；OPDS 只是把书
- * 下载到本地书库，字典只读 TF 卡上的文件、不联网，所以放在这里。
+ * 下载到本地书库，字典只读 TF 卡上的文件、不联网，所以放在这里。番茄版的番茄小说也在“网上书源”里，和 OPDS 并列：它同样只在
+ * 用户点了以后把书下载到本地书库，服务器设置在那一行右边，不在本页。
  * Frozen: the tab bar is fixed to reading, the library, comics and settings, with no hiding or ordering here; content
  * sources are OPDS catalogs and offline dictionaries only, with no servers, WebDAV sync or authenticator settings, and
  * no web form. Reason: Treader 2.0 is local reading only; online content was removed and TreaderOS covers it; OPDS only
  * downloads books into the local library, and dictionaries are files on the TF card read without any network.
+ * The Fanqie edition's Fanqie novels also sit under online sources beside OPDS: they too only download books into the
+ * local library on a tap, and their server settings are on that row, not on this page.
  */
 
 #include <stdio.h>
@@ -392,7 +395,12 @@ static void draw_transfer(uint8_t* fb) {
 
 static void draw_source(uint8_t* fb) {
     draw_back_title(fb, T("内容来源"));
-    draw_cat(fb, CAT_TOP, CAT_H, TR_ICON_SOURCE, T("网上书源"), T("OPDS 目录，下载到书库"), false);
+    draw_cat(fb, CAT_TOP, CAT_H, TR_ICON_SOURCE, T("网上书源"),
+#ifdef TREADER_FANQIE
+             T("OPDS 目录和番茄小说，下载到书库"), false);
+#else
+             T("OPDS 目录，下载到书库"), false);
+#endif
     draw_cat(fb, CAT_TOP + CAT_H, CAT_H, TR_ICON_BOOK, T("字典"),
              app_settings_dict_on() ? T("长按查词，已开启") : T("长按查词，已关闭"), true);
 }

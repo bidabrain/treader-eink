@@ -64,6 +64,12 @@ esp_err_t book_progress_clear(const char* path);
 /// 有效路径在读写卡之前使对应待保存监视失效，失败也不回写旧文件进度。
 /// Invalidate matching pending watches before touching the card so failures cannot restore an old file's progress.
 esp_err_t book_progress_forget(const char* path);
+/// 书文件在末尾追加了章节后，把这本书记录里的文件大小从 old_size 改成 new_size，保留章节和偏移；百分比按
+/// old_size / new_size 缩小，文件变大时最多 99%。记录不存在返回 ESP_OK；大小不符不改。
+/// After chapters were appended to a book file, move its recorded size from old_size to new_size, keeping chapter and
+/// offset; the percentage scales by old_size / new_size and stays at 99% at most when the file grew. A missing record
+/// returns ESP_OK; a size mismatch leaves it unchanged.
+esp_err_t book_progress_resize(const char* path, uint32_t old_size, uint32_t new_size);
 /// 读取最后一本的路径；失败输出空串。/ Read the last book path; output an empty string on failure.
 bool book_progress_last_path(char* out, size_t cap);
 /// 保存最后路径；空串清除自动恢复入口。/ Save last path; empty string clears automatic restore.
