@@ -3,7 +3,7 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
-## 下一版（开发中） / Next version (in development)
+## Treader 2.0.10
 
 - 状态栏的电池图标重画得更大更清楚，充电时里面有一个闪电，插拔充电线几秒后自动更新（Metalio 充满后闪电会消失）。/ The status bar's battery icon is redrawn larger and clearer, with a bolt inside while charging; it updates a few seconds after the cable goes in or out (on the Metalio the bolt goes away once full).
 
