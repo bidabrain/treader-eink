@@ -74,6 +74,7 @@ idf_component_register(
         "book/card_wipe.c"
         "app/auto_turn.c"
         "apps/app_tr_settings.c"
+        "apps/app_guide.c"
         "apps/app_lang.c"
         "apps/app_tr_home.c"
         "apps/app_tr_stats.c"

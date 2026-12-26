@@ -68,6 +68,10 @@ void app_settings_set_text_depth(uint8_t level);
 /// 界面语言选过没有（没选过开机先进选语言页）。当前语言见 tr_lang()；开机读设置时已经设好。/ Whether a UI language
 /// was chosen (if not, boot opens the language page first). The current one is tr_lang(), set when settings load.
 bool app_settings_lang_chosen(void);
+/// 第一次开机的使用指南还没看完或跳过（选语言时记下）；没有这一项的老设备算看过。/ The first-boot guide is neither
+/// finished nor skipped yet (recorded with the language choice); older devices without the entry count as done.
+bool app_settings_guide_pending(void);
+void app_settings_set_guide_pending(bool on);
 /// 改界面语言（tr_lang_t），马上生效并存 NVS。/ Change the UI language (tr_lang_t); takes effect at once and is saved.
 void app_settings_set_lang(uint8_t lang);
 /// 阅读默认字号，36..72、步长 4，默认 48。/ Default reading size, 36..72 in steps of 4, initially 48.

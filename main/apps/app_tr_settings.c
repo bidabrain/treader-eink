@@ -73,6 +73,7 @@
 
 extern const app_desc_t app_font_pick;
 extern const app_desc_t app_lang;
+extern const app_desc_t app_guide;
 extern const app_desc_t app_sleep;
 extern const app_desc_t app_transfer;
 void app_transfer_open_wifi(void);
@@ -103,7 +104,7 @@ typedef struct {
 
 enum {
     R_LIGHT, R_SIZE, R_FONT, R_TAROT, R_TURN, R_FTURN, R_DEPTH,
-    R_SLEEP, R_IDLE, R_PIN, R_TIME, R_ABOUT,
+    R_SLEEP, R_IDLE, R_PIN, R_TIME, R_GUIDE, R_ABOUT,
     R_TAUTO, R_TZONE, R_TSET,
     R_PX_ON, R_PX_TYPE, R_PX_ADDR, R_PX_USER, R_PX_PASS,
 };
@@ -141,6 +142,7 @@ static const row_t POWER_ROWS[] = {
     {R_IDLE, NULL, N_("自动锁屏")},
     {R_PIN, NULL, N_("锁屏密码")},
     {R_TIME, NULL, N_("时间与时区")},
+    {R_GUIDE, NULL, N_("使用指南")},
     {R_ABOUT, NULL, N_("关于 Treader")},
 };
 static const row_t TIME_ROWS[] = {
@@ -272,6 +274,7 @@ static void row_value(int id, char* out, size_t cap) {
                  tm.tm_mday % 100, tm.tm_hour % 100, tm.tm_min % 100);
         break;
     }
+    case R_GUIDE: snprintf(out, cap, T("按键、翻页、传书 ›")); break;
     case R_ABOUT: snprintf(out, cap, T("版本、开源致谢 ›")); break;
     default: out[0] = 0; break;
     }
@@ -1280,6 +1283,7 @@ static app_redraw_t touch_row(app_ctx_t* ctx, int id) {
         }
         tset_begin();
         return open_page(P_TSET);
+    case R_GUIDE: ctx->request_app = &app_guide; return APP_REDRAW_NONE;
     case R_ABOUT: about_turn(0); return open_page(P_ABOUT);
     case R_TAROT:
         app_settings_set_tarot(!app_settings_tarot());

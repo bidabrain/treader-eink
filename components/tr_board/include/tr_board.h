@@ -42,6 +42,7 @@ typedef enum {
     TR_BOARD_CAP_USB_MSC = 1 << 5,       ///< USB 传书（TF 卡当 U 盘）/ USB transfer (the TF card as a USB drive)
     TR_BOARD_CAP_FACTORY_VCOM = 1 << 6,  ///< VCOM 未标定时开机进出厂标定 / Boot gates into factory VCOM when unset
     TR_BOARD_CAP_POWER_STATUS = 1 << 7,  ///< 能报开机原因和唤醒设置 / Reports the boot reason and wake settings
+    TR_BOARD_CAP_PAGE_KEYS = 1 << 9,     ///< 实体翻页键（音量键）/ Physical page keys (volume keys)
     TR_BOARD_CAP_FRONTLIGHT = 1 << 8,    ///< 前光（背光），能调亮度和冷暖 / A frontlight with brightness and warmth
 } tr_board_cap_t;
 

@@ -84,6 +84,8 @@ static void run_reset(EpdiyHighlevelState* hl, uint8_t* fb) {
 
 // 选界面语言的页（apps/app_lang.c）。/ The UI language page (apps/app_lang.c).
 extern const app_desc_t app_lang;
+// 使用指南（apps/app_guide.c）。/ The guide (apps/app_guide.c).
+extern const app_desc_t app_guide;
 
 void app_main(void) {
     tr_board_hw_t hw;
@@ -152,8 +154,12 @@ void app_main(void) {
         .hl = &hl,
         .fb = framebuffer,
         .sensor_ready = hw.accel_ready,
-        // 自检跑到一半断电的话，重新上电直接回自检页接着跑；还没选过界面语言就先选语言。
-        // Resume the self-test page if a power-cut interrupted it. With no UI language chosen yet, choose one first.
-        .first_app = st_resume ? app_selftest_page() : !app_settings_lang_chosen() ? &app_lang : app_home_page(),
+        // 自检跑到一半断电的话，重新上电直接回自检页接着跑；还没选过界面语言就先选语言，指南没看完就接着放。
+        // Resume the self-test page if a power-cut interrupted it. With no UI language chosen yet, choose one first; an unfinished
+        // guide plays again.
+        .first_app = st_resume ? app_selftest_page()
+                     : !app_settings_lang_chosen() ? &app_lang
+                     : app_settings_guide_pending() ? &app_guide
+                                                    : app_home_page(),
     });
 }

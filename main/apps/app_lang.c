@@ -2,11 +2,11 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 中文：选界面语言（中文、English、한국어），Metro 列表：选中的粗黑，其余灰色。第一次开机先到这里，选好进阅读
- * 首页；从设置首页进来时页头写“设置”，点页头返回。选了马上生效（tr_lang_set）并存 NVS，整页按新语言重画。
+ * 中文：选界面语言（中文、English、한국어），Metro 列表：选中的粗黑，其余灰色。第一次开机先到这里，选好接着放使用
+ * 指南；从设置首页进来时页头写“设置”，点页头返回。选了马上生效（tr_lang_set）并存 NVS，整页按新语言重画。
  *
  * English: Choose the UI language (中文, English, 한국어) from a Metro list: the chosen one bold black, the rest gray.
- * The first boot comes here first and goes on to the reading home once one is chosen; opened from the settings home
+ * The first boot comes here first and goes on to the guide once one is chosen; opened from the settings home
  * the header names "settings" and a tap on it goes back. A choice takes effect at once (tr_lang_set), is saved in NVS
  * and the page redraws in the new language.
  *
@@ -20,15 +20,16 @@
 
 #include "settings.h"
 #include "tr_i18n.h"
-#include "tr_nav.h"
 #include "tr_ui.h"
 #include "ui_kit.h"
 #include "ui_menu.h"
 
+extern const app_desc_t app_guide;
+
 #define LANG_ROW_Y TR_HEAD_BOTTOM
 #define LANG_ROW_H TR_ITEM_H
 
-static bool s_first;   // 第一次开机：没有返回，选好去阅读首页 / First boot: no back, the reading home after a choice
+static bool s_first;   // 第一次开机：没有返回，选好去使用指南 / First boot: no back, the guide after a choice
 
 static EpdRect lang_rect(int i) {
     return (EpdRect){TR_MARGIN, LANG_ROW_Y + i * LANG_ROW_H, TR_W - 2 * TR_MARGIN, LANG_ROW_H};
@@ -64,9 +65,12 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     }
     for (int i = 0; i < TR_LANG_COUNT; i++) {
         if (!ui_rect_hit(lang_rect(i), x, y)) continue;
+        // 先记下指南没看，再存语言：中间断电也不会漏掉指南。/ Record the unseen guide before the language, so a power cut in
+        // between does not lose it.
+        if (s_first) app_settings_set_guide_pending(true);
         app_settings_set_lang((uint8_t)i);
         if (s_first) {
-            ctx->request_app = tr_nav_tab_app(TR_TAB_HOME);
+            ctx->request_app = &app_guide;
             return APP_REDRAW_NONE;
         }
         return APP_REDRAW_PAGE;

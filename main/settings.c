@@ -32,6 +32,7 @@
 static const char* const NVS_KEY_DICT_TO[3] = {"dict_en", "dict_zh", "dict_ko"};
 #define NVS_KEY_FAST_TURN "fastturn"
 #define NVS_KEY_TEXT_DEPTH "txtdepth2"
+#define NVS_KEY_GUIDE "guide_todo"   // 使用指南还没看完 / The first-boot guide is unfinished
 #define NVS_KEY_LANG "lang"
 // 旧的三档（标准 / 深 / 更深）去掉了最浅的一档，旧值读进来往下挪一档。/ The old three levels lost the lightest, so an
 // old value is read one level down.
@@ -88,6 +89,7 @@ static uint8_t s_lock_idle = 1;
 static uint8_t s_display;
 static uint8_t s_pin_fails;
 static bool s_time_auto = true;
+static bool s_guide_pending;
 static uint8_t s_turn_zone;   // 默认左右 / Left and right by default
 static uint8_t s_tz;
 static bool s_pin_on;
@@ -204,6 +206,8 @@ void app_settings_init(void) {
     if (nvs_get_u8(h, NVS_KEY_DISPLAY, &display) == ESP_OK && display < APP_DISPLAY_SIZES) s_display = display;
     uint8_t time_auto = 1, tz = 0;
     if (nvs_get_u8(h, NVS_KEY_TIME_AUTO, &time_auto) == ESP_OK) s_time_auto = time_auto != 0;
+    uint8_t guide = 0;
+    if (nvs_get_u8(h, NVS_KEY_GUIDE, &guide) == ESP_OK) s_guide_pending = guide != 0;
     uint8_t turn_zone = 0;
     if (nvs_get_u8(h, NVS_KEY_TURN_ZONE, &turn_zone) == ESP_OK && turn_zone < APP_TURN_ZONES) s_turn_zone = turn_zone;
     if (nvs_get_u8(h, NVS_KEY_TZ, &tz) == ESP_OK && tz < app_settings_tz_count()) s_tz = tz;
@@ -339,6 +343,16 @@ void app_settings_set_text_depth(uint8_t level) {
 
 bool app_settings_lang_chosen(void) {
     return s_lang < TR_LANG_COUNT;
+}
+
+bool app_settings_guide_pending(void) {
+    return s_guide_pending;
+}
+
+void app_settings_set_guide_pending(bool on) {
+    if (s_guide_pending == on) return;
+    s_guide_pending = on;
+    nvs_put_u8(NVS_KEY_GUIDE, on ? 1 : 0);
 }
 
 void app_settings_set_lang(uint8_t lang) {

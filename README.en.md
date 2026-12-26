@@ -191,7 +191,7 @@ Writing takes about a minute, then the device restarts; settings, progress and b
 
 ### 4. First boot
 
-1. Insert the SD card and power on; you land in the Library.
+1. Insert the SD card and power on, choose the UI language and follow the guide (you can skip it and see it again in Settings → Power & device → Guide); then you land on the reading home.
 2. Text uses the card's Resource Han Rounded by default; to change it, go to Settings → Display & reading → Font.
 3. Settings → Wi-Fi, join a 2.4 GHz network (used for online updates and automatic time sync). The clock is synced the first time the device goes online.
 4. Settings → Transfer → Wi-Fi Transfer, send books to the device from a phone or computer browser; or use USB Transfer and copy files onto the SD card as a USB drive.

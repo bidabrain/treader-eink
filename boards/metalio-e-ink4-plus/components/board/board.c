@@ -738,7 +738,7 @@ uint32_t tr_board_caps(void) {
     // 深睡当软睡用：电源键经扩展口中断叫醒，醒来重新开机。/ Deep sleep serves as soft sleep: the power key wakes through
     // the expander interrupt and the device boots again.
     uint32_t caps = TR_BOARD_CAP_SOFT_SLEEP | TR_BOARD_CAP_POWER_OFF;
-    if (s_exp) caps |= TR_BOARD_CAP_POWER_KEY;
+    if (s_exp) caps |= TR_BOARD_CAP_POWER_KEY | TR_BOARD_CAP_PAGE_KEYS;
     if (s_rtc) caps |= TR_BOARD_CAP_RTC;
     if (s_acc) caps |= TR_BOARD_CAP_ACCEL;
     if (s_light.ready) caps |= TR_BOARD_CAP_FRONTLIGHT;
