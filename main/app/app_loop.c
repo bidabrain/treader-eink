@@ -91,6 +91,7 @@
 #include "book_cover.h"
 #include "treader_net.h"
 #include "tr_board.h"
+#include "tr_ui.h"
 #include "tr_pin.h"
 #include "tr_time.h"
 #include "tr_update.h"
@@ -129,6 +130,7 @@ void app_lock_ignore_for(int64_t ms) {
 
 void app_present(app_ctx_t* ctx, const app_desc_t* app, app_redraw_t redraw) {
     enum EpdDrawError result = EPD_DRAW_SUCCESS;
+    if (redraw == APP_REDRAW_PAGE || redraw == APP_REDRAW_FULL) tr_status_forget();
     if (app->present != NULL && app->present(ctx, redraw)) return;
     switch (redraw) {
         case APP_REDRAW_NONE:
@@ -367,11 +369,35 @@ static void lock_and_resume(
 
 // 整屏 GC16 重画当前页（中键长按）。/ Full GC16 redraw of the page (middle-key hold).
 static void full_refresh(app_ctx_t* ctx, const app_desc_t* current) {
+    tr_status_forget();
     if (current->present != NULL && current->present(ctx, APP_REDRAW_FULL)) {
     } else if (current->render != NULL) {
         current->render(ctx, ctx->fb);
         guard_draw_result(ctx->hl, update_display_full(ctx->hl));
     }
+}
+
+// 插拔充电线后换状态栏的电池图标：每 3 秒看一次，连着两次都和屏上不一样才重画，两次重画至少隔 30 秒，充电芯片在快满时
+// 来回跳也不会一直闪。屏上没有状态栏就不用管。
+// Update the status bar's battery icon after the cable goes in or out: look every 3 s, repaint once two looks in a row
+// differ from the screen, and at most every 30 s so a charger flapping near full never keeps flashing. Nothing to do
+// without a status bar on screen.
+static bool charge_changed(int64_t now_ms) {
+    static int64_t s_look_ms, s_paint_ms = -30000;
+    static int s_differs;
+    if (now_ms - s_look_ms < 3000) return false;
+    s_look_ms = now_ms;
+    const int shown = tr_status_charging();
+    int pct = -1;
+    bool charging = false;
+    if (shown < 0 || !tr_board_battery(&pct, &charging) || pct < 0 || charging == (shown == 1)) {
+        s_differs = 0;
+        return false;
+    }
+    if (++s_differs < 2 || now_ms - s_paint_ms < 30000) return false;
+    s_differs = 0;
+    s_paint_ms = now_ms;
+    return true;
 }
 
 void app_loop_run(const app_loop_config_t* config) {
@@ -665,6 +691,9 @@ void app_loop_run(const app_loop_config_t* config) {
             if (redraw == APP_REDRAW_PAGE || redraw == APP_REDRAW_FULL) held_key = -1;
             present_page(&ctx, current, &gesture, redraw);
         }
+        if (!ctx.request_app && !ctx.request_menu && !ctx.request_return && !touch.touched && !current->holds_pmu
+            && charge_changed(ctx.now_ms))
+            present_page(&ctx, current, &gesture, APP_REDRAW_PAGE);
         // 返回来源优先；普通请求仍按切页优先处理。
         // Return requests win; ordinary requests still prioritize page switches.
         if (ctx.request_return || ctx.request_app || ctx.request_menu) {

@@ -188,10 +188,12 @@ enum EpdRotation epd_get_rotation(void) { return EPD_ROT_PORTRAIT; }
 // 板级接口替身：照小纸 Pico 回答（电量 82%、不在充电、硬件都在、TF 卡没插）；页面需要别的数据就自己定义。
 // Board interface stand-ins answering as Read Pico (82% battery, not charging, all hardware present, no TF card); a
 // page needing other data defines its own.
-int tr_board_battery_percent(void) { return 82; }
+int hr_battery = 82;
+bool hr_charging;
+int tr_board_battery_percent(void) { return hr_battery; }
 __attribute__((weak)) bool tr_board_battery(int* percent, bool* charging) {
-    *percent = 82;
-    *charging = false;
+    *percent = hr_battery;
+    *charging = hr_charging;
     return true;
 }
 __attribute__((weak)) bool tr_board_external_power(void) { return true; }

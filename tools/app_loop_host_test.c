@@ -64,6 +64,13 @@ bool display_take_white_exit(void) {return false;}
 void rails_idle_check(int64_t n) {(void)n;}
 uint32_t tr_board_caps(void) {return lock_due ? TR_BOARD_CAP_POWER_KEY : 0;}
 bool tr_board_take_power_key(void) {return true;}
+// 状态栏的电池：bar 是屏上画的（-1 没画），plugged 是现在在不在充。/ The status bar's battery: bar is what the screen shows
+// (-1 none), plugged whether it is charging now.
+static int bar=-1,plug_step=-1;
+#define plugged (plug_step>=0&&step>=plug_step)
+int tr_status_charging(void) {return bar;}
+void tr_status_forget(void) {if(bar>=0) bar=plugged;}
+bool tr_board_battery(int* p, bool* c) {*p=50;*c=plugged;return true;}
 // 小纸 Pico 没有实体翻页键和前光：替身总说“没有”，前光接口不该被调到。/ Read Pico has no page keys or frontlight: the
 // stand-ins always answer none, and the frontlight calls must never be reached.
 int tr_board_take_page_key(void) {return 0;}
@@ -335,6 +342,16 @@ int main(void) {
     reset();request_on_touch=true;second.on_touch=touch;add(100,400,1,0);for(int i=0;i<5;i++)add(0,0,0,0);
     add_busy(0,0,0,30);add_busy(200,400,1,100);add_busy(0,0,0,180);run();
     assert(touch_calls==1&&enters==2);++n;
+    // 插上充电线：屏上的电池图标旧了就整页重画一次，之后不再画；屏上没有状态栏或没变化就不画。
+    // Plugging in repaints the page once when the battery icon on screen is stale; no status bar or no change, no repaint.
+    int painted[3];
+    for (int k=0;k<3;k++) {
+        reset();bar=k==1?-1:0;plug_step=k==2?-1:2;time_step=4000000;time_offset=100000000LL*(k+1);
+        for (int i=0;i<8;i++) add(0,0,0,0);
+        run();painted[k]=mode;
+    }
+    assert(painted[0]==painted[2]+1&&painted[1]==painted[2]);++n;
+    bar=plug_step=-1;
     printf("app_loop: %d scheduler scenarios passed\n", n);
     return 0;
 }

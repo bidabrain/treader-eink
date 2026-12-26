@@ -497,6 +497,79 @@ int tr_buttons_hit(int y, int n, uint16_t x, uint16_t y_touch) {
     return i < n ? i : n - 1;
 }
 
+// 充电闪电，画在 (cx, cy) 居中、高 h 的框里，边缘抗锯齿：ink 是闪电色，bg 是底色。顶点按设计图量出，宽 61、高 69。
+// The charging bolt centered at (cx, cy), h tall, with anti-aliased edges: ink is the bolt and bg what lies under it.
+// Vertices measured from the design, 61 wide and 69 high.
+static void draw_bolt(uint8_t* fb, int cx, int cy, int h, uint8_t ink, uint8_t bg) {
+    static const uint8_t P[6][2] = {{44, 0}, {0, 39}, {21, 42}, {14, 69}, {61, 26}, {38, 23}};
+    const int w = (h * 61 + 68) / 69, x0 = cx - w / 2, y0 = cy - h / 2;
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            int hit = 0;
+            for (int s = 0; s < 16; s++) {
+                const float px = (x + (s % 4 + 0.5f) / 4) * 69 / h, py = (y + (s / 4 + 0.5f) / 4) * 69 / h;
+                bool in = false;
+                for (int i = 0, j = 5; i < 6; j = i++)
+                    if ((P[i][1] > py) != (P[j][1] > py) &&
+                        px < (P[j][0] - P[i][0]) * (py - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) in = !in;
+                hit += in;
+            }
+            if (hit) epd_draw_pixel(x0 + x, y0 + y, (uint8_t)(bg + ((int)ink - bg) * hit / 16), fb);
+        }
+    }
+}
+
+// 抗锯齿的实心圆角矩形，左右两边的圆角可以不同；角上的像素按盖住多少从 bg 过渡到 ink。/ A filled rounded rectangle with
+// anti-aliased corners, left and right radii set apart; corner pixels blend from bg to ink by coverage.
+static void soft_rect(uint8_t* fb, EpdRect r, int left, int right, uint8_t ink, uint8_t bg) {
+    epd_fill_rect(r, ink, fb);
+    for (int side = 0; side < 2; side++) {
+        const int rad = side ? right : left;
+        for (int y = 0; y < rad; y++) {
+            for (int x = 0; x < rad; x++) {
+                int hit = 0;
+                for (int s = 0; s < 16; s++) {
+                    const float dx = rad - x - (s % 4 + 0.5f) / 4, dy = rad - y - (s / 4 + 0.5f) / 4;
+                    hit += dx * dx + dy * dy <= (float)(rad * rad);
+                }
+                if (hit == 16) continue;
+                const uint8_t c = (uint8_t)(bg + ((int)ink - bg) * hit / 16);
+                const int px = side ? r.x + r.width - 1 - x : r.x + x;
+                epd_draw_pixel(px, r.y + y, c, fb);
+                epd_draw_pixel(px, r.y + r.height - 1 - y, c, fb);
+            }
+        }
+    }
+}
+
+// 电池：圆角外框、右边的正极帽、按电量变宽的黑色填充，充电时加闪电；(x, y) 是外框左上角。电量低到填充里放不下闪电时，
+// 黑色闪电画在右边空的地方。
+// The battery: a rounded outline, the terminal on its right and a black fill as wide as the level, with a bolt while
+// charging; (x, y) is the outline's top left. When the fill is too narrow for the bolt, a black one goes in the empty
+// part on the right.
+#define BATTERY_W TR_S(64)
+#define BATTERY_H TR_S(24)
+#define BATTERY_CAP_W TR_S(5)
+static void draw_battery(uint8_t* fb, int x, int y, int pct, bool charging) {
+    const int w = BATTERY_W, h = BATTERY_H, cap_h = TR_S(11), line = TR_S(2), pad = 2 * line, bolt = h - 2 * pad - 2;
+    const int radius = TR_S(5);
+    soft_rect(fb, (EpdRect){x, y, w, h}, radius, radius, UI_GRAY_BLACK, UI_GRAY_WHITE);
+    soft_rect(fb, ui_inset_rect((EpdRect){x, y, w, h}, line), radius - line, radius - line, UI_GRAY_WHITE, UI_GRAY_BLACK);
+    soft_rect(fb, (EpdRect){x + w, y + (h - cap_h) / 2, BATTERY_CAP_W, cap_h}, 0, TR_S(2), UI_GRAY_BLACK, UI_GRAY_WHITE);
+    const int room = w - 2 * pad, fill = pct >= 100 ? room : pct > 0 && room * pct / 100 < 2 ? 2 : room * pct / 100;
+    // 填充左边圆、右边直，充满时两边都圆。/ The fill is rounded on the left and straight on the right, rounded on both when full.
+    if (fill > 0)
+        soft_rect(fb, (EpdRect){x + pad, y + pad, fill, h - 2 * pad}, fill > 4 ? 2 : 0, fill == room ? 2 : 0, UI_GRAY_BLACK,
+                  UI_GRAY_WHITE);
+    if (!charging) return;
+    if (fill >= bolt + TR_S(6)) draw_bolt(fb, x + pad + fill / 2, y + h / 2, bolt, UI_GRAY_WHITE, UI_GRAY_BLACK);
+    else draw_bolt(fb, x + pad + fill + (room - fill) / 2, y + h / 2, bolt, UI_GRAY_BLACK, UI_GRAY_WHITE);
+}
+
+static int s_status_charging = -1;
+void tr_status_forget(void) { s_status_charging = -1; }
+int tr_status_charging(void) { return s_status_charging; }
+
 void tr_status_bar(uint8_t* fb) {
     time_t now = time(NULL);
     if (now > 1735689600) {
@@ -509,17 +582,17 @@ void tr_status_bar(uint8_t* fb) {
     int right = TR_W - TR_MARGIN;
     // 电量按电池静置电压查表（和 TreaderOS 同一张），不用芯片的百分比。/ The level comes from the rest-voltage table
     // (the same as TreaderOS), not the chip's percentage.
-    const int pct = tr_board_battery_percent();
+    int pct = -1;
+    bool charging = false;
+    if (!tr_board_battery(&pct, &charging)) pct = -1;
+    s_status_charging = pct >= 0 && charging;
     if (pct >= 0) {
-        // 电池外框、正极帽和电量填充。/ Battery outline, terminal and fill.
-        const int bw = TR_S(40), bh = TR_S(22), bx = TR_W - TR_MARGIN - TR_S(44), by = TR_STATUS_Y + TR_S(6);
-        round_outline(fb, (EpdRect){bx, by, bw, bh}, TR_S(6), UI_GRAY_BLACK);
-        epd_fill_rect((EpdRect){bx + bw, by + TR_S(7), TR_S(4), bh - 2 * TR_S(7)}, UI_GRAY_BLACK, fb);
-        ui_fill_round_rect(fb, (EpdRect){bx + 4, by + 4, (bw - 8) * pct / 100, bh - 8}, TR_S(2), UI_GRAY_BLACK);
+        const int bx = TR_W - TR_MARGIN - BATTERY_CAP_W - BATTERY_W;
+        draw_battery(fb, bx, TR_STATUS_Y + TR_S(5), pct, charging);
         char label[16];
         snprintf(label, sizeof(label), "%d%%", pct);
-        tr_text(fb, bx - TR_S(10), TR_STATUS_Y, TR_S(28), label, EPD_DRAW_ALIGN_RIGHT, false);
-        right = bx - TR_S(10) - ttf_text_width_px(TR_S(28), label);
+        tr_text(fb, bx - TR_S(8), TR_STATUS_Y, TR_S(28), label, EPD_DRAW_ALIGN_RIGHT, false);
+        right = bx - TR_S(8) - ttf_text_width_px(TR_S(28), label);
     }
     // 电量左边写当前要连的 Wi-Fi 名（设备平时不连网，只是告诉用户会连哪个）。/ Left of the battery, the Wi-Fi network
     // that will be used (the device is normally offline; this only says which network it will join).
