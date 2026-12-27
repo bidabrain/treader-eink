@@ -2,7 +2,7 @@
 
 [中文](README.md) · [English](README.en.md) · [한국어](README.ko.md)
 
-一个用 Docker 部署的书库面板：上传小说和漫画，转成适合 4.7 寸 16 级灰墨水屏的格式，整理好以后用 OPDS 书源提供出去。Treader（书库右上角的网上书源，或 设置 › 内容来源）、KOReader 等阅读器都能直接浏览和下载。内置 cloudflared，在外网也能用。
+一个用 Docker 部署的书库面板：上传小说和漫画，转成适合 4.7 寸 16 级灰墨水屏的格式，整理好以后用 OPDS 书源提供出去。Treader（书库右上角的网上书源，或 设置 › 内容来源）、KOReader 等阅读器都能直接浏览和下载。内置 cloudflared，在外网也能用。不想用 Docker 的话，还有解压就能用的 [Windows 版](#windows-版不用-docker)。
 
 ![书库](../docs/images/opds-library/zh-library.webp)
 
@@ -55,6 +55,22 @@ docker run -d --name opds-library --restart unless-stopped -p 8080:8080 -v "$PWD
 ```
 
 想固定版本时，把 `latest` 换成版本号（比如 `0.1.0`）。升级：`docker compose pull && docker compose up -d`，书库和设置都在 `data/` 里，不受影响。
+
+## Windows 版（不用 Docker）
+
+**Treader OPDS书库** 是同一个面板的 Windows 程序：解压就能用，不用装 Docker、Python 或 Calibre。
+
+1. 下载[最新的 Windows 版 zip](https://github.com/bidabrain/treader-eink/releases/download/opds-library-windows-latest/treader-opds-library-windows-x64.zip)（这个链接总是最新版，以前的版本在 [Releases](https://github.com/bidabrain/treader-eink/releases?q=opds-library) 里），解压到一个单独的文件夹，双击 `Treader OPDS书库.exe`。第一次运行如果 Windows 防火墙询问，勾“专用网络”并允许。没有代码签名，SmartScreen 提示“未知发布者”时点“更多信息 › 仍要运行”。
+2. 打开的是一个独立窗口，操作和网页面板一样，不用登录。窗口顶上一直显示局域网书源地址（`http://<这台电脑的局域网 IP>:8080/opds`），点一下复制，填到 Treader 里。
+3. 关窗口只是缩到右下角托盘，书源照常能用；在托盘图标上点“退出”才停。再双击 exe 会把窗口叫出来。
+4. 设置 › 启动：可以勾“登录 Windows 时自动启动”和“启动时不开窗口，只在右下角托盘”。
+
+和 Docker 版的不同：
+
+- 功能和 Docker 版一样（上传、转换、OPDS、WEBTOON 下载和订阅），没有 E-Hentai 和 Cloudflare 隧道。
+- 数据都在 exe 旁边的 `data\`，整个文件夹拷走就是搬家；文件夹不能写（比如放在 `C:\Program Files`）时改存 `%LOCALAPPDATA%\Treader OPDS书库`。
+- 面板密码可以不设，这时只有这台电脑上的窗口能管理书库，局域网里别的电脑用浏览器打不开面板（OPDS 书源不受影响）。要在别的电脑上管理，就在 设置 › 面板密码 里设一个。
+- `calibre\` 里是自带的 Calibre 命令行部分（GPLv3，只留了 `ebook-meta`、`ebook-convert` 和它们要用的库），用来处理 MOBI、AZW3。
 
 ## 第一次使用
 
@@ -161,8 +177,8 @@ python tools/i18n_check.py
 
 界面文字写成 `t("中文")`，英文和韩文在 `app/i18n/en.json`、`ko.json`。`app/convert/autosplit.py` 照搬自 pdf2cbz。
 
-CI（`.github/workflows/opds-library.yml`）在 `opds-library/` 有改动时跑这些检查；推到 `main` 时构建 amd64 和 arm64 镜像，推到 `ghcr.io/<所有者>/opds-library`，标签是 `latest`、`VERSION` 里的版本号（已发布过的版本号不会覆盖）和提交短哈希。发新版就改 `VERSION`。
+CI（`.github/workflows/opds-library.yml`）在 `opds-library/` 有改动时跑这些检查；推到 `main` 时构建 amd64 和 arm64 镜像，推到 `ghcr.io/<所有者>/opds-library`，标签是 `latest`、`VERSION` 里的版本号（已发布过的版本号不会覆盖）和提交短哈希。发新版就改 `VERSION`。Windows 版也在 CI 的 Windows 机器上跑测试，推到 `main` 时用 `desktop/build.py --calibre` 打包，新版本号发成 Release `opds-library-v<版本>`。本机打包：`pip install -r requirements.txt -r desktop/requirements.txt` 后在 `opds-library/` 里运行 `python desktop/build.py [--calibre]`。
 
 ## 许可
 
-Apache-2.0。镜像里的 Calibre（GPL-3.0）和 cloudflared（Apache-2.0）是独立程序，通过命令行调用。
+Apache-2.0。镜像里的 Calibre（GPL-3.0）和 cloudflared（Apache-2.0）、Windows 版里的 Calibre 都是独立程序，通过命令行调用。

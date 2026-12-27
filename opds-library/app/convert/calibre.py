@@ -14,16 +14,42 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-ENV = dict(os.environ, QT_QPA_PLATFORM="offscreen", CALIBRE_CONFIG_DIRECTORY=os.environ.get(
-    "CALIBRE_CONFIG_DIRECTORY", "/tmp/calibre-config"))
+from .. import config
+
+ENV = dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONIOENCODING="utf-8", CALIBRE_CONFIG_DIRECTORY=os.environ.get(
+    "CALIBRE_CONFIG_DIRECTORY", str(Path(tempfile.gettempdir()) / "calibre-config")))
+
+
+def tool(name: str) -> str | None:
+    # 先找桌面版自带的（OPDS_LIBRARY_CALIBRE），再找 PATH，Windows 上最后找 Calibre 默认装的位置。
+    # / The desktop app's own copy first (OPDS_LIBRARY_CALIBRE), then PATH, and on Windows where Calibre installs.
+    own = os.environ.get("OPDS_LIBRARY_CALIBRE", "")
+    if own:
+        for exe in (Path(own) / f"{name}.exe", Path(own) / name):
+            if exe.is_file():
+                return str(exe)
+    found = shutil.which(name)
+    if found or os.name != "nt":
+        return found
+    for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramFiles(x86)", ""),
+                 os.environ.get("LOCALAPPDATA", "")):
+        for sub in ("Calibre2", "Calibre", r"Programs\Calibre2"):
+            exe = Path(base) / sub / f"{name}.exe" if base else None
+            if exe and exe.is_file():
+                return str(exe)
+    return None
 
 
 def available() -> bool:
-    return shutil.which("ebook-meta") is not None and shutil.which("ebook-convert") is not None
+    return tool("ebook-meta") is not None and tool("ebook-convert") is not None
 
 
 def _run(args: list[str], timeout: int = 900) -> subprocess.CompletedProcess:
-    r = subprocess.run(args, capture_output=True, text=True, env=ENV, timeout=timeout)
+    args = [tool(args[0]) or args[0], *args[1:]]
+    # Windows 中文系统默认按 GBK 解码会出错，Calibre 输出的是 UTF-8。/ Calibre prints UTF-8; the GBK default on
+    # Chinese Windows would fail to decode it.
+    r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", env=ENV,
+                       timeout=timeout, **config.NO_WINDOW)
     if r.returncode != 0:
         tail = (r.stderr or r.stdout or "").strip().splitlines()[-3:]
         raise RuntimeError(f"{Path(args[0]).name} failed: " + " | ".join(tail))

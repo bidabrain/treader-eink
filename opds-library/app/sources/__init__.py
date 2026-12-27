@@ -33,6 +33,9 @@ class SourceError(Exception):
 
 
 def enabled() -> list[str]:
+    # Windows 桌面版只有 WEBTOON。/ The Windows desktop app has WEBTOON only.
+    if os.environ.get("OPDS_LIBRARY_DESKTOP", "") == "1":
+        return ["webtoon"]
     raw = os.environ.get("OPDS_LIBRARY_SOURCES", "")
     want = {p.strip().lower() for p in raw.replace(";", ",").split(",") if p.strip()}
     return [k for k in KNOWN if k in want]

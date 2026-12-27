@@ -2,7 +2,7 @@
 
 [中文](README.md) · [English](README.en.md) · [한국어](README.ko.md)
 
-A library panel you deploy with Docker: upload books and comics, convert them for 4.7-inch 16-gray e-ink screens, organize them, and serve them as an OPDS catalog. Treader (Online sources at the top right of the library, or Settings › Content sources), KOReader and other readers can browse and download straight from it. cloudflared is built in, so it works outside your home network too.
+A library panel you deploy with Docker: upload books and comics, convert them for 4.7-inch 16-gray e-ink screens, organize them, and serve them as an OPDS catalog. Treader (Online sources at the top right of the library, or Settings › Content sources), KOReader and other readers can browse and download straight from it. cloudflared is built in, so it works outside your home network too. Without Docker, there is also a [Windows app](#windows-app-no-docker) you just unzip and run.
 
 ![Library](../docs/images/opds-library/en-library.webp)
 
@@ -54,6 +54,31 @@ docker run -d --name opds-library --restart unless-stopped -p 8080:8080 -v "$PWD
 ```
 
 To pin a version, replace `latest` with a version number such as `0.1.0`. To upgrade: `docker compose pull && docker compose up -d`. The library and settings live in `data/` and are kept.
+
+## Windows app (no Docker)
+
+**Treader OPDS书库** is the same panel as a Windows program: unzip and run, with no Docker, Python or Calibre to
+install.
+
+1. Download [the newest Windows zip](https://github.com/bidabrain/treader-eink/releases/download/opds-library-windows-latest/treader-opds-library-windows-x64.zip) (this link always has the newest version; older ones are in [Releases](https://github.com/bidabrain/treader-eink/releases?q=opds-library)), unzip it into a folder of its own
+   and double-click `Treader OPDS书库.exe`. If Windows Firewall asks on first run, allow it on private networks. It is
+   not code-signed; when SmartScreen says "unknown publisher", choose More info › Run anyway.
+2. It opens a window of its own that works like the web panel, with no sign-in. The LAN catalog address
+   (`http://<this PC's LAN IP>:8080/opds`) stays at the top of the window; click it to copy, then enter it in Treader.
+3. Closing the window only hides it in the tray and the catalog keeps working; choose Quit on the tray icon to stop.
+   Running the exe again brings the window back.
+4. Settings › Startup: "Start when I sign in to Windows" and "Start in the tray without opening the window".
+
+How it differs from the Docker image:
+
+- Same features (upload, conversion, OPDS, WEBTOON downloads and subscriptions); no E-Hentai and no Cloudflare tunnel.
+- All data is in `data\` beside the exe; move the folder to move the library. When the folder is not writable (for
+  example under `C:\Program Files`) it goes to `%LOCALAPPDATA%\Treader OPDS书库`.
+- The panel password is optional. Without one only the window on this PC can manage the library and other computers
+  on the LAN cannot open the panel (the OPDS catalog is not affected). Set one in Settings › Panel password to manage
+  it from elsewhere.
+- `calibre\` holds the command-line part of Calibre (GPLv3; only `ebook-meta`, `ebook-convert` and what they need),
+  used for MOBI and AZW3.
 
 ## First use
 

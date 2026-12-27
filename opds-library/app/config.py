@@ -17,6 +17,13 @@ import threading
 from pathlib import Path
 
 DATA = Path(os.environ.get("OPDS_LIBRARY_DATA", "/data"))
+# Windows 桌面版（desktop.py 设置）：只开 WEBTOON，没有 Cloudflare 隧道，页面顶上显示局域网书源地址。
+# / The Windows desktop app (set by desktop.py): WEBTOON only, no Cloudflare tunnel, and the LAN catalog address on
+# top of every page.
+DESKTOP = os.environ.get("OPDS_LIBRARY_DESKTOP", "") == "1"
+PORT = int(os.environ.get("OPDS_LIBRARY_PORT", "8080") or 8080)
+# Windows 上调命令行工具不弹黑窗口。/ Command-line tools open no console window on Windows.
+NO_WINDOW = {"creationflags": 0x08000000} if os.name == "nt" else {}
 LIBRARY = DATA / "library"
 COVERS = DATA / "covers"
 TMP = DATA / "tmp"
@@ -44,6 +51,8 @@ DEFAULTS = {
     "comic": COMIC_DEFAULTS, "book": BOOK_DEFAULTS,
     "txt_rules": "",            # 额外的分章正则，一行一条 / Extra chapter regexes, one per line
     "tunnel_token": "",
+    # Windows 桌面版：开机自动启动、启动时只在托盘。/ Windows desktop app: start at sign-in, start in the tray only.
+    "desktop": {"autostart": False, "start_hidden": False},
     # 可选下载来源（OPDS_LIBRARY_SOURCES 打开时才用）。/ Optional download sources (used only when
     # OPDS_LIBRARY_SOURCES turns them on).
     "sources": {

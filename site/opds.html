@@ -29,15 +29,21 @@
 <main class="wrap">
   <div class="page-head">
     <div>
-      <div class="mono">Self-hosted · Docker · OPDS 1.2</div>
+      <div class="mono">Self-hosted · Windows · Docker · OPDS 1.2</div>
       <h1 class="h2">自己的书库，<br>随时下到阅读器。</h1>
+      <div class="head-actions"><a class="btn primary" href="#windows">下载 Windows 版</a><a class="btn" href="#deploy">Docker 部署</a></div>
     </div>
-    <p class="lead">OPDS Library 是一个放在 NAS 或电脑上的书库面板。在网页里上传小说和漫画，它会转成适合 4.7 寸墨水屏的格式；Treader 加上书源地址，就能在设备上浏览、搜索和下载。</p>
+    <p class="lead">OPDS 书库是一个放在电脑或 NAS 上的书库面板。上传小说和漫画，它会转成适合 4.7 寸墨水屏的格式；Treader 加上书源地址，就能在设备上浏览、搜索和下载。Windows 上解压就能用，NAS 上用 Docker 部署。</p>
   </div>
 
-  <figure class="shot">
-    <img src="img/opds-library/zh-library.webp" width="1280" height="820" alt="书库面板的小说页">
-    <figcaption>书库：小说和漫画分开，封面、书名、作者、格式一目了然</figcaption>
+  <figure class="film-fig">
+    <div class="film">
+      <video controls playsinline preload="metadata" poster="video/opds-poster.webp" hidden aria-label="Windows 版和 Treader 2.0 上的操作">
+        <source src="video/opds.webm" type="video/webm"><source src="video/opds.mp4" type="video/mp4">
+      </video>
+      <div class="film-wait"><span class="play" aria-hidden="true"></span><p>视频加载中…</p></div>
+    </div>
+    <figcaption>演示：Windows 版上传、改封面和元数据，Treader 2.0 上添加书源、下载小说和漫画。通用 OPDS 协议，支持 OPDS 的阅读器都能连。</figcaption>
   </figure>
 
   <h2 class="section-title" id="features">能做什么</h2>
@@ -85,7 +91,47 @@
     </figure>
   </div>
 
-  <h2 class="section-title" id="deploy">部署</h2>
+  <h2 class="section-title" id="windows">Windows 版</h2>
+  <div class="opds-steps">
+    <div class="box">
+      <span class="mono">Step 1 — Download</span>
+      <h3>下载、解压</h3>
+      <p><a class="btn primary small" href="https://github.com/bidabrain/treader-eink/releases/download/opds-library-windows-latest/treader-opds-library-windows-x64.zip">下载 Windows 版（zip）</a></p>
+      <ol>
+        <li>zip 由 CI 自动打包，这个链接总是最新版；<a href="https://github.com/bidabrain/treader-eink/releases?q=opds-library">以前的版本</a>在 Releases 里。</li>
+        <li>解压到一个单独的文件夹，双击 <code>Treader OPDS书库.exe</code>。不用装 Docker、Python 或 Calibre。</li>
+        <li>第一次运行时 Windows 防火墙询问就勾“专用网络”允许；SmartScreen 提示“未知发布者”时点“更多信息 › 仍要运行”。</li>
+      </ol>
+    </div>
+    <div class="box">
+      <span class="mono">Step 2 — App</span>
+      <h3>上传、整理</h3>
+      <ol>
+        <li>打开的是独立窗口，操作和网页面板一样，不用登录。</li>
+        <li>在“上传”页拖入小说、漫画或整个文件夹，自动转成 EPUB 和 CBZ；MOBI、AZW3 漫画勾“当漫画”就转 CBZ。</li>
+        <li>在书或漫画的详情页能换封面，改书名、作者、系列、序号、话数和简介。</li>
+        <li>“漫画下载”里可以下载、订阅 WEBTOON。</li>
+      </ol>
+    </div>
+    <div class="box">
+      <span class="mono">Step 3 — Treader</span>
+      <h3>在阅读器里添加</h3>
+      <p>窗口顶上一直显示局域网书源地址（比如 <code>http://192.168.1.20:8080/opds</code>），点一下复制。阅读器和电脑要连同一个 Wi-Fi 或路由器。</p>
+      <p>在 Treader 上：<b>设置 › 内容来源 › 网上书源</b>（或书库、漫画右上角的书源图标）→ 添加书源，填名称和这个地址。这是标准 OPDS 目录，其他支持 OPDS 的阅读器也能用同一个地址。</p>
+    </div>
+    <div class="box">
+      <span class="mono">Tray · Startup · Data</span>
+      <h3>和 Docker 版的不同</h3>
+      <ul>
+        <li>功能一样，包括 WEBTOON 下载；没有 Cloudflare 隧道，只在局域网用。自带 Calibre 的命令行部分。</li>
+        <li>关窗口缩到右下角托盘，书源照常能用；托盘上点“退出”才停。设置 › 启动 里可以开机自动启动、启动时只在托盘。</li>
+        <li>数据都在 exe 旁边的 <code>data\</code>，整个文件夹拷走就是搬家。</li>
+        <li>面板密码可以不设，这时只有这台电脑能管理书库，阅读器照常连书源。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 class="section-title" id="deploy">Docker 部署</h2>
   <div class="opds-steps">
     <div class="box">
       <span class="mono">Step 1 — Docker</span>
@@ -138,7 +184,7 @@
     <div class="box">
       <span class="mono">Optional — WEBTOON</span>
       <h3>打开下载模块</h3>
-      <p>默认不开，不开时面板里没有入口，也不会访问 WEBTOON。要用时在 <code>compose.yaml</code> 同目录建一个 <code>.env</code>：</p>
+      <p>Windows 版一直开着，不用设置。Docker 版默认不开，不开时面板里没有入口，也不会访问 WEBTOON。要用时在 <code>compose.yaml</code> 同目录建一个 <code>.env</code>：</p>
 <pre class="cmd">OPDS_LIBRARY_SOURCES=webtoon</pre>
       <p>再运行 <code>docker compose up -d</code>，顶栏会多出“漫画下载”。用 <code>docker run</code> 就加 <code>-e OPDS_LIBRARY_SOURCES=webtoon</code>。</p>
     </div>

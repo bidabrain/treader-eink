@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Treader contributors
+# SPDX-License-Identifier: Apache-2.0
+# Windows 桌面版额外要的包（在 ../requirements.txt 之外）。/ Extra packages for the Windows desktop app.
+pywebview==6.2.1
+pystray==0.19.5
+pyinstaller==6.22.3

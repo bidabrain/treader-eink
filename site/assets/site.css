@@ -338,9 +338,12 @@ html[data-dev=pico] .only-metalio, html[data-dev=metalio] .only-pico, html:not([
 .feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 16px 0; }
 .feats .box h3 { font-size: 22px; }
 .cmd { background: #12151b; color: #c9d0dc; font: 12px/1.75 var(--mono); padding: 14px 16px; margin: 12px 0; overflow-x: auto; white-space: pre; }
-.box ol { padding-left: 20px; margin: 8px 0; }
+.box ol, .box ul { padding-left: 20px; margin: 8px 0; }
 .opds-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
 .opds-steps .wide { grid-column: 1 / -1; }
 .section-title { font: 30px/1.2 var(--serif); letter-spacing: -.02em; margin: 56px 0 6px; }
 @media (max-width: 900px) { .feats { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 700px) { .feats, .shots, .opds-steps { grid-template-columns: 1fr; } }
+.head-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.film-fig { margin: 0 0 16px; }
+.film-fig figcaption { margin-top: 12px; font-size: 14px; line-height: 1.6; color: var(--muted); }

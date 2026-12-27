@@ -174,3 +174,14 @@ h2.gap { margin-top: 34px; }
 .chips a:hover { border-color: var(--blue-strong); color: var(--blue-strong); }
 .chips a.on { background: var(--ink); border-color: var(--ink); color: var(--white); }
 .panel h3 { font: 500 17px var(--serif); margin: 8px 0 0; }
+
+/* 桌面版的局域网书源地址条 / The desktop app's LAN catalog address bar */
+.lanbar { background: var(--ink); color: #fff; position: sticky; top: 56px; z-index: 19; }
+body:not([data-csrf]) .lanbar { top: 0; }
+.lanbar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 10px; padding-bottom: 10px; }
+.lanbar-label { font-weight: 600; }
+.lanbar code.copy { background: #fff; color: #111; }
+.lanbar .lanbar-url { font-size: 17px; font-weight: 600; }
+.lanbar .hint { color: #c8c8c8; }
+.lanbar .grow { flex: 1; text-align: right; }
+body:has(.lanbar) .panel, body:has(.lanbar) section { scroll-margin-top: 150px; }

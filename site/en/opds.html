@@ -29,15 +29,21 @@
 <main class="wrap">
   <div class="page-head">
     <div>
-      <div class="mono">Self-hosted · Docker · OPDS 1.2</div>
+      <div class="mono">Self-hosted · Windows · Docker · OPDS 1.2</div>
       <h1 class="h2">Your own library,<br>one tap from the reader.</h1>
+      <div class="head-actions"><a class="btn primary" href="#windows">Download for Windows</a><a class="btn" href="#deploy">Deploy with Docker</a></div>
     </div>
-    <p class="lead">OPDS Library is a library panel for your NAS or computer. Upload books and comics in the browser and it converts them for 4.7-inch e-ink screens; add its address as a source in Treader to browse, search and download on the device.</p>
+    <p class="lead">OPDS Library is a library panel for your PC or NAS. Upload books and comics and it converts them for 4.7-inch e-ink screens; add its address as a source in Treader to browse, search and download on the device. On Windows, unzip and run; on a NAS, deploy it with Docker.</p>
   </div>
 
-  <figure class="shot">
-    <img src="../img/opds-library/en-library.webp" width="1280" height="820" alt="The panel's book shelf">
-    <figcaption>The library: books and comics apart, with cover, title, author and format at a glance</figcaption>
+  <figure class="film-fig">
+    <div class="film">
+      <video controls playsinline preload="metadata" poster="../video/opds-poster.webp" hidden aria-label="The Windows app and Treader 2.0">
+        <source src="../video/opds.webm" type="video/webm"><source src="../video/opds.mp4" type="video/mp4">
+      </video>
+      <div class="film-wait"><span class="play" aria-hidden="true"></span><p>Loading the video…</p></div>
+    </div>
+    <figcaption>Demo (Chinese captions): uploading and editing covers and metadata in the Windows app, then adding the source and downloading books and comics on Treader 2.0. It is standard OPDS, so any OPDS reader can connect.</figcaption>
   </figure>
 
   <h2 class="section-title" id="features">What it does</h2>
@@ -85,7 +91,47 @@
     </figure>
   </div>
 
-  <h2 class="section-title" id="deploy">Deploy</h2>
+  <h2 class="section-title" id="windows">Windows app</h2>
+  <div class="opds-steps">
+    <div class="box">
+      <span class="mono">Step 1 — Download</span>
+      <h3>Download and unzip</h3>
+      <p><a class="btn primary small" href="https://github.com/bidabrain/treader-eink/releases/download/opds-library-windows-latest/treader-opds-library-windows-x64.zip">Download for Windows (zip)</a></p>
+      <ol>
+        <li>CI builds the zip and this link always points to the newest one; <a href="https://github.com/bidabrain/treader-eink/releases?q=opds-library">older versions</a> are in Releases.</li>
+        <li>Unzip it into a folder of its own and double-click <code>Treader OPDS书库.exe</code>. No Docker, Python or Calibre to install.</li>
+        <li>If Windows Firewall asks on first run, allow it on private networks; when SmartScreen says "unknown publisher", choose More info › Run anyway.</li>
+      </ol>
+    </div>
+    <div class="box">
+      <span class="mono">Step 2 — App</span>
+      <h3>Upload and organize</h3>
+      <ol>
+        <li>It opens a window of its own that works like the web panel, with no sign-in.</li>
+        <li>Drop books, comics or whole folders on the Upload page; they become EPUB and CBZ. Tick "as comics" to turn MOBI and AZW3 comics into CBZ.</li>
+        <li>On a book's or comic's page, change the cover, title, author, series, number, episode and description.</li>
+        <li>Comic downloads can fetch and follow WEBTOON series.</li>
+      </ol>
+    </div>
+    <div class="box">
+      <span class="mono">Step 3 — Treader</span>
+      <h3>Add it in the reader</h3>
+      <p>The LAN catalog address (such as <code>http://192.168.1.20:8080/opds</code>) stays at the top of the window; click to copy it. The reader and the PC must be on the same Wi-Fi or router.</p>
+      <p>On Treader: <b>Settings › Content sources › Online sources</b> (or the source icon at the top right of the library and comics) › Add source, with a name and this address. It is a standard OPDS catalog, so other OPDS readers can use the same address.</p>
+    </div>
+    <div class="box">
+      <span class="mono">Tray · Startup · Data</span>
+      <h3>How it differs from Docker</h3>
+      <ul>
+        <li>Same features, WEBTOON downloads included; no Cloudflare tunnel, LAN only. The command-line part of Calibre is bundled.</li>
+        <li>Closing the window hides it in the tray and the catalog keeps working; Quit on the tray icon stops it. Settings › Startup can start it at sign-in, in the tray only.</li>
+        <li>All data is in <code>data\</code> beside the exe; move the folder to move the library.</li>
+        <li>The panel password is optional; without one only this PC manages the library, and readers still connect to the catalog.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 class="section-title" id="deploy">Docker deployment</h2>
   <div class="opds-steps">
     <div class="box">
       <span class="mono">Step 1 — Docker</span>
@@ -138,7 +184,7 @@
     <div class="box">
       <span class="mono">Optional — WEBTOON</span>
       <h3>Turn the module on</h3>
-      <p>It is off by default: while off the panel has no entry for it and never contacts WEBTOON. To use it, create a <code>.env</code> file next to <code>compose.yaml</code>:</p>
+      <p>The Windows app always has it on. In Docker it is off by default: while off the panel has no entry for it and never contacts WEBTOON. To use it, create a <code>.env</code> file next to <code>compose.yaml</code>:</p>
 <pre class="cmd">OPDS_LIBRARY_SOURCES=webtoon</pre>
       <p>then run <code>docker compose up -d</code>; a "Comic downloads" entry appears in the top bar. With <code>docker run</code>, add <code>-e OPDS_LIBRARY_SOURCES=webtoon</code>.</p>
     </div>

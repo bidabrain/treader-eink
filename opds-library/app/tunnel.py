@@ -26,7 +26,8 @@ _TOKEN = re.compile(r"(--token\s+|token=)\S+")
 
 
 def binary() -> str | None:
-    return shutil.which("cloudflared")
+    # Windows 桌面版不带隧道。/ The Windows desktop app has no tunnel.
+    return None if config.DESKTOP else shutil.which("cloudflared")
 
 
 def status() -> dict:

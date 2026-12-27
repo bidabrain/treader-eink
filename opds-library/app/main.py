@@ -15,6 +15,7 @@ import hmac
 import io
 import logging
 import math
+import os
 import re
 import shutil
 import threading
@@ -31,7 +32,7 @@ from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from PIL import Image, ImageOps
 
-from . import config, db, downloads, i18n, jobs, library, opds, sources, tunnel
+from . import config, db, downloads, i18n, jobs, lan, library, opds, sources, tunnel
 from .convert import calibre, comic as comicconv
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -69,7 +70,8 @@ def _signer() -> URLSafeTimedSerializer:
 
 def _session(request: Request) -> str | None:
     raw = request.cookies.get("session")
-    if not raw or not config.load()["panel_hash"]:
+    # 桌面版不设面板密码时只认本机窗口的会话。/ Without a panel password the desktop app accepts only its own window.
+    if not raw or not (config.load()["panel_hash"] or _app_window(request)):
         return None
     try:
         return _signer().loads(raw, max_age=SESSION_DAYS * 86400)
@@ -102,7 +104,7 @@ async def _redirect(request: Request, exc: Redirect):
 
 
 def need_login(request: Request) -> str:
-    if not config.load()["panel_hash"]:
+    if not config.load()["panel_hash"] and not config.DESKTOP:
         raise Redirect("/setup")
     sid = _session(request)
     if sid is None:
@@ -143,8 +145,52 @@ def render(request: Request, template: str, sid: str | None = None, **ctx) -> HT
     lang = i18n.pick(request, config.load()["lang"])
     ctx.update(request=request, t=i18n.translator(lang), lang=lang, csrf=_csrf(sid) if sid else "",
                version=config.VERSION, path=request.url.path, fmt_size=fmt_size, cover_v=cover_v,
-               number_text=library.number_text, sources_on=sources.enabled())
+               number_text=library.number_text, sources_on=sources.enabled(), desktop=config.DESKTOP,
+               app_window=_app_window(request), lan_hosts=_lan_hosts() if config.DESKTOP else [])
     return templates.TemplateResponse(request, template, ctx)
+
+
+def _lan_hosts() -> list[str]:
+    return [f"{ip}:{config.PORT}" for ip in lan.addresses()] or [f"127.0.0.1:{config.PORT}"]
+
+
+def _loopback(request: Request) -> bool:
+    return bool(request.client) and request.client.host in ("127.0.0.1", "::1")
+
+
+def _app_window(request: Request) -> bool:
+    # 桌面版自己的窗口（本机访问）。/ The desktop app's own window (a local request).
+    return config.DESKTOP and _loopback(request)
+
+
+# ---- 桌面版 / Desktop app ----
+# desktop.py 启动时给一个随机令牌；只认本机来的请求。/ desktop.py hands over a random token at start; only local
+# requests are accepted.
+desktop_hooks: dict = {}
+
+
+def _desktop_ok(request: Request, token: str) -> bool:
+    want = os.environ.get("OPDS_LIBRARY_DESKTOP_TOKEN", "")
+    return config.DESKTOP and bool(want) and _loopback(request) and hmac.compare_digest(token, want)
+
+
+@app.get("/desktop/login")
+def desktop_login(request: Request, token: str = ""):
+    # 桌面窗口自动登录，不用输面板密码。/ The desktop window signs in without the panel password.
+    if not _desktop_ok(request, token):
+        raise HTTPException(404)
+    resp = RedirectResponse("/", 303)
+    _set_session(resp, request)
+    return resp
+
+
+@app.post("/desktop/show")
+def desktop_show(request: Request, token: str = ""):
+    # 第二次双击 exe：把已经开着的窗口叫出来。/ A second launch brings the open window forward.
+    if not _desktop_ok(request, token) or "show" not in desktop_hooks:
+        raise HTTPException(404)
+    desktop_hooks["show"]()
+    return {"ok": True}
 
 
 def fmt_size(n: int) -> str:
@@ -163,14 +209,16 @@ def cover_v(row) -> int:
 
 @app.get("/setup", response_class=HTMLResponse)
 def setup_page(request: Request):
-    if config.load()["panel_hash"]:
+    if config.load()["panel_hash"] or config.DESKTOP:
         return RedirectResponse("/", 303)
     return render(request, "setup.html")
 
 
 @app.post("/setup")
 def setup(request: Request, password: str = Form(...), password2: str = Form(...)):
-    if config.load()["panel_hash"]:
+    # 桌面版不走首次设置：面板密码在 App 的设置里可选。/ The desktop app skips first-run setup; the panel password is
+    # optional in its settings.
+    if config.load()["panel_hash"] or config.DESKTOP:
         return RedirectResponse("/", 303)
     if len(password) < 6 or password != password2:
         return render(request, "setup.html", error=True)
@@ -183,6 +231,9 @@ def setup(request: Request, password: str = Form(...), password2: str = Form(...
 @app.get("/login", response_class=HTMLResponse)
 def login_page(request: Request, next: str = "/"):
     if not config.load()["panel_hash"]:
+        if config.DESKTOP:
+            # 没设面板密码：局域网的浏览器进不来。/ No panel password: LAN browsers cannot get in.
+            return render(request, "login.html", next=next, lan_off=True)
         return RedirectResponse("/setup", 303)
     return render(request, "login.html", next=next)
 
@@ -554,7 +605,8 @@ def settings_page(request: Request, saved: str = "", error: str = ""):
     sid = need_login(request)
     cfg = config.load()
     return render(request, "settings.html", sid, cfg=cfg, saved=saved, error=error, tunnel=tunnel.status(),
-                  calibre=calibre.available(), host=request.headers.get("host", ""), https=_https(request))
+                  calibre=calibre.available(), https=_https(request),
+                  host=_lan_hosts()[0] if config.DESKTOP else request.headers.get("host", ""))
 
 
 def _num(f, key, cast, lo, hi, default):
@@ -573,8 +625,24 @@ async def settings_save(request: Request, section: str):
     if section == "general":
         lang = str(f.get("lang", ""))
         config.update(lang=lang if lang in i18n.LANGS else "")
+    elif section == "desktop":
+        if not _app_window(request):
+            raise HTTPException(403)
+        on = bool(f.get("autostart"))
+        config.update(desktop={"autostart": on, "start_hidden": bool(f.get("start_hidden"))})
+        if "autostart" in desktop_hooks:
+            desktop_hooks["autostart"](on)
     elif section == "password":
-        if not config.check_password(str(f.get("old", "")), cfg["panel_hash"]):
+        if config.DESKTOP and f.get("clear"):
+            # 桌面版：去掉密码，局域网浏览器就进不来了；App 窗口自己可以去，不要原密码。/ Desktop: dropping the
+            # password shuts LAN browsers out; the app window may do it without the old password.
+            if not _app_window(request):
+                raise HTTPException(403)
+            config.update(panel_hash="")
+            resp = RedirectResponse("/settings?saved=password#password", 303)
+            _set_session(resp, request)
+            return resp
+        if cfg["panel_hash"] and not config.check_password(str(f.get("old", "")), cfg["panel_hash"]):
             return RedirectResponse("/settings?error=old#password", 303)
         new = str(f.get("new", ""))
         if len(new) < 6 or new != str(f.get("new2", "")):

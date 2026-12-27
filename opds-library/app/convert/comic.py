@@ -209,8 +209,10 @@ def build_cbz(tasks: list, dst: Path, opt: dict, meta: dict, progress=None) -> t
         it = map(_work, jobs)
         ex = None
     else:
-        # 任务线程里 fork 不安全，用 forkserver。/ Forking from the job thread is unsafe; use forkserver.
-        ex = ProcessPoolExecutor(max_workers=w, mp_context=multiprocessing.get_context("forkserver"))
+        # 任务线程里 fork 不安全，用 forkserver；Windows 没有，用 spawn。/ Forking from the job thread is unsafe; use
+        # forkserver, or spawn on Windows where it does not exist.
+        method = "forkserver" if "forkserver" in multiprocessing.get_all_start_methods() else "spawn"
+        ex = ProcessPoolExecutor(max_workers=w, mp_context=multiprocessing.get_context(method))
         it = ex.map(_work, jobs, chunksize=4)
     try:
         for k, imgs in enumerate(it):
@@ -251,10 +253,11 @@ def extract_archive(src: Path, dest: Path) -> list[Path]:
                     shutil.copyfileobj(fi, fo)
                 out.with_suffix(out.suffix + ".name").write_text(name, encoding="utf-8")
     else:
-        tool = shutil.which("bsdtar")
+        tool = bsdtar()
         if not tool:
             raise RuntimeError("bsdtar not installed")
-        r = subprocess.run([tool, "-xf", str(src), "-C", str(dest)], capture_output=True, text=True)
+        r = subprocess.run([tool, "-xf", str(src), "-C", str(dest)], capture_output=True, text=True, errors="replace",
+                           creationflags=0x08000000 if os.name == "nt" else 0)
         if r.returncode != 0 and not any(dest.rglob("*")):
             raise RuntimeError(r.stderr.strip() or "extract failed")
         for p in list(dest.rglob("*")):
@@ -266,6 +269,16 @@ def extract_archive(src: Path, dest: Path) -> list[Path]:
         tag = p.with_suffix(p.suffix + ".name")
         return natural_key(tag.read_text(encoding="utf-8") if tag.exists() else p.name)
     return sorted(files, key=key)
+
+
+def bsdtar() -> str | None:
+    # Windows 自带的 tar.exe 就是 bsdtar（libarchive），能解 RAR、RAR5、7Z。/ Windows' own tar.exe is bsdtar
+    # (libarchive) and reads RAR, RAR5 and 7Z.
+    found = shutil.which("bsdtar")
+    if not found and os.name == "nt":
+        exe = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "tar.exe"
+        found = str(exe) if exe.is_file() else None
+    return found
 
 
 def is_comic_archive_with_folders(names: list[str]) -> bool:

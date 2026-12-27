@@ -59,6 +59,8 @@ let grainPat;
 const IMG = {};
 function imgPath(n) {
   if (n.startsWith("site:")) return "/site/img/" + n.slice(5);
+  // 以 / 开头的就是仓库里的路径。/ A name starting with / is a path in the repository.
+  if (n.startsWith("/")) return n;
   return "/build/page-render-demo/" + n + ".png";
 }
 function loadImages(names) {
@@ -131,9 +133,16 @@ function screen(ctx, x, y, w, h, r, o) {
   ctx.fillStyle = C.white; ctx.fillRect(0, 0, w, h);
   ctx.filter = "contrast(0.97)";
   const sw = o.swap, p = sw ? sw.p : 1, img = sw ? (p < 0.45 ? sw.from : sw.to) : o.img;
-  if (img) drawImg(ctx, img, 0, 0, w, h);
+  if (sw && sw.soft) {
+    // 页内换页像 GL16：不压黑，旧页淡出、新页淡入，中间稍暗一下。/ An in-app page change looks like GL16: no black
+    // flash; the old page fades into the new with a slight dip.
+    drawImg(ctx, sw.from, 0, 0, w, h);
+    ctx.save(); ctx.globalAlpha *= seg(p, 0.25, 0.9); drawImg(ctx, sw.to, 0, 0, w, h); ctx.restore();
+    ctx.filter = "none";
+    ctx.fillStyle = `rgba(21,24,29,${0.16 * Math.sin(Math.PI * p)})`; ctx.fillRect(0, 0, w, h);
+  } else if (img) drawImg(ctx, img, 0, 0, w, h);
   ctx.filter = "none";
-  if (sw && p > 0 && p < 1) {
+  if (sw && !sw.soft && p > 0 && p < 1) {
     if (p < 0.25) { ctx.fillStyle = `rgba(21,24,29,${p / 0.25})`; ctx.fillRect(0, 0, w, h); }
     else if (p < 0.45) { ctx.fillStyle = `rgb(${Math.round(lerp(21, 251, seg(p, 0.25, 0.45)))},${Math.round(lerp(24, 252, seg(p, 0.25, 0.45)))},${Math.round(lerp(29, 254, seg(p, 0.25, 0.45)))})`; ctx.fillRect(0, 0, w, h); }
     else { ctx.fillStyle = `rgba(251,252,254,${1 - seg(p, 0.45, 1)})`; ctx.fillRect(0, 0, w, h); }

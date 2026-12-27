@@ -2,7 +2,7 @@
 
 [中文](README.md) · [English](README.en.md) · [한국어](README.ko.md)
 
-Docker로 배포하는 서재 패널입니다. 책과 만화를 올리면 4.7인치 16단계 흑백 전자잉크 화면에 맞는 형식으로 바꾸고, 정리한 뒤 OPDS 카탈로그로 제공합니다. Treader(서재 오른쪽 위의 온라인 소스, 또는 설정 › 콘텐츠 소스), KOReader 같은 리더에서 바로 둘러보고 받을 수 있습니다. cloudflared가 들어 있어 집 밖에서도 쓸 수 있습니다.
+Docker로 배포하는 서재 패널입니다. 책과 만화를 올리면 4.7인치 16단계 흑백 전자잉크 화면에 맞는 형식으로 바꾸고, 정리한 뒤 OPDS 카탈로그로 제공합니다. Treader(서재 오른쪽 위의 온라인 소스, 또는 설정 › 콘텐츠 소스), KOReader 같은 리더에서 바로 둘러보고 받을 수 있습니다. cloudflared가 들어 있어 집 밖에서도 쓸 수 있습니다. Docker 없이 압축만 풀어 쓰는 [Windows 앱](#windows-앱-docker-없이)도 있습니다.
 
 ![서재](../docs/images/opds-library/ko-library.webp)
 
@@ -55,6 +55,30 @@ docker run -d --name opds-library --restart unless-stopped -p 8080:8080 -v "$PWD
 ```
 
 버전을 고정하려면 `latest` 대신 `0.1.0` 같은 버전 번호를 쓰세요. 업그레이드: `docker compose pull && docker compose up -d`. 서재와 설정은 `data/`에 있어 그대로 남습니다.
+
+## Windows 앱 (Docker 없이)
+
+**Treader OPDS书库**는 같은 패널의 Windows 프로그램입니다. 압축만 풀면 되고 Docker, Python, Calibre를 따로 설치할 필요가
+없습니다.
+
+1. [최신 Windows용 zip](https://github.com/bidabrain/treader-eink/releases/download/opds-library-windows-latest/treader-opds-library-windows-x64.zip)을 받아(이 링크는 늘 최신 버전이고, 이전 버전은 [Releases](https://github.com/bidabrain/treader-eink/releases?q=opds-library)에 있습니다) 별도 폴더에 풀고 `Treader OPDS书库.exe`를
+   더블클릭합니다. 처음 실행할 때 Windows 방화벽이 물으면 개인 네트워크에서 허용하세요. 코드 서명이 없어 SmartScreen이
+   "알 수 없는 게시자"라고 하면 추가 정보 › 실행을 누릅니다.
+2. 웹 패널과 똑같이 동작하는 별도 창이 열리며 로그인은 필요 없습니다. 창 위쪽에 LAN 서재 주소
+   (`http://<이 PC의 LAN IP>:8080/opds`)가 늘 표시되고, 누르면 복사되니 Treader에 입력하세요.
+3. 창을 닫으면 트레이로 숨을 뿐 서재는 계속 동작합니다. 멈추려면 트레이 아이콘에서 '종료'를 고르세요. exe를 다시 실행하면
+   창이 다시 나타납니다.
+4. 설정 › 시작: "Windows에 로그인하면 자동 시작", "시작할 때 창을 열지 않고 트레이에만 표시".
+
+Docker 이미지와 다른 점:
+
+- 기능은 같습니다(업로드, 변환, OPDS, WEBTOON 다운로드와 구독). E-Hentai와 Cloudflare 터널은 없습니다.
+- 데이터는 모두 exe 옆 `data\`에 있어 폴더째 옮기면 됩니다. 폴더에 쓸 수 없으면(예: `C:\Program Files` 아래)
+  `%LOCALAPPDATA%\Treader OPDS书库`에 저장합니다.
+- 패널 비밀번호는 선택입니다. 없으면 이 PC의 창에서만 서재를 관리할 수 있고 LAN의 다른 컴퓨터는 패널을 열 수 없습니다(OPDS
+  서재에는 영향 없음). 다른 곳에서 관리하려면 설정 › 패널 비밀번호에서 설정하세요.
+- `calibre\`에는 Calibre의 명령줄 부분(GPLv3, `ebook-meta`, `ebook-convert`와 필요한 라이브러리만)이 들어 있어 MOBI,
+  AZW3 처리에 씁니다.
 
 ## 처음 쓰기
 
