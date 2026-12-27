@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # 中文：后台任务：一个线程按顺序处理上传（一次一个任务；漫画的页在进程池里并行）。任务的文件在 tmp/job-<id>/，
-# 做完删掉；扫描版 PDF 停在“待处理”，等面板里选“转为漫画”。开机和之后每小时清一次临时文件（见 sweep）。
+# 做完删掉；扫描版 PDF、指定当漫画却几乎没有图的 MOBI / AZW3 停在“待处理”，等面板里选怎么办。开机和之后每小时清一次临时文件（见 sweep）。
 # English: Background jobs: one thread processes uploads in order (one job at a time; comic pages run in a process
-# pool). A job's files live in tmp/job-<id>/ and are removed when it ends; a scanned PDF waits in "action" until the
-# panel chooses "convert to comic". Temporary files are swept at start and hourly after that (see sweep).
+# pool). A job's files live in tmp/job-<id>/ and are removed when it ends; a scanned PDF, or a MOBI / AZW3 marked as
+# a comic that has hardly any images, waits in "action" until the panel says what to do. Temporary files are swept at start and hourly after that (see sweep).
 from __future__ import annotations
 
 import logging
@@ -16,7 +16,7 @@ import traceback
 from pathlib import Path
 
 from . import config, db, library
-from .convert import calibre, comic as comicconv, epub as epubconv, pdfbook, txt as txtconv
+from .convert import calibre, comic as comicconv, epub as epubconv, kindle, pdfbook, txt as txtconv
 
 log = logging.getLogger("opds-library.jobs")
 _wake = threading.Event()
@@ -356,6 +356,35 @@ def _comic_archive(job, progress):
     return [_make_comic(tasks, series, number, stem, work, progress, 0.05, 1.0)]
 
 
+def _kindle_comic(job, progress):
+    # 上传时指定当漫画的 MOBI / AZW3：经 EPUB 取出图片做成 CBZ。几乎没有图、字很多的停下来问（force 表示已经确认过）。
+    # / A MOBI / AZW3 marked as a comic at upload: images come out through EPUB and become a CBZ. One with hardly any
+    # images and a lot of text stops to ask (force means the panel already confirmed).
+    p = job["params"]
+    src = Path(p["file"])
+    if not calibre.available():
+        raise NeedsAction("no_calibre")
+    stem = Path(p.get("name", src.name)).stem
+    work = job_dir(job["id"])
+    progress(0.02, "")
+    mid = work / "mid.epub"
+    if not mid.exists():
+        calibre.convert(src, mid, ["--no-default-epub-cover"])
+    progress(0.3, "")
+    shutil.rmtree(work / "img", ignore_errors=True)
+    files, chars = kindle.epub_images(mid, work / "img")
+    if not p.get("force") and kindle.looks_like_book(len(files), chars):
+        raise NeedsAction("textbook")
+    if not files:
+        raise ValueError("no images")
+    series, number = comicconv.parse_name(stem)
+    series = p.get("series") or series
+    tasks = [("file", f, None) for f in files]
+    if number is None and not p.get("series"):
+        return [_make_comic(tasks, "", None, stem, work, progress, 0.35, 1.0)]
+    return [_make_comic(tasks, series, number, stem, work, progress, 0.35, 1.0)]
+
+
 def _comic_images(job, progress):
     p = job["params"]
     files = sorted((Path(f) for f in p["files"]), key=lambda f: comicconv.natural_key(f.name))
@@ -378,4 +407,5 @@ HANDLERS = {
     "pdf": _pdf,
     "comic_archive": _comic_archive,
     "comic_images": _comic_images,
+    "kindle_comic": _kindle_comic,
 }

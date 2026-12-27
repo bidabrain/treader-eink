@@ -10,6 +10,7 @@ import base64
 import io
 import os
 import re
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -249,3 +250,99 @@ def test_sweep_temporary_files(client):
     assert not stale_up.exists() and not orphan.exists() and not part.exists()
     assert fresh_up.exists() and live.exists()
     jobs.remove(live_id)
+
+
+def _image_epub(path: Path, images: int, text: str = "", color=(40, 40, 40)) -> Path:
+    # 造一个固定版式的图片 EPUB（像 KCC 做的 Kindle 漫画转出来的样子），封面页重复第一张图。
+    # / Make a fixed-layout image EPUB (like a KCC Kindle comic after conversion); the cover page repeats image one.
+    from PIL import Image, ImageDraw
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("mimetype", "application/epub+zip")
+        z.writestr("META-INF/container.xml", '<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+        items, refs = [], []
+        pages = ["titlepage"] + [f"p{k}" for k in range(images)]
+        for k, page in enumerate(pages):
+            n = max(0, k - 1)
+            if page != "titlepage":
+                im = Image.new("RGB", (800, 1200), (255, 255, 255))
+                ImageDraw.Draw(im).rectangle((100, 100 + n * 20, 700, 1100), fill=color)
+                buf = io.BytesIO()
+                im.save(buf, "JPEG")
+                z.writestr(f"OEBPS/Images/img{n}.jpg", buf.getvalue())
+                items.append(f'<item id="i{n}" href="Images/img{n}.jpg" media-type="image/jpeg"/>')
+            body = f'<p>{text}</p>' if text and page != "titlepage" else ""
+            src = "Images/img0.jpg" if page == "titlepage" else f"Images/img{n}.jpg"
+            z.writestr(f"OEBPS/{page}.xhtml", f'<html xmlns="http://www.w3.org/1999/xhtml"><head><style>p{{x:1}}</style></head><body><div><img src="{src}"/></div>{body}</body></html>')
+            items.append(f'<item id="{page}" href="{page}.xhtml" media-type="application/xhtml+xml"/>')
+            refs.append(f'<itemref idref="{page}"/>')
+        z.writestr("OEBPS/content.opf", '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>T</dc:title></metadata><manifest>' + "".join(items) + '</manifest><spine>' + "".join(refs) + '</spine></package>')
+    return path
+
+
+def test_epub_images(tmp_path):
+    from app.convert import kindle
+    files, chars = kindle.epub_images(_image_epub(tmp_path / "a.epub", 6), tmp_path / "out")
+    assert len(files) == 6 and chars == 0          # 封面页的重复图只取一次 / The repeated cover image counts once
+    assert not kindle.looks_like_book(len(files), chars)
+    files, chars = kindle.epub_images(_image_epub(tmp_path / "b.epub", 2, "字" * 5000), tmp_path / "out2")
+    assert kindle.looks_like_book(len(files), chars)
+    assert kindle.looks_like_book(4, 4 * 2000) and not kindle.looks_like_book(40, 200)
+
+
+def test_kindle_comic_upload(client, tmp_path, monkeypatch):
+    # 不装 Calibre 也能测：假的 ebook-convert 直接给出准备好的 EPUB。/ Testable without Calibre: a fake ebook-convert
+    # hands back a prepared EPUB.
+    epubs = {"Hero Academy 03.mobi": _image_epub(tmp_path / "manga.epub", 7),
+             "Novel.azw3": _image_epub(tmp_path / "novel.epub", 1, "这是一本小说。" * 800)}
+    calls = []
+
+    def fake_convert(src, dst, extra=None):
+        calls.append((Path(src).name, extra))
+        if Path(dst).suffix == ".epub":
+            shutil.copy(epubs[Path(src).name], dst)
+        else:
+            raise RuntimeError("no calibre here")
+
+    monkeypatch.setattr(calibre, "available", lambda: True)
+    monkeypatch.setattr(calibre, "convert", fake_convert)
+    monkeypatch.setattr(calibre, "read_meta", lambda p: (_ for _ in ()).throw(RuntimeError("no calibre")))
+    client.post("/login", data={"password": "secret1"})
+    csrf = csrf_of(client.get("/upload").text)
+    assert "opt-kindle-comic" in client.get("/upload").text
+    upload(client, csrf, {"Hero Academy 03.mobi": b"MOBI" * 100, "Novel.azw3": b"AZW3" * 100},
+           kindle_comic=True, series="我的漫画")
+    assert calls[0][1] == ["--no-default-epub-cover"]
+    # 漫画：系列用上传时填的，话数从文件名猜，7 页。/ The comic: the series typed at upload, the number from the name.
+    rows, _ = db.query_items(kind="comic", series="我的漫画", order="series")
+    row = [r for r in rows if r["number"] == 3][0]
+    assert row["format"] == "cbz" and row["pages"] == 7 and row["path"].startswith("comics/我的漫画/")
+    # 几乎没有图的：停下来警告，可以当小说入库。/ Hardly any images: it stops with a warning and can go in as a book.
+    job = [j for j in db.list_jobs(20) if j["name"] == "Novel.azw3"][0]
+    assert job["status"] == "action" and job["message"] == "textbook" and job["kind"] == "kindle_comic"
+    r = client.post(f"/api/jobs/{job['id']}/book", headers={"X-CSRF": csrf})
+    assert r.status_code == 200
+    run_jobs()
+    job = db.get_job(job["id"])
+    assert job["status"] == "done" and db.get_item(job["items"][0])["format"] == "azw3"
+    # 也可以坚持转漫画。/ Or convert it as a comic anyway.
+    upload(client, csrf, {"Novel.azw3": b"AZW3" * 100}, kindle_comic=True)
+    job = [j for j in db.list_jobs(20) if j["name"] == "Novel.azw3" and j["status"] == "action"][0]
+    client.post(f"/api/jobs/{job['id']}/comic", headers={"X-CSRF": csrf})
+    run_jobs()
+    item = db.get_item(db.get_job(job["id"])["items"][0])
+    assert item["kind"] == "comic" and item["pages"] == 1
+    # 不勾就照旧当小说。/ Unticked, it stays a book.
+    upload(client, csrf, {"Other.mobi": b"MOBI" * 100})
+    assert [j for j in db.list_jobs(20) if j["name"] == "Other.mobi"][0]["kind"] == "book"
+
+
+@pytest.mark.skipif(not calibre.available(), reason="calibre not installed")
+def test_kindle_comic_real(client, tmp_path):
+    # 真的 Calibre：图片 EPUB → AZW3 → 漫画 CBZ。/ Real Calibre: image EPUB -> AZW3 -> comic CBZ.
+    azw3 = tmp_path / "Real Manga 05.azw3"
+    calibre.convert(_image_epub(tmp_path / "real.epub", 5), azw3)
+    client.post("/login", data={"password": "secret1"})
+    csrf = csrf_of(client.get("/upload").text)
+    upload(client, csrf, {azw3.name: azw3.read_bytes()}, kindle_comic=True)
+    rows, _ = db.query_items(kind="comic", series="Real Manga", order="series")
+    assert rows and rows[0]["number"] == 5 and rows[0]["pages"] == 5

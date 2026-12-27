@@ -14,7 +14,7 @@ A library panel you deploy with Docker: upload books and comics, convert them fo
 | TXT | Encoding detected (GBK, GB18030, Big5, UTF-16 and more) and stored as UTF-8; chapters split at heading lines such as 第…章 and Chapter N (as in Treader, plus your own regexes); optional conversion to EPUB with an uploaded cover |
 | Book images | When EPUB, MOBI and AZW3 books are added, large images are fitted inside 684×1216 and turned gray, so books shrink; MOBI and AZW3 make one round trip through Calibre and keep the original when it saves little |
 | PDF | Text PDFs: text extracted, running heads, footers and page numbers dropped, lines rejoined into paragraphs, chapters split by bookmarks or headings, EPUB built. Scanned PDFs (no text) wait for you and can become comics |
-| Comics | CBZ, CBR, ZIP, RAR, 7Z, PDF and image folders all become CBZ: spreads split, white borders trimmed, fitted to the screen, levels and gamma, 16-gray dithering, baseline gray JPEG (the same processing as [pdf2cbz](https://github.com/bidabrain/pdf2cbz)); volume PDFs are split into episodes by bookmarks or the contents page |
+| Comics | CBZ, CBR, ZIP, RAR, 7Z, PDF, image folders, and MOBI / AZW3 marked as comics at upload (needs Calibre) all become CBZ: spreads split, white borders trimmed, fitted to the screen, levels and gamma, 16-gray dithering, baseline gray JPEG (the same processing as [pdf2cbz](https://github.com/bidabrain/pdf2cbz)); volume PDFs are split into episodes by bookmarks or the contents page |
 | Library | Edit title, author, cover, series and episode; edits are written back into the file (EPUB, MOBI and AZW3 through Calibre, CBZ through ComicInfo.xml); rename or delete a whole series |
 | OPDS 1.2 | Recently added, books (by title, by author), comics (by series), search; 50 entries a page (Treader takes at most 60), short links, covers and thumbnails |
 | Access | One password for the panel, a separate optional one for OPDS; Cloudflare Tunnel built in, with the panel and `/opds` on one domain |
@@ -58,7 +58,8 @@ To pin a version, replace `latest` with a version number such as `0.1.0`. To upg
 ## First use
 
 1. Open `http://<NAS address>:8080` and set a panel password.
-2. On the Upload page, drop files or whole folders. Put comic image folders as `Series/Episode 1/images` and the series and episode are picked up.
+2. On the Upload page, drop files or whole folders. Put comic image folders as `Series/Episode 1/images` and the series and episode are picked up. With a comic series name filled in, every comic in that upload goes into that series (a single file too); the episode number comes from the file name, or follows the series' last episode.
+   MOBI and AZW3 are books by default; tick "Treat MOBI and AZW3 as comics" to take their images into a CBZ. If such a file has hardly any images and a lot of text, the job stops and says it looks like a book; choose "Add as a book" or "Convert to comic anyway".
 3. Settings › OPDS catalog shows the address `http://<address>:8080/opds`; set an OPDS user name and password if you want one.
 4. In Treader: Online sources at the top right of the library (or Settings › Content sources) › Add, then enter a name, the address and the user name and password. Books download into the library, comics into `comics/` on the TF card.
 

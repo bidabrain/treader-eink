@@ -6,7 +6,7 @@
   <div>
     <div class="mono">{{ t("上传") }}</div>
     <h1>{{ t("上传小说和漫画") }}</h1>
-    <p class="muted">{{ t("小说：EPUB、MOBI、AZW3、TXT、PDF。漫画：CBZ、CBR、ZIP、RAR、PDF、图片文件夹。") }}</p>
+    <p class="muted">{{ t("小说：EPUB、MOBI、AZW3、TXT、PDF。漫画：CBZ、CBR、ZIP、RAR、PDF、MOBI、AZW3、图片文件夹。") }}</p>
   </div>
 </div>
 
@@ -23,6 +23,7 @@
   <h2>{{ t("这次上传") }}</h2>
   <label class="check"><input type="checkbox" id="opt-txt-epub"> {{ t("TXT 转成 EPUB（不勾就按 UTF-8 TXT 入库）") }}</label>
   <label class="check"><input type="checkbox" id="opt-pdf-comic"> {{ t("PDF 都当漫画（不勾就自动判断：有文字的转 EPUB，扫描版问你）") }}</label>
+  <label class="check"><input type="checkbox" id="opt-kindle-comic"> {{ t("MOBI、AZW3 当漫画，转成 CBZ（不勾就当小说）") }}</label>
   <label>{{ t("漫画系列名（可选，不填就从文件名猜）") }}<input id="opt-series" placeholder="{{ t('比如：海贼王') }}"></label>
   <div class="row">
     <button class="btn primary" id="start" disabled>{{ t("开始上传") }}</button>
@@ -45,11 +46,16 @@
 <script>
 window.T = {
   queued: {{ t("排队中")|tojson }}, running: {{ t("处理中")|tojson }}, done: {{ t("完成")|tojson }},
-  failed: {{ t("失败")|tojson }}, action: {{ t("等你决定")|tojson }}, scanned: {{ t("这是扫描版 PDF，没有文字，不能转 EPUB。")|tojson }},
+  failed: {{ t("失败")|tojson }}, action: {{ t("等你决定")|tojson }}, why: {
+    scanned: {{ t("这是扫描版 PDF，没有文字，不能转 EPUB。")|tojson }},
+    textbook: {{ t("这个文件几乎没有图片、文字很多，看起来是一本书，不是漫画。")|tojson }},
+    no_calibre: {{ t("没有找到 Calibre，MOBI、AZW3 不能转成漫画。")|tojson }}
+  },
+  asBook: {{ t("当小说入库")|tojson }}, stillComic: {{ t("仍然转漫画")|tojson }},
   toComic: {{ t("转为漫画")|tojson }}, remove: {{ t("删除")|tojson }}, retry: {{ t("重试")|tojson }}, open: {{ t("查看")|tojson }},
   none: {{ t("没有任务。")|tojson }}, uploading: {{ t("上传中")|tojson }}, uploaded: {{ t("已上传，开始处理")|tojson }},
   skipped: {{ t("跳过不认识的文件：")|tojson }}, upFailed: {{ t("上传失败：")|tojson }}, files: {{ t("{n} 个文件")|tojson }},
-  kinds: { book: {{ t("小说")|tojson }}, txt: "TXT", txt2epub: "TXT → EPUB", pdf: "PDF", comic_archive: {{ t("漫画")|tojson }}, comic_images: {{ t("图片")|tojson }} }
+  kinds: { book: {{ t("小说")|tojson }}, txt: "TXT", txt2epub: "TXT → EPUB", pdf: "PDF", comic_archive: {{ t("漫画")|tojson }}, comic_images: {{ t("图片")|tojson }}, kindle_comic: {{ t("漫画")|tojson }} }
 };
 </script>
 <script src="/static/upload.js?v={{ version }}"></script>

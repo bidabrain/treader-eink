@@ -426,6 +426,7 @@ def plan_jobs(root: Path, opts: dict) -> tuple[list[int], list[str]]:
     series = str(opts.get("series", "")).strip()
     pdf_mode = "comic" if opts.get("pdf_mode") == "comic" else "auto"
     txt_epub = bool(opts.get("txt_epub"))
+    kindle_comic = bool(opts.get("kindle_comic"))
     created, skipped = [], []
     image_dirs: dict[Path, list[Path]] = {}
     for f in sorted(root.rglob("*"), key=lambda p: comicconv.natural_key(str(p))):
@@ -436,7 +437,9 @@ def plan_jobs(root: Path, opts: dict) -> tuple[list[int], list[str]]:
         if ext in comicconv.IMAGE_EXT:
             image_dirs.setdefault(rel.parent, []).append(f)
             continue
-        if ext in BOOK_EXT:
+        if ext in (".mobi", ".azw3") and kindle_comic:
+            kind, params = "kindle_comic", {"series": series}
+        elif ext in BOOK_EXT:
             kind, params = "book", {}
         elif ext == ".txt":
             kind, params = "txt", {"to_epub": txt_epub}
@@ -488,8 +491,26 @@ async def job_to_comic(request: Request, job_id: int):
     if j is None or j["status"] != "action":
         raise HTTPException(400)
     p = j["params"]
-    p["mode"] = "comic"
+    if j["kind"] == "kindle_comic":
+        p["force"] = True        # 几乎没有图也照样转 / Convert even with hardly any images
+    else:
+        p["mode"] = "comic"
     db.update_job(job_id, params=p, status="queued", message="", progress=0)
+    jobs.wake()
+    return {"ok": True}
+
+
+@app.post("/api/jobs/{job_id}/book")
+async def job_to_book(request: Request, job_id: int):
+    # 指定当漫画的 MOBI / AZW3 其实是书：改回按小说入库。/ A MOBI / AZW3 marked as a comic is really a book: add it
+    # as a book instead.
+    await need_post(request)
+    j = db.get_job(job_id)
+    if j is None or j["status"] != "action" or j["kind"] != "kindle_comic":
+        raise HTTPException(400)
+    shutil.rmtree(jobs.job_dir(job_id) / "img", ignore_errors=True)
+    (jobs.job_dir(job_id) / "mid.epub").unlink(missing_ok=True)
+    db.update_job(job_id, kind="book", status="queued", message="", progress=0)
     jobs.wake()
     return {"ok": True}
 

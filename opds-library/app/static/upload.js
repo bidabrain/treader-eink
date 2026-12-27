@@ -108,6 +108,7 @@
         body: JSON.stringify({
           txt_epub: document.getElementById("opt-txt-epub").checked,
           pdf_mode: document.getElementById("opt-pdf-comic").checked ? "comic" : "auto",
+          kindle_comic: document.getElementById("opt-kindle-comic").checked,
           series: document.getElementById("opt-series").value.trim(),
         }),
       });
@@ -142,7 +143,7 @@
       const tr = document.createElement("tr");
       let label = T[j.status] || j.status;
       if (j.status === "running") label += " " + Math.round(j.progress) + "%";
-      const msg = j.status === "action" && j.message === "scanned" ? T.scanned : (j.status === "failed" ? j.message : "");
+      const msg = j.status === "action" ? (T.why[j.message] || j.message) : (j.status === "failed" ? j.message : "");
       tr.innerHTML = `<td class="kind"></td><td class="name"></td><td><span class="pill ${pills[j.status] || ""}"></span></td><td class="acts"></td>`;
       tr.querySelector(".kind").textContent = T.kinds[j.kind] || j.kind;
       const name = tr.querySelector(".name");
@@ -151,7 +152,12 @@
       tr.querySelector(".pill").textContent = label;
       const acts = tr.querySelector(".acts");
       const button = (text, cls, fn) => { const b = document.createElement("button"); b.className = "btn small " + cls; b.textContent = text; b.onclick = fn; acts.appendChild(b); };
-      if (j.status === "action") button(T.toComic, "blue", () => act(j.id, "comic"));
+      if (j.status === "action" && (j.message === "textbook" || j.message === "no_calibre")) {
+        button(T.asBook, "blue", () => act(j.id, "book"));
+        if (j.message === "textbook") button(T.stillComic, "", () => act(j.id, "comic"));
+      } else if (j.status === "action" && j.message === "scanned") {
+        button(T.toComic, "blue", () => act(j.id, "comic"));
+      }
       if (j.status === "failed") button(T.retry, "", () => act(j.id, "retry"));
       if (j.status === "done" && j.items.length) {
         const a = document.createElement("a"); a.className = "btn small"; a.textContent = T.open; a.href = "/item/" + j.items[0]; acts.appendChild(a);
