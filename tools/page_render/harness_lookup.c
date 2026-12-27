@@ -16,6 +16,13 @@ const char* hr_page = "lookup";
 esp_err_t nvs_open(const char* ns, nvs_open_mode_t m, nvs_handle_t* h) { (void)ns; (void)m; (void)h; return ESP_FAIL; }
 size_t book_chapter_count(void) { return 12; }
 esp_err_t book_chapter_title(size_t i, char* out, size_t cap) { (void)i; snprintf(out, cap, "Chapter One"); return ESP_OK; }
+// 目录一章一条。/ One contents entry per chapter.
+size_t book_toc_count(void) { return book_chapter_count(); }
+bool book_toc_separate(void) { return false; }
+esp_err_t book_toc_title(size_t i, char* out, size_t cap) { return book_chapter_title(i, out, cap); }
+size_t book_toc_chapter(size_t i) { return i; }
+size_t book_toc_offset(size_t i) { (void)i; return 0; }
+size_t book_toc_at(size_t chapter, size_t end) { (void)end; return chapter; }
 uint32_t book_total_bytes(void) { return 1000000; }
 uint32_t book_chapter_byte_offset(size_t i) { return (uint32_t)(i * 80000); }
 static bool s_hr_card = true;

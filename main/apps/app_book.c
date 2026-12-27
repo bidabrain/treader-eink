@@ -211,12 +211,13 @@ static app_book_style_t s_style = {.line = 1, .para = 1, .margin = 1};
 static bool s_typeset;
 static const int LINE_PCT[3] = {130, 150, 180};
 static const int MARGIN_PX[3] = {24, 40, 64};
-#define TYPESET_Y (UI_BAR_TOP - TR_S(552))
-#define TYPESET_ROWS 6
+#define TYPESET_Y (UI_BAR_TOP - TR_S(628))
+#define TYPESET_ROWS 7
 #define TYPESET_ROW0 (TYPESET_Y + TR_S(84))
 #define TYPESET_ROW_H TR_S(76)
 static void apply_style(void) {
     book_layout_set_style(LINE_PCT[s_style.line], s_style.para, s_style.indent, s_style.underline, !s_style.keep_blank);
+    book_layout_set_hyphenate(!s_style.no_hyphen);
 }
 static int64_t s_save_retry_ms;
 static unsigned s_store_revision;
@@ -403,7 +404,7 @@ static EpdRect body_rect(void) {
     const int bottom = footer_top() - 8 < reader_area().height ? footer_top() - 8 : reader_area().height;
     return (EpdRect){m, top, UI_LOCK_WIDTH - 2 * m, bottom - top};
 }
-// 排版面板：六行选项，前三行三选一，后三行二选一。/ Layout panel: six rows; three choices each for the first three, two
+// 排版面板：七行选项，前三行三选一，后四行二选一。/ Layout panel: seven rows; three choices each for the first three, two
 // for the rest.
 static int typeset_choices(int row) { return row < 3 ? 3 : 2; }
 // 每行的选项是一排 Metro 选项（tr_segment），格子首尾相接，热区和画出来的格子一致。/ Each row is a Metro option row
@@ -422,7 +423,7 @@ static EpdRect typeset_done_rect(void) {
 }
 static int typeset_value(int row) {
     return row == 0 ? s_style.line : row == 1 ? s_style.para : row == 2 ? s_style.margin : row == 3 ? s_style.indent :
-           row == 4 ? s_style.underline : s_style.keep_blank;
+           row == 4 ? s_style.underline : row == 5 ? s_style.keep_blank : !s_style.no_hyphen;
 }
 // 排版前三行的线条预览：行距是三条间隔 4 / 7 / 10 的横线，段距是两组短线、组间 3 / 7 / 12，页边距是三条居中的等长
 // 横线、宽度 32 / 24 / 16（页边越宽正文越窄）。颜色跟着选中与否。/ Line previews for the first three layout rows: line
@@ -476,10 +477,11 @@ static void typeset_option(uint8_t* fb, EpdRect r, int row, int opt, const char*
     }
 }
 static void draw_typeset(uint8_t* fb) {
-    static const char* const NAMES[TYPESET_ROWS] = {N_("行距"), N_("段距"), N_("页边距"), N_("首行缩进"), N_("下划线"), N_("空行")};
+    static const char* const NAMES[TYPESET_ROWS] = {N_("行距"), N_("段距"), N_("页边距"), N_("首行缩进"), N_("下划线"), N_("空行"),
+                                                     N_("英文断词")};
     static const char* const CHOICES[TYPESET_ROWS][3] = {
         {N_("紧凑"), N_("标准"), N_("宽松")}, {N_("无"), N_("小"), N_("大")}, {N_("窄"), N_("中"), N_("宽")}, {N_("按原文"), N_("缩进两字"), ""}, {N_("无"), N_("有"), ""},
-        {N_("忽略"), N_("保留"), ""},
+        {N_("忽略"), N_("保留"), ""}, {N_("关"), N_("开"), ""},
     };
     epd_fill_rect((EpdRect){0, TYPESET_Y, UI_LOCK_WIDTH, UI_BAR_TOP - TYPESET_Y}, UI_GRAY_WHITE, fb);
     sheet_edge(fb, TYPESET_Y);
@@ -525,9 +527,8 @@ static EpdRect track_rect(void) {
     return t;
 }
 // 这一方向还有没有章可跳。/ Whether there is a chapter to jump to in this direction.
-static bool chapter_jump_ok(int dir) {
-    return dir < 0 ? s_chapter > 0 : s_chapter + 1 < book_chapter_count();
-}
+static size_t jump_target(int dir);
+static bool chapter_jump_ok(int dir) { return jump_target(dir) != SIZE_MAX; }
 // “继续阅读”卡片对应的书在 s_shelf 里的下标，没有返回 -1。/ Shelf index of the continue-card book, or -1.
 static int continue_index(void) {
     if (!s_continue[0]) return -1;
@@ -647,12 +648,48 @@ static int nav_hit(uint16_t x, uint16_t y) {
     return -1;
 }
 static int leaves(void) {
-    int count = s_view == TOC ? (int)book_chapter_count() : s_visible_count;
+    int count = s_view == TOC ? (int)book_toc_count() : s_visible_count;
     int rows = s_view == TOC ? BOOK_TOC_ROWS : BOOK_ROWS;
     return count ? 1 + (count - 1) / rows : 1;
 }
 // 当前章节所在的目录页。/ TOC page holding the current chapter.
-static int toc_leaf(void) { return (int)s_chapter / BOOK_TOC_ROWS; }
+// 截断必须停在UTF8字符边界。/ Truncation must stop at a UTF8 character boundary.
+static void copy_text(char* dst, size_t cap, const char* src) {
+    if (!cap) return;
+    size_t n = strlen(src);
+    if (n >= cap) {
+        n = cap - 1;
+        while (n && ((unsigned char)src[n] & 0xc0) == 0x80) --n;
+    }
+    memcpy(dst, src, n);
+    dst[n] = 0;
+}
+// 第 page 页末尾的文字位置。/ The text position where a page ends.
+static size_t page_end(size_t page) {
+    return page + 1 >= book_layout_page_count() && book_layout_complete() ? s_text_len + 1 : book_layout_page_start_offset(page + 1);
+}
+// 第 page 页在目录的哪一条里；页上有新的一章开始就算新的。/ The contents entry a page belongs to; a chapter starting on
+// the page counts.
+static size_t toc_here(size_t page) { return book_toc_separate() ? book_toc_at(s_chapter, page_end(page)) : s_chapter; }
+// 上一章 / 下一章是目录的哪一条，没有返回 SIZE_MAX。同一页上有好几条时跳过已经在眼前的，免得原地不动。
+// The contents entry of the previous or next chapter, SIZE_MAX for none. With several on this page, those already in
+// view are skipped so the jump always moves.
+static size_t jump_target(int dir) {
+    const size_t n = book_toc_count(), step = dir < 0 ? SIZE_MAX : 1;
+    for (size_t i = toc_here(s_page) + step; i < n; i += step) {
+        if (book_toc_separate() && book_toc_chapter(i) == s_chapter) {
+            const size_t at = book_toc_offset(i);
+            if (dir < 0 ? at >= book_layout_page_start_offset(s_page) : at < page_end(s_page)) continue;
+        }
+        return i;
+    }
+    return SIZE_MAX;
+}
+// 标题行写的章名。/ The chapter name shown in the title line.
+static void reading_title(size_t page, char* out, size_t cap) {
+    if (!book_toc_separate() || book_toc_title(toc_here(page), out, cap) != ESP_OK) copy_text(out, cap, s_title);
+}
+static int toc_leaf(void) { return (int)(toc_here(s_page) / BOOK_TOC_ROWS); }
 // 目录右上角的跳转按钮：不在最后一页写“最后一章”，在最后一页写“第一章”；目录只有一页时没有。
 // The TOC jump button at the top right: "最后一章" before the last page, "第一章" on it; absent for a one-page TOC.
 static bool toc_jump_shown(void) { return leaves() > 1; }
@@ -666,17 +703,6 @@ static EpdRect toc_jump_rect(void) {
 // a tap returns to reading, like "返回阅读".
 static EpdRect toc_back_rect(void) { return (EpdRect){0, TR_S(70), UI_LOCK_WIDTH, TR_HEAD_BOTTOM - TR_S(80)}; }
 
-// 截断必须停在UTF8字符边界。/ Truncation must stop at a UTF8 character boundary.
-static void copy_text(char* dst, size_t cap, const char* src) {
-    if (!cap) return;
-    size_t n = strlen(src);
-    if (n >= cap) {
-        n = cap - 1;
-        while (n && ((unsigned char)src[n] & 0xc0) == 0x80) --n;
-    }
-    memcpy(dst, src, n);
-    dst[n] = 0;
-}
 static void fit_text(char* text, int px, int width) {
     while (*text && ttf_text_width_px(px, text) > width) {
         size_t n = strlen(text) - 1;
@@ -1080,7 +1106,8 @@ static void draw_footer(uint8_t* fb, size_t page) {
         snprintf(pages, sizeof(pages), "%u/%u · %u%%", (unsigned)page + 1, (unsigned)book_layout_page_count(),
                  percent(page));
     else snprintf(pages, sizeof(pages), "%u/… · %u%%", (unsigned)page + 1, percent(page));
-    copy_text(name, sizeof(name), s_save_failed ? T("进度未保存，稍后重试") : s_title);
+    if (s_save_failed) copy_text(name, sizeof(name), T("进度未保存，稍后重试"));
+    else reading_title(page, name, sizeof(name));
     // 2 像素的黑轨道，已读部分粗一点，末端一个圆点。/ A 2 px black track, slightly thicker where read, ending in a dot.
     const int cy = top + TR_S(2) + h / 2, dot = TR_S(5), bar = TR_S(4), w = x1 - x0;
     int at = x0 + w * (int)percent(page) / 100;
@@ -1164,7 +1191,8 @@ static void draw_toolbar(uint8_t* fb, size_t page) {
             }
         }
     } else {
-        copy_text(name, sizeof(name), s_save_failed ? T("进度未保存，稍后重试") : s_title);
+        if (s_save_failed) copy_text(name, sizeof(name), T("进度未保存，稍后重试"));
+        else reading_title(page, name, sizeof(name));
         fit_text(name, UI_PX_CAPTION, track.width - ttf_text_width_px(UI_PX_CAPTION, suffix));
         snprintf(line, sizeof(line), "%s%s", name, suffix);
         ui_text(fb, track.x, track.y + TR_S(36), UI_PX_CAPTION, line, EPD_DRAW_ALIGN_LEFT, false);
@@ -1176,7 +1204,7 @@ static void draw_toolbar(uint8_t* fb, size_t page) {
         epd_fill_rect((EpdRect){0, TR_S(110) - metro_t(), UI_LOCK_WIDTH, metro_t()}, UI_GRAY_BLACK, fb);
         tr_text(fb, UI_MARGIN, TR_S(18), TR_S(24), T("‹ 书库"), EPD_DRAW_ALIGN_LEFT, true);
         char head[128];
-        copy_text(head, sizeof(head), s_title);
+        reading_title(page, head, sizeof(head));
         fit_text(head, TR_S(40), ui_content_width());
         tr_text(fb, UI_MARGIN - TR_S(2), TR_S(52), TR_S(36), head, EPD_DRAW_ALIGN_LEFT, false);
         // 底部面板：白底，上沿一条粗黑线，压在页脚进度条上方。/ Bottom panel: white with a thick black top edge, above
@@ -1184,7 +1212,7 @@ static void draw_toolbar(uint8_t* fb, size_t page) {
         epd_fill_rect((EpdRect){0, TOOL_PANEL_Y, UI_LOCK_WIDTH, UI_BAR_TOP - TOOL_PANEL_Y}, UI_GRAY_WHITE, fb);
         sheet_edge(fb, TOOL_PANEL_Y);
         char chapter[128];
-        if (book_chapter_title(s_chapter, chapter, sizeof(chapter)) != ESP_OK)
+        if (book_toc_title(toc_here(page), chapter, sizeof(chapter)) != ESP_OK)
             snprintf(chapter, sizeof(chapter), T("第 %u 节"), (unsigned)s_chapter + 1);
         fit_text(chapter, TR_S(28), ui_content_width());
         tr_text_dim(fb, UI_MARGIN, TOOL_PANEL_Y + TR_S(24), TR_S(28), chapter, EPD_DRAW_ALIGN_LEFT);
@@ -1494,7 +1522,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
         // "目录".
         char head[96], page_no[32];
         snprintf(page_no, sizeof(page_no), " · %d / %d", ctx->leaf + 1, leaves());
-        copy_text(head, sizeof(head) - sizeof(page_no), s_title);
+        reading_title(s_page, head, sizeof(head) - sizeof(page_no));
         fit_text(head, TR_S(26), ui_content_width() - TR_S(48) - ttf_text_width_px(TR_S(26), page_no));
         strncat(head, page_no, sizeof(head) - strlen(head) - 1);
         tr_header(fb, head, T("目录"));
@@ -1506,15 +1534,16 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
         }
         if (s_message[0]) tr_text(fb, UI_MARGIN, TOC_TOP + TR_S(10), TR_S(28), s_message, EPD_DRAW_ALIGN_LEFT, false);
         else {
+            const int here = (int)toc_here(s_page);
             for (int row = 0; row < BOOK_TOC_ROWS; ++row) {
                 int i = ctx->leaf * BOOK_TOC_ROWS + row;
-                if (i >= (int)book_chapter_count()) break;
+                if (i >= (int)book_toc_count()) break;
                 EpdRect r = row_rect(row, true);
                 char name[128];
-                if (book_chapter_title(i, name, sizeof(name)) != ESP_OK) snprintf(name, sizeof(name), T("第 %d 节"), i + 1);
+                if (book_toc_title(i, name, sizeof(name)) != ESP_OK) snprintf(name, sizeof(name), T("第 %d 节"), i + 1);
                 // Metro 列表项，不画分隔线；在读的一章粗体，右边方形“在读”标记。/ Metro items without dividers; the
                 // chapter being read is bold with a square "在读" badge on the right.
-                const bool current = i == (int)s_chapter;
+                const bool current = i == here;
                 if (s_pressed_control == row) square_outline(fb, r, UI_GRAY_BLACK);
                 int right = r.x + r.width - TR_S(12);
                 if (current) {
@@ -1698,16 +1727,20 @@ static app_redraw_t follow_note(app_ctx_t* ctx) {
     return APP_REDRAW_PAGE;
 }
 
-// EPUB 里有超大章节时，第一次打开要先切开存到 TF 卡，这里每 5% 刷一次进度，顺便让出 CPU。
-// An EPUB with an oversized chapter is split onto the TF card on first open; show the progress every 5% and yield.
+// EPUB 里有超大章节、或者自带的目录没用时，第一次打开要先切开或认章节，这里每 5% 刷一次进度，顺便让出 CPU。
+// An EPUB with an oversized chapter is split onto the TF card on first open, and one with a useless table of contents
+// is scanned for chapters; show the progress every 5% and yield.
 static int s_split_pct = -1;
-static void split_progress(void* ctx, unsigned pct) {
+static void split_progress(void* ctx, unsigned pct, bool toc) {
+    static bool was_toc;
     vTaskDelay(1);
+    if (toc != was_toc) s_split_pct = -1;
+    was_toc = toc;
     if (s_split_pct >= 0 && (int)pct < s_split_pct + 5 && pct < 100) return;
     s_split_pct = (int)pct;
     char detail[96];
     snprintf(detail, sizeof(detail), T("只在第一次打开时整理，已完成 %u%%"), pct);
-    loading_detail(ctx, T("正在整理超长章节…"), detail);
+    loading_detail(ctx, toc ? T("正在识别目录…") : T("正在整理超长章节…"), detail);
 }
 
 static const char* book_error_message(esp_err_t err) {
@@ -1786,11 +1819,17 @@ static bool layout_all(int px) {
     return true;
 }
 
+// 从目录跳转时是哪一条：位置要等那一章读进来才知道。/ The contents entry being jumped to: its position is known only
+// once the chapter is loaded.
+static size_t s_goto_toc = SIZE_MAX;
 static bool load_chapter(app_ctx_t* ctx, size_t chapter, size_t offset, bool last_page) {
+    const size_t goto_toc = s_goto_toc;
+    s_goto_toc = SIZE_MAX;
     loading_detail(ctx, T("正在加载和排版…"), T("长章节需要更多时间，请稍候"));
     html_text_t loaded = {0};
     PERF_T0(t_load);
     esp_err_t err = book_chapter_load_blocks(chapter, &loaded);
+    if (err == ESP_OK && goto_toc != SIZE_MAX) offset = book_toc_offset(goto_toc);
     // 正文里的图（行内、浮动、单独一段）在排版前按顺序解好：一章最多 48 张、1.5 MB 像素，超了的画成框，点开再看。
     // Images in the text (inline, floated, on a paragraph of their own) decode in order before layout: at most 48 per
     // chapter and 1.5 MB of pixels; the rest draw as boxes that open on a tap.
@@ -1844,6 +1883,10 @@ static bool load_chapter(app_ctx_t* ctx, size_t chapter, size_t offset, bool las
     s_message[0] = 0;
     unlock_draw();
     return true;
+}
+static bool load_toc(app_ctx_t* ctx, size_t i) {
+    s_goto_toc = i;
+    return load_chapter(ctx, book_toc_chapter(i), 0, false);
 }
 static bool open_book(app_ctx_t* ctx, const char* path) {
     // 封面缩略图约 1 MB PSRAM，读书时让给排版。/ Thumbnails hold ~1 MB of PSRAM; give it to layout while reading.
@@ -2202,7 +2245,7 @@ static void sensor_set(app_ctx_t* ctx, bool on) {
 static app_redraw_t jump_chapter(app_ctx_t* ctx, int dir) {
     if (!s_text || !chapter_jump_ok(dir)) return APP_REDRAW_NONE;
     save_progress();
-    if (!load_chapter(ctx, dir < 0 ? s_chapter - 1 : s_chapter + 1, 0, false)) {
+    if (!load_toc(ctx, jump_target(dir))) {
         if (s_view == READING) { s_view = s_text ? TOC : SHELF; ctx->leaf = s_text ? toc_leaf() : 0; }
         return APP_REDRAW_PAGE;
     }
@@ -2284,7 +2327,8 @@ static app_redraw_t restyle(app_ctx_t* ctx, int row, int opt) {
     else if (row == 2) next.margin = (uint8_t)opt;
     else if (row == 3) next.indent = opt != 0;
     else if (row == 4) next.underline = opt != 0;
-    else next.keep_blank = opt != 0;
+    else if (row == 5) next.keep_blank = opt != 0;
+    else next.no_hyphen = opt == 0;
     if (!memcmp(&next, &s_style, sizeof(next))) return APP_REDRAW_NONE;
     size_t off = book_layout_page_start_offset(s_page);
     save_progress();
@@ -2581,9 +2625,9 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
                 copy_text(s_manage_message, sizeof(s_manage_message), T("文件已删除，进度清理失败，请重试"));
             } else open_book(ctx, s_shelf[i].path);
         }
-        else if (s_view == TOC && i < book_chapter_count()) {
+        else if (s_view == TOC && i < (int)book_toc_count()) {
             save_progress();
-            if (load_chapter(ctx, i, 0, false)) { s_view = READING; s_toolbar = false; save_progress(); }
+            if (load_toc(ctx, (size_t)i)) { s_view = READING; s_toolbar = false; save_progress(); }
         }
         return APP_REDRAW_PAGE;
     }
@@ -2783,7 +2827,7 @@ static int control_at(app_ctx_t* ctx, uint16_t x, uint16_t y, EpdRect* rect) {
     }
     if (s_message[0] && !((s_view == SHELF || s_view == BULK) && s_visible_count)) return -1;
     int rows = s_view == TOC ? BOOK_TOC_ROWS : BOOK_ROWS;
-    int count = s_view == TOC ? (int)book_chapter_count() : s_visible_count;
+    int count = s_view == TOC ? (int)book_toc_count() : s_visible_count;
     for (int row = 0; row < rows && ctx->leaf * rows + row < count; ++row) {
         *rect = row_rect(row, s_view == TOC);
         if (ui_rect_hit(*rect, x, y)) {

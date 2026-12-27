@@ -1728,7 +1728,146 @@ static glyph_entry_t* cache_lookup(uint32_t codepoint, int size) {
 // 卡上字体缺界面用的符号时换成长得像的常见字符，免得画成方框（比如“−”缺了画“-”）。
 // / When a card font lacks a symbol the UI uses, fall back to a common look-alike instead of drawing a box (say "-"
 // for a missing "−").
+/* ---- 窄弯引号 / Narrow curly quotes ---- */
+
+// 四个弯引号（‘ ’ “ ”）的窄字形，打开字体时找好。gid 是要画的字形；字体没带窄版时还是宽的那个，用 advance / shift（字体
+// 单位）裁掉两边的空白，advance 为 0 是不用裁。
+// Narrow glyphs for the four curly quotes, found when a font opens. gid is the glyph to draw; when the font has no narrow
+// version it stays the wide one, with its side blanks trimmed through advance / shift (font units); advance 0 means no
+// trimming.
+typedef struct { int gid, advance, shift; } narrow_quote_t;
+static const uint16_t NARROW_CP[4] = {0x2018, 0x2019, 0x201C, 0x201D};
+static narrow_quote_t s_narrow[4];
+
+static const narrow_quote_t* narrow_quote(uint32_t codepoint) {
+    for (int i = 0; i < 4; i++) if (codepoint == TTF_NARROW_QUOTE(NARROW_CP[i])) return &s_narrow[i];
+    return NULL;
+}
+
+static bool gsub_u16(uint32_t at, uint16_t* v) {
+    uint8_t b[2];
+    if (!file_read_at(at, b, sizeof(b))) return false;
+    *v = be16(b);
+    return true;
+}
+
+// 字形在覆盖表里的序号，没有返回 -1。/ The glyph's index in a coverage table, -1 when absent.
+static int gsub_coverage(uint32_t cov, int gid) {
+    uint16_t format, n;
+    if (!gsub_u16(cov, &format) || !gsub_u16(cov + 2, &n) || (format != 1 && format != 2)) return -1;
+    for (int lo = 0, hi = n; lo < hi;) {
+        const int mid = lo + (hi - lo) / 2;
+        uint16_t first, last, index;
+        if (format == 1) {
+            if (!gsub_u16(cov + 4 + (uint32_t)mid * 2, &first)) return -1;
+            last = first;
+            index = (uint16_t)mid;
+        } else {
+            uint8_t r[6];
+            if (!file_read_at(cov + 4 + (uint32_t)mid * 6, r, sizeof(r))) return -1;
+            first = be16(r);
+            last = be16(r + 2);
+            index = be16(r + 4);
+        }
+        if (gid < first) hi = mid;
+        else if (gid > last) lo = mid + 1;
+        else return index + (gid - first);
+    }
+    return -1;
+}
+
+// 单字替换子表里 gid 换成谁，没有返回 0。/ What a single-substitution subtable maps gid to, 0 when nothing.
+static int gsub_single(uint32_t sub, int gid) {
+    uint16_t format, cov, v;
+    if (!gsub_u16(sub, &format) || !gsub_u16(sub + 2, &cov) || (format != 1 && format != 2)) return 0;
+    const int at = gsub_coverage(sub + cov, gid);
+    if (at < 0 || !gsub_u16(sub + 4, &v)) return 0;
+    if (format == 1) return (uint16_t)(gid + v);
+    if (at >= v || !gsub_u16(sub + 6 + (uint32_t)at * 2, &v)) return 0;
+    return v;
+}
+
+// 按 GSUB 的 pwid（比例宽度）特性把还没换的字形换成窄版。/ Swap glyphs for their narrow versions through the GSUB pwid
+// (proportional width) feature.
+static void find_pwid(uint32_t gsub, const int wide[4]) {
+    uint16_t feats, lookups, nfeat, nlookup;
+    if (!gsub_u16(gsub + 6, &feats) || !gsub_u16(gsub + 8, &lookups) || !gsub_u16(gsub + feats, &nfeat) ||
+        !gsub_u16(gsub + lookups, &nlookup)) return;
+    uint16_t seen[8];   // 各文字系统常共用同一个查找表，看过的不再看 / Scripts often share a lookup; skip those seen
+    int nseen = 0;
+    for (int f = 0; f < nfeat; f++) {
+        uint8_t rec[6];
+        if (!file_read_at(gsub + feats + 2 + (uint32_t)f * 6, rec, sizeof(rec))) return;
+        if (memcmp(rec, "pwid", 4)) continue;
+        const uint32_t feat = gsub + feats + be16(rec + 4);
+        uint16_t n;
+        if (!gsub_u16(feat + 2, &n)) return;
+        for (int k = 0; k < n; k++) {
+            uint16_t idx, off, type, nsub;
+            if (!gsub_u16(feat + 4 + (uint32_t)k * 2, &idx)) return;
+            bool dup = idx >= nlookup;
+            for (int i = 0; i < nseen; i++) dup |= seen[i] == idx;
+            if (dup) continue;
+            if (nseen == (int)(sizeof(seen) / sizeof(seen[0]))) return;
+            seen[nseen++] = idx;
+            if (!gsub_u16(gsub + lookups + 2 + (uint32_t)idx * 2, &off)) return;
+            const uint32_t look = gsub + lookups + off;
+            if (!gsub_u16(look, &type) || !gsub_u16(look + 4, &nsub)) return;
+            for (int s = 0; s < nsub; s++) {
+                if (!gsub_u16(look + 6 + (uint32_t)s * 2, &off)) return;
+                uint32_t sub = look + off;
+                uint16_t kind = type;
+                if (type == 7) {   // 扩展子表：真正的类型和 32 位偏移 / Extension: the real type and a 32-bit offset
+                    uint8_t ext[8];
+                    if (!file_read_at(sub, ext, sizeof(ext))) return;
+                    kind = be16(ext + 2);
+                    sub += be32(ext + 4);
+                }
+                if (kind != 1) continue;
+                for (int i = 0; i < 4; i++) {
+                    if (!wide[i] || s_narrow[i].gid != wide[i]) continue;
+                    const int gid = gsub_single(sub, wide[i]);
+                    if (gid > 0 && gid < num_glyphs) s_narrow[i].gid = gid;
+                }
+            }
+        }
+    }
+}
+
+// 打开字体后找四个窄引号：本来就窄的直接用，宽的先找字体自带的窄版，没有就裁空白。/ After a font opens, find the four
+// narrow quotes: ones already narrow are used as they are, wide ones take the font's narrow version, else get trimmed.
+static void load_narrow_quotes(const uint8_t* header, size_t header_len) {
+    const int em = be16(font_info.data + font_info.head + 18);
+    int wide[4] = {0};
+    bool any = false;
+    memset(s_narrow, 0, sizeof(s_narrow));
+    for (int i = 0; i < 4; i++) {
+        const int gid = stbtt_FindGlyphIndex(&font_info, NARROW_CP[i]);
+        int advance = 0, lsb = 0;
+        if (gid) stbtt_GetGlyphHMetrics(&font_info, gid, &advance, &lsb);
+        s_narrow[i].gid = gid;
+        if (gid && advance * 10 > em * 7) { wide[i] = gid; any = true; }
+    }
+    if (!any) return;
+    uint32_t off = 0, len = 0;
+    if (find_sfnt_table(header, header_len, "GSUB", &off, &len) && len >= 10) find_pwid(off, wide);
+    for (int i = 0; i < 4; i++) {
+        int x0, y0, x1, y1;
+        if (!wide[i] || s_narrow[i].gid != wide[i] || !pack_glyph_tree(wide[i]) ||
+            !stbtt_GetGlyphBox(&font_info, wide[i], &x0, &y0, &x1, &y1) || x1 <= x0) continue;
+        const int side = em * 6 / 100;
+        s_narrow[i].advance = x1 - x0 + 2 * side;
+        s_narrow[i].shift = side - x0;
+    }
+}
+
 static int glyph_index(uint32_t codepoint) {
+    if (codepoint >= TTF_NARROW_BASE) {
+        const narrow_quote_t* q = narrow_quote(codepoint);
+        if (q && q->gid) return q->gid;
+        // 字体里没有弯引号就用直的。/ Without curly quotes in the font, use straight ones.
+        if (q) return stbtt_FindGlyphIndex(&font_info, q < s_narrow + 2 ? '\'' : '"');
+    }
     int gid = stbtt_FindGlyphIndex(&font_info, (int)codepoint);
     if (gid != 0) return gid;
     static const uint32_t subs[][3] = {
@@ -1913,7 +2052,10 @@ static glyph_entry_t* rasterize_glyph(uint32_t codepoint, int pixel_height) {
     entry->weight = (uint16_t)current_weight;
     entry->width = (int16_t)width;
     entry->height = (int16_t)height;
-    entry->left = (int16_t)x0;
+    const narrow_quote_t* quote = narrow_quote(codepoint);
+    if (quote && quote->advance) advance = quote->advance;
+    else quote = NULL;
+    entry->left = (int16_t)(x0 + (quote ? lroundf(quote->shift * scale) : 0));
     entry->top = (int16_t)(-y0);
     entry->advance_x = (int16_t)(lroundf(advance * scale + (advance ? (float)strength / 64.0f : 0.0f)) + bold);
     entry->bitmap_bytes = bitmap_bytes;
@@ -1995,6 +2137,8 @@ static int measure_width(int pixel_height, const char* text) {
         }
         int gid = glyph_index(cp);
         stbtt_GetGlyphHMetrics(&font_info, gid, &advance, &lsb);
+        const narrow_quote_t* quote = cp >= TTF_NARROW_BASE ? narrow_quote(cp) : NULL;
+        if (quote && quote->advance) advance = quote->advance;
         // 和 rasterize_glyph 一样加上加粗的宽度（组合符号不占宽）。/ Add the emboldening width as rasterize_glyph does
         // (combining marks take none).
         width += (int)lroundf(advance * scale + (advance ? (float)strength / 64.0f : 0.0f));
@@ -2159,6 +2303,7 @@ static esp_err_t load_opened_font(void) {
         size_metrics[i].ascent = (int)lroundf(raw_ascent * size_metrics[i].scale);
     }
 
+    load_narrow_quotes(header, sizeof(header));
     font_ready = true;
     ESP_LOGI(
         TAG, "%s %s, %d glyphs, glyf %u KB%s, gvar %u KB%s, working %u KB",

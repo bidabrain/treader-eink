@@ -21,6 +21,10 @@
 /// indent, dashed rules under lines, skipped blank lines (blank-only paragraphs take no height). Re-paginate after
 /// changing it.
 void book_layout_set_style(int line_pct, int para, bool indent, bool underline, bool skip_blank);
+/// 行尾放不下的英文单词能不能在词里断开（加连字符），默认能；关掉就整词挪到下一行。改了要重新排版。
+/// Whether an English word that does not fit at a line end may split with a hyphen, on by default; off moves the whole
+/// word to the next line. Re-paginate after changing it.
+void book_layout_set_hyphenate(bool on);
 /// 重排借用文本；空文一页，失败清空布局，超过 4096 页返回 false。/ Borrow and paginate; empty text has one page, failure clears layout, over 4096 pages fails.
 bool book_layout_build(const char* utf8, size_t len, EpdRect rect, int px);
 /// 借用块表；标题字号加8，块间单换行；原文与块表须存活至free。/ Borrow blocks; headings add 8 px, with one newline between blocks; text and blocks must outlive layout.

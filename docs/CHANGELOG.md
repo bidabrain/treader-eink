@@ -3,6 +3,13 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## Treader 2.0.12
+
+- 英文书里的撇号和引号不再空出一截：`don’t`、`you’ll` 连在一起，也不会在撇号处换行。/ Apostrophes and quotes in English books no longer leave a gap: don’t and you’ll stay together and never break at the apostrophe.
+- 英文行尾断词少一些：空格可以稍微压窄，差一点的词留在本行，空得明显才断；阅读的排版面板加了“英文断词”开关，默认开。/ Fewer hyphenated English line ends: spaces may shrink slightly so a word that nearly fits stays, and a word splits only when the line would be noticeably empty; the reader's layout panel has a new "Hyphenate" switch, on by default.
+- 自带目录没用的英文、中文、韩文 EPUB（很长的书只有一两条）第一次打开时从正文认出章节：先看标题，再看单独成段的“Chapter 1”、ONE、“第一章”、“제1장”，页码不会算进去。结果存在 TF 卡上，之后打开不用再认；认出的每一章另起一页，阅读进度不变。/ English, Chinese and Korean EPUBs whose own table of contents is useless (one or two entries for a long book) get their chapters recognized from the text on first open: headings first, then "Chapter 1", ONE, 第一章 or 제1장 on a paragraph of their own, never page numbers. The result is kept on the TF card, so later openings skip it; each recognized chapter starts a new page, and reading progress is kept.
+- EPUB 一个文件里有好几章时，目录列出每一章，点了直接跳到那里；以前只列第一章。上一章、下一章和标题行也按目录走。/ When one EPUB file holds several chapters, the table of contents lists each and jumps straight to it, instead of only the first. Previous and next chapter and the title line follow the contents too.
+
 ## Treader 2.0.11
 
 - TXT 的章节标题写成“第 2 章”（中间有空格）时也能识别，这类书不再显示成 Part 1、Part 2。已经在读的这类书会按章节重新分，进度可能要重新翻到原来的位置。/ TXT chapter titles written with spaces, such as "第 2 章", are recognized, so these books no longer show as Part 1, Part 2. Such books already being read are divided by chapter again, so you may need to find your place once.

@@ -1206,6 +1206,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"正在统计各类文件…", {"Measuring files…", "파일 크기를 계산하고 있어요…"}},
     {"正在获取榜单", {"Getting rankings", "순위 받는 중"}},
     {"正在解析图书…", {"Parsing book…", "책 분석 중…"}},
+    {"正在识别目录…", {"Finding chapters…", "목차를 찾는 중…"}},
     {"正在读", {"Reading", "읽는 중"}},
     {"正在读写…", {"Reading/writing…", "읽고 쓰는 중…"}},
     {"正在读取书源", {"Reading the source", "소스를 읽는 중"}},
@@ -1469,6 +1470,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"花一分钟，看看按键怎么用、书怎么放进来。", {"Learn the keys and how to add books.", "1분만 버튼 사용법과 책 넣는 방법을 살펴보세요."}},
     {"英文", {"ABC", "영문"}},
     {"英文书", {"English books", "영어 책"}},
+    {"英文断词", {"Hyphenate", "영어 하이픈"}},
     {"英英", {"English-English", "영영"}},
     {"英译中", {"English-Chinese", "영중"}},
     {"英译韩", {"English-Korean", "영한"}},
@@ -1699,4 +1701,4 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"；所选可重试", {"; selected ones can be retried", "; 선택한 항목은 재시도 가능"}},
 };
 
-const int TR_I18N_COUNT = 1687;
+const int TR_I18N_COUNT = 1689;

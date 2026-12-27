@@ -13,6 +13,7 @@
  * Frozen: Progress uses cumulative uncompressed source HTML bytes, not physical ZIP offsets; no event-loop integration.
  */
 #pragma once
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "esp_err.h"
@@ -51,12 +52,25 @@ esp_err_t book_epub_load_objects(book_epub_t *book, size_t index, html_text_t *t
 uint32_t book_epub_total_bytes(const book_epub_t *book);
 /// 该章之前所有 spine 原始 HTML 字节累计值。/ Sum of source HTML bytes preceding this chapter in the spine.
 uint32_t book_epub_chapter_byte_offset(const book_epub_t *book, size_t index);
+/// 目录和章节表分开：目录里的一条指向某一章里的某个位置，一章里可以有好几条。书自带的目录没用（很长的书只有一两条）时，
+/// 第一次打开从正文认出章节，结果存在 TF 卡上（见 toc_detect.h）。没有这样的目录时返回 0，一章就是一条。
+/// The table of contents is separate from the chapter table: an entry points at a place inside a chapter, and one
+/// chapter may hold several. When the book's own is useless (one or two entries for a long book) chapters are
+/// recognised from the text on first open and kept on the TF card (see toc_detect.h). 0 without such a table: one
+/// entry per chapter.
+size_t book_epub_toc_count(const book_epub_t *book);
+esp_err_t book_epub_toc_title(const book_epub_t *book, size_t i, char *buf, size_t cap);
+size_t book_epub_toc_chapter(const book_epub_t *book, size_t i);
+/// 在章节文字里的字节位置；书自带的目录要等那一章读过才知道，之前是 0。/ Byte position in the chapter's text; for the
+/// book's own table it is known only once that chapter has been loaded, 0 before.
+size_t book_epub_toc_offset(const book_epub_t *book, size_t i);
 /// 超大章节切分缓存放在 <dir>/split 下，默认 /sdcard/.treader（测试可改）。/ The split cache for oversized chapters
 /// lives under <dir>/split; defaults to /sdcard/.treader (tests may change it).
 void book_epub_set_cache_root(const char *dir);
-/// 第一次打开时切超大章节会花时间：切的过程中按百分比回调（同一线程），回调可以刷屏。NULL 取消。
-/// Splitting an oversized chapter on first open takes time: the callback gets the percentage while it runs (same
-/// thread) and may draw. NULL clears it.
-void book_epub_set_progress(void (*cb)(void *ctx, unsigned pct), void *ctx);
-/// 删掉这本书的切分缓存（删书、改名时用）。/ Delete this book's split cache (when the book is deleted or renamed).
+/// 第一次打开时切超大章节、从正文认目录会花时间：过程中按百分比回调（同一线程），回调可以刷屏；toc 为真是在认目录。
+/// NULL 取消。/ Splitting an oversized chapter and recognising the contents on first open take time: the callback gets
+/// the percentage while they run (same thread) and may draw; toc is true while recognising. NULL clears it.
+void book_epub_set_progress(void (*cb)(void *ctx, unsigned pct, bool toc), void *ctx);
+/// 删掉这本书的切分和目录缓存（删书、改名时用）。/ Delete this book's split and contents caches (when the book is
+/// deleted or renamed).
 void book_epub_forget(const char *book_path);

@@ -115,12 +115,21 @@ static void styled_shot(const char* name, const char* body) {
     hr_shot(name);
 }
 
+// 弯引号、弯撇号多的英文对话，大字号一行只有几个词：看引号宽窄、空格和断词。/ English dialogue full of curly quotes and
+// apostrophes at a large size with few words a line: quote width, spaces and hyphenation.
+static const char DIALOG[] =
+    "“Don’t stop, and don’t worry if you can’t see the platform yet,” said the conductor. “That’s what the lanterns "
+    "are for.”\n“Er — okay,” said Thomas.\nHe started to walk toward the gate. People jostled him on their way to "
+    "platforms seven and eight, and he couldn’t remember which one they’d mentioned. It didn’t matter; everybody "
+    "was travelling in the same direction.";
+
+static int s_px_shot = 34;
 static void shot(const char* name, const char* text) {
     hr_no_bar_check();
     hr_allow_fit();
     ui_clear_page(hr_fb);
     const EpdRect body = {TR_MARGIN, TR_S(60), TR_W - 2 * TR_MARGIN, TR_H - TR_S(120)};
-    const int px = TR_S(34);
+    const int px = TR_S(s_px_shot);
     book_layout_set_style(160, 1, false, false, false);
     if (book_layout_build(text, strlen(text), body, px)) book_layout_draw_page(hr_fb, 0, body, px);
     hr_shot(name);
@@ -130,6 +139,14 @@ void hr_scenes(void) {
     shot("chinese", ZH);
     shot("english", EN);
     shot("korean", KO);
+    s_px_shot = 46;
+    shot("dialog", DIALOG);
+#ifndef HR_BASELINE
+    book_layout_set_hyphenate(false);
+    shot("dialog_no_hyphen", DIALOG);
+    book_layout_set_hyphenate(true);
+#endif
+    s_px_shot = 34;
     styled_shot("styled_chinese", ZH_HTML);
     styled_shot("styled_english", EN_HTML);
     styled_shot("styled_korean", KO_HTML);

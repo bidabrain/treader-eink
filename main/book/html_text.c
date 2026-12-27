@@ -66,6 +66,8 @@ typedef struct {
     int16_t pending_w, pending_h;
     html_css_loader_t loader;
     void* loader_ctx;
+    html_anchor_t* anchors;   // 要找的锚点，可以没有 / Anchors to find, may be none
+    size_t anchor_count;
 } writer_t;
 
 static const elem_t ROOT = {.size = 100};
@@ -779,6 +781,18 @@ static size_t find_close(const char* html, size_t len, size_t at, const char* na
     return len;
 }
 
+// 标签的 id（<a> 还有 name）是不是要找的锚点；同一个 id 只记第一次。/ Whether a tag's id (or an <a>'s name) is a wanted
+// anchor; only its first use counts.
+static void match_anchors(html_anchor_t* anchors, size_t count, const char* name, const char* attrs, size_t len, size_t at) {
+    const char* v; size_t n;
+    for (int k = 0; k < 2; ++k) {
+        if (k && !name_equal(name, "a")) return;
+        if (!attr_find(attrs, len, k ? "name" : "id", &v, &n) || !n) continue;
+        for (size_t i = 0; i < count; ++i)
+            if (anchors[i].offset == SIZE_MAX && !strncmp(anchors[i].id, v, n) && !anchors[i].id[n]) anchors[i].offset = at;
+    }
+}
+
 static esp_err_t parse(writer_t* w, const char* html, size_t len) {
     esp_err_t err = ESP_OK;
     char skip[16] = "";
@@ -840,6 +854,7 @@ static esp_err_t parse(writer_t* w, const char* html, size_t len) {
                     continue;
                 }
                 if (declaration) continue;
+                if (!closing && w->anchor_count) match_anchors(w->anchors, w->anchor_count, name, html + at, end - at, w->text.len);
                 if (!closing && !self_closing && (name_equal(name, "head") || name_equal(name, "script"))) {
                     memcpy(skip, name, sizeof(skip));
                 } else if (!closing && image_tag(name)) {
@@ -879,6 +894,11 @@ done:
 }
 
 esp_err_t html_to_blocks_styled(const char* html, size_t len, html_css_loader_t loader, void* ctx, html_text_t* out) {
+    return html_to_blocks_anchored(html, len, loader, ctx, NULL, 0, out);
+}
+
+esp_err_t html_to_blocks_anchored(const char* html, size_t len, html_css_loader_t loader, void* ctx,
+                                  html_anchor_t* anchors, size_t anchor_count, html_text_t* out) {
     if (!out) return ESP_ERR_INVALID_ARG;
     *out = (html_text_t){0};
     if (!html && len) return ESP_ERR_INVALID_ARG;
@@ -890,6 +910,9 @@ esp_err_t html_to_blocks_styled(const char* html, size_t len, html_css_loader_t 
     memset(w, 0, sizeof(*w));
     w->loader = loader;
     w->loader_ctx = ctx;
+    w->anchors = anchors;
+    w->anchor_count = anchor_count;
+    for (size_t i = 0; i < anchor_count; ++i) anchors[i].offset = SIZE_MAX;
     esp_err_t err = parse(w, html, len);
     // 没交给块表的对象引用在这里释放。/ References of objects not handed to the block table are freed here.
     for (size_t i = 0; i < w->obj_count; ++i) free(w->objs[i].src);
@@ -899,6 +922,18 @@ esp_err_t html_to_blocks_styled(const char* html, size_t len, html_css_loader_t 
     css_sheet_free(w->sheet);
     if (err == ESP_OK) {
         w->text.utf8[w->text.len] = 0;
+        // 记下的是标签出现时已有的文字长度：落在那个位置所在的块，正好在块尾就是下一块。
+        // What was noted is the text length when the tag appeared: take the block holding it, or the next one when it
+        // is at a block's end.
+        for (size_t i = 0; i < anchor_count; ++i) {
+            if (anchors[i].offset == SIZE_MAX || !w->text.count) continue;
+            size_t lo = 0, hi = w->text.count - 1;
+            while (lo < hi) {
+                const size_t mid = lo + (hi - lo) / 2;
+                if (w->text.blocks[mid].offset + w->text.blocks[mid].len > anchors[i].offset) hi = mid; else lo = mid + 1;
+            }
+            anchors[i].offset = w->text.blocks[lo].offset;
+        }
         *out = w->text;
     } else html_text_free(&w->text);
     free(w);
@@ -952,6 +987,13 @@ static bool next_tag(const char* html, size_t len, size_t pos, tag_t* t) {
 static bool attr_is(const char* html, const tag_t* t, const char* name, const char* want) {
     const char* v; size_t n;
     return attr_find(html + t->attrs, t->attrs_len, name, &v, &n) && n == strlen(want) && !memcmp(v, want, n);
+}
+
+void html_find_anchors(const char* html, size_t len, html_anchor_t* anchors, size_t anchor_count) {
+    for (size_t i = 0; i < anchor_count; ++i) anchors[i].offset = SIZE_MAX;
+    tag_t t;
+    for (size_t pos = 0; next_tag(html, len, pos, &t); pos = t.end)
+        if (!t.closing) match_anchors(anchors, anchor_count, t.name, html + t.attrs, t.attrs_len, t.start);
 }
 
 // 从 open 那个标签起找和它配对的结束标签，返回结束标签之后的位置。/ Find the end tag matching the one at open and return

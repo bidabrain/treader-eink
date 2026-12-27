@@ -38,7 +38,11 @@ static int current_weight = 400, intrinsic_weight = 400;
 static stbtt_fontinfo ko_info;
 static int ko_glyph(uint32_t codepoint) { (void)codepoint; return 0; }
 '''
-for name in ['decode_utf8', 'glyph_index', 'bitmap_weight_strength', 'ko_bold_px', 'measure_width']:
+# 窄弯引号的码位和表照源码取。/ The narrow curly quote code points and table come from the sources.
+HEADER = (ROOT / 'main/font/ttf_font.h').read_text(encoding='utf-8')
+unit += '\n'.join(re.findall(r'^#define TTF_NARROW_\w+.*$', HEADER, re.M)) + '\n'
+unit += re.search(r'^typedef struct \{[^}]*\} narrow_quote_t;\n.*\n.*\n', SOURCE, re.M).group(0)
+for name in ['decode_utf8', 'narrow_quote', 'glyph_index', 'bitmap_weight_strength', 'ko_bold_px', 'measure_width']:
     unit += function(name) + '\n'
 unit += r'''
 int main(int argc,char** argv) {
@@ -56,6 +60,17 @@ int main(int argc,char** argv) {
             assert(measure_width(px,strings[i])==expected);
             font_info.glyf=glyf;font_info.loca=loca;
         }
+        // 窄弯引号：有裁好的宽度就用它，没有就用换到的字形的宽度。/ Narrow quotes: the trimmed width when set, else the
+        // swapped glyph's own.
+        const char* narrow="\xF4\x8F\xBC\x81";   // U+10FF01，窄的 ’ / the narrow ’
+        const float scale=stbtt_ScaleForPixelHeight(&font_info,48.0f);
+        int advance,lsb;
+        s_narrow[1]=(narrow_quote_t){.gid=stbtt_FindGlyphIndex(&font_info,'i')};
+        stbtt_GetCodepointHMetrics(&font_info,'i',&advance,&lsb);
+        assert(measure_width(48,narrow)==(int)lroundf(advance*scale));
+        s_narrow[1].advance=200;
+        assert(measure_width(48,narrow)==(int)lroundf(200*scale));
+        s_narrow[1]=(narrow_quote_t){0};
         free(data);
     }
     puts("resident font metrics: builtin/full fonts, mixed text and 18 sizes pass without outline access");

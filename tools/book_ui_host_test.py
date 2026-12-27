@@ -174,7 +174,7 @@ static app_redraw_t follow_note(app_ctx_t* ctx){(void)ctx;s_note_open=false;retu
 static int s_auto_level;
 static int64_t s_auto_ms;
 static bool s_auto_done,s_typeset;
-typedef struct {uint8_t line,para,margin;bool indent,underline,keep_blank;} app_book_style_t;
+typedef struct {uint8_t line,para,margin;bool indent,underline,keep_blank,no_hyphen;} app_book_style_t;
 static app_book_style_t s_style;
 static void apply_style(void){}
 static app_book_style_t app_settings_book_style(void){return(app_book_style_t){.line=1,.para=1,.margin=1};}
@@ -189,7 +189,9 @@ static void book_cover_drop_pending(void){}
 static void page_cache_forget(const char* path){(void)path;++test_page_cache_forgets;}
 static int test_image_loads,test_image_error;
 static int book_chapter_load_image(size_t chapter,const char* ref,uint8_t** pixels,uint16_t* width,uint16_t* height){(void)chapter;assert(ref);++test_image_loads;*pixels=NULL;*width=*height=0;if(test_image_error)return test_image_error;*pixels=malloc(4);assert(*pixels);*width=*height=2;return ESP_OK;}
+static size_t book_toc_count(void){return 1;}static bool book_toc_separate(void){return false;}static size_t book_toc_chapter(size_t i){return i;}static size_t book_toc_offset(size_t i){(void)i;return 0;}static size_t book_toc_at(size_t c,size_t e){(void)e;return c;}
 static int book_chapter_title(size_t chapter,char* out,size_t cap){snprintf(out,cap,"Fixture chapter %zu",chapter);return ESP_OK;}
+static int book_toc_title(size_t i,char* out,size_t cap){return book_chapter_title(i,out,cap);}
 static void lock_draw(void){}
 static void unlock_draw(void){}
 static void loading_detail(app_ctx_t* ctx,const char* text,const char* detail){(void)ctx;(void)text;(void)detail;}

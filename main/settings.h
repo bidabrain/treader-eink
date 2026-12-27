@@ -89,10 +89,11 @@ typedef struct {
     bool indent;       ///< 首行自动缩进两字（否则按原文）/ Indent first lines by two characters (else as written)
     bool underline;    ///< 每行下面画虚线 / Draw a dashed rule under each line
     bool keep_blank;   ///< 保留原文空行（默认忽略，空行不占高度）/ Keep blank lines (skipped by default, taking no height)
+    bool no_hyphen;    ///< 英文单词不在词里断行（默认会断）/ Never split English words at line ends (split by default)
 } app_book_style_t;
 
-/// 读写阅读排版，存 NVS（样式一个字节，空行另一个字节）。/ Get or set the reading layout, stored in NVS (one byte for
-/// the style, another for blank lines).
+/// 读写阅读排版，存 NVS（样式一个字节，空行、英文断词各一个字节）。/ Get or set the reading layout, stored in NVS (one
+/// byte for the style, one each for blank lines and hyphenation).
 app_book_style_t app_settings_book_style(void);
 void app_settings_set_book_style(const app_book_style_t* style);
 

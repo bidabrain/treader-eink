@@ -26,6 +26,13 @@ esp_err_t book_chapter_title(size_t i, char* out, size_t cap) {
     snprintf(out, cap, "第四百九十一章 雨夜来信");
     return ESP_OK;
 }
+// 目录一章一条。/ One contents entry per chapter.
+size_t book_toc_count(void) { return book_chapter_count(); }
+bool book_toc_separate(void) { return false; }
+esp_err_t book_toc_title(size_t i, char* out, size_t cap) { return book_chapter_title(i, out, cap); }
+size_t book_toc_chapter(size_t i) { return i; }
+size_t book_toc_offset(size_t i) { (void)i; return 0; }
+size_t book_toc_at(size_t chapter, size_t end) { (void)end; return chapter; }
 uint32_t book_total_bytes(void) { return HR_TOTAL; }
 uint32_t book_chapter_byte_offset(size_t i) { return (uint32_t)((uint64_t)i * HR_TOTAL / HR_CHAPTERS); }
 

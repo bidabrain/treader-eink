@@ -25,6 +25,19 @@ void book_close(void);
 size_t book_chapter_count(void);
 /// 复制 UTF-8 标题，空间不足返回错误。/ Copy a UTF-8 title, failing if capacity is insufficient.
 esp_err_t book_chapter_title(size_t i, char *buf, size_t cap);
+/// 目录条数。多数书一章一条；EPUB 一个文件里有好几章时比章节多，见 book_epub_toc_count。/ Entries in the table of contents.
+/// Most books have one per chapter; an EPUB with several chapters in one file has more, see book_epub_toc_count.
+size_t book_toc_count(void);
+/// 目录和章节是不是分开的（一章里可以有好几条）。/ Whether the table is separate from the chapters (several per chapter).
+bool book_toc_separate(void);
+esp_err_t book_toc_title(size_t i, char *buf, size_t cap);
+/// 这一条在第几章；位置要在那一章读进来以后才准。/ The chapter an entry is in; its position is exact only once that
+/// chapter is loaded.
+size_t book_toc_chapter(size_t i);
+size_t book_toc_offset(size_t i);
+/// 第 chapter 章里、文字位置在 end 之前的最后一条，就是正在读的那条。/ The last entry in chapter that starts before text
+/// position end, or in an earlier chapter: the one being read.
+size_t book_toc_at(size_t chapter, size_t end);
 /// 加载 NUL 结尾的 PSRAM UTF-8；调用方 free。/ Load NUL-terminated PSRAM UTF-8; caller frees it.
 esp_err_t book_chapter_load(size_t i, char **utf8, size_t *len);
 /// 保留 EPUB 标题/段落及图片块；TXT 的 blocks 为 NULL，调用方 html_text_free。

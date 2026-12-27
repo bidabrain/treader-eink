@@ -26,7 +26,8 @@ int ttf_text_width_px(int px, const char* text) {
     int n = 0, width = 0;
     for (; *text; text++) if (((unsigned char)*text & 0xc0) != 0x80) {
         n++;
-        width += *text == 'i' ? px / 2 : *text == 'W' ? px + px / 2 : px;
+        // 窄弯引号的专用码位（F4 开头）算四分之一宽。/ The private narrow quotes (lead byte F4) take a quarter.
+        width += (unsigned char)*text == 0xF4 ? px / 4 : *text == 'i' ? px / 2 : *text == 'W' ? px + px / 2 : px;
     }
     measured_codepoints += (size_t)n;
     measure_calls++;
@@ -206,6 +207,60 @@ static void object_tests(void) {
 
 // 分页缓存：钥匙跟着排版参数、正文、样式和盐变；抄出的页起点能原样收回，坏的不收。/ Page cache: the key follows the
 // layout settings, text, styles and salt; copied page starts are accepted back and broken ones are not.
+// 英文行的疏密：窄引号、撇号不断行、空格压窄、空出 5% 才断词、断词开关。伪字体一个字 20 宽、空格也是 20。
+// English line density: narrow quotes, no break at an apostrophe, shrinking spaces, the 5% rule and the switch. The fake
+// font is 20 wide per character, spaces included.
+static void density_tests(void) {
+    uint8_t fb = 0;
+    const char narrow[] = "\xF4\x8F\xBC\x81";   // U+10FF01，窄的 ’ / the narrow ’
+    EpdRect r = {0, 0, 200, 30};
+    // 英文段落用窄撇号（a don’t = 2+3 字 + 5 + 1 字 = 145）；中文段落里的引号照旧，夹在英文字母中间的撇号仍然窄。
+    // English paragraphs use the narrow apostrophe; quotes in a Chinese paragraph stay, an apostrophe between English
+    // letters is narrow even there.
+    const char en[] = "a don\xe2\x80\x99t";
+    assert(book_layout_build(en, strlen(en), r, 20));
+    drawn[0] = 0; book_layout_draw_page(&fb, 0, r, 20);
+    assert(strstr(drawn, narrow) && !strstr(drawn, "\xe2\x80\x99"));
+    const char zh[] = "他\xe2\x80\x9c好\xe2\x80\x9d";
+    assert(book_layout_build(zh, strlen(zh), r, 20));
+    drawn[0] = 0; book_layout_draw_page(&fb, 0, r, 20);
+    assert(!strcmp(drawn, zh));
+    const char mixed[] = "说don\xe2\x80\x99t";
+    assert(book_layout_build(mixed, strlen(mixed), r, 20));
+    drawn[0] = 0; book_layout_draw_page(&fb, 0, r, 20);
+    assert(strstr(drawn, narrow));
+    // 撇号处不断行：整个 don’t 到下一行。/ No break at the apostrophe: the whole don’t moves down.
+    const char wrap[] = "abcdef don\xe2\x80\x99t";
+    assert(book_layout_build(wrap, strlen(wrap), (EpdRect){0, 0, 210, 30}, 20) && book_layout_page_start_offset(1) == 7);
+    // 压窄：“ab cd ef”要 160，两个空格各让 5，150 放得下、149 放不下；画出来压窄的总数正好是差的宽度。
+    // Shrinking: "ab cd ef" needs 160 and its two spaces give 5 each, so 150 fits and 149 does not; the drawn line ends
+    // exactly at the edge.
+    assert(book_layout_build("ab cd ef", 8, (EpdRect){0, 0, 150, 30}, 20) && book_layout_page_count() == 1);
+    draw_n = 0; drawn[0] = 0;
+    book_layout_draw_page(&fb, 0, (EpdRect){0, 0, 150, 30}, 20);
+    assert(draw_n == 3 && draw_x[0] == 0 && draw_x[1] == 55 && draw_x[2] == 110 && !strcmp(drawn, "ab cd ef"));
+    assert(book_layout_build("ab cd ef", 8, (EpdRect){0, 0, 149, 30}, 20) && book_layout_page_start_offset(1) == 6);
+    // 整词挪走只空出不到 5% 就不断，空得多才断；开关关掉就都不断。/ No split when moving the word leaves under 5%, a split
+    // when it leaves more, and none at all with the switch off.
+    const char tight[] = "abcdefghijabcdefghijabcdefghijabcdefg hyphenation";
+    const int full = ttf_text_width_px(20, "abcdefghijabcdefghijabcdefghijabcdefg");
+    r = (EpdRect){0, 0, full + 30, 30};
+    assert(book_layout_build(tight, strlen(tight), r, 20) && book_layout_page_start_offset(1) == 38);
+    const char loose[] = "the hyphenation of";
+    r = (EpdRect){0, 0, 200, 30};
+    assert(book_layout_build(loose, strlen(loose), r, 20));
+    const size_t split = book_layout_page_start_offset(1);
+    const uint64_t key = book_layout_key(0);
+    assert(split > 4 && split < 15);
+    book_layout_set_hyphenate(false);
+    // 不断词时整词到下一行；分页缓存的钥匙也跟着变。/ With it off the word moves whole, and the page cache key changes too.
+    r.width = 240;
+    assert(book_layout_build(loose, strlen(loose), r, 20) && book_layout_page_start_offset(1) == 4);
+    r.width = 200;
+    book_layout_set_hyphenate(true);
+    assert(book_layout_build(loose, strlen(loose), r, 20) && book_layout_key(0) == key);
+    book_layout_free();
+}
 // 英文断词：行尾的词按断点拆开、补连字符；接着的半个词不再拆；标题不拆。/ English hyphenation: the word at a line
 // end splits at a break point with a hyphen; its second half is not split again; headings are not hyphenated.
 static void hyphen_tests(void) {
@@ -493,6 +548,7 @@ int main(void) {
     object_tests();
     cache_tests();
     hyphen_tests();
+    density_tests();
     book_layout_free();
     puts("book_layout_host_test: PASS");
 }

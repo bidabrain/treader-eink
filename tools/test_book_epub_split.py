@@ -47,7 +47,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='book-epub-split-') as temp:
         work = Path(temp)
         exe = work / 'test'
-        sources = ['tools/book_epub_split_host_test.c', 'main/book/book_epub.c', 'main/book/text_enc.c', 'main/book/gbk.c',
+        sources = ['tools/book_epub_split_host_test.c', 'main/book/book_epub.c', 'main/book/toc_detect.c', 'main/book/text_enc.c', 'main/book/gbk.c',
                    'main/book/zip_reader.c', 'main/book/html_text.c', 'main/book/html_css.c', 'main/book/book_image.c',
                    'tools/book_epub_stubs/book_jpegdec_host.c', 'main/book/vendor/tjpgd.c',
                    'components/tr_i18n/tr_i18n.c', 'components/tr_i18n/tr_i18n_table.c']

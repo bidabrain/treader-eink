@@ -17,8 +17,9 @@
 #include <sys/stat.h>
 
 static int s_calls;
-static void progress(void* ctx, unsigned pct) {
+static void progress(void* ctx, unsigned pct, bool toc) {
     (void)ctx;
+    (void)toc;
     assert(pct <= 100);
     ++s_calls;
 }

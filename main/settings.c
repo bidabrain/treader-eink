@@ -41,6 +41,7 @@ static const char* const NVS_KEY_DICT_TO[3] = {"dict_en", "dict_zh", "dict_ko"};
 #define NVS_KEY_BOOK_SHAKE "bk_shake"
 #define NVS_KEY_BOOK_STYLE "bk_style"
 #define NVS_KEY_BOOK_BLANK "bk_blank" // 1 = 保留空行 / Keep blank lines
+#define NVS_KEY_BOOK_NOHYPH "bk_nohyph" // 1 = 英文不断词 / No English hyphenation
 // 隐藏功能、底部常用、虎扑和微信读书的旧键（hide_hupu、tabs_off、tabs_off16、tabs_x、tab_pins、hupu_img、hupu_pg、
 // weread_on、weread_fmt）不再读写，也不擦掉：Treader 2.0 去掉了这些功能，降级回旧固件时设置还在。
 // The old keys for hidden features, pinned tabs, Hupu and WeRead (hide_hupu, tabs_off, tabs_off16, tabs_x, tab_pins,
@@ -84,6 +85,7 @@ static bool s_book_shake;
 // Defaults: standard line spacing, small paragraph gap, medium margins, indent as written, no rules (the old layout).
 static uint8_t s_book_style = 0x15;
 static bool s_book_keep_blank;
+static bool s_book_no_hyphen;
 static uint8_t s_book_auto, s_comic_auto;
 static uint8_t s_lock_idle = 1;
 static uint8_t s_display;
@@ -193,6 +195,8 @@ void app_settings_init(void) {
     if (nvs_get_u8(h, NVS_KEY_BOOK_STYLE, &book_style) == ESP_OK) s_book_style = book_style;
     uint8_t keep_blank = 0;
     if (nvs_get_u8(h, NVS_KEY_BOOK_BLANK, &keep_blank) == ESP_OK) s_book_keep_blank = keep_blank != 0;
+    uint8_t no_hyphen = 0;
+    if (nvs_get_u8(h, NVS_KEY_BOOK_NOHYPH, &no_hyphen) == ESP_OK) s_book_no_hyphen = no_hyphen != 0;
     uint8_t book_auto = 0, comic_auto = 0;
     if (nvs_get_u8(h, NVS_KEY_BOOK_AUTO, &book_auto) == ESP_OK) s_book_auto = book_auto;
     if (nvs_get_u8(h, NVS_KEY_COMIC_AUTO, &comic_auto) == ESP_OK) s_comic_auto = comic_auto;
@@ -401,6 +405,7 @@ bool app_settings_book_shake(void) {
 app_book_style_t app_settings_book_style(void) {
     app_book_style_t s = unpack_style(s_book_style);
     s.keep_blank = s_book_keep_blank;
+    s.no_hyphen = s_book_no_hyphen;
     return s;
 }
 
@@ -408,6 +413,10 @@ void app_settings_set_book_style(const app_book_style_t* style) {
     if (style->keep_blank != s_book_keep_blank) {
         s_book_keep_blank = style->keep_blank;
         nvs_put_u8(NVS_KEY_BOOK_BLANK, s_book_keep_blank ? 1 : 0);
+    }
+    if (style->no_hyphen != s_book_no_hyphen) {
+        s_book_no_hyphen = style->no_hyphen;
+        nvs_put_u8(NVS_KEY_BOOK_NOHYPH, s_book_no_hyphen ? 1 : 0);
     }
     const app_book_style_t clean = unpack_style(pack_style(style));
     const uint8_t v = pack_style(&clean);

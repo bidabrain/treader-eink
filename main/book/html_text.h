@@ -111,6 +111,20 @@ typedef struct {
 /// NULL when it cannot be read.
 typedef char* (*html_css_loader_t)(void* ctx, const char* href, size_t* len);
 
+/// 要找的锚点：id 借用；offset 填它在哪，找不到是 SIZE_MAX。/ An anchor to find: id is borrowed; offset receives where it
+/// is, SIZE_MAX when missing.
+typedef struct {
+    const char* id;
+    size_t offset;
+} html_anchor_t;
+/// 同 html_to_blocks_styled，顺便找出带这些 id（或 <a name>）的元素落在哪个块，offset 是那个块的文字起点。
+/// Like html_to_blocks_styled, also locating the elements with these ids (or <a name>); offset is the text start of
+/// the block they fall in.
+esp_err_t html_to_blocks_anchored(const char* html, size_t len, html_css_loader_t loader, void* ctx,
+                                  html_anchor_t* anchors, size_t anchor_count, html_text_t* out);
+/// 只在 HTML 源码里找锚点，不排版；offset 是标签在源码里的位置。/ Find anchors in the HTML source only, without
+/// building text; offset is the tag's position in the source.
+void html_find_anchors(const char* html, size_t len, html_anchor_t* anchors, size_t anchor_count);
 /// 同 html_to_blocks，另外解释 <style> 和经 loader 读到的 <link rel=stylesheet>；loader 可为 NULL。
 /// Like html_to_blocks, also interpreting <style> and <link rel=stylesheet> read through loader; loader may be NULL.
 esp_err_t html_to_blocks_styled(const char* html, size_t len, html_css_loader_t loader, void* ctx, html_text_t* out);

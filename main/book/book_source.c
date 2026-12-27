@@ -45,6 +45,30 @@ esp_err_t book_chapter_title(size_t i, char *buf, size_t cap) {
     if (n >= cap) { buf[0] = 0; return ESP_ERR_INVALID_SIZE; }
     memcpy(buf, s_book.entries[i].title, n + 1); return ESP_OK;
 }
+bool book_toc_separate(void) { return s_epub && book_epub_toc_count(s_epub); }
+size_t book_toc_count(void) {
+    const size_t n = s_epub ? book_epub_toc_count(s_epub) : 0;
+    return n ? n : book_chapter_count();
+}
+esp_err_t book_toc_title(size_t i, char *buf, size_t cap) {
+    return s_epub && book_epub_toc_count(s_epub) ? book_epub_toc_title(s_epub, i, buf, cap) : book_chapter_title(i, buf, cap);
+}
+size_t book_toc_chapter(size_t i) { return s_epub && book_epub_toc_count(s_epub) ? book_epub_toc_chapter(s_epub, i) : i; }
+size_t book_toc_offset(size_t i) { return s_epub ? book_epub_toc_offset(s_epub, i) : 0; }
+size_t book_toc_at(size_t chapter, size_t end) {
+    const size_t n = s_epub ? book_epub_toc_count(s_epub) : 0;
+    if (!n) return chapter;
+    size_t best = 0, best_chapter = 0, best_offset = 0;
+    for (size_t i = 0; i < n; ++i) {
+        const size_t c = book_epub_toc_chapter(s_epub, i), at = book_epub_toc_offset(s_epub, i);
+        if (c > chapter) break;
+        // 目录里的顺序可能和正文不一样，按位置取最靠后的。/ The table's order may differ from the text's; take the last
+        // by position.
+        if (c == chapter && at && at >= end) continue;
+        if (c > best_chapter || at >= best_offset) { best = i; best_chapter = c; best_offset = at; }
+    }
+    return best;
+}
 esp_err_t book_chapter_load(size_t i, char **utf8, size_t *len) {
     if (!utf8 || !len) return ESP_ERR_INVALID_ARG;
     *utf8 = NULL; *len = 0;

@@ -5,6 +5,12 @@
  * 中文：借鉴阅读演示的逐码点折行，建立 PSRAM 页表并绘制章节。
  * English: Adapt the reading demo's codepoint wrapping into PSRAM chapter pagination.
  *
+ * Treader 2.0 修订（英文行的疏密）：没有中日韩文字的英文段落里，弯引号、弯撇号用字体的窄字形，don’t 不在撇号处换行；
+ * 词间空格最多压窄到 75%，差一点的词留在本行；整词挪走会空出行宽 5% 以上才在词里断开。做法参照 KOReader，代码自写。
+ * Treader 2.0 revision (English line density): in English paragraphs without CJK or Korean text, curly quotes and
+ * apostrophes use the font's narrow glyphs and don’t never breaks at its apostrophe; spaces may shrink to 75% so a word
+ * that nearly fits stays; a word splits only when moving it whole would leave over 5% of the line empty. The behaviour
+ * follows KOReader; the code is our own.
  * 冻结：原文由调用方持有；字体测量和绘制必须由调用方串行化。
  * 为尽早进入阅读，支持分批分页；未加载图片绘制可点击占位及已读重复提示，不在绘图时读取资源或解码。
  * Frozen: Caller owns source text and serializes all font measurement and drawing.
@@ -58,6 +64,13 @@
  * does not fit at a line end is first split at a hyphen_en break with a hyphen drawn at the line end, falling back to
  * the word break; preformatted, heading and centered or right-aligned blocks are not hyphenated. The next line starts
  * with the rest of the word, which is not split again.
+ * Treader 2.0 修订（英文行的疏密）：没有中日韩文字的英文段落里，弯引号、弯撇号用字体的窄字形，don’t 不在撇号处换行；
+ * 词间空格最多压窄到 75%，差一点的词留在本行；整词挪走会空出行宽 5% 以上才在词里断开，也可以整个关掉
+ * （book_layout_set_hyphenate）。做法参照 KOReader，代码自写。
+ * Treader 2.0 revision (English line density): in English paragraphs without CJK or Korean text, curly quotes and
+ * apostrophes use the font's narrow glyphs and don’t never breaks at its apostrophe; spaces may shrink to 75% so a word
+ * that nearly fits stays; a word splits only when moving it whole would leave over 5% of the line empty, or never when
+ * book_layout_set_hyphenate turns it off. The behaviour follows KOReader; the code is our own.
  */
 #include "book_layout.h"
 #include <limits.h>
@@ -92,6 +105,7 @@ static int s_para = 1;          // 0 无 1 小 2 大 / none, small, large
 static bool s_indent;
 static bool s_underline;
 static bool s_skip_blank;
+static bool s_hyphenate = true;
 
 void book_layout_set_style(int line_pct, int para, bool indent, bool underline, bool skip_blank) {
     s_line_pct = line_pct < 110 ? 110 : line_pct > 220 ? 220 : line_pct;
@@ -100,6 +114,8 @@ void book_layout_set_style(int line_pct, int para, bool indent, bool underline, 
     s_underline = underline;
     s_skip_blank = skip_blank;
 }
+
+void book_layout_set_hyphenate(bool on) { s_hyphenate = on; }
 
 static int text_line_height(int px) { return px * s_line_pct / 100; }
 
@@ -199,6 +215,10 @@ static bool is_cjk(uint32_t c) {
            c == 0x201C || c == 0x201D || c == 0x2018 || c == 0x2019;
 }
 
+// 窄的弯引号（英文段落里换成的专用码位）。/ Narrow curly quotes (the private code points used in English paragraphs).
+static bool narrow_close(uint32_t c) { return c == TTF_NARROW_QUOTE(0x2019) || c == TTF_NARROW_QUOTE(0x201D); }
+static bool narrow_open(uint32_t c) { return c == TTF_NARROW_QUOTE(0x2018) || c == TTF_NARROW_QUOTE(0x201C); }
+
 // 不能出现在行首的标点。/ Punctuation that must not start a line.
 static bool no_line_start(uint32_t c) {
     static const uint32_t list[] = {
@@ -225,7 +245,7 @@ static bool can_break(uint32_t a, uint32_t b) {
     if (is_space_cp(b)) return false;              // 空格挂在行尾 / Spaces hang at the line end
     if (b == 0xFFFC || (a == 0xFFFC && !no_line_start(b))) return true;   // 图片前后 / Around images
     if (is_space_cp(a)) return true;               // 空格之后 / After spaces
-    if (no_line_start(b) || no_line_end(a)) return false;
+    if (no_line_start(b) || no_line_end(a) || narrow_close(b) || narrow_open(a)) return false;
     if (a == '-' && b < 0x80 && b > ' ') return true;   // 英文连字符之后 / After an English hyphen
     return is_cjk(a) || is_cjk(b);
 }
@@ -258,6 +278,59 @@ static size_t blank_size(size_t at) {
     if (at + 2 < s_len && p[0] == 0xE3 && p[1] == 0x80 && p[2] == 0x80) return 3;
     if (at + 1 < s_len && p[0] == 0xC2 && p[1] == 0xA0) return 2;
     return 0;
+}
+
+static bool ascii_letter(uint32_t c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+
+// off 所在的段（两个换行之间）是不是英文这类西文：有拉丁字母，没有中日韩文字。记住上一次看的段，换文本时清掉。
+// Whether the paragraph around off (between newlines) is Western text such as English: Latin letters and no CJK or
+// Korean. The last paragraph looked at is remembered, and forgotten when the text changes.
+static size_t s_para_from = 1, s_para_to;
+static bool s_para_latin;
+static bool latin_para(size_t off) {
+    if (off >= s_para_from && off < s_para_to) return s_para_latin;
+    size_t from = off, to = off;
+    while (from > 0 && s_text[from - 1] != '\n' && s_text[from - 1] != '\r') from--;
+    while (to < s_len && s_text[to] != '\n' && s_text[to] != '\r') to++;
+    bool latin = false, other = false;
+    for (size_t i = from; i < to && !other;) {
+        const size_t n = codepoint_size(s_text + i, to - i);
+        if (!n) break;
+        const uint32_t cp = decode(s_text + i, n);
+        if (ascii_letter(cp) || (cp >= 0xC0 && cp < 0x250)) latin = true;
+        else if (is_square(cp)) other = true;
+        i += n;
+    }
+    s_para_from = from;
+    s_para_to = to;
+    s_para_latin = latin && !other;
+    return s_para_latin;
+}
+
+// off 处的字 cp 实际要画的码位：英文段落里的弯引号，还有任何段落里夹在两个英文字母中间的撇号，换成窄的。
+// The code point drawn for cp at off: curly quotes in English paragraphs, and an apostrophe between two English letters
+// in any paragraph, become narrow.
+static uint32_t shown_cp(size_t off, uint32_t cp) {
+    if (cp != 0x2018 && cp != 0x2019 && cp != 0x201C && cp != 0x201D) return cp;
+    const bool inside = cp == 0x2019 && off > 0 && off + 3 < s_len && ascii_letter((uint8_t)s_text[off - 1]) &&
+                        ascii_letter((uint8_t)s_text[off + 3]);
+    return inside || latin_para(off) ? TTF_NARROW_QUOTE(cp) : cp;
+}
+
+// 把要画的字写成 UTF-8；没换过的照抄原文。返回字节数。/ Write the drawn character as UTF-8, copying the source when it was
+// not swapped. Returns the byte count.
+static size_t shown_utf8(size_t off, size_t n, uint32_t cp, char out[5]) {
+    if (cp < TTF_NARROW_BASE || (!narrow_open(cp) && !narrow_close(cp))) {
+        memcpy(out, s_text + off, n);
+    } else {
+        n = 4;
+        out[0] = (char)(0xF0 | cp >> 18);
+        out[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
+        out[2] = (char)(0x80 | ((cp >> 6) & 0x3F));
+        out[3] = (char)(0x80 | (cp & 0x3F));
+    }
+    out[n] = 0;
+    return n;
 }
 
 /* ---- 样式段 / Styled runs ---- */
@@ -462,7 +535,7 @@ typedef struct {
     int x;                  // 字的起点，相对正文区 / Text start, relative to the body
     int room;               // 这一行能用的宽 / Width available to the line
     int width;              // 字宽（去掉行尾空格）/ Text width without trailing spaces
-    int extra;              // 两端对齐要补的宽度 / Width justification adds
+    int extra;              // 两端对齐要补的宽度，负数是空格要压窄 / Width justification adds; negative shrinks spaces
     bool hyphen;            // 行尾在词里断开，补画连字符 / The line ends inside a word; draw a hyphen
     const html_obj_t* fobj; // 这一行开始的浮动图 / Float starting on this row
     uint8_t fplace;
@@ -491,7 +564,9 @@ static void clear_float(const flow_t* f, row_t* r, int64_t* top, bool* active) {
     *active = false;
 }
 
-static bool ascii_letter(uint32_t c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+// 整词挪到下一行会空出行宽的百分之几以上才在词里断开。/ A word splits only when moving it whole would leave more than this
+// percentage of the line empty.
+#define HYPHEN_UNUSED_PCT 5
 
 // 行尾的英文单词从 wstart 起，前 wn 个字母量过（wcum[i] 是第 i 个字母前的行宽）。返回在词里断开的字母数，0 是不断。
 // 整个词得是纯 ASCII 字母，后面不挨着别的字母。
@@ -567,13 +642,20 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
     int line_px = style_px(style_at(&it, end));
     // 当前英文单词：起点和每个字母前的行宽；接着上一行断开的半个词不再断。/ The current English word: its start and the
     // line width before each letter; the second half of a word split on the previous line is not split again.
-    const bool hyphenate = !pre && !heading && !centered;
+    const bool hyphenate = s_hyphenate && !pre && !heading && !centered;
+    const bool justified = !pre && (align == HTML_ALIGN_JUSTIFY || (align == HTML_ALIGN_AUTO && !heading));
+    // 英文段落里词间空格最多压窄四分之一：squeeze 是已经排下的空格一共能让出的宽度，blank_w 是最近这串空格的宽度，hung 是
+    // 有空格放不下、挂在行外了。/ In English paragraphs spaces may shrink by up to a quarter: squeeze is what the spaces
+    // placed so far can give, blank_w the width of the latest blanks, hung a space that did not fit and hangs outside.
+    const bool condense = justified && end < limit && latin_para(end);
+    int64_t squeeze = 0, blank_w = 0;
+    bool hung = false;
     size_t wstart = SIZE_MAX, wn = 0;
     int64_t wcum[HYPHEN_EN_WORD_MAX + 1];
     while (end < limit && s_text[end] != '\r' && s_text[end] != '\n') {
         size_t n = codepoint_size(s_text + end, s_len - end);
         if (!n) { bad = true; break; }
-        const uint32_t cp = decode(s_text + end, n);
+        const uint32_t cp = shown_cp(end, decode(s_text + end, n));
         const style_t st = style_at(&it, end);
         const int64_t room = hi - lo;
         int64_t glyph;
@@ -625,8 +707,7 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
             // 字体逐字取整后累加 advance；单字测量避免反复扫描整行前缀。
             // Font advances are rounded per glyph and summed; measure each glyph once instead of every prefix.
             char g[5];
-            memcpy(g, s_text + end, n);
-            g[n] = 0;
+            shown_utf8(end, n, cp, g);
             glyph = glyph_width(st, g);
         }
         if (end > r->text_from && can_break(prev, cp)) { brk = end; brk_w = trimmed; }
@@ -646,9 +727,11 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
         }
         int64_t candidate = width + glyph;
         if (candidate < 0) { bad = true; break; }
-        if (candidate > room && !is_space_cp(cp)) {
+        const int64_t give = condense && ink ? squeeze + blank_w / 4 : 0;
+        if ((candidate - give > room || (hung && condense)) && !is_space_cp(cp)) {
             if (end == r->text_from) { bad = true; break; }
-            if (hyphenate && letter && wstart != SIZE_MAX && wn <= HYPHEN_EN_WORD_MAX) {
+            const int64_t unused = room - (brk > r->text_from ? brk_w : 0);
+            if (hyphenate && unused * 100 > room * HYPHEN_UNUSED_PCT && letter && wstart != SIZE_MAX && wn <= HYPHEN_EN_WORD_MAX) {
                 const size_t cut = hyphen_cut(wstart, limit, wcum, wn, room, glyph_width(st, "-"));
                 if (cut) {
                     overflow = true;
@@ -665,8 +748,15 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
             break;
         }
         // 放不下的空格挂在行外，不占宽。/ A space that does not fit hangs outside the line.
-        if (candidate <= room) width = candidate;
-        if (!is_space_cp(cp)) { trimmed = width; ink = true; }
+        if (is_space_cp(cp)) {
+            if (candidate - give <= room) { width = candidate; blank_w += glyph; }
+            else hung = true;
+        } else {
+            width = trimmed = candidate;
+            squeeze = give;
+            blank_w = 0;
+            ink = true;
+        }
         if (style_px(st) > line_px) line_px = style_px(st);
         end += n;
         prev = cp;
@@ -702,7 +792,7 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
     const int spare = (int)(hi - lo - trimmed);
     if (align == HTML_ALIGN_CENTER) r->x += spare / 2;
     else if (align == HTML_ALIGN_RIGHT) r->x += spare;
-    else if (overflow && !pre && (align == HTML_ALIGN_JUSTIFY || (align == HTML_ALIGN_AUTO && !heading))) r->extra = spare;
+    else if (justified && (overflow || spare < 0)) r->extra = spare;
     if (r->fobj && !ink) {
         // 只放了一张浮动图、没有字的一行不占高度。/ A row holding only a float and no text takes no height.
         r->height = 0;
@@ -755,6 +845,8 @@ void book_layout_free(void) {
     free(s_pages);
     s_pages = NULL;
     s_text = NULL;
+    s_para_from = 1;
+    s_para_to = 0;
     s_count = s_capacity = s_len = 0;
     s_px = 0;
     s_scan = 0;
@@ -816,6 +908,8 @@ bool book_layout_begin_blocks(const char* utf8, size_t len, const blk_t* blocks,
     s_blocks = blocks;
     s_block_count = count;
     s_text = utf8;
+    s_para_from = 1;
+    s_para_to = 0;
     s_len = len;
     s_px = px;
     s_rect = rect;
@@ -858,7 +952,7 @@ fail:
 /* ---- 分页缓存 / Page cache ---- */
 
 // 排版算法变了就改这个数，旧缓存全部作废。/ Bump when the layout algorithm changes; every old cache goes stale.
-#define LAYOUT_VERSION 2u
+#define LAYOUT_VERSION 3u
 
 static uint64_t fnv(uint64_t h, const void* data, size_t n) {
     const uint8_t* p = data;
@@ -871,7 +965,7 @@ uint64_t book_layout_key(uint64_t salt) {
     if (!s_count) return 0;
     uint64_t h = 0xcbf29ce484222325ull;
     const int64_t head[] = {LAYOUT_VERSION, s_rect.width, s_rect.height, s_px, s_line_pct, s_para, s_indent,
-                            s_underline, s_skip_blank, ttf_base_weight(), (int64_t)salt, (int64_t)s_len,
+                            s_underline, s_skip_blank, s_hyphenate, ttf_base_weight(), (int64_t)salt, (int64_t)s_len,
                             (int64_t)s_block_count};
     for (size_t i = 0; i < sizeof(head) / sizeof(head[0]); ++i) h = fnv_int(h, head[i]);
     h = fnv(h, s_text, s_len);
@@ -1016,6 +1110,18 @@ static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
         }
         if (gaps && r->extra <= gaps * limit) { share = r->extra / gaps; rem = r->extra % gaps; }
         else gaps = 0;
+    } else if (r->extra < 0) {
+        // 压窄：少掉的宽度平均分到各个词间空格上。/ Shrinking: the missing width is shared by the spaces between words.
+        uint32_t prev = 0;
+        for (size_t i = r->text_from; i < len;) {
+            const size_t n = codepoint_size(s_text + i, len - i);
+            if (!n) break;
+            const uint32_t cp = decode(s_text + i, n);
+            if (i > r->text_from && stretch_gap(prev, cp, false)) gaps++;
+            prev = cp;
+            i += n;
+        }
+        if (gaps) { share = r->extra / gaps; rem = r->extra % gaps; }
     }
     seg_t seg = {.fb = fb, .x = rect.x + r->x, .baseline = baseline, .line_px = r->px};
     style_iter_t it;
@@ -1024,15 +1130,19 @@ static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
     for (size_t i = r->text_from; i < len;) {
         const size_t n = codepoint_size(s_text + i, len - i);
         if (!n) break;
-        const uint32_t cp = decode(s_text + i, n);
+        const uint32_t cp = shown_cp(i, decode(s_text + i, n));
         const style_t st = style_at(&it, i);
         const bool widen = gaps && i > r->text_from && stretch_gap(prev, cp, square);
         const bool object = cp == 0xFFFC && st.obj;
-        if (widen || object || st.size != seg.st.size || st.flags != seg.st.flags || seg.len + n + 1 >= sizeof(seg.buf)) {
+        if (widen || object || st.size != seg.st.size || st.flags != seg.st.flags || seg.len + 5 >= sizeof(seg.buf)) {
             seg_flush(&seg);
             seg.st = st;
         }
-        if (widen) { seg.x += share + (rem > 0); if (rem > 0) rem--; }
+        if (widen) {
+            const int one = (rem > 0) - (rem < 0);
+            seg.x += share + one;
+            rem -= one;
+        }
         if (object) {
             // 行内图：一个字高，底边落在基线略下。/ Inline image: one character tall, bottom just below the baseline.
             if (obj_kind(st.obj, st) == OBJ_GLYPH) {
@@ -1045,10 +1155,9 @@ static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
             continue;
         }
         char glyph[5];
-        memcpy(glyph, s_text + i, n);
-        glyph[n] = 0;
-        memcpy(seg.buf + seg.len, glyph, n);
-        seg.len += n;
+        const size_t gn = shown_utf8(i, n, cp, glyph);
+        memcpy(seg.buf + seg.len, glyph, gn);
+        seg.len += gn;
         const int gw = glyph_width(st, glyph);
         // 链接的字点着小，左右上下各放宽半个字。/ Link glyphs are small targets; allow half a character around them.
         if (!fb) probe_box(st.link, seg.x + seg.width, top, gw, r->height, s_px / 2);

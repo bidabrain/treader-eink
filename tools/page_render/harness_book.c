@@ -25,6 +25,13 @@ esp_err_t book_chapter_title(size_t i, char* out, size_t cap) {
     else snprintf(out, cap, "第%u章 归来", (unsigned)i + 1);
     return ESP_OK;
 }
+// 目录一章一条。/ One contents entry per chapter.
+size_t book_toc_count(void) { return book_chapter_count(); }
+bool book_toc_separate(void) { return false; }
+esp_err_t book_toc_title(size_t i, char* out, size_t cap) { return book_chapter_title(i, out, cap); }
+size_t book_toc_chapter(size_t i) { return i; }
+size_t book_toc_offset(size_t i) { (void)i; return 0; }
+size_t book_toc_at(size_t chapter, size_t end) { (void)end; return chapter; }
 uint32_t book_total_bytes(void) { return 1000000; }
 uint32_t book_chapter_byte_offset(size_t i) { return (uint32_t)(i * 1000000 / (s_hr_chapters ? s_hr_chapters : 1)); }
 bool book_layout_complete(void) { return true; }

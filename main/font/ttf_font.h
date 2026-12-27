@@ -89,6 +89,12 @@ void ttf_measure_line_px(int pixel_height, const char* text, int* above, int* be
 /// 当前字体（或韩文子集）有没有这个字；缺的会画成方框。/ Whether the current font (or the Korean subset) has a character;
 /// missing ones draw as a box.
 bool ttf_font_has_glyph(uint32_t codepoint);
+/// 弯引号的窄字形：ttf_* 遇到这几个专用码位就画字体里给西文用的窄版 ‘ ’ “ ”（cp 只能是这四个）。中文字体的弯引号默认
+/// 一个汉字宽，排版在西文里换成这些码位。
+/// Narrow curly quotes: at these private code points ttf_* draws the font's Western-width ‘ ’ “ ” (cp must be one of the
+/// four). CJK fonts make curly quotes a full character wide by default, so layout swaps these in for Western text.
+#define TTF_NARROW_BASE 0x10FF00u
+#define TTF_NARROW_QUOTE(cp) (TTF_NARROW_BASE + ((cp) - 0x2018u))
 int ttf_text_width_px(int pixel_height, const char* text);
 void ttf_set_weight(int wght);
 int ttf_get_weight(void);
