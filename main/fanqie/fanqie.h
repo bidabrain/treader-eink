@@ -177,6 +177,9 @@ typedef struct {
 /// ESP_ERR_INVALID_STATE。/ Start a job; the request is copied. Follow it with tr_net_get_status. With no usable downloader
 /// ESP_ERR_NOT_SUPPORTED; while the background is busy ESP_ERR_INVALID_STATE.
 esp_err_t fq_start(const fq_req_t* req);
+/// 批量更新时正在下的是哪本、第几本、一共几本；还没开始返回 false。/ While updating several books: the title being
+/// fetched, which one it is and how many there are; false before the first.
+bool fq_updating(char* title, size_t cap, int* at, int* total);
 /// 取走搜索结果（调用方 heap_caps_free），返回本数，没有是 -1。任务结束后调。/ Take the search results (caller
 /// heap_caps_frees); the count, or -1 when there are none. Call after the job ended.
 int fq_take_hits(fq_book_t** out);

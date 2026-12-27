@@ -56,6 +56,28 @@ typedef struct {
 static fq_book_t* s_hits;
 static int s_hit_n = -1;
 
+// 正在更新的书，给页面看：写进没在用的那一格，再换过去，页面不会读到写了一半的书名。
+// The book being updated, for the page: written to the idle slot, then switched over, so the page never reads a
+// half-written title.
+static struct { char title[FQ_TITLE_LEN]; int at, total; } s_now[2];
+static int s_now_slot = -1;
+
+static void set_now(const char* title, int at, int total) {
+    const int slot = __atomic_load_n(&s_now_slot, __ATOMIC_ACQUIRE) == 0 ? 1 : 0;
+    fq_copy(s_now[slot].title, sizeof(s_now[slot].title), title);
+    s_now[slot].at = at;
+    s_now[slot].total = total;
+    __atomic_store_n(&s_now_slot, slot, __ATOMIC_RELEASE);
+}
+bool fq_updating(char* title, size_t cap, int* at, int* total) {
+    const int slot = __atomic_load_n(&s_now_slot, __ATOMIC_ACQUIRE);
+    if (slot < 0) return false;
+    fq_copy(title, cap, s_now[slot].title);
+    *at = s_now[slot].at;
+    *total = s_now[slot].total;
+    return true;
+}
+
 /* ---- 下载器请求 / Downloader requests ---- */
 
 // 请求下载器的一个接口，地址拼在 w->url。返回内容（用完 heap_caps_free），失败是 NULL。
@@ -400,12 +422,14 @@ static void run_check(work_t* w) {
 }
 
 static void run_update(work_t* w) {
-    int done = 0, failed = 0;
+    int done = 0, failed = 0, total = 0;
     esp_err_t last = ESP_OK;
+    for (int i = 0; i < w->shelf_n; i++) total += w->text[0] ? !strcmp(w->shelf[i].id, w->text) : fq_pending(&w->shelf[i]) > 0;
     for (int i = 0; i < w->shelf_n && !tr_net_work_cancelled(); i++) {
         fq_shelf_t* b = &w->shelf[i];
         if (w->text[0] ? strcmp(b->id, w->text) : !fq_pending(b)) continue;
         tr_net_work_clear_cause();
+        set_now(b->title, done + failed + 1, total);
         const esp_err_t err = fetch_book(w, b);
         if (err == ESP_OK) {
             done++;
@@ -495,6 +519,7 @@ esp_err_t fq_start(const fq_req_t* req) {
         s_hits = NULL;
         s_hit_n = -1;
     }
+    __atomic_store_n(&s_now_slot, -1, __ATOMIC_RELEASE);
     if (err == ESP_OK) err = tr_net_start_work(run, done, w);
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "start %d: %s", (int)req->op, esp_err_to_name(err));

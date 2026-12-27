@@ -676,9 +676,17 @@ static void draw_wait(uint8_t* fb) {
         [FQ_RANK] = {N_("书城"), TR_ICON_BOOKS},
     };
     const char* title = T(LOOKS[s_op].title);
-    tr_header(fb, NULL, title);
+    // 更新好几本时，写明正在下哪本、第几本。/ Updating several books: say which one is being fetched and its number.
+    char now[FQ_TITLE_LEN] = "", head[64];
+    int at = 0, total = 0;
+    const bool several = s_op == FQ_UPDATE && !s_one && s_run && fq_updating(now, sizeof(now), &at, &total);
+    if (several && total > 1) {
+        snprintf(head, sizeof(head), "%s · %d/%d", title, at, total);
+        tr_header(fb, NULL, head);
+    } else tr_header(fb, NULL, title);
     const char* name = s_op == FQ_SEARCH ? m->terms : s_op == FQ_DOWNLOAD || (s_op == FQ_UPDATE && s_one) ? m->sel.title :
                        s_op == FQ_RANK && s_cat >= 0 ? m->cats[s_cat].name : title;
+    if (now[0]) name = now;
     if (!name[0]) name = title;
     // 在页头和按钮之间居中（略偏上）；显示大小放大后放不下就缩小图标块。/ Centered between the header and the button, slightly
     // high; the icon tile shrinks when the enlarged text needs the room.

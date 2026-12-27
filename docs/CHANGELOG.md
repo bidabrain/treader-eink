@@ -3,6 +3,10 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## Treader 2.0.13
+
+- 番茄版：在书架上点“下载更新”时写明正在下哪本书，标题后面标第几本、一共几本；以前只写“下载更新”。/ Fanqie edition: updating all books now names the book being fetched and shows its number out of the total next to the title, instead of only "Download updates".
+
 ## Treader 2.0.12
 
 - 英文书里的撇号和引号不再空出一截：`don’t`、`you’ll` 连在一起，也不会在撇号处换行。/ Apostrophes and quotes in English books no longer leave a gap: don’t and you’ll stay together and never break at the apostrophe.

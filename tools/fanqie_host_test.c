@@ -318,8 +318,12 @@ static void test_flow(void) {
     in_dir_ = false;
     assert(phase_ == TR_NET_DONE && resized_ == 1 && count("path=%E4%B9%A6%20%E4%B8%80&name=") == 1);
     assert(fq_shelf_load(s, 4) == 1 && !strcmp(s[0].file, "书_一.txt") && !fq_pending(&s[0]));
+    // 页面看得到更新的是哪本、第几本。/ The page can see which book is updated and its number.
+    char now[FQ_TITLE_LEN];
+    int at = 0, total = 0;
+    assert(fq_updating(now, sizeof(now), &at, &total) && !strcmp(now, s[0].title) && at == 1 && total == 1);
     go(FQ_UPDATE, NULL, NULL, NULL);
-    assert(phase_ == TR_NET_DONE && !log_[0]);
+    assert(phase_ == TR_NET_DONE && !log_[0] && !fq_updating(now, sizeof(now), &at, &total));
 
     // 取消：只取消自己建的任务，已有的书不动。/ Cancelling withdraws our own job and leaves the existing book.
     cancel_at_wait_ = 1;

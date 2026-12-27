@@ -14,6 +14,12 @@ static tr_net_status_t s_fake;
 static bool s_busy;
 void tr_net_get_status(tr_net_status_t* out) { *out = s_fake; }
 bool tr_net_busy(void) { return s_busy; }
+bool fq_updating(char* title, size_t cap, int* at, int* total) {
+    fq_copy(title, cap, "重生之我在长安城里开了一家不打烊的面馆");
+    *at = 2;
+    *total = 5;
+    return true;
+}
 
 static void shot(const char* name) {
     app_ctx_t ctx = {.fb = hr_fb};
@@ -139,6 +145,13 @@ void hr_scenes(void) {
     s_fake = (tr_net_status_t){.phase = TR_NET_DOWNLOADING, .current = 734003, .total = 2457600};
     snprintf(s_fake.message, sizeof(s_fake.message), "%s", T("正在下载"));
     shot("wait_saving");
+    // 全部更新：写明正在下哪本、第几本。/ Updating all: which book, and its number.
+    s_op = FQ_UPDATE;
+    s_one = false;
+    shot("wait_update");
+    s_fake = (tr_net_status_t){.phase = TR_NET_CHECKING};
+    snprintf(s_fake.message, sizeof(s_fake.message), "%s", T("下载器正在准备这本书"));
+    shot("wait_update_building");
     s_op = FQ_SEARCH;
     s_fake = (tr_net_status_t){.phase = TR_NET_CHECKING};
     snprintf(s_fake.message, sizeof(s_fake.message), "%s", T("正在搜索"));
