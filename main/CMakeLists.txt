@@ -111,6 +111,7 @@ idf_component_register(
         "book/reading_stats.c"
         "book/book_source.c"
         "book/book_txt.c"
+        "book/txt_index.c"
         "book/book_epub.c"
         "book/toc_detect.c"
         "book/book_mobi.c"

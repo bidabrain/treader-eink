@@ -5,12 +5,16 @@
  * English: Streaming TXT encoding detection, indexing and chapter conversion.
  * 冻结：原始偏移用于进度；目录上限 2048；不加载整本书。
  * Frozen: Progress uses source offsets; at most 2048 entries; never load the whole book.
+ * Treader 2.0 修订（2026-12-28）：扫出来的目录由 txt_index 存到 TF 卡，书没变就直接用，不再从头扫。
+ * Treader 2.0 revision (2026-12-28): txt_index keeps the scanned index on the TF card, reused without a rescan while the book
+ * is unchanged.
  * Treader 2.0 修订（P4f）：编码由 text_enc 识别和解码，除了 UTF-8 和 GBK 还认 CP949（韩文）和 UTF-16（有没有 BOM 都行）。
  * Treader 2.0 revision (P4f): text_enc detects and decodes the encoding; besides UTF-8 and GBK it knows CP949
  * (Korean) and UTF-16 (with or without a BOM).
  */
 #include "book_source_internal.h"
 #include "text_enc.h"
+#include "txt_index.h"
 #include "esp_heap_caps.h"
 #include <stdlib.h>
 #include <string.h>
@@ -129,6 +133,9 @@ static esp_err_t index_book(reader_t *r, book_txt_t *b) {
     }
     return ferror(b->file) ? ESP_FAIL : ESP_OK;
 }
+static void (*s_notice)(void *ctx);
+static void *s_notice_ctx;
+void book_txt_set_scan_notice(void (*notice)(void *ctx), void *ctx) { s_notice = notice; s_notice_ctx = ctx; }
 esp_err_t book_txt_open(book_txt_t *b, const char *path) {
     b->file = fopen(path, "rb"); if (!b->file) return ESP_ERR_NOT_FOUND;
     if (fseek(b->file, 0, SEEK_END)) return ESP_FAIL;
@@ -138,6 +145,10 @@ esp_err_t book_txt_open(book_txt_t *b, const char *path) {
     b->entries = heap_caps_malloc(sizeof(book_entry_t) * BOOK_CHAPTER_MAX, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     reader_t *r = heap_caps_malloc(sizeof(*r), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!b->entries || !r) { free(r); return ESP_ERR_NO_MEM; }
+    const uint64_t mark = txt_index_mark(b, path, r->bytes);
+    if (txt_index_load(b, path, mark)) { free(r); return ESP_OK; }
+    b->count = 0;
+    if (s_notice && b->total >= TXT_INDEX_MIN_BYTES) s_notice(s_notice_ctx);
     esp_err_t err = reset(r, b, 0);
     if (!err) {
         size_t n = fread(r->bytes, 1, READ_BLOCK + 3, b->file);
@@ -149,7 +160,9 @@ esp_err_t book_txt_open(book_txt_t *b, const char *path) {
         }
     }
     if (!err) err = index_book(r, b);
-    free(r); return err;
+    free(r);
+    if (!err) txt_index_save(b, path, mark);
+    return err;
 }
 esp_err_t book_txt_load(book_txt_t *b, size_t i, char **utf8, size_t *len) {
     uint32_t start = b->entries[i].offset, end = i + 1 < b->count ? b->entries[i + 1].offset : b->total;

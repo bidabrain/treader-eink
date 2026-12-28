@@ -27,6 +27,7 @@ enum EpdDrawError update_display_mode(EpdiyHighlevelState*, int);
 enum EpdDrawError update_display_white(EpdiyHighlevelState*);
 bool display_take_white_exit(void);
 void rails_idle_check(int64_t);
+void rails_touch_down(void);
 void enter_lock_and_sleep(EpdiyHighlevelState*, int64_t*);
 bool app_lock_powers_down(void);
 const char* app_settings_font_path(void);

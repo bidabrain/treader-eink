@@ -48,7 +48,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='book-toc-') as temp:
         work = Path(temp)
         exe = work / 'test'
-        sources = ['tools/book_toc_host_test.c', 'main/book/book_source.c', 'main/book/book_txt.c', 'main/book/book_epub.c', 'main/book/toc_detect.c',
+        sources = ['tools/book_toc_host_test.c', 'main/book/book_source.c', 'main/book/book_txt.c', 'main/book/txt_index.c', 'main/book/book_epub.c', 'main/book/toc_detect.c',
                    'main/book/book_mobi.c', 'main/book/text_enc.c', 'main/book/gbk.c', 'main/book/zip_reader.c',
                    'main/book/html_text.c', 'main/book/html_css.c', 'main/book/book_image.c',
                    'tools/book_epub_stubs/book_jpegdec_host.c', 'main/book/vendor/tjpgd.c',

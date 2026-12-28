@@ -310,6 +310,19 @@ static bool wait_rails_good(int timeout_ms) {
     return false;
 }
 
+// 断电后隔够这么久才能再上电或进睡眠。原来断完就地等，每次刷屏后主循环都停这么久；现在记下时刻，用到时补等。
+// After power-off this long must pass before powering up again or sleeping. It used to be waited out on the spot, stalling
+// the main loop after every update; now the time is noted and the remainder waited where it matters.
+#define PANEL_OFF_SETTLE_MS 100
+static int64_t s_off_us = -1;
+
+static void panel_off_settle(void) {
+    if (s_off_us < 0) return;
+    const int64_t left_us = s_off_us + PANEL_OFF_SETTLE_MS * 1000 - esp_timer_get_time();
+    if (left_us > 0) vTaskDelay(pdMS_TO_TICKS((left_us + 999) / 1000));
+    s_off_us = -1;
+}
+
 static bool panel_stop(void* context) {
     epd_ctrl_state_t* state = context;
     const epd_ctrl_state_t mask = {.ep_output_enable = true, .ep_mode = true, .ep_stv = true};
@@ -335,7 +348,7 @@ static bool panel_stop(void* context) {
     // pin also reads high when the chip has no power).
     if (!ok) ESP_LOGE(TAG, "panel power-off unconfirmed; next refresh will retry");
     else if (!down) ESP_LOGW(TAG, "panel power-off: PWR_GOOD still high");
-    vTaskDelay(pdMS_TO_TICKS(100));
+    s_off_us = esp_timer_get_time();
     return ok;
 }
 
@@ -348,6 +361,7 @@ static void epd_board_poweroff(epd_ctrl_state_t* state) {
 // works; the rising edge of PWRUP starts the boost converters.
 static bool epd_power_on_once(epd_ctrl_state_t* state) {
     const epd_ctrl_state_t mask = {.ep_output_enable = true, .ep_mode = true, .ep_stv = true};
+    panel_off_settle();
     gpio_set_level(PIN_BORDER, 0);
     state->ep_output_enable = false;
     state->ep_stv = true;
@@ -1146,6 +1160,7 @@ tr_board_wake_t tr_board_light_sleep(bool pickup_wake) {
     const tr_frontlight_t light = {s_light.enabled, s_light.brightness, s_light.warmth};
     if (s_light.ready && frontlight_pwm_set(&s_light, false, light.brightness, light.warmth) != ESP_OK) ready = false;
     epd_poweroff();
+    panel_off_settle();
     if (s_panel.fault) ready = false;
     else epd_bus_park();
     if (s_acc) {
@@ -1193,6 +1208,7 @@ static esp_err_t prepare_power_down(void) {
     // 先断屏幕高压：后面任何一步失败，调用方都会退到浅睡，而扩展口的输出复位后还保持着。/ Drop the panel rails first:
     // if any later step fails the caller falls back to light sleep, and the expander outputs survive a reset.
     epd_poweroff();
+    panel_off_settle();
     if (s_panel.fault) return ESP_FAIL;
     if (!wait_power_key_up(3000)) return ESP_FAIL;
     if (s_light.ready && frontlight_pwm_set(&s_light, false, s_light.brightness, s_light.warmth) != ESP_OK)

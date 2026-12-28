@@ -40,7 +40,7 @@ typedef int esp_err_t;
 #define SDMMC_SLOT_FLAG_INTERNAL_PULLUP 1
 #define SDMMC_HOST_DEFAULT() ((sdmmc_host_t){0})
 #define SDMMC_SLOT_CONFIG_DEFAULT() ((sdmmc_slot_config_t){0})
-typedef struct { int max_freq_khz, slot; esp_err_t (*init)(void); } sdmmc_host_t;
+typedef struct { int max_freq_khz, slot, unaligned_multi_block_rw_max_chunk_size; esp_err_t (*init)(void); } sdmmc_host_t;
 typedef struct { int width,clk,cmd,d0,d1,d2,d3,cd,wp,flags; } sdmmc_slot_config_t;
 typedef struct { bool format_if_mount_failed; int max_files,allocation_unit_size; } esp_vfs_fat_sdmmc_mount_config_t;
 typedef struct { struct { char name[8]; } cid; struct { int capacity,sector_size; } csd; } sdmmc_card_t;

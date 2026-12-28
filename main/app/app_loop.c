@@ -363,7 +363,9 @@ static void lock_and_resume(
     ctx->consumed = true;
     ctx->pressed = false;
     ctx->released = false;
-    app_present(ctx, current, APP_REDRAW_PAGE);
+    // 屏上是锁屏画面，要整屏 GC16 才换得干净（见 sleep.c 的 lock_face_leave）。/ The panel shows the lock face, and only a
+    // full GC16 replaces it cleanly (see lock_face_leave in sleep.c).
+    app_present(ctx, current, APP_REDRAW_FULL);
     app_touch_resume();
 }
 
@@ -536,6 +538,12 @@ void app_loop_run(const app_loop_config_t* config) {
             const bool handle_hit = ui_menu_handle_hit_test(touch.x, touch.y) && !current->tab_nav;
             ctx.consumed = true;
             if (key >= 0 || handle_hit) cancel_gesture(&ctx, current, &gesture);
+            // 抬手才动作的点击：手指按着的时候先给屏幕上电，抬手就能刷。按下就动作的键马上会自己上电。/ For presses that act
+            // on lift, power the panel while the finger is down so the refresh can start at once. Keys that act on press
+            // power it themselves right away.
+            if ((key < 0 && !handle_hit) || key == UI_KEY_2) {
+                if (!current->holds_pmu) rails_touch_down();
+            }
             if (key == UI_KEY_2) {
                 // 中键先不动作，松手或按满 0.5 秒再定是回首页还是刷新。/ Defer the middle key until release or 500 ms.
                 key2_pending = touch.count == 1;

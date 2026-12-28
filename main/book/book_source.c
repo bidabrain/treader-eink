@@ -2,8 +2,9 @@
  * SPDX-License-Identifier: Apache-2.0
  * 中文：TXT、EPUB 与 MOBI 单实例书源分派，不依赖界面。
  * English: Singleton TXT, EPUB and MOBI source dispatch without UI dependencies.
- * 冻结：TXT 保留源字节偏移，EPUB 采用累计 spine HTML 字节；兼容纯文本加载，不写文件。
- * Frozen: TXT retains source offsets; EPUB uses cumulative spine HTML bytes; retain plain-text loading and never write files.
+ * 冻结：TXT 保留源字节偏移，EPUB 采用累计 spine HTML 字节；兼容纯文本加载，不改书；缓存见 book_source_internal.h。
+ * Frozen: TXT retains source offsets; EPUB uses cumulative spine HTML bytes; retain plain-text loading and never change the book; for caches see
+ * book_source_internal.h.
  * Treader 2.0 修订（P5）：MOBI / AZW3 交给 book_mobi，进度用解压后正文的字节位置，接口和 EPUB 一样。
  * Treader 2.0 revision (P5): MOBI / AZW3 go to book_mobi, with progress in decompressed text bytes and the same
  * interface as EPUB.

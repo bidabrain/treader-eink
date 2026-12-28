@@ -26,7 +26,8 @@ int read_pico_epd_pclk_mhz(void) { return safe_clock; }
 void read_pico_epd_use_scan(read_pico_epd_scan_profile_t scan) { assert(scan == READ_PICO_EPD_SCAN_FULL); }
 void epd_lcd_set_prefill_lines(int lines) { prefill = lines; }
 void epd_poweron(void) { ++powerons; }
-void epd_poweroff(void) {}
+static int poweroffs;
+void epd_poweroff(void) { ++poweroffs; }
 void epd_clear(void) { assert(powerons > 0); ++clears; }
 int64_t esp_timer_get_time(void) { return 1000000; }
 
@@ -83,5 +84,30 @@ int main(void) {
         assert(clocks == 1 && safe_clock == READ_PICO_EPD_PCLK_MIN_MHZ && display_pclk_mhz() == READ_PICO_EPD_PCLK_MIN_MHZ);
         assert(powerons == 1 && clears == 1 && prefill == (bulk ? 127 : 32));
     }
+#ifdef BOARD_RAILS_IDLE_MS
+    // 每刷一次就断电的板子：后面还有一次刷新时不断，最后一次才断。/ A board that powers down after each update stays on
+    // while another update follows and powers down after the last.
+    poweroffs = 0;
+    display_hold_power(true);
+    rails_keepalive();
+    assert(!poweroffs);
+    display_hold_power(false);
+    rails_keepalive();
+    assert(poweroffs == 1);
+    // 按下先上电；一直没刷就断，刷了马上断。/ A press powers up; without an update it powers down after the hold, with
+    // one right after it.
+    powerons = 0;
+    rails_touch_down();
+    rails_touch_down();
+    rails_idle_check(1999);
+    assert(powerons == 1 && poweroffs == 1);
+    rails_idle_check(2000);
+    rails_idle_check(3000);
+    assert(poweroffs == 2);
+    rails_touch_down();
+    rails_keepalive();
+    rails_idle_check(9000);
+    assert(powerons == 2 && poweroffs == 3);
+#endif
     puts("display underrun: front retained, white back baseline, full GC16 recovery and bulk prefill passed");
 }

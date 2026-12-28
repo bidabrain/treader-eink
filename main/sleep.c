@@ -61,6 +61,10 @@ esp_err_t app_enter_host_sleep(app_sleep_mode_t mode) {
     return mode == APP_SLEEP_OFF ? tr_board_power_off() : tr_board_soft_sleep();
 }
 
+// 锁屏画面完整画上去了：参考帧就是屏上的样子，解锁时可以直接从它刷到页面。/ The lock face was drawn in full: the
+// reference frame matches the panel, so unlocking can refresh from it straight to the page.
+static bool s_face_drawn;
+
 static void lock_face_show(EpdiyHighlevelState* hl, bool power_off) {
     // 乐曲的 32 kHz 采样中断和线圈电流会干扰锁屏整屏刷新，先停再上屏轨。
     // The score's 32 kHz sample ISR and coil current disturb the lock-face full refresh; stop it before the rails come up.
@@ -82,18 +86,23 @@ static void lock_face_show(EpdiyHighlevelState* hl, bool power_off) {
     } else if (!tr_lock_draw(framebuffer)) {
         ui_draw_full_image(framebuffer, lock_4bpp_bin_start);
     }
-    epd_hl_update_screen_from_white(hl, MODE_GC16, 25);
+    s_face_drawn = epd_hl_update_screen_from_white(hl, MODE_GC16, 25) == EPD_DRAW_SUCCESS;
 
     app_lock_wait_key_idle(800);
 }
 
-// 回到主循环前的收尾：参考帧和屏幕都归零，回到主循环后由当前页自己画一遍，不必知道是哪一页。
-// Wrap-up before the main loop resumes: zero the reference frame and the panel; the current page redraws after the loop
-// resumes, without knowing which page it is.
+// 回到主循环前的收尾：清掉要画的内容，回到主循环后由当前页（或密码键盘）整屏 GC16 画一遍，不必知道是哪一页。屏上还是锁屏
+// 画面，GC16 从它直接刷过去，不再先黑白闪三遍（约 0.9 秒）；锁屏画面没画完整时才照旧先清屏。
+// Wrap-up before the main loop resumes: clear the frame to draw; the current page (or the PIN pad) then paints the whole
+// screen with GC16, without knowing here which page it is. The panel still shows the lock face and GC16 goes straight from
+// it, without three black and white flashes first (about 0.9 s); only an incompletely drawn lock face is cleared as
+// before.
 static void lock_face_leave(EpdiyHighlevelState* hl, int64_t* ignore_until_ms) {
     tr_board_discard_events();
-    epd_poweron();
-    epd_clear();
+    if (!s_face_drawn) {
+        epd_poweron();
+        epd_clear();
+    }
     epd_hl_set_all_white(hl);
     tr_board_discard_events();
     if (ignore_until_ms) {

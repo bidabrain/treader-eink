@@ -2,8 +2,11 @@
  * SPDX-License-Identifier: Apache-2.0
  * 中文：书源编码和章节解析，不依赖界面。
  * English: Source encoding and chapter parsing without UI dependencies.
- * 冻结：保留原文件偏移，无效编码替换，不写文件。
- * Frozen: Preserve original byte offsets, replace invalid encoding, never write files.
+ * 冻结：保留原文件偏移，无效编码替换，不改书。解析结果可以缓存到 TF 卡（txt_index、book_epub 自己的缓存目录），缓存没有或
+ * 写不了都不影响打开。原来是完全不写文件，大 TXT 每次打开要从头扫几秒，所以放开。
+ * Frozen: Preserve original byte offsets, replace invalid encoding, never change the book. Parse results may be cached on
+ * the TF card (txt_index and book_epub's own cache folders); a missing or failed cache never affects opening. It used to
+ * write no files at all, which cost several seconds of scanning on every open of a large TXT.
  */
 #pragma once
 #include "book_source.h"
@@ -25,5 +28,8 @@ typedef struct {
 } book_txt_t;
 /// 建立 TXT 目录。/ Build the TXT index.
 esp_err_t book_txt_open(book_txt_t *book, const char *path);
+/// 大书没有能用的目录缓存、要从头扫时先调 notice（显示提示用）；NULL 取消。/ notice is called before a large book
+/// without a usable cached index is scanned from the start (to show a message); NULL removes it.
+void book_txt_set_scan_notice(void (*notice)(void *ctx), void *ctx);
 /// 加载一章并转为 UTF-8。/ Load a chapter as UTF-8.
 esp_err_t book_txt_load(book_txt_t *book, size_t i, char **utf8, size_t *len);

@@ -18,6 +18,9 @@
 #include <string.h>
 #include "esp_heap_caps.h"
 #include "miniz.h"
+#ifdef ESP_PLATFORM
+#include "esp_rom_crc.h"
+#endif
 
 #define PSRAM (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
 #define NAME_MAX_BYTES 1024U
@@ -86,11 +89,17 @@ static bool extras_valid(zip_reader_t* z, uint32_t pos, uint16_t len) {
 
 // 分段累计：从 UINT32_MAX 开始，最后取反。/ Accumulates piecewise: start at UINT32_MAX, invert at the end.
 static uint32_t crc_update(uint32_t crc, const uint8_t* data, size_t len) {
+#ifdef ESP_PLATFORM
+    // 芯片 ROM 里查表的算法，结果一样；它进出都取反。/ The table-driven ROM routine gives the same result; it inverts on
+    // the way in and out.
+    return ~esp_rom_crc32_le(~crc, data, len);
+#else
     while (len--) {
         crc ^= *data++;
         for (int i = 0; i < 8; ++i) crc = (crc >> 1) ^ (UINT32_C(0xedb88320) & (0U - (crc & 1U)));
     }
     return crc;
+#endif
 }
 static uint32_t zip_crc32(const uint8_t* data, size_t len) { return ~crc_update(UINT32_MAX, data, len); }
 

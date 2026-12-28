@@ -62,6 +62,8 @@ enum EpdDrawError update_display_mode(EpdiyHighlevelState*h,int m) {(void)h;(voi
 enum EpdDrawError update_display_white(EpdiyHighlevelState*h) {(void)h;return 0;}
 bool display_take_white_exit(void) {return false;}
 void rails_idle_check(int64_t n) {(void)n;}
+static int touch_downs;
+void rails_touch_down(void) {++touch_downs;}
 uint32_t tr_board_caps(void) {return lock_due ? TR_BOARD_CAP_POWER_KEY : 0;}
 bool tr_board_take_power_key(void) {return true;}
 // 状态栏的电池：bar 是屏上画的（-1 没画），plugged 是现在在不在充。/ The status bar's battery: bar is what the screen shows
@@ -228,6 +230,10 @@ int main(void) {
     reset();first.on_gesture=gesture;first.on_lock=lock_hook;time_step=1000000;lock_due=true;
     add(100,400,1,0);add(100,400,1,0);add(100,400,1,0);add(0,0,0,0);run();
     assert(locks==1&&on_locks==1&&!exits&&events[UI_GESTURE_CANCEL]==1&&!events[UI_GESTURE_TAP]&&tick_consumed[2]);++n;
+    // 按在页面和中键上先上电，左键按下就动作，不用。/ Presses on the page and the middle key power up first; the left
+    // key acts on press and needs none.
+    reset();touch_downs=0;add(100,400,1,0);add(100,400,1,0);add(0,0,0,0);run();assert(touch_downs==1);++n;
+    reset();touch_downs=0;first.owns_keys=true;add(80,1500,1,0);add(0,0,0,0);run();assert(!touch_downs);++n;
     // 接管三键的页上 KEY1 按住 0.5 秒：先按下动作，再触发一次长按；滑出、读错、锁屏都取消。
     // KEY1 held 0.5 s on a key-owning page: the press action first, then one long-press; leaving, read errors and
     // locks cancel it.

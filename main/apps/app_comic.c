@@ -706,25 +706,36 @@ static void cover_fill(cover_t* c, const uint8_t* gray, int gw, int gh) {
     book_image_fill(c->px, CELL_W, COVER_H, c->mini, MINI_W, MINI_H);
 }
 
-// 读缓存或从 CBZ 生成一张封面。/ Load a cover from the cache or build it from the CBZ.
-static void cover_build(const comic_entry_t* e) {
-    cover_t* c = cover_slot(e->path);
-    char src[COMIC_PATH_MAX + COMIC_NAME_MAX];
+// 封面来源和缓存文件名；来源没了返回 false。/ The cover's source and cache file; false when the source is gone.
+static bool cover_paths(const comic_entry_t* e, char src[COMIC_PATH_MAX + COMIC_NAME_MAX], char cache[96]) {
     struct stat st;
-    if (!cover_source(e, src, sizeof(src)) || stat(src, &st) != 0) { c->failed = true; return; }
+    if (!cover_source(e, src, COMIC_PATH_MAX + COMIC_NAME_MAX) || stat(src, &st) != 0) return false;
     // 缓存名按来源文件和大小算，换了文件就重新生成。/ Name the cache by source and size so a replaced file rebuilds it.
     char key[COMIC_PATH_MAX + COMIC_NAME_MAX + 16];
     snprintf(key, sizeof(key), "%s#%ld", src, (long)st.st_size);
-    char cache[96];
-    cover_cache_path(key, cache, sizeof(cache));
+    cover_cache_path(key, cache, 96);
+    return true;
+}
+
+// 卡上有缓存就读进来，没有返回 false，不占封面位。/ Load the cover cached on the card; false without one, taking no slot.
+static bool cover_load(const comic_entry_t* e, const char* cache) {
     FILE* f = fopen(cache, "rb");
-    if (f) {
-        uint8_t* px = heap_caps_malloc(CELL_W * COVER_H, PSRAM_CAPS);
-        bool ok = px && fread(px, 1, CELL_W * COVER_H, f) == CELL_W * COVER_H;
-        fclose(f);
-        if (ok) { cover_fill(c, px, CELL_W, COVER_H); heap_caps_free(px); return; }
-        heap_caps_free(px);
-    }
+    if (!f) return false;
+    uint8_t* px = heap_caps_malloc(CELL_W * COVER_H, PSRAM_CAPS);
+    const bool ok = px && fread(px, 1, CELL_W * COVER_H, f) == CELL_W * COVER_H;
+    fclose(f);
+    if (ok) cover_fill(cover_slot(e->path), px, CELL_W, COVER_H);
+    heap_caps_free(px);
+    return ok;
+}
+
+// 读缓存或从 CBZ 生成一张封面。/ Load a cover from the cache or build it from the CBZ.
+static void cover_build(const comic_entry_t* e) {
+    char src[COMIC_PATH_MAX + COMIC_NAME_MAX], cache[96];
+    const bool found = cover_paths(e, src, cache);
+    if (found && cover_load(e, cache)) return;
+    cover_t* c = cover_slot(e->path);
+    if (!found) { c->failed = true; return; }
     zip_reader_t* z = NULL;
     uint8_t* gray = NULL;
     uint16_t gw = 0, gh = 0;
@@ -738,7 +749,7 @@ static void cover_build(const comic_entry_t* e) {
     if (!c->px) { c->failed = true; return; }
     mkdir(COMIC_META_DIR, 0775);
     mkdir(COMIC_META_DIR "/covers", 0775);
-    f = fopen(cache, "wb");
+    FILE* f = fopen(cache, "wb");
     if (f) {
         const bool written = fwrite(c->px, 1, CELL_W * COVER_H, f) == CELL_W * COVER_H;
         if (fclose(f) != 0 || !written) remove(cache);
@@ -1760,6 +1771,41 @@ static void stats_note(const app_ctx_t* ctx) {
         reading_stats_pause(ctx->now_ms, reading_stats_wall());
 }
 
+// 这一屏要用、还没有的封面里，从第 *at 个往后找一个；没有返回 NULL。/ The next missing cover among those this screen shows,
+// starting at *at; NULL when none is left.
+static const comic_entry_t* cover_missing(int* at) {
+    if (s_view == V_SERIES) {
+        if (*at > 0 || s_series < 0 || s_series >= s_count) return NULL;
+        *at = 1;
+        return cover_find(s_shelf[s_series].path) ? NULL : &s_shelf[s_series];
+    }
+    if (s_view != V_SHELF) return NULL;
+    // 0 是“继续看”那一本，后面是这一页的格子。/ 0 is the continue-reading item, then this page's cells.
+    for (; *at <= PER_PAGE; ) {
+        const int k = (*at)++;
+        if (k == 0) {
+            if (!s_last[0] || cover_find(s_last_owner)) continue;
+            for (int i = 0; i < s_count; i++)
+                if (!strcmp(s_shelf[i].path, s_last_owner)) return &s_shelf[i];
+            continue;
+        }
+        const int i = s_page * PER_PAGE + k - 1;
+        if (i < s_count && !cover_find(s_shelf[i].path)) return &s_shelf[i];
+    }
+    return NULL;
+}
+
+// 画书架或话列表之前先读好卡上有缓存的封面，一次刷完；没有缓存的留给 on_tick 生成。/ Before the shelf or episode list is
+// drawn, load the covers cached on the card so one refresh is enough; the rest are left for on_tick to build.
+static app_redraw_t with_covers(app_redraw_t r) {
+    if (r != APP_REDRAW_PAGE && r != APP_REDRAW_FULL) return r;
+    char src[COMIC_PATH_MAX + COMIC_NAME_MAX], cache[96];
+    int at = 0;
+    for (const comic_entry_t* e; (e = cover_missing(&at)) != NULL; )
+        if (cover_paths(e, src, cache)) cover_load(e, cache);
+    return r;
+}
+
 static app_redraw_t on_tick(app_ctx_t* ctx) {
     // 上一次换页的刷屏已经结束：放后台去预读。/ The last page refresh is over: let the background prefetch.
     if (!s_prefetch_ok && s_view == V_READ && s_zip && s_target >= 0 && s_target == s_cur) {
@@ -1802,19 +1848,8 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
     auto_turn_set_active(false);
     s_auto_was_on = false;
     if (s_view != V_SHELF && s_view != V_SERIES) return APP_REDRAW_NONE;
-    const comic_entry_t* need = NULL;
-    if (s_view == V_SHELF) {
-        if (s_last[0] && !cover_find(s_last_owner)) {
-            for (int i = 0; i < s_count && !need; i++)
-                if (!strcmp(s_shelf[i].path, s_last_owner)) need = &s_shelf[i];
-        }
-        for (int k = 0; k < PER_PAGE && !need; k++) {
-            const int i = s_page * PER_PAGE + k;
-            if (i < s_count && !cover_find(s_shelf[i].path)) need = &s_shelf[i];
-        }
-    } else if (s_series >= 0 && !cover_find(s_shelf[s_series].path)) {
-        need = &s_shelf[s_series];
-    }
+    int at = 0;
+    const comic_entry_t* need = cover_missing(&at);
     if (need) {
         cover_build(need);
         s_cover_built = true;
@@ -1882,6 +1917,7 @@ static void on_enter(app_ctx_t* ctx) {
     if (s_view == V_SERIES && (s_series < 0 || s_series >= s_count || !s_shelf[s_series].series)) s_view = V_SHELF;
     if (s_view == V_SERIES) { list_vols(); series_stats(); }
     if (s_view == V_DETAIL) s_view = V_SHELF;
+    with_covers(APP_REDRAW_FULL);
 }
 
 static void comic_on_exit(app_ctx_t* ctx) {
@@ -1953,17 +1989,17 @@ static app_redraw_t on_page(app_ctx_t* ctx, int dir) {
     return list_turn(dir);
 }
 static app_redraw_t page_stats(app_ctx_t* ctx, int dir) {
-    const app_redraw_t r = on_page(ctx, dir);
+    const app_redraw_t r = with_covers(on_page(ctx, dir));
     stats_note(ctx);
     return r;
 }
 static app_redraw_t gesture_stats(app_ctx_t* ctx, const ui_gesture_event_t* ev) {
-    const app_redraw_t r = on_gesture(ctx, ev);
+    const app_redraw_t r = with_covers(on_gesture(ctx, ev));
     stats_note(ctx);
     return r;
 }
 static app_redraw_t key_stats(app_ctx_t* ctx, int key) {
-    const app_redraw_t r = on_key(ctx, key);
+    const app_redraw_t r = with_covers(on_key(ctx, key));
     stats_note(ctx);
     return r;
 }

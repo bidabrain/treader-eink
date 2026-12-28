@@ -102,6 +102,10 @@ static void host_slot(sdmmc_host_t* host, sdmmc_slot_config_t* slot) {
     // / 1-bit only buys bandwidth by raising the clock. 20 MHz is too slow for
     // random small reads; 40 MHz holds on most cards.
     host->max_freq_khz = SDMMC_FREQ_HIGHSPEED;
+    // PSRAM 里的缓冲要经内部内存中转，默认一次只搬一个扇区、每扇区发一条命令；一次搬 8 个（临时 4 KB，不够时 IDF 自己减小）。
+    // Buffers in PSRAM bounce through internal RAM, by default one sector and one command at a time; move 8 per command
+    // (4 KB temporarily; IDF shrinks it when memory is short).
+    host->unaligned_multi_block_rw_max_chunk_size = 8;
 
     *slot = (sdmmc_slot_config_t)SDMMC_SLOT_CONFIG_DEFAULT();
     slot->width = 1;

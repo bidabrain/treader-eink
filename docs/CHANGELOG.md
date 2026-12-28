@@ -3,6 +3,17 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## Treader 2.0.14
+
+- 打开大的 TXT 快很多：第一次扫出来的章节目录存到 TF 卡（`.treader/txt/`），之后书没变就直接用，不再从头扫。/ Large TXT books open much faster: the chapter index from the first scan is kept on the TF card (`.treader/txt/`) and reused while the book is unchanged.
+- Metalio 翻页更快：正文和页脚之间不再断电再上电。/ Faster page turns on Metalio: the panel no longer powers off and on between the body and the footer.
+- 进书库、从首页打开书、进漫画页只刷一次屏，不再先刷占位的画面。/ Entering the library or comics, or opening a book from the reading home, refreshes once instead of drawing a placeholder first.
+- 连续往回翻页、新章节的第一次翻页也提前画好；小纸 Pico 读 TF 卡、解压 EPUB 和漫画更快。/ Pages are drawn ahead when turning backwards and at the start of a new chapter too; Read Pico reads the TF card faster, and EPUB and comic files unpack faster.
+- 解锁更快：不再先黑白闪三遍，从锁屏画面直接刷到页面。/ Unlocking is faster: the screen goes straight from the lock face to the page without three black and white flashes first.
+- 停一会儿再点更快：手指按下时就给屏幕上电，抬手即刷；Metalio 刷完后能更早响应下一次点击。/ Taps after a pause respond sooner: the panel powers up while the finger is down. Metalio also takes the next tap earlier after an update.
+- 短章节、小 TXT 和有目录缓存的 TXT 直接打开，不再先刷“正在加载”的提示。/ Short chapters, small TXT books and those with a cached index open directly, without the loading note first.
+- 这一版的提速在 Metalio 真机上试过；小纸 Pico 只做了模拟测试和编译，没有在真机上验证。/ The speedups in this version were tried on a Metalio device; on Read Pico they were only simulated and compiled, not verified on hardware.
+
 ## Treader 2.0.13
 
 - 番茄版：在书架上点“下载更新”时写明正在下哪本书，标题后面标第几本、一共几本；以前只写“下载更新”。/ Fanqie edition: updating all books now names the book being fetched and shows its number out of the total next to the title, instead of only "Download updates".

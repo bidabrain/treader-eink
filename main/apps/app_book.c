@@ -106,6 +106,7 @@
 #include "book_progress.h"
 #include "page_cache.h"
 #include "book_epub.h"
+#include "txt_index.h"
 #include "reading_stats.h"
 #include "book_source.h"
 #include "book_format.h"
@@ -301,6 +302,11 @@ static SemaphoreHandle_t s_draw_lock, s_prep_done;
 static TaskHandle_t s_prep_task;
 static uint8_t* s_next_fb;
 static int s_next_page = -1, s_prep_page = -1;
+static int s_turn_dir = 1;   // 上次翻页的方向 / Direction of the last turn
+// 从别的页直接打开了书，书架还没扫；回到书架时再扫。/ A book was opened straight from another page with the shelf not
+// scanned yet; scan when the shelf shows.
+static bool s_unscanned;
+static void scan_late(app_ctx_t* ctx);
 
 static void render(app_ctx_t* ctx, uint8_t* fb);
 static void scan_shelf(app_ctx_t* ctx);
@@ -1276,10 +1282,18 @@ static void ensure_prep(void) {
             s_prep_task = NULL;
     }
 }
+// 预画哪一页：顺着上次翻页的方向，往回翻到章首就还是下一页；没有可画的返回 -1。/ Which page to draw ahead: the one in
+// the direction of the last turn, or the next page at a chapter's start; -1 for none.
+static int prep_target(void) {
+    if (s_turn_dir < 0 && s_page) return (int)s_page - 1;
+    return s_page + 1 < book_layout_page_count() ? (int)s_page + 1 : -1;
+}
 static bool kick_prep(void) {
-    if (!s_prep_task || s_view != READING || s_image_open || popup_open() || s_toolbar || s_clear_confirm ||
-        s_page + 1 >= book_layout_page_count() || s_next_page == (int)s_page + 1) return false;
-    s_prep_page = (int)s_page + 1;
+    if (!s_prep_task || !s_next_fb || !s_text || s_view != READING || s_image_open || popup_open() || s_toolbar ||
+        s_clear_confirm) return false;
+    const int target = prep_target();
+    if (target < 0 || s_next_page == target) return false;
+    s_prep_page = target;
     xSemaphoreTake(s_prep_done, 0);
     xTaskNotifyGive(s_prep_task);
     return true;
@@ -1569,13 +1583,16 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
 static bool present(app_ctx_t* ctx, app_redraw_t redraw) {
     if (redraw == APP_REDRAW_NONE || redraw == APP_REDRAW_DONE) return true;
     int64_t start = esp_timer_get_time();
+    if (s_unscanned && s_view == SHELF) scan_late(ctx);
     if (redraw == APP_REDRAW_PAGE || redraw == APP_REDRAW_FULL) render(ctx, ctx->fb);
     bool prep = kick_prep();
     int64_t drawn = esp_timer_get_time();
     enum EpdDrawError err;
     if (redraw == APP_REDRAW_FULL || s_full) err = update_display_full(ctx->hl);
     else if (redraw == APP_REDRAW_AREA) {
+        if (s_reader_split) display_hold_power(true);
         err = update_display_area_with(ctx->hl, s_wave ? s_wave : tr_board_waveform(), s_mode, s_area);
+        display_hold_power(false);
         if (s_reader_split) {
             // 页码即时更新；百分比不变时轨道像素不变，DU不会擦掉整条轨道。
             // Page numbers stay current; unchanged percentages leave the track unchanged, so DU never wipes the whole track.
@@ -1743,6 +1760,8 @@ static void split_progress(void* ctx, unsigned pct, bool toc) {
     loading_detail(ctx, toc ? T("正在识别目录…") : T("正在整理超长章节…"), detail);
 }
 
+static void scan_notice(void* ctx) { loading_detail(ctx, T("正在解析图书…"), T("大书需要更多时间，请稍候")); }
+
 static const char* book_error_message(esp_err_t err) {
     if (err == ESP_ERR_NO_MEM) return T("解析失败：内存不足，请稍后重试");
     if (err == ESP_ERR_INVALID_SIZE) return T("超出上限：32768 项或资源过大");
@@ -1822,10 +1841,30 @@ static bool layout_all(int px) {
 // 从目录跳转时是哪一条：位置要等那一章读进来才知道。/ The contents entry being jumped to: its position is known only
 // once the chapter is loaded.
 static size_t s_goto_toc = SIZE_MAX;
+// 这么大的章节、或者图比这多，才先显示“正在加载”：小章节几十毫秒就好，刷一次提示反而更久。
+// Only chapters this large, or with more pictures than this, show the loading note first: a small one is ready within tens
+// of milliseconds, less than refreshing the note takes.
+#define LOADING_NOTE_BYTES (48u * 1024u)
+#define LOADING_NOTE_IMAGES 2
+static uint32_t chapter_bytes(size_t chapter) {
+    const uint32_t start = book_chapter_byte_offset(chapter);
+    const uint32_t end = chapter + 1 < book_chapter_count() ? book_chapter_byte_offset(chapter + 1) : book_total_bytes();
+    return end > start ? end - start : 0;
+}
+static bool many_images(const html_text_t* text) {
+    int n = 0;
+    for (size_t i = 0; i < text->count; ++i) {
+        n += text->blocks[i].image_src != NULL;
+        for (uint32_t k = 0; k < text->blocks[i].run_count; ++k) n += (text->blocks[i].runs[k].flags & HTML_RUN_OBJECT) != 0;
+        if (n > LOADING_NOTE_IMAGES) return true;
+    }
+    return false;
+}
 static bool load_chapter(app_ctx_t* ctx, size_t chapter, size_t offset, bool last_page) {
     const size_t goto_toc = s_goto_toc;
     s_goto_toc = SIZE_MAX;
-    loading_detail(ctx, T("正在加载和排版…"), T("长章节需要更多时间，请稍候"));
+    const bool noted = chapter_bytes(chapter) > LOADING_NOTE_BYTES;
+    if (noted) loading_detail(ctx, T("正在加载和排版…"), T("长章节需要更多时间，请稍候"));
     html_text_t loaded = {0};
     PERF_T0(t_load);
     esp_err_t err = book_chapter_load_blocks(chapter, &loaded);
@@ -1834,6 +1873,8 @@ static bool load_chapter(app_ctx_t* ctx, size_t chapter, size_t offset, bool las
     // Images in the text (inline, floated, on a paragraph of their own) decode in order before layout: at most 48 per
     // chapter and 1.5 MB of pixels; the rest draw as boxes that open on a tap.
     if (err == ESP_OK) {
+        if (!noted && many_images(&loaded))
+            loading_detail(ctx, T("正在加载和排版…"), T("长章节需要更多时间，请稍候"));
         const EpdRect body = body_rect();
         book_chapter_load_objects(chapter, &loaded, (unsigned)body.width, (unsigned)body.height, 1536u * 1024u, 48);
     }
@@ -1877,6 +1918,7 @@ static bool load_chapter(app_ctx_t* ctx, size_t chapter, size_t offset, bool las
     s_block_count = loaded.count;
     s_chapter = chapter;
     s_page = last_page ? book_layout_page_count() - 1 : book_layout_page_for_offset(offset);
+    s_turn_dir = last_page ? -1 : 1;
     if (book_chapter_title(chapter, s_title, sizeof(s_title)) != ESP_OK)
         snprintf(s_title, sizeof(s_title), T("第 %u 节"), (unsigned)chapter + 1);
     copy_text(s_font_path, sizeof(s_font_path), ttf_font_path());
@@ -1924,7 +1966,11 @@ static bool open_book(app_ctx_t* ctx, const char* path) {
         copy_text(s_message, sizeof(s_message), T("内存不足，无法打开图书"));
         return false;
     }
-    loading_detail(ctx, T("正在解析图书…"), T("大书需要更多时间，请稍候"));
+    // TXT 只在要从头扫时才提示，小书和有目录缓存的一下就开。/ For TXT the note shows only when a scan from the start is
+    // needed; small books and those with a cached index open at once.
+    const char* ext = strrchr(path, '.');
+    if (ext && !strcasecmp(ext, ".txt")) book_txt_set_scan_notice(scan_notice, ctx);
+    else scan_notice(ctx);
     s_split_pct = -1;
     book_epub_set_progress(split_progress, ctx);
     // 持绘制锁释放下一页缓存，降低解析峰值。/ Release the next-page buffer under the drawing lock to reduce parsing peaks.
@@ -1932,6 +1978,7 @@ static bool open_book(app_ctx_t* ctx, const char* path) {
     int64_t open_started = esp_timer_get_time();
     esp_err_t err = book_open(path);
     book_epub_set_progress(NULL, NULL);
+    book_txt_set_scan_notice(NULL, NULL);
     int64_t source_ms = (esp_timer_get_time() - open_started) / 1000;
     ensure_prep();
     if (err != ESP_OK) {
@@ -2095,6 +2142,7 @@ static void lister_close(lister_t* ls) {
 }
 
 static void scan_shelf(app_ctx_t* ctx) {
+    s_unscanned = false;
     refresh_continue();
     s_count = 0;
     s_visible_count = 0;
@@ -2163,6 +2211,14 @@ static void scan_shelf(app_ctx_t* ctx) {
     ESP_LOGI(TAG, "shelf books=%d roots=%d", s_count, n);
 }
 
+// 补扫书架；已有的提示（为什么没打开）留着。/ Scan the shelf late, keeping a message that says why a book did not open.
+static void scan_late(app_ctx_t* ctx) {
+    char message[sizeof(s_message)];
+    copy_text(message, sizeof(message), s_message);
+    scan_shelf(ctx);
+    if (message[0]) copy_text(s_message, sizeof(s_message), message);
+}
+
 static void refresh_capacity(void) {
     book_store_root_t roots[2];
     int count = 0;
@@ -2202,6 +2258,7 @@ static void manage_apply(app_ctx_t* ctx) {
         err = book_progress_forget(s_managed.path);
         page_cache_forget(s_managed.path);
         book_epub_forget(s_managed.path);
+        txt_index_forget(s_managed.path);
     }
     s_clear_confirm = false;
     if (err != ESP_OK) {
@@ -2277,6 +2334,7 @@ static app_redraw_t turn_page(app_ctx_t* ctx, int dir) {
     else if (dir > 0 && s_chapter + 1 < book_chapter_count()) { save_progress(); changed = load_chapter(ctx, s_chapter + 1, 0, false); }
     else if (dir < 0 && s_chapter) { save_progress(); changed = load_chapter(ctx, s_chapter - 1, 0, true); }
     else return APP_REDRAW_NONE;
+    s_turn_dir = dir;
     if (!changed) { s_view = s_text ? TOC : SHELF; ctx->leaf = s_text ? toc_leaf() : 0; return APP_REDRAW_PAGE; }
     s_toolbar = false;
     s_last_turn_ms = ctx->now_ms;
@@ -2394,7 +2452,7 @@ static void batch_apply(app_ctx_t* ctx) {
                     book_cover_forget(item.path);
                     book_store_notify_changed(); s_store_revision = book_store_revision();
                 } else delete_retry_discard(item.path);
-            } else { pending_discard(item.path); err = book_progress_forget(item.path); page_cache_forget(item.path); book_epub_forget(item.path); }
+            } else { pending_discard(item.path); err = book_progress_forget(item.path); page_cache_forget(item.path); book_epub_forget(item.path); txt_index_forget(item.path); }
             if (err == ESP_OK) {
                 delete_retry_discard(item.path);
                 ++done; item.selected = false; item.has_progress = false; item.pct = 0; item.recent = 0;
@@ -2648,6 +2706,7 @@ static void on_enter(app_ctx_t* ctx) {
     s_typeset = false;
     apply_style();
     s_scan_pending = true;
+    s_unscanned = false;
     // 续读弹窗不再出现：书架顶部的“继续阅读”卡片代替它。/ No resume dialog: the continue card replaces it.
     s_resume_pending = false;
     // 传书页已停止并 join HTTP，安全注销且只丢弃对应路径的旧进度。
@@ -2666,6 +2725,19 @@ static void on_enter(app_ctx_t* ctx) {
     tr_board_sd_start_probe();
     s_shake_enabled = app_settings_book_shake();
     if (s_shake_enabled) sensor_set(ctx, true);
+    // 卡已经挂好就在进页时做完，只刷一次屏；没挂好的先显示“正在扫描”，由 on_tick 接着做。/ With the card already
+    // mounted finish here and refresh once; otherwise show the scanning note and let on_tick go on.
+    tr_sd_info_t info = {0};
+    if (tr_board_sd_get_info(&info) != ESP_OK || !info.mounted) return;
+    s_scan_pending = false;
+    s_message[0] = 0;
+    s_unscanned = true;   // present 画书架前会扫 / present scans before drawing the shelf
+    if (s_open_request[0]) {
+        char path[BOOK_STORE_PATH_MAX];
+        copy_text(path, sizeof(path), s_open_request);
+        s_open_request[0] = 0;
+        (void)open_book(ctx, path);
+    }
 }
 static void book_on_exit(app_ctx_t* ctx) {
     auto_turn_set_active(false);
@@ -2714,6 +2786,7 @@ static void book_on_media_lost(app_ctx_t* ctx) {
     tr_dict_shutdown();
     unlock_draw();
     s_view = SHELF;
+    s_unscanned = false;
     s_count = s_visible_count = 0;
     ctx->leaf = 0;
     s_toolbar = s_clear_confirm = s_batch_confirm = false;
@@ -3135,6 +3208,11 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
         // 页数完成后随下次交互更新，避免阅读中重复刷屏。
         // Display the final page count on the next interaction, avoiding unsolicited refreshes.
     }
+    // 分页刚完成（或关掉弹层）后还没有预画好的页：现在画，画完才返回（见文件头的冻结）。/ No page drawn ahead once
+    // pagination completes or an overlay closes: draw it now and join before returning (see the Frozen note at the top).
+    if (s_view == READING && s_text && book_layout_complete() && !s_size_settle_ms && !s_du_count &&
+        !(ctx->touch && ctx->touch->touched) && kick_prep())
+        xSemaphoreTake(s_prep_done, portMAX_DELAY);
     // 书架上缺的封面一次生成一张，全部生成完整页重画一次。/ Build missing shelf covers one per tick; redraw once when done.
     if ((s_view == SHELF || s_view == BULK) && !s_toolbar && !(ctx->touch && ctx->touch->touched) && book_cover_tick())
         return APP_REDRAW_PAGE;

@@ -52,6 +52,10 @@ static int64_t rails_deadline_ms;
 // 撤驱动的 I2C 写失败时下次重试的时刻，0 表示不用重试。/ When to retry a failed drive release; 0 means none pending.
 static int64_t drive_retry_ms;
 
+static bool s_hold_power;
+
+void display_hold_power(bool hold) { s_hold_power = hold; }
+
 // 每次推屏后都调（包括没有变化、刷新失败）：高压轨保留到空闲超时，面板驱动和 VCOM 马上撤掉。
 // Called after every update (unchanged or failed ones too): the rails stay until the idle timeout, but the panel
 // drive and VCOM are released at once.
@@ -60,6 +64,10 @@ void rails_keepalive(void) {
     // 板子要求刷完马上断电（Metalio）：驱动和高压一起关，不留只撤 VCOM、高压还开着的空档。/ The board wants power
     // off right after (Metalio): drop the drive and the rails together, with no gap where VCOM is released but the
     // rails are still up.
+    // 紧接着还要刷（翻页的正文和页脚）就先不断：VCOM 和驱动都留着，只隔几毫秒，省掉一次断电加上电。/ With another
+    // update right behind (a page turn's body and footer) stay on: VCOM and the drive remain for the few milliseconds
+    // between, saving a power cycle.
+    if (s_hold_power) return;
     rails_deadline_ms = 0;
     drive_retry_ms = 0;
     epd_poweroff();
@@ -67,6 +75,24 @@ void rails_keepalive(void) {
 #endif
     const int64_t now_ms = esp_timer_get_time() / 1000;
     rails_deadline_ms = now_ms + RAILS_IDLE_TIMEOUT_MS;
+    drive_retry_ms = tr_board_epd_release_drive() ? 0 : now_ms + 50;
+}
+
+// 每次刷完就断电的板子，按下后最多等这么久；短到画面来不及发灰。/ On boards that power down after each update, how long to
+// wait after a press; short enough that the image does not drift.
+#define TOUCH_HOLD_MS 1000
+
+void rails_touch_down(void) {
+    const int64_t hold_ms = RAILS_IDLE_TIMEOUT_MS > TOUCH_HOLD_MS ? RAILS_IDLE_TIMEOUT_MS : TOUCH_HOLD_MS;
+    const int64_t start_ms = esp_timer_get_time() / 1000;
+    // 还上着电：别让它在手指按着时断。/ Still powered: keep it from powering down under the finger.
+    if (rails_deadline_ms != 0) {
+        if (rails_deadline_ms < start_ms + TOUCH_HOLD_MS) rails_deadline_ms = start_ms + TOUCH_HOLD_MS;
+        return;
+    }
+    epd_poweron();
+    const int64_t now_ms = esp_timer_get_time() / 1000;
+    rails_deadline_ms = now_ms + hold_ms;
     drive_retry_ms = tr_board_epd_release_drive() ? 0 : now_ms + 50;
 }
 
