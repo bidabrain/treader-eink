@@ -3,6 +3,10 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## 下一版（开发中） / Next version (in development)
+
+- 番茄版：下载器没抓到的章节（书里写着“[本章下载失败]”）会标出“几章没下到”。点“检查更新”会让下载器再抓一次，抓到了就换掉设备上的，阅读进度不变；以前下载的书也认得出来。/ Fanqie edition: chapters the downloader could not fetch (shown in the book as "[本章下载失败]") are now counted in the list. "Check for updates" has the downloader fetch them again and replaces the copy on the device, keeping your place; books downloaded earlier are recognized too.
+
 ## Treader 2.0.14
 
 - 打开大的 TXT 快很多：第一次扫出来的章节目录存到 TF 卡（`.treader/txt/`），之后书没变就直接用，不再从头扫。/ Large TXT books open much faster: the chapter index from the first scan is kept on the TF card (`.treader/txt/`) and reused while the book is unchanged.

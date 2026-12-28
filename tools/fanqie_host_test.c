@@ -28,6 +28,7 @@ static bool cancelled_;
 static int waits_, cancel_at_wait_, busy_left_, poll_, resized_;
 static bool bad_pass_, in_dir_, site_down_, job_fails_, library_near_only_, cover_restricted_;
 static int remote_total_ = 12;
+static const char* book_text_ = "第一章\n正文正文\n";
 
 static void put(const char* path, const char* text) {
     FILE* f = fopen(path, "wb");
@@ -122,7 +123,7 @@ static const char* serve(const char* url, const char* body, int* status) {
                                    "\"no_updates\":[]}", remote_total_);
         return out;
     }
-    if (!strncmp(p, "/download/", 10)) return poll_ > 100 ? "" : "第一章\n正文正文\n";
+    if (!strncmp(p, "/download/", 10)) return book_text_;
     *status = 404;
     return NULL;
 }
@@ -324,6 +325,59 @@ static void test_flow(void) {
     assert(fq_updating(now, sizeof(now), &at, &total) && !strcmp(now, s[0].title) && at == 1 && total == 1);
     go(FQ_UPDATE, NULL, NULL, NULL);
     assert(phase_ == TR_NET_DONE && !log_[0] && !fq_updating(now, sizeof(now), &at, &total));
+
+    // 下载器没抓到的章节：数出来，检查更新时当场重下并换掉。/ Chapters the downloader could not fetch: counted, then
+    // fetched again and replaced by an update check.
+#define BAD "[本章下载失败]"
+    put("t.txt", BAD "\n第一章\n\n\u3000\u3000" BAD "\r\n他说" BAD "\n" BAD "了\n第二章\n " BAD " ");
+    assert(fq_count_missing("t.txt") == 3 && fq_count_missing("none.txt") == -1);
+    {
+        // 跨读取块。/ Across read chunks.
+        FILE* f = fopen("t.txt", "wb");
+        for (int i = 0; i < 9000; i++) fprintf(f, "%s\n%.*s\n", BAD, i % 97, "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789");
+        fclose(f);
+        assert(fq_count_missing("t.txt") == 9000);
+        remove("t.txt");
+    }
+    const char* const book_path = FQ_BOOKS_DIR "/书_一.txt";
+    // 老书架没有 missing：检查时数一次；面板那份已经补好，直接换上。/ An old shelf has no count: the check counts once; the
+    // server's copy is complete by now and replaces ours.
+    put(book_path, "第一章\n正文\n第二章\n" BAD "\n");
+    s[0].missing = -1;
+    assert(fq_shelf_save(s, 1) && fq_shelf_load(s, 4) == 1 && s[0].missing == -1 && !fq_wants(&s[0]));
+    // 有新章节的书不数，反正要整本重下。/ A book with new chapters is not counted, being downloaded whole anyway.
+    remote_total_ = 22;
+    go(FQ_CHECK, NULL, NULL, NULL);
+    assert(phase_ == TR_NET_DONE && !count("/api/jobs{") && fq_shelf_load(s, 4) == 1 && s[0].missing == -1 && fq_pending(&s[0]));
+    s[0].remote = 20;
+    assert(fq_shelf_save(s, 1));
+    remote_total_ = 20;
+    resized_ = 0;
+    go(FQ_CHECK, NULL, NULL, NULL);
+    assert(phase_ == TR_NET_DONE && count("/api/jobs{") == 1 && resized_ == 1 && fq_count_missing(book_path) == 0);
+    assert(fq_updating(now, sizeof(now), &at, &total) && total == 1 && strstr(msg_, "1"));
+    assert(fq_shelf_load(s, 4) == 1 && s[0].missing == 0 && !fq_wants(&s[0]));
+    // 补好以后再检查，不再重下。/ Once complete, another check downloads nothing.
+    go(FQ_CHECK, NULL, NULL, NULL);
+    assert(phase_ == TR_NET_DONE && !count("/api/jobs{") && !count("/download/"));
+    // 还是抓不到：记着，按钮留着，下次再试。/ Still not fetched: remembered, so it can be tried again.
+    put(book_path, "第一章\n正文\n第二章\n" BAD "\n");
+    s[0].missing = 1;
+    assert(fq_shelf_save(s, 1));
+    book_text_ = "第一章\n正文正文\n第二章\n" BAD "\n";
+    go(FQ_CHECK, NULL, NULL, NULL);
+    assert(phase_ == TR_NET_DONE && fq_shelf_load(s, 4) == 1 && s[0].missing == 1 && fq_wants(&s[0]) && !fq_pending(&s[0]));
+    // 服务器那份缺得更多：留着原来的。/ The server's copy misses more than ours: ours stays.
+    book_text_ = "第一章\n" BAD "\n第二章\n" BAD "\n";
+    go(FQ_UPDATE, "71", NULL, NULL);
+    assert(phase_ == TR_NET_FAILED && fq_count_missing(book_path) == 1 && !has(FQ_NEW_PATH));
+    // 多出来的缺章是新章节，照收。/ The extra missing ones are new chapters: taken.
+    remote_total_ = 21;
+    go(FQ_CHECK, NULL, NULL, NULL);
+    assert(phase_ == TR_NET_DONE && fq_shelf_load(s, 4) == 1 && s[0].missing == 2 && s[0].chapters == 21);
+    book_text_ = "第一章\n正文正文\n";
+    go(FQ_UPDATE, NULL, NULL, NULL);
+    assert(phase_ == TR_NET_DONE && fq_shelf_load(s, 4) == 1 && s[0].missing == 0 && !fq_wants(&s[0]) && !has(FQ_NEW_PATH));
 
     // 取消：只取消自己建的任务，已有的书不动。/ Cancelling withdraws our own job and leaves the existing book.
     cancel_at_wait_ = 1;

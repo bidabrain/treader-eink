@@ -302,6 +302,7 @@ int fq_shelf_load(fq_shelf_t* out, int max) {
         str(it, "file", b->file, sizeof(b->file));
         b->chapters = num16(it, "chapters");
         b->remote = num16(it, "remote");
+        b->missing = get(it, "missing") ? num(it, "missing") : -1;
         if (!id_ok(b->id) || !file_ok(b->file)) continue;
         char path[300];
         snprintf(path, sizeof(path), FQ_BOOKS_DIR "/%s", b->file);
@@ -323,7 +324,8 @@ bool fq_shelf_save(const fq_shelf_t* books, int n) {
         cJSON* o = cJSON_CreateObject();
         ok = o && cJSON_AddStringToObject(o, "id", books[i].id) && cJSON_AddStringToObject(o, "title", books[i].title) &&
              cJSON_AddStringToObject(o, "author", books[i].author) && cJSON_AddStringToObject(o, "file", books[i].file) &&
-             cJSON_AddNumberToObject(o, "chapters", books[i].chapters) && cJSON_AddNumberToObject(o, "remote", books[i].remote);
+             cJSON_AddNumberToObject(o, "chapters", books[i].chapters) && cJSON_AddNumberToObject(o, "remote", books[i].remote) &&
+             (books[i].missing < 0 || cJSON_AddNumberToObject(o, "missing", books[i].missing));
         if (ok) cJSON_AddItemToArray(arr, o);
         else cJSON_Delete(o);
     }
@@ -340,6 +342,37 @@ bool fq_shelf_save(const fq_shelf_t* books, int n) {
     if (!ok) { remove(FQ_SHELF_PATH ".tmp"); return false; }
     remove(FQ_SHELF_PATH);
     return rename(FQ_SHELF_PATH ".tmp", FQ_SHELF_PATH) == 0;
+}
+
+int fq_count_missing(const char* path) {
+    static const char MARK[] = "[本章下载失败]";
+    enum { CHUNK = 32 * 1024, LINE = 64 };
+    FILE* f = fopen(path, "rb");
+    char* buf = f ? heap_caps_malloc(CHUNK, PSRAM) : NULL;
+    if (!buf) { if (f) fclose(f); return -1; }
+    // 只留每行开头一小段来比，长行不会是它。/ Keep only the start of each line to compare; a long line is never it.
+    char line[LINE];
+    size_t n = 0, got;
+    int count = 0;
+    do {
+        got = fread(buf, 1, CHUNK, f);
+        // 读完了补一个换行，收掉最后一行。/ At the end a newline closes the last line.
+        const size_t len = got ? got : 1;
+        if (!got) buf[0] = '\n';
+        for (size_t i = 0; i < len; i++) {
+            if (buf[i] != '\n') { if (n < LINE) line[n++] = buf[i]; continue; }
+            size_t a = 0, b = n;
+            while (a < b && (line[a] == ' ' || line[a] == '\t' || (b - a >= 3 && !memcmp(line + a, "　", 3))))
+                a += line[a] == ' ' || line[a] == '\t' ? 1 : 3;
+            while (b > a && (line[b - 1] == ' ' || line[b - 1] == '\r')) b--;
+            count += b - a == sizeof(MARK) - 1 && !memcmp(line + a, MARK, b - a);
+            n = 0;
+        }
+    } while (got);
+    const bool bad = ferror(f);
+    heap_caps_free(buf);
+    fclose(f);
+    return bad ? -1 : count;
 }
 
 void fq_file_name(const char* title, const char* id, char* out, size_t cap) {

@@ -295,6 +295,11 @@ static esp_err_t find_file(work_t* w, const char* title) {
 // 让服务器生成 TXT 并取回来；成功后更新 b。更新沿用原文件名，阅读进度跟着走。
 // Have the server build the TXT and fetch it; b is updated on success. An update keeps the file name, so reading progress
 // follows it.
+// 下载器抓不到的章节只写一行“[本章下载失败]”，任务照样算完成；它每次建任务都会再抓这些章节，所以数下来记着，下次重下。先存到
+// 旁边数过再换上：本来有正文的章节变成没下到（服务器清过缓存又抓不到），就留着原来的。
+// A chapter the downloader cannot fetch is one line, "[本章下载失败]", and the job still counts as done; every new job tries
+// those again, so they are counted and fetched again later. The file lands aside and is counted before it replaces the old
+// one: when chapters that had text lost it (the server's cache was cleared and fetching fails), the old copy stays.
 static esp_err_t fetch_book(work_t* w, fq_shelf_t* b) {
     tr_net_work_phase(TR_NET_CHECKING, T("下载器正在准备这本书"));
     esp_err_t err = ESP_FAIL;
@@ -322,13 +327,32 @@ static esp_err_t fetch_book(work_t* w, fq_shelf_t* b) {
     snprintf(dest, sizeof(dest), FQ_BOOKS_DIR "/%s", file);
     struct stat st;
     const uint32_t old_size = stat(dest, &st) == 0 ? (uint32_t)st.st_size : 0;
+    int old_missing = old_size ? b->missing : 0;
+    if (old_missing < 0 && (old_missing = fq_count_missing(dest)) < 0) return ESP_ERR_INVALID_RESPONSE;
+    mkdir(FQ_CARD "/.treader", 0775);
+    mkdir(FQ_DIR, 0775);
     fq_escape(w->rel, w->rel_esc, sizeof(w->rel_esc), true);
     snprintf(w->url, sizeof(w->url), "%s/download/%s", w->server.url, w->rel_esc);
     tr_net_work_progress(0, 0);
     tr_net_work_phase(TR_NET_DOWNLOADING, T("正在下载"));
     const tr_net_req_t req = {.url = w->url, .secret_name = SECRET_HEADER, .secret = w->server.pass, .max = BOOK_BYTES_MAX};
-    err = tr_net_work_save(&req, dest, false, tr_net_work_progress);
+    err = tr_net_work_save(&req, FQ_NEW_PATH, false, tr_net_work_progress);
     if (err != ESP_OK) return err;
+    const int missing = fq_count_missing(FQ_NEW_PATH);
+    const int now = job.chapters > b->remote ? job.chapters : b->remote;
+    const int added = now > b->chapters ? now - b->chapters : 0;
+    if (old_size && missing > old_missing + added) {
+        ESP_LOGW(TAG, "server copy misses %d chapters, ours %d: kept", missing, old_missing);
+        remove(FQ_NEW_PATH);
+        return ESP_FAIL;
+    }
+    if (missing >= 0) remove(dest);
+    if (missing < 0 || rename(FQ_NEW_PATH, dest)) {
+        remove(FQ_NEW_PATH);
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    if (missing) ESP_LOGW(TAG, "%d chapters not fetched by the downloader", missing);
+    b->missing = missing;
     if (old_size && stat(dest, &st) == 0 && (uint32_t)st.st_size != old_size)
         book_progress_resize(dest, old_size, (uint32_t)st.st_size);
     fq_copy(b->title, sizeof(b->title), title);
@@ -361,11 +385,44 @@ static void run_download(work_t* w) {
     if (at == w->shelf_n) w->shelf_n++;
     const bool saved = fq_shelf_save(w->shelf, w->shelf_n);
     book_cover(w, b, book->cover);
-    if (saved) tr_net_work_phase(TR_NET_DONE, T("已下载到书库"));
+    char msg[96];
+    if (b->missing) snprintf(msg, sizeof(msg), T("已下载到书库，有 %d 章没下到"), b->missing);
+    else snprintf(msg, sizeof(msg), "%s", T("已下载到书库"));
+    if (saved) tr_net_work_phase(TR_NET_DONE, msg);
     else tr_net_work_fail(ESP_FAIL, T("写 TF 卡失败"));
 }
 
 /* ---- 更新 / Updates ---- */
+
+static bool wanted(const work_t* w, const fq_shelf_t* b, bool only_missing) {
+    return w->text[0] ? !strcmp(b->id, w->text) : only_missing ? b->missing > 0 : fq_wants(b);
+}
+
+// 逐本重下要下的书（only_missing 只管没下全的）。书架写不了时已经报错，返回 false。/ Fetch the wanted books one by one
+// (only_missing: just the incomplete ones). False when the shelf could not be written, already reported.
+static bool update_books(work_t* w, bool only_missing, int* done, int* failed, esp_err_t* last) {
+    int total = 0;
+    *done = *failed = 0;
+    *last = ESP_OK;
+    for (int i = 0; i < w->shelf_n; i++) total += wanted(w, &w->shelf[i], only_missing);
+    for (int i = 0; i < w->shelf_n && !tr_net_work_cancelled(); i++) {
+        fq_shelf_t* b = &w->shelf[i];
+        if (!wanted(w, b, only_missing)) continue;
+        tr_net_work_clear_cause();
+        set_now(b->title, *done + *failed + 1, total);
+        const esp_err_t err = fetch_book(w, b);
+        if (err == ESP_OK) {
+            ++*done;
+            if (!fq_shelf_save(w->shelf, w->shelf_n)) { tr_net_work_fail(ESP_FAIL, T("写 TF 卡失败")); return false; }
+        } else {
+            ++*failed;
+            *last = err;
+            // 密码不对、卡写不了，后面的也一样。/ A wrong password or a bad card fails the rest too.
+            if (err == ESP_ERR_NOT_ALLOWED || err == ESP_ERR_INVALID_RESPONSE) break;
+        }
+    }
+    return true;
+}
 
 static void run_check(work_t* w) {
     tr_net_work_phase(TR_NET_CHECKING, T("正在检查更新"));
@@ -411,39 +468,42 @@ static void run_check(work_t* w) {
         tr_net_work_clear_cause();
         if (want_cover) { book_cover(w, b, w->thumb); covers++; }
     }
+    // 以前下载的书没数过缺章，数一次记住。有新章节的不用数，反正要整本重下。/ Books downloaded earlier were never counted:
+    // count once and remember. Those with new chapters are skipped, being downloaded whole anyway.
+    for (int i = 0; i < w->shelf_n && !tr_net_work_cancelled(); i++) {
+        char path[FQ_FILE_LEN + 32];
+        snprintf(path, sizeof(path), FQ_BOOKS_DIR "/%s", w->shelf[i].file);
+        if (w->shelf[i].missing < 0 && !fq_pending(&w->shelf[i])) w->shelf[i].missing = fq_count_missing(path);
+    }
     if (tr_net_work_cancelled()) { report(ESP_FAIL, NULL); return; }
-    int pending = 0;
-    for (int i = 0; i < w->shelf_n; i++) pending += fq_pending(&w->shelf[i]) > 0;
     if (!fq_shelf_save(w->shelf, w->shelf_n)) { tr_net_work_fail(ESP_FAIL, T("写 TF 卡失败")); return; }
+    // 没下全的书当场让服务器再抓一次，取回来换上；服务器那份已经补好的也一样。/ Incomplete books: have the server fetch them
+    // again now and replace ours; the same when the server's copy is already complete.
+    int fixed, failed, pending = 0, still = 0;
+    if (!update_books(w, true, &fixed, &failed, &err)) return;
+    if (tr_net_work_cancelled()) { report(ESP_FAIL, NULL); return; }
+    for (int i = 0; i < w->shelf_n; i++) {
+        pending += fq_pending(&w->shelf[i]) > 0;
+        still += w->shelf[i].missing > 0;
+    }
     char msg[96];
-    if (pending) snprintf(msg, sizeof(msg), T("%d 本有新章节"), pending);
+    if (still) snprintf(msg, sizeof(msg), T("%d 本还没下全，过一会儿再检查更新"), still);
+    else if (fixed && !pending) snprintf(msg, sizeof(msg), T("补全了 %d 本"), fixed);
+    else if (pending) snprintf(msg, sizeof(msg), T("%d 本有新章节"), pending);
     else snprintf(msg, sizeof(msg), "%s", T("都是最新的"));
     tr_net_work_phase(TR_NET_DONE, msg);
 }
 
 static void run_update(work_t* w) {
-    int done = 0, failed = 0, total = 0;
-    esp_err_t last = ESP_OK;
-    for (int i = 0; i < w->shelf_n; i++) total += w->text[0] ? !strcmp(w->shelf[i].id, w->text) : fq_pending(&w->shelf[i]) > 0;
-    for (int i = 0; i < w->shelf_n && !tr_net_work_cancelled(); i++) {
-        fq_shelf_t* b = &w->shelf[i];
-        if (w->text[0] ? strcmp(b->id, w->text) : !fq_pending(b)) continue;
-        tr_net_work_clear_cause();
-        set_now(b->title, done + failed + 1, total);
-        const esp_err_t err = fetch_book(w, b);
-        if (err == ESP_OK) {
-            done++;
-            if (!fq_shelf_save(w->shelf, w->shelf_n)) { tr_net_work_fail(ESP_FAIL, T("写 TF 卡失败")); return; }
-        } else {
-            failed++;
-            last = err;
-            // 密码不对、卡写不了，后面的也一样。/ A wrong password or a bad card fails the rest too.
-            if (err == ESP_ERR_NOT_ALLOWED || err == ESP_ERR_INVALID_RESPONSE) break;
-        }
-    }
+    int done, failed, left = 0;
+    esp_err_t last;
+    if (!update_books(w, false, &done, &failed, &last)) return;
+    for (int i = 0; i < w->shelf_n; i++)
+        if (w->shelf[i].missing > 0 && (!w->text[0] || !strcmp(w->shelf[i].id, w->text))) left += w->shelf[i].missing;
     char msg[96];
     if (!done && (failed || tr_net_work_cancelled())) { report(last, T("下载更新失败")); return; }
     if (failed) snprintf(msg, sizeof(msg), T("更新了 %d 本，%d 本没成功"), done, failed);
+    else if (left) snprintf(msg, sizeof(msg), T("更新了 %d 本，还有 %d 章没下到"), done, left);
     else snprintf(msg, sizeof(msg), T("更新了 %d 本"), done);
     tr_net_work_phase(TR_NET_DONE, msg);
 }

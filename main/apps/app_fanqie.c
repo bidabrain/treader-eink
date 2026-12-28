@@ -162,8 +162,17 @@ static const fq_shelf_t* owned(const char* id) {
 
 static int pending_books(void) {
     int n = 0;
-    for (int i = 0; i < s_shelf_n; i++) n += fq_pending(&m->shelf[i]) > 0;
+    for (int i = 0; i < s_shelf_n; i++) n += fq_wants(&m->shelf[i]);
     return n;
+}
+
+// 本机这本有几章、有几章新的、几章没下到。/ Chapters in the local copy, new ones, and ones not fetched.
+static void mine_line(const fq_shelf_t* b, char* out, size_t cap) {
+    const int fresh = fq_pending(b);
+    if (b->missing > 0 && fresh) snprintf(out, cap, T("%d 章 · 有 %d 章新的 · %d 章没下到"), b->chapters, fresh, b->missing);
+    else if (b->missing > 0) snprintf(out, cap, T("%d 章 · %d 章没下到"), b->chapters, b->missing);
+    else if (fresh) snprintf(out, cap, T("%d 章 · 有 %d 章新的"), b->chapters, fresh);
+    else snprintf(out, cap, T("%d 章"), b->chapters);
 }
 
 /* ---- 任务 / Jobs ---- */
@@ -253,12 +262,12 @@ static void finish(const tr_net_status_t* st) {
         heap_caps_free(hits);
         break;
     }
-    case FQ_DOWNLOAD: case FQ_UPDATE:
-        // 失败前也可能已经更新了几本。/ Some books may have been updated before a failure.
+    case FQ_DOWNLOAD: case FQ_UPDATE: case FQ_CHECK:
+        // 失败前也可能已经更新了几本；检查更新也会重下没下全的书。/ Some books may have been updated before a failure; a check
+        // fetches incomplete books again too.
         load_shelf();
         book_store_notify_changed();
         break;
-    case FQ_CHECK: load_shelf(); break;
     case FQ_RANK:
         if (!ok) break;
         if (s_cat < 0) load_index();
@@ -337,9 +346,14 @@ static void draw_home(uint8_t* fb) {
     draw_text_fit(fb, bar.x + TR_S(76), bar.y + (bar.height - TR_S(30)) / 2 - TR_S(2), TR_S(30), bar.width - TR_S(96),
                   T("搜索书名或作者"), true, false);
     char line[96];
-    const int fresh = pending_books();
+    int fresh = 0, partial = 0;
+    for (int i = 0; i < s_shelf_n; i++) {
+        fresh += fq_pending(&m->shelf[i]) > 0;
+        partial += m->shelf[i].missing > 0;
+    }
     if (!s_shelf_n) snprintf(line, sizeof(line), "%s", T("还没有下载过"));
     else if (fresh) snprintf(line, sizeof(line), T("%d 本 · %d 本有新章节"), s_shelf_n, fresh);
+    else if (partial) snprintf(line, sizeof(line), T("%d 本 · %d 本没下全"), s_shelf_n, partial);
     else snprintf(line, sizeof(line), T("%d 本"), s_shelf_n);
     tr_item_rules(fb, MINE_Y, TR_ITEM_H, 1);
     tr_item(fb, MINE_Y, TR_ITEM_H, T("我的番茄书"), line, TR_W - TR_MARGIN - TR_S(30), false, false);
@@ -454,8 +468,7 @@ static void draw_shelf(uint8_t* fb) {
         const fq_shelf_t* b = &m->shelf[first + i];
         char path[FQ_FILE_LEN + 32];
         snprintf(path, sizeof(path), FQ_BOOKS_DIR "/%s", b->file);
-        if (fq_pending(b)) snprintf(line, sizeof(line), T("%d 章 · 有 %d 章新的"), b->chapters, fq_pending(b));
-        else snprintf(line, sizeof(line), T("%d 章"), b->chapters);
+        mine_line(b, line, sizeof(line));
         draw_row(fb, LIST_Y + i * ROW_H, path, b->title, line);
     }
     if (page_count() > 1) tr_pager(fb, PAGER_Y, s_page, page_count());
@@ -495,14 +508,20 @@ static void draw_book(uint8_t* fb) {
     if (b->author[0]) { draw_text_fit(fb, x, y, TR_S(28), w, b->author, false, false); y += TR_S(44); }
     if (b->category[0]) { draw_text_fit(fb, x, y, TR_S(26), w, b->category, true, false); y += TR_S(40); }
     line[0] = 0;
-    if (mine && fq_pending(mine)) snprintf(line, sizeof(line), T("%d 章 · 有 %d 章新的"), mine->chapters, fq_pending(mine));
-    else if (mine) snprintf(line, sizeof(line), T("%d 章"), mine->chapters);
+    if (mine) mine_line(mine, line, sizeof(line));
     else if (b->chapters) snprintf(line, sizeof(line), "%s · ", b->finished ? T("完结") : T("连载中"));
     if (!mine && b->chapters) {
         const size_t at = strlen(line);
         snprintf(line + at, sizeof(line) - at, T("%d 章"), b->chapters);
     }
+    // 一行放不下就把最后一段（几章没下到）挪到下一行。/ When it does not fit, the last part (chapters not fetched) moves to the
+    // next line.
+    char* tail = NULL;
+    if (mine && ttf_text_width_px(TR_S(26), line) > w)
+        for (char* p = line; (p = strstr(p, " · ")); p++) tail = p;
+    if (tail) *tail = 0;
     if (line[0]) { draw_text_fit(fb, x, y, TR_S(26), w, line, true, false); y += TR_S(40); }
+    if (tail) { draw_text_fit(fb, x, y, TR_S(26), w, tail + strlen(" · "), true, false); y += TR_S(40); }
     if (b->words >= 10000) snprintf(line, sizeof(line), T("%d 万字"), (int)(b->words / 10000));
     else if (b->reads[0]) snprintf(line, sizeof(line), T("在读 %s"), b->reads);
     else line[0] = 0;
@@ -512,7 +531,7 @@ static void draw_book(uint8_t* fb) {
     const int lines = (BTN_Y - TR_S(24) - y) / TR_S(42);
     if (lines > 0 && b->intro[0]) tr_wrap(fb, TR_MARGIN, y, TR_W - 2 * TR_MARGIN, TR_S(27), TR_S(42), b->intro, lines);
     if (!mine) two_buttons(fb, T("下载到书库"), true, NULL, false);
-    else two_buttons(fb, T("开始阅读"), true, fq_pending(mine) ? T("下载更新") : NULL, false);
+    else two_buttons(fb, T("开始阅读"), true, fq_wants(mine) ? T("下载更新") : NULL, false);
 }
 
 /* ---- 设置 / Settings ---- */
@@ -638,7 +657,7 @@ static int wrap_center(uint8_t* fb, int y, int px, int line_h, int w, const char
 // The centered block of the waiting page: a large icon on a gray rounded tile, then what is being searched or
 // downloaded, the current step and, while downloading, the progress bar. Drawn from y, returning its bottom; with a
 // NULL fb it only measures.
-static int wait_body(uint8_t* fb, int y, int box, tr_icon_t icon, const char* name, const tr_net_status_t* st) {
+static int wait_body(uint8_t* fb, int y, int box, tr_icon_t icon, const char* name, const tr_net_status_t* st, bool fetching) {
     const int w = TR_W - 2 * TR_MARGIN;
     if (fb) {
         ui_fill_round_rect(fb, (EpdRect){(TR_W - box) / 2, y, box, box}, box / 4, TR_GRAY_SURFACE);
@@ -660,7 +679,7 @@ static int wait_body(uint8_t* fb, int y, int box, tr_icon_t icon, const char* na
             snprintf(line, sizeof(line), "%d KB", st->current / 1024);
         }
         y += wrap_center(fb, y, TR_S(26), TR_S(38), w, line, 1, false, true) * TR_S(38);
-    } else if (s_op == FQ_DOWNLOAD || s_op == FQ_UPDATE) {
+    } else if (fetching) {
         y += TR_S(22);
         y += wrap_center(fb, y, TR_S(26), TR_S(38), w, T("下载器要先抓完整本书，长的要等几分钟。取消就不下了。"), 4, false, true) * TR_S(38);
     }
@@ -679,7 +698,9 @@ static void draw_wait(uint8_t* fb) {
     // 更新好几本时，写明正在下哪本、第几本。/ Updating several books: say which one is being fetched and its number.
     char now[FQ_TITLE_LEN] = "", head[64];
     int at = 0, total = 0;
-    const bool several = s_op == FQ_UPDATE && !s_one && s_run && fq_updating(now, sizeof(now), &at, &total);
+    // 检查更新查完接着重下没下全的书时也一样。/ Likewise when a check goes on to fetch incomplete books again.
+    const bool several = (s_op == FQ_CHECK || (s_op == FQ_UPDATE && !s_one)) && s_run && fq_updating(now, sizeof(now), &at, &total);
+    const bool fetching = s_op == FQ_DOWNLOAD || s_op == FQ_UPDATE || several;
     if (several && total > 1) {
         snprintf(head, sizeof(head), "%s · %d/%d", title, at, total);
         tr_header(fb, NULL, head);
@@ -692,8 +713,8 @@ static void draw_wait(uint8_t* fb) {
     // high; the icon tile shrinks when the enlarged text needs the room.
     const int top = LIST_Y - TR_S(30), room = BTN_Y - TR_S(20) - top;
     int box = TR_S(176), h;
-    while ((h = wait_body(NULL, 0, box, LOOKS[s_op].icon, name, &st)) > room && box > TR_S(90)) box -= TR_S(20);
-    wait_body(fb, top + (room > h ? (room - h) * 2 / 5 : 0), box, LOOKS[s_op].icon, name, &st);
+    while ((h = wait_body(NULL, 0, box, LOOKS[s_op].icon, name, &st, fetching)) > room && box > TR_S(90)) box -= TR_S(20);
+    wait_body(fb, top + (room > h ? (room - h) * 2 / 5 : 0), box, LOOKS[s_op].icon, name, &st, fetching);
     tr_pill(fb, (EpdRect){TR_MARGIN, BTN_Y, TR_W - 2 * TR_MARGIN, BTN_H}, T("取消"), false, TR_BUTTON_PX);
 }
 
@@ -849,7 +870,7 @@ static app_redraw_t book_touch(app_ctx_t* ctx, int x, int y) {
     const fq_shelf_t* mine = owned(m->sel.id);
     if (!mine) return btn ? APP_REDRAW_NONE : begin(FQ_DOWNLOAD);
     if (btn) {
-        if (!fq_pending(mine)) return APP_REDRAW_NONE;
+        if (!fq_wants(mine)) return APP_REDRAW_NONE;
         s_one = true;
         return begin(FQ_UPDATE);
     }

@@ -33,6 +33,7 @@
 #define FQ_SHELF_PATH FQ_DIR "/shelf.json"
 /// 下载过的书的封面：covers/<books 里的文件名>.img。/ Covers of downloaded books: covers/<file name in books>.img.
 #define FQ_COVER_DIR FQ_DIR "/covers"
+#define FQ_NEW_PATH FQ_DIR "/new.txt"     ///< 刚取回、还没换上的书 / A book just fetched, not yet put in place
 #define FQ_STORE_DIR FQ_DIR "/store"
 #define FQ_INDEX_PATH FQ_STORE_DIR "/index.json"
 
@@ -69,9 +70,13 @@ typedef struct {
     char file[FQ_FILE_LEN];     ///< books/ 里的文件名 / File name in books/
     uint16_t chapters;          ///< 本机这份的章节数 / Chapters in the local copy
     uint16_t remote;            ///< 上次检查到的章节数 / Chapters at the last check
+    int missing;                ///< 本机这份里下载器没抓到正文的章节数，-1 是还没数过 / Chapters in the local copy whose text the
+                                ///< downloader failed to fetch; -1 when not counted yet
 } fq_shelf_t;
 
 static inline int fq_pending(const fq_shelf_t* b) { return b->remote > b->chapters ? b->remote - b->chapters : 0; }
+/// 有新章节，或者有没下到的章节，要再下一次。/ New chapters, or ones that were not fetched: worth downloading again.
+static inline bool fq_wants(const fq_shelf_t* b) { return fq_pending(b) > 0 || b->missing > 0; }
 
 /// 书城的一个分类。/ A store category.
 typedef struct {
@@ -132,6 +137,9 @@ bool fq_parse_library(const char* json, size_t len, const char* title, char* rel
 /// Returns the count. Only call with no Fanqie job running.
 int fq_shelf_load(fq_shelf_t* out, int max);
 bool fq_shelf_save(const fq_shelf_t* books, int n);
+/// 数一本 TXT 里下载器没抓到的章节（正文只有一行“[本章下载失败]”），读不了返回 -1。/ Count the chapters of a TXT the
+/// downloader failed to fetch (their text is the single line "[本章下载失败]"); -1 when it cannot be read.
+int fq_count_missing(const char* path);
 /// 给新书起文件名：书名去掉 FAT 不收的字符，重名就加书号尾数。/ Name a new book's file: the title without characters FAT
 /// rejects, plus the id's last digits when taken.
 void fq_file_name(const char* title, const char* id, char* out, size_t cap);
@@ -160,8 +168,8 @@ bool fq_cover_jpeg(const char* url, char* out, size_t cap);
 typedef enum {
     FQ_SEARCH,        ///< 搜 text / Search for text
     FQ_DOWNLOAD,      ///< 下载 book（已有就更新）/ Download book (an update when present)
-    FQ_CHECK,         ///< 检查所有书的更新 / Check every book for updates
-    FQ_UPDATE,        ///< 下载有新章节的书；text 非空只下这个书号 / Download books with new chapters, or just the id in text
+    FQ_CHECK,         ///< 检查所有书的更新，没下全的书当场重下 / Check every book for updates, fetching incomplete ones again
+    FQ_UPDATE,        ///< 下载有新章节或没下全的书；text 非空只下这个书号 / Download books with new or missing chapters, or just the id in text
     FQ_RANK,          ///< 取分类列表；cat 非空取这个分类 / Fetch the categories, or the given category
 } fq_op_t;
 

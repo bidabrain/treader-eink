@@ -65,6 +65,7 @@ void hr_scenes(void) {
         snprintf(b->file, sizeof(b->file), "%s.txt", TITLES[i]);
         b->chapters = 1200 + i;
         b->remote = b->chapters + (i == 1 ? 12 : 0);
+        b->missing = i == 1 ? 2 : i == 2;
     }
     shot("home");
     s_chip_page = page_count() - 1;

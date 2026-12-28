@@ -23,11 +23,15 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"%d 个网络 · 第 %d/%d 页", {"%d networks · page %d/%d", "네트워크 %d개 · %d/%d페이지"}},
     {"%d 本", {"%d", "%d개"}},
     {"%d 本 · %d 本有新章节", {"%d books · %d with new chapters", "%d권 · %d권에 새 장"}},
+    {"%d 本 · %d 本没下全", {"%d books · %d incomplete", "%d권 · %d권에 못 받은 장"}},
     {"%d 本 · %s", {"%d books · %s", "%d권 · %s"}},
     {"%d 本有新章节", {"%d books have new chapters", "%d권에 새 장이 있어요"}},
+    {"%d 本还没下全，过一会儿再检查更新", {"%d still incomplete, check again later", "%d권에 못 받은 장이 있어요. 나중에 다시 확인하세요"}},
     {"%d 秒", {"%d s", "%d초"}},
     {"%d 章", {"%d chapters", "%d장"}},
+    {"%d 章 · %d 章没下到", {"%d chapters · %d missing", "%d장 · 못 받은 장 %d개"}},
     {"%d 章 · 有 %d 章新的", {"%d chapters · %d new", "%d장 · 새 장 %d개"}},
+    {"%d 章 · 有 %d 章新的 · %d 章没下到", {"%d ch. · %d new · %d missing", "%d장 · 새 장 %d · 누락 %d"}},
     {"%d 部 · %s", {"%d titles · %s", "%d편 · %s"}},
     {"%d%% 暖光", {"%d%% warm", "따뜻한 빛 %d%%"}},
     {"%ld 天前", {"%ld days ago", "%ld일 전"}},
@@ -805,6 +809,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"左键：主页", {"Left key: Home", "왼쪽 버튼: 홈"}},
     {"左键：返回", {"Left key: Back", "왼쪽 버튼: 뒤로"}},
     {"已下载到书库", {"Downloaded to the library", "서재로 받았어요"}},
+    {"已下载到书库，有 %d 章没下到", {"Downloaded, %d chapters missing", "서재로 받았어요. 못 받은 장 %d개"}},
     {"已下载到书库：%s", {"Downloaded to library: %s", "서재에 받았어요: %s"}},
     {"已下载到漫画：%s", {"Downloaded to comics: %s", "만화에 받았어요: %s"}},
     {"已下载好，但电量低于 30%，充电后再点升级", {"Downloaded, but battery is below 30%. Charge, then tap Update", "다운로드했지만 배터리가 30% 미만이에요. 충전 후 업데이트를 눌러요"}},
@@ -1104,6 +1109,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"暖光", {"Warm", "따뜻한 빛"}},
     {"更新了 %d 本", {"%d updated", "%d권을 업데이트했어요"}},
     {"更新了 %d 本，%d 本没成功", {"%d updated, %d failed", "%d권 업데이트, %d권 실패"}},
+    {"更新了 %d 本，还有 %d 章没下到", {"%d updated, %d chapters missing", "%d권 업데이트, 못 받은 장 %d개"}},
     {"更深", {"Darker", "더 진하게"}},
     {"曼谷、河内", {"Bangkok, Hanoi", "방콕, 하노이"}},
     {"最后一章", {"Last", "마지막 장"}},
@@ -1478,6 +1484,7 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"莫斯科", {"Moscow", "모스크바"}},
     {"菜单", {"Menu", "메뉴"}},
     {"行距", {"Line spacing", "줄 간격"}},
+    {"补全了 %d 本", {"%d completed", "%d권을 다시 받았어요"}},
     {"要输入汉字就把键盘切到“全拼”", {"To type Chinese, switch the keyboard to “Pinyin”", "한자를 입력하려면 키보드를 “병음”으로 바꿔요"}},
     {"规律作息。", {"Keep a steady routine.", "규칙적으로 생활해요."}},
     {"解析失败：内存不足，请稍后重试", {"Parse failed: out of memory; try again later", "분석 실패: 메모리가 부족해요. 잠시 후 다시 시도해요"}},
@@ -1701,4 +1708,4 @@ const tr_i18n_entry_t TR_I18N_TABLE[] = {
     {"；所选可重试", {"; selected ones can be retried", "; 선택한 항목은 재시도 가능"}},
 };
 
-const int TR_I18N_COUNT = 1689;
+const int TR_I18N_COUNT = 1696;
