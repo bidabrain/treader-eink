@@ -21,6 +21,105 @@ bool fq_updating(char* title, size_t cap, int* at, int* total) {
     return true;
 }
 
+static void shot(const char* name);
+// 二维码画成随机点阵，大小按真的那张（85 格）。/ The QR code as a random pattern of the real one's size (85 modules).
+void ui_wifi_qr_draw(uint8_t* fb, EpdRect a) {
+    const int scale = a.width / 93, x0 = a.x + (a.width - 85 * scale) / 2, y0 = a.y + (a.height - 85 * scale) / 2;
+    epd_fill_rect(a, 0xff, fb);
+    unsigned r = 1;
+    for (int i = 0; i < 85 * 85; i++) {
+        r = r * 1103515245u + 12345u;
+        if (r >> 30 & 1) epd_fill_rect((EpdRect){x0 + i % 85 * scale, y0 + i / 85 * scale, scale, scale}, 0, fb);
+    }
+}
+
+// 从书库进来的，返回回书库；从首页进来的，返回回首页。/ Opened from the library, back goes there; from home, back goes home.
+static const app_desc_t s_library_page;
+const app_desc_t* tr_nav_tab_app(int tab) { return tab == TR_TAB_LIBRARY ? &s_library_page : NULL; }
+static void check_back(void) {
+    app_ctx_t ctx = {0};
+    s_from_library = true;
+    s_view = V_SHELF;
+    back(&ctx);
+    const bool library = ctx.request_app == &s_library_page;
+    ctx.request_app = NULL;
+    s_from_library = false;
+    s_view = V_SHELF;
+    back(&ctx);
+    if (!library || ctx.request_app || s_view != V_HOME) { fprintf(stderr, "back failed\n"); exit(1); }
+    printf("fanqie back ok\n");
+}
+
+static void account_scenes(const char* const* titles) {
+    static fq_cloud_t cloud[38];
+    static fq_diff_t diffs[5];
+    s_view = V_ACCOUNT;
+    s_acc_from = V_FORM;
+    shot("account_out");
+    snprintf(m->acc.cookie, sizeof(m->acc.cookie), "%s", "x=1");
+    snprintf(m->acc.name, sizeof(m->acc.name), "%s", "用户名字也可能很长很长的读者");
+    shot("account_in");
+    s_confirm_out = true;
+    m->acc.expired = true;
+    shot("account_expired");
+    s_confirm_out = m->acc.expired = false;
+    for (int i = 0; i < 38; i++) {
+        snprintf(cloud[i].id, sizeof(cloud[i].id), "%d", 101 + i);
+        snprintf(cloud[i].title, sizeof(cloud[i].title), "%s", titles[i % 10]);
+        snprintf(cloud[i].author, sizeof(cloud[i].author), "%s", "三九音域");
+        cloud[i].chapters = 1520;
+    }
+    m->cloud = cloud;
+    s_cloud_n = 38;
+    s_page = 0;
+    s_view = V_HOME;
+    shot("home_in");
+    s_view = V_CLOUD;
+    shot("cloud");
+    s_view = V_SHELF;
+    shot("shelf_in");
+    s_from_library = true;
+    shot("shelf_from_library");
+    s_from_library = false;
+    snprintf(s_msg, sizeof(s_msg), T("%d 本手机读到的章节本机还没有，请先更新"), 2);
+    shot("shelf_msg");
+    s_msg[0] = 0;
+    snprintf(m->sel.id, sizeof(m->sel.id), "%s", "100");
+    s_book_from = V_SHELF;
+    s_view = V_BOOK;
+    shot("book_add");
+    snprintf(m->sel.id, sizeof(m->sel.id), "%s", "101");
+    s_book_from = V_CLOUD;
+    shot("book_both");
+    for (int i = 0; i < 5; i++) {
+        fq_diff_t* d = &diffs[i];
+        snprintf(d->title, sizeof(d->title), "%s", titles[i]);
+        snprintf(d->here, sizeof(d->here), "%s", i == 1 ? "" : "第1024章 一个比较长的章节标题用来看省略");
+        snprintf(d->there, sizeof(d->there), "%s", i == 3 ? "" : "第8章 山雨");
+        d->here_time = i == 1 ? 0 : 1798700000u;
+        d->there_time = i == 3 ? 0 : 1798740506u;
+        d->phone = i % 2;
+    }
+    m->diffs = diffs;
+    s_diff_n = 5;
+    s_view = V_DIFF;
+    shot("diff");
+    s_view = V_WAIT;
+    s_op = FQ_LOGIN;
+    s_run = true;
+    s_qr_seq = 1;
+    s_qr_left = 50;
+    s_qr_scanned = false;
+    shot("login");
+    s_qr_scanned = true;
+    shot("login_scanned");
+    s_qr_seq = 0;
+    s_op = FQ_SYNC;
+    s_fake = (tr_net_status_t){.phase = TR_NET_CHECKING};
+    snprintf(s_fake.message, sizeof(s_fake.message), "%s", T("正在同步进度"));
+    shot("wait_sync");
+}
+
 static void shot(const char* name) {
     app_ctx_t ctx = {.fb = hr_fb};
     hr_no_bar_check();
@@ -56,6 +155,7 @@ void hr_scenes(void) {
         m->cats[s_cat_n].male = true;
     }
     snprintf(s_date, sizeof(s_date), "%s", "2026-12-27");
+    m->acc.cookie[0] = 0;
     s_shelf_n = 4;
     for (int i = 0; i < s_shelf_n; i++) {
         fq_shelf_t* b = &m->shelf[i];
@@ -157,4 +257,6 @@ void hr_scenes(void) {
     s_fake = (tr_net_status_t){.phase = TR_NET_CHECKING};
     snprintf(s_fake.message, sizeof(s_fake.message), "%s", T("正在搜索"));
     shot("wait_search");
+    check_back();
+    account_scenes(TITLES);
 }

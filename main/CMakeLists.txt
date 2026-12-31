@@ -50,7 +50,8 @@ endif()
 # these files nor their code.
 idf_build_get_property(treader_fanqie TREADER_FANQIE)
 if(treader_fanqie)
-    set(edition_srcs "fanqie/fanqie_store.c" "fanqie/fanqie_net.c" "apps/app_fanqie.c")
+    set(edition_srcs "fanqie/fanqie_store.c" "fanqie/fanqie_net.c" "fanqie/fanqie_sync.c" "fanqie/fanqie_account.c"
+        "apps/app_fanqie.c")
     set(edition_dirs "fanqie")
     list(APPEND main_requires espressif__cjson)
 else()

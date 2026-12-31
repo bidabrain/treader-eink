@@ -133,6 +133,12 @@
 #include "ui_gesture.h"
 #include "ui_menu.h"
 #include "tr_i18n.h"
+#ifdef TREADER_FANQIE
+#include "fanqie.h"
+#include "tr_time.h"
+extern const app_desc_t app_fanqie;
+void app_fanqie_open_shelf(void);
+#endif
 
 // 界面长度随显示大小放大（阅读正文另有字号，不跟着变）；书架和目录一页几行按剩下的高度算。
 // UI lengths scale with the display size (the reading body keeps its own font size); shelf and TOC rows per page
@@ -610,11 +616,21 @@ static EpdRect tool_rect(int i) {
     if (s == -5) return (EpdRect){AUTO_PLUS_X - 10, AUTO_ROW_Y - TR_S(8), AUTO_TURN_BTN_W + 20, AUTO_TURN_ROW_H + TR_S(16)};
     return (EpdRect){0, 0, 320, TR_S(110)};
 }
-// 书架筛选条（Metro 文字选项，每格左对齐写字）：0 来源、1 排序、2 管理/完成、3 清除搜索。/ Shelf chips (Metro text options,
-// each label at its cell's left): 0 source, 1 sort, 2 manage/done, 3 clear search.
+// 书架筛选条（Metro 文字选项，每格左对齐写字）：0 来源、1 排序、2 管理/完成、3 清除搜索（番茄版没在搜索和管理时是“番茄”）。/ Shelf chips (Metro text options,
+// each label at its cell's left): 0 source, 1 sort, 2 manage/done, 3 clear search ("Fanqie" in the Fanqie edition when
+// neither searching nor managing).
 static EpdRect chip_rect(int i) {
     static const int xs[4] = {40, 202, 364, 496}, ws[4] = {150, 150, 120, 148};
     return (EpdRect){xs[i], TR_S(212), ws[i], TR_S(54)};
+}
+// 第四格是不是番茄入口：只在番茄版，没在搜索和管理时。/ Whether the fourth cell is the Fanqie entry: Fanqie edition only,
+// neither searching nor managing.
+static bool fanqie_chip_shown(void) {
+#ifdef TREADER_FANQIE
+    return s_view == SHELF && !s_query[0];
+#else
+    return false;
+#endif
 }
 // 两个图标靠右排，格子随显示大小放大。/ The two icons sit at the right; their cells scale with the display size.
 static EpdRect import_icon_rect(void) {
@@ -1010,6 +1026,11 @@ static void draw_resume(uint8_t* fb) {
 }
 static void save_progress(void) {
     if (!s_text || !s_path[0] || !book_layout_page_count()) return;
+#ifdef TREADER_FANQIE
+    // 和番茄同步要知道什么时候读的；没登录番茄时什么都不做。/ Syncing with Fanqie needs the reading time; does nothing
+    // without a Fanqie login.
+    fq_time_mark(s_path, tr_time_valid() ? (uint32_t)time(NULL) : 0);
+#endif
     bool was_failed = s_save_failed;
     pending_progress_t* pending = pending_find(s_path);
     if (!pending) { s_save_failed = true; return; }
@@ -1449,6 +1470,13 @@ static void draw_shelf(app_ctx_t* ctx, uint8_t* fb) {
         tr_fit(chip, TR_S(28), chip_rect(3).width - TR_S(12));
         text_option(fb, chip_rect(3), chip, true);
     }
+#ifdef TREADER_FANQIE
+    else if (fanqie_chip_shown()) {
+        char go[32];
+        snprintf(go, sizeof(go), "%s ›", T("番茄"));
+        text_option(fb, chip_rect(3), go, false);
+    }
+#endif
 
     if (card_shown()) {
         // 继续阅读（Metro）：没有底色的一段，上面一行小号粗体灰字“继续阅读”，下面小封面、书名和进度；按下时描直角框。
@@ -2620,6 +2648,13 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
             sort_shelf(ctx);
             return APP_REDRAW_PAGE;
         }
+#ifdef TREADER_FANQIE
+        if (fanqie_chip_shown() && ui_rect_hit(chip_rect(3), x, y)) {
+            app_fanqie_open_shelf();
+            ctx->request_app = &app_fanqie;
+            return APP_REDRAW_NONE;
+        }
+#endif
         if (ui_rect_hit(search_icon_rect(), x, y)) { search_begin(); return APP_REDRAW_PAGE; }
         if (ui_rect_hit(view_icon_rect(), x, y)) {
             // 换列表 / 网格，停在原来这页第一本所在的页。/ Switch list / grid and stay on the page holding the old
@@ -2746,6 +2781,9 @@ static void book_on_exit(app_ctx_t* ctx) {
     if (s_view == SEARCH) { tr_kbd_close(&s_search_kbd); s_view = SHELF; }
     s_pressed_control = -1;
     save_progress();
+#ifdef TREADER_FANQIE
+    fq_time_flush();
+#endif
     sensor_set(ctx, false);
     // 拿着排版锁再释放书和删预排版任务：任务这时不可能画到一半（它不是在等通知就是在等这把锁）。
     // Free the book and delete the prep task while holding the draw lock: the task cannot be mid-draw then (it waits
@@ -2771,6 +2809,9 @@ static void book_on_lock(app_ctx_t* ctx) {
     if (!s_text) return;
     lock_draw();
     save_progress();
+#ifdef TREADER_FANQIE
+    fq_time_flush();
+#endif
     // 锁着时不占查词的内存和文件。/ Hold no lookup memory or files while locked.
     if (tr_dict_is_open()) { tr_dict_close(); invalidate_prep(); }
     unlock_draw();
@@ -2871,7 +2912,7 @@ static int control_at(app_ctx_t* ctx, uint16_t x, uint16_t y, EpdRect* rect) {
     }
     if (s_view == SHELF || s_view == BULK) {
         for (int i = 0; i < 4; ++i) {
-            if (i == 3 && !s_query[0]) break;
+            if (i == 3 && !s_query[0] && !fanqie_chip_shown()) break;
             *rect = chip_rect(i);
             if (ui_rect_hit(*rect, x, y)) return 110 + i;
         }
@@ -3033,7 +3074,7 @@ static app_redraw_t gesture_event(app_ctx_t* ctx, const ui_gesture_event_t* ev) 
         if (start >= 0 && start == end) {
             app_redraw_t result = action_at(ctx, ev->x0, ev->y0);
             // 整页类控件（搜索页、标签、图标）没动作就什么也不刷。/ Page-wide controls with no action refresh nothing.
-            if (result == APP_REDRAW_NONE && (start == 499 || (start >= 114 && start < 130))) return APP_REDRAW_NONE;
+            if (result == APP_REDRAW_NONE && (start == 499 || (start >= 113 && start < 130))) return APP_REDRAW_NONE;
             return result != APP_REDRAW_NONE ? result : paint_control(ctx, start_rect);
         }
         if (start < 0 && end < 0 && s_view == READING && !s_clear_confirm)

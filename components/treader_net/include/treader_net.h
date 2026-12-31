@@ -147,6 +147,16 @@ typedef struct {
     size_t max;               ///< 最多收多少字节 / Most bytes accepted
     bool head;                ///< 只要开头 max 字节，后面的不收 / Only the first max bytes are wanted
     bool finish;              ///< 已取消也要发完（通知服务器收尾）/ Send even when cancelled (to tell the server to wind up)
+    /// 登录网站用：下面的头和 Cookie 只发给 site 这个域名（和它的子域名）的 HTTPS 地址，每一跳都重新判断；非空时日志
+    /// 不写地址里 ? 后面的内容。只给 tr_net_work_request 用。
+    /// For signing in to a website: the headers and cookie below go only to HTTPS addresses of the domain site (and its
+    /// subdomains), decided anew on every hop; when set, the log omits everything after the ? of an address. Only for
+    /// tr_net_work_request.
+    const char* site;
+    const char* cookie;                ///< 每一跳都重新读，on_cookie 可以改它 / Read on every hop, so on_cookie may change it
+    const char* const* headers;        ///< 名字、值成对，NULL 结尾 / Name and value pairs, NULL-terminated
+    void (*on_cookie)(void* arg, const char* value);   ///< site 发来的每条 Set-Cookie / Each Set-Cookie from site
+    void* arg;
 } tr_net_req_t;
 
 /// 以下只能在 tr_net_start_work 的 fn 里调用。/ The following are only for use inside a tr_net_start_work fn.

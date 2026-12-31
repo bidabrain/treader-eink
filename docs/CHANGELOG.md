@@ -3,9 +3,11 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
-## 下一版（开发中） / Next version (in development)
+## Treader 2.0.15
 
 - 番茄版：下载器没抓到的章节（书里写着“[本章下载失败]”）会标出“几章没下到”。点“检查更新”会让下载器再抓一次，抓到了就换掉设备上的，阅读进度不变；以前下载的书也认得出来。/ Fanqie edition: chapters the downloader could not fetch (shown in the book as "[本章下载失败]") are now counted in the list. "Check for updates" has the downloader fetch them again and replaces the copy on the device, keeping your place; books downloaded earlier are recognized too.
+- 番茄版：可以登录番茄账号（番茄小说设置 › 番茄账号，手机扫码）。登录后能看账号书架、挑书下载到本机、把本机的书加进账号书架，并和番茄小说 App 同步读到第几章；只同步两边书架上都有的书，只有本机读过就直接传上去，手机读过就由你选用哪边。不登录时原来的功能不变，“我的番茄书”也不动。/ Fanqie edition: you can sign in to a Fanqie account (Fanqie settings › Fanqie account, by scanning a code with the phone). You can then see the account shelf, pick books to download, add books on the device to the account shelf, and sync the current chapter with the Fanqie app. Only books on both shelves are synced, reading only on the device uploads directly, and you choose which side to use when the phone has moved. Without signing in everything works as before, and "My Fanqie books" is left as it is.
+- 番茄版：书库筛选行右边多了“番茄”，点一下直接进“我的番茄书”检查更新、下载更新、同步进度，返回回到书库。/ Fanqie edition: "Fanqie" at the right of the library's filter row opens "My Fanqie books" directly, for checking and downloading updates and syncing progress; back returns to the library.
 
 ## Treader 2.0.14
 

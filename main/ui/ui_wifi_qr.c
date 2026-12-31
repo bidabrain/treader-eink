@@ -9,7 +9,17 @@
 #include "qrcode.h"
 #include "esp_log.h"
 
+#ifdef TREADER_FANQIE
+// 番茄登录的地址有 480 个字符左右，要 17 版（85 格）；18 版放 718 字节。/ Fanqie's login address is about 480 characters and
+// needs version 17 (85 modules); version 18 holds 718 bytes.
+#define QR_SIDE_MAX 89
+#define QR_VERSION_MAX 18
+#define QR_LINK_MAX 700
+#else
 #define QR_SIDE_MAX 57
+#define QR_VERSION_MAX 10
+#define QR_LINK_MAX 120
+#endif
 static uint8_t s_modules[(QR_SIDE_MAX * QR_SIDE_MAX + 7) / 8];
 static int s_side;
 
@@ -39,6 +49,9 @@ static char* escape_field(char* out, const char* in) {
 
 static bool prepare_payload(const char* payload) {
     esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
+    // 长链接才用更大的码（默认的 10 版放 271 字节）。/ Only long links need a larger code (the default version 10 holds 271
+    // bytes).
+    if (strlen(payload) > 270) cfg.max_qrcode_version = QR_VERSION_MAX;
     cfg.display_func = cache_qr;
     // 组件默认会打印载荷；编码期间保留错误日志，不输出连接口令。
     // The component logs payloads by default; retain errors without printing the connection password.
@@ -85,7 +98,7 @@ bool ui_wifi_qr_prepare_url(const char* url) {
 
 bool ui_wifi_qr_prepare_link(const char* url) {
     ui_wifi_qr_clear();
-    if (!url || strncmp(url, "https://", 8) || strlen(url) > 120) return false;
+    if (!url || strncmp(url, "https://", 8) || strlen(url) > QR_LINK_MAX) return false;
     return prepare_payload(url);
 }
 

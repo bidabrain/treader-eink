@@ -65,6 +65,10 @@ bool tr_net_work_wait(int ms) {
     if (++waits_ == cancel_at_wait_) cancelled_ = true;
     return !cancelled_;
 }
+int64_t esp_timer_get_time(void) { return 0; }
+// 账号的流程在 fanqie_account_host_test.c。/ The account's flows are in fanqie_account_host_test.c.
+bool book_progress_load(const char* path, uint32_t size, book_progress_t* out) { (void)path; (void)size; (void)out; return false; }
+esp_err_t book_progress_save(const char* path, const book_progress_t* p) { (void)path; (void)p; return ESP_OK; }
 esp_err_t book_progress_resize(const char* path, uint32_t a, uint32_t b) {
     assert(path && a != b);
     resized_++;

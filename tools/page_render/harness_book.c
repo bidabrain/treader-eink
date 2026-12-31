@@ -112,8 +112,39 @@ static void hr_reset(void) {
     hr_fill_shelf(9);
 }
 
+#ifdef TREADER_FANQIE
+// 真按一下筛选行的“番茄”：按下有反应、松手去番茄页；管理时不去。/ Really tap "Fanqie" in the filter row: the press reacts
+// and the release opens the Fanqie page; not in manage mode.
+const app_desc_t app_fanqie;
+static int s_hr_fanqie_opened;
+void app_fanqie_open_shelf(void) { s_hr_fanqie_opened++; }
+static void hr_check_fanqie_tap(app_ctx_t* ctx) {
+    const EpdRect r = chip_rect(3);
+    const uint16_t x = r.x + r.width / 3, y = r.y + r.height / 2;
+    for (int manage = 0; manage < 2; manage++) {
+        ui_gesture_event_t ev = {.type = UI_GESTURE_PRESS, .x0 = x, .y0 = y, .x = x, .y = y};
+        s_view = manage ? BULK : SHELF;
+        ctx->request_app = NULL;
+        s_hr_fanqie_opened = 0;
+        gesture_event(ctx, &ev);
+        const bool pressed = s_pressed_control >= 0;
+        ev.type = UI_GESTURE_TAP;
+        gesture_event(ctx, &ev);
+        const bool opened = s_hr_fanqie_opened == 1 && ctx->request_app == &app_fanqie;
+        if (pressed == manage || opened == manage) { fprintf(stderr, "fanqie entry tap failed (manage %d)\n", manage); exit(1); }
+    }
+    ctx->request_app = NULL;
+    s_view = SHELF;
+    printf("fanqie entry tap ok\n");
+}
+#endif
+
 void hr_scenes(void) {
     app_ctx_t ctx = {.fb = hr_fb};
+#ifdef TREADER_FANQIE
+    hr_reset();
+    hr_check_fanqie_tap(&ctx);
+#endif
 
     // 书架：继续阅读卡片、各种标记。/ Shelf: continue card, every kind of mark.
     hr_reset();

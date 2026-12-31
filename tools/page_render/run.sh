@@ -41,9 +41,10 @@ if [ ${#pages[@]} -eq 0 ]; then
 fi
 for p in "${pages[@]}"; do
     OBJ="$OUT/obj-$p"
-    # 番茄小说页只在番茄版里。/ The Fanqie page exists in the Fanqie edition only.
+    # 番茄小说页只在番茄版里；FANQIE=1 时别的页也按番茄版画。/ The Fanqie page exists in the Fanqie edition only; FANQIE=1
+    # draws the other pages as that edition too.
     edition=""
-    [ "$p" = fanqie ] && edition="-DTREADER_FANQIE=1 -I$SRC/main/fanqie -Itools/fanqie_stubs"
+    { [ "$p" = fanqie ] || [ -n "${FANQIE:-}" ]; } && edition="-DTREADER_FANQIE=1 -I$SRC/main/fanqie -Itools/fanqie_stubs"
     mkdir -p "$OBJ"
     (cd main/assets && ld -r -b binary -o "../../$OBJ/builtin_ttf.o" builtin.ttf)
     OBJS="$OBJ/builtin_ttf.o"

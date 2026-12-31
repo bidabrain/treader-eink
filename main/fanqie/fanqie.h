@@ -3,19 +3,24 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * 中文：番茄小说（只编进番茄版）。经 Tomato-Novel-Downloader 原版服务器搜索、下载 TXT、检查更新，书城读
- * FanqieRankTracker 的榜单。fanqie_store.c 管卡上的数据和解析（不联网，主机上可测），fanqie_net.c 是后台任务，页面是
+ * FanqieRankTracker 的榜单。登录番茄账号后可以看账号书架、和番茄 App 同步读到第几章。fanqie_store.c 管卡上的数据和
+ * 解析，fanqie_sync.c 管账号和同步的数据（都不联网，主机上可测），fanqie_net.c 和 fanqie_account.c 是后台任务，页面是
  * main/apps/app_fanqie.c。
  *
  * English: Fanqie novels (built into the Fanqie edition only). Searches, downloads TXT and checks updates through an
- * unmodified Tomato-Novel-Downloader server; the store reads FanqieRankTracker's rank lists. fanqie_store.c owns the data
- * on the card and the parsing (no networking, host-testable), fanqie_net.c is the background job, and the page is
- * main/apps/app_fanqie.c.
+ * unmodified Tomato-Novel-Downloader server; the store reads FanqieRankTracker's rank lists. With a Fanqie account it shows
+ * the account's shelf and syncs the current chapter with the Fanqie app. fanqie_store.c owns the data on the card and the
+ * parsing, fanqie_sync.c the account and sync data (neither does networking; both are host-testable), fanqie_net.c and
+ * fanqie_account.c are the background job, and the page is main/apps/app_fanqie.c.
  *
  * 冻结：只在用户点了以后才联网；书写进 books/，其余只写 .treader/fanqie/（重置会清）；服务器地址和密码只以加密文件
- * 存在 treader/fanqie/，默认服务器的密码绝不发给用户自己填的地址，也不显示、不写日志。
+ * 存在 treader/fanqie/，默认服务器的密码绝不发给用户自己填的地址，也不显示、不写日志。番茄账号的 Cookie 同样只以加密
+ * 文件存在 treader/fanqie/，只发给 fanqienovel.com，不写日志；没登录时不发任何账号或进度请求。
  * Frozen: goes online only on a tap; books go to books/ and everything else to .treader/fanqie/ (cleared by a reset); the
  * server address and password exist only as an encrypted file in treader/fanqie/; the default server's password is never
- * sent to an address the user entered, nor shown or logged.
+ * sent to an address the user entered, nor shown or logged. The Fanqie account's cookies likewise exist only as an
+ * encrypted file in treader/fanqie/, go to fanqienovel.com alone and are never logged; without a login no account or
+ * progress request is made.
  */
 #pragma once
 
@@ -77,6 +82,42 @@ typedef struct {
 static inline int fq_pending(const fq_shelf_t* b) { return b->remote > b->chapters ? b->remote - b->chapters : 0; }
 /// 有新章节，或者有没下到的章节，要再下一次。/ New chapters, or ones that were not fetched: worth downloading again.
 static inline bool fq_wants(const fq_shelf_t* b) { return fq_pending(b) > 0 || b->missing > 0; }
+
+#define FQ_COOKIE_LEN 1800   ///< 再长请求头放不下 / Longer would not fit the request header
+#define FQ_CLOUD_MAX 1000
+
+/// 登录的番茄账号。用完 fq_wipe。/ The signed-in Fanqie account. fq_wipe it after use.
+typedef struct {
+    char cookie[FQ_COOKIE_LEN];   ///< 空是没登录 / Empty when signed out
+    char id[FQ_ID_LEN];
+    char name[64];
+    bool expired;                 ///< 登录过期了，要重新扫码 / The login expired and needs a new scan
+} fq_account_t;
+
+/// 账号书架上的一本小说。/ A novel on the account's shelf.
+typedef struct {
+    char id[FQ_ID_LEN];
+    char title[FQ_TITLE_LEN];
+    char author[FQ_AUTHOR_LEN];
+    uint16_t chapters;
+} fq_cloud_t;
+
+/// 同步时要用户选的一本：本机和手机读到的章节不同。/ A book the user must decide on: this device and the phone are at
+/// different chapters.
+typedef struct {
+    char id[FQ_ID_LEN];
+    char title[FQ_TITLE_LEN];
+    char file[FQ_FILE_LEN];
+    char here[72], there[72];        ///< 两边的章节标题，空是没有 / Chapter titles on each side, empty for none
+    uint32_t here_time, there_time;  ///< 读的时间，0 是不知道 / When read, 0 when unknown
+    uint64_t here_item, there_item;
+    int here_index, total;           ///< 上传要用 / Needed for uploading
+    uint32_t file_size;              ///< 跳过去要写的进度 / The progress to write when jumping
+    uint16_t chapter;
+    uint32_t byte_off;
+    uint8_t pct;
+    bool phone;                      ///< 选手机的 / The phone's side is chosen
+} fq_diff_t;
 
 /// 书城的一个分类。/ A store category.
 typedef struct {
@@ -171,6 +212,13 @@ typedef enum {
     FQ_CHECK,         ///< 检查所有书的更新，没下全的书当场重下 / Check every book for updates, fetching incomplete ones again
     FQ_UPDATE,        ///< 下载有新章节或没下全的书；text 非空只下这个书号 / Download books with new or missing chapters, or just the id in text
     FQ_RANK,          ///< 取分类列表；cat 非空取这个分类 / Fetch the categories, or the given category
+    // 以下要番茄账号（FQ_LOGIN 除外），不用下载器。/ The rest need a Fanqie account (except FQ_LOGIN) but no downloader.
+    FQ_LOGIN,         ///< 扫码登录 / Sign in by QR code
+    FQ_LOGOUT,        ///< 通知番茄退出这次登录 / Tell Fanqie to end this login
+    FQ_CLOUD,         ///< 刷新账号书架 / Refresh the account shelf
+    FQ_ADD,           ///< 把 text 这个书号加进账号书架 / Add the id in text to the account shelf
+    FQ_SYNC,          ///< 同步进度 / Sync progress
+    FQ_RESOLVE,       ///< 按 diffs 里选好的上传和记下 / Upload and record the choices in diffs
 } fq_op_t;
 
 typedef struct {
@@ -179,12 +227,46 @@ typedef struct {
     const char* text;
     const fq_book_t* book;
     const fq_cat_t* cat;
+    const fq_account_t* account; ///< 登录的账号，没登录是 NULL / The signed-in account, NULL without one
+    const fq_diff_t* diffs;      ///< FQ_RESOLVE：选好的书 / FQ_RESOLVE: the decided books
+    int diff_n;
 } fq_req_t;
 
 /// 启动任务，请求内容会复制一份。状态看 tr_net_get_status。没有可用的下载器是 ESP_ERR_NOT_SUPPORTED，后台忙是
 /// ESP_ERR_INVALID_STATE。/ Start a job; the request is copied. Follow it with tr_net_get_status. With no usable downloader
 /// ESP_ERR_NOT_SUPPORTED; while the background is busy ESP_ERR_INVALID_STATE.
 esp_err_t fq_start(const fq_req_t* req);
+/// 登录二维码：内容写进 url，返回序号（换一张就加一），还没有是 0；left 是还剩几秒，scanned 是已扫码等确认。
+/// The login QR: its text goes to url; returns a number that grows with each new code, 0 before the first. left gets the
+/// seconds remaining and scanned whether it was scanned and awaits confirmation.
+unsigned fq_login_qr(char* url, size_t cap, int* left, bool* scanned);
+/// 马上换一张二维码。/ Replace the QR code now.
+void fq_login_renew(void);
+/// 任务里账号变了（登录了、换了 Cookie、过期了）就取走新的，返回 false 是没变。任务结束后调。/ Take the account when the job
+/// changed it (signed in, new cookies, expired); false when unchanged. Call after the job ended.
+bool fq_take_account(fq_account_t* out);
+/// 取走同步后要用户选的书（调用方 heap_caps_free），返回本数。任务结束后调。/ Take the books to decide on after a sync (caller
+/// heap_caps_frees); returns the count. Call after the job ended.
+int fq_take_diffs(fq_diff_t** out);
+
+/// 把选了手机的那些（diffs 里 phone 为真）写成本机进度并记下，不联网。没读过的书字号用 px。返回改了几本，写卡出错 -1。
+/// Turn the books whose phone side was chosen (phone set in diffs) into this device's progress and record it, offline. An
+/// unread book gets text size px. The number changed, or -1 on a card error.
+int fq_apply_phone(const fq_account_t* account, const fq_diff_t* diffs, int n, int px);
+
+/* ---- 账号数据（fanqie_sync.c）/ Account data (fanqie_sync.c) ---- */
+
+/// 读账号书架缓存，用完 heap_caps_free；没有返回 -1。/ Read the cached account shelf, heap_caps_free it; -1 without one.
+int fq_cloud_load(fq_cloud_t** out);
+/// 退出登录：删掉账号书架、同步记录和阅读时间。本地的书不动。/ Sign-out: delete the account shelf, sync records and
+/// reading times. Local books stay.
+void fq_account_forget(void);
+/// 阅读页存进度时调：记住这本什么时候读的；没登录过、不是 books/ 里的 TXT 都不管。/ Called when the reader saves progress:
+/// remember when the book was read; ignored without a login or for anything but a TXT in books/.
+void fq_time_mark(const char* path, uint32_t now);
+/// 把记着的阅读时间写进卡（离开阅读、锁屏时）。/ Write remembered reading times to the card (leaving the reader, locking).
+void fq_time_flush(void);
+
 /// 批量更新时正在下的是哪本、第几本、一共几本；还没开始返回 false。/ While updating several books: the title being
 /// fetched, which one it is and how many there are; false before the first.
 bool fq_updating(char* title, size_t cap, int* at, int* total);

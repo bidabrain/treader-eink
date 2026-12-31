@@ -47,13 +47,19 @@ void tr_http_set_detail(const char* text) { snprintf(s_detail, sizeof(s_detail),
 
 // 留一条连接，同一来源的下一个请求复用它，省掉一次握手。/ One kept connection; the next request to the same
 // origin reuses it and skips a handshake.
+#ifdef TREADER_FANQIE
+#define HDR_MAX 8     // 登录番茄账号要多带几个头 / Signing in to Fanqie needs a few more
+#define HDR_NAME 28
+#else
 #define HDR_MAX 4
+#define HDR_NAME 24
+#endif
 #define CONN_N 1
 
 typedef struct {
     esp_http_client_handle_t keep;
     char keep_origin[160];
-    char hdr[HDR_MAX][24];   // 本连接上设过的头，复用前清掉 / Headers set on this client, cleared on reuse
+    char hdr[HDR_MAX][HDR_NAME];   // 本连接上设过的头，复用前清掉 / Headers set on this client, cleared on reuse
     int hdr_n;
     bool reused;             // 当前请求走的是复用来的连接 / The current request runs on a reused connection
     // 留着的句柄连接还开着；断网后关了连接，句柄和 TLS 会话还在。/ The kept handle's connection is open; after the
@@ -67,6 +73,9 @@ typedef struct {
     int64_t open_ms;         // 建连（TCP+TLS）用时，复用为 0 / Open (TCP+TLS) time, 0 when reused
     int64_t wait_ms;         // 发出请求到收到响应头 / From request sent to headers in
     const char* kind;
+#ifdef TREADER_FANQIE
+    bool web;                // 留着的连接是登录类请求的 / The kept connection is a website one
+#endif
 } conn_t;
 
 static conn_t s_conn[CONN_N];
@@ -104,7 +113,13 @@ static void origin_of(const char* url, char* out, size_t cap) {
 }
 
 static void forget_headers(conn_t* k, esp_http_client_handle_t c) {
-    for (int i = 0; i < k->hdr_n; i++) esp_http_client_delete_header(c, k->hdr[i]);
+    for (int i = 0; i < k->hdr_n; i++) {
+        esp_http_client_delete_header(c, k->hdr[i]);
+#ifdef TREADER_FANQIE
+        // 这个头连接一建好就有，换回原来的。/ A client starts out with this one: put it back.
+        if (!strcasecmp(k->hdr[i], "User-Agent")) esp_http_client_set_header(c, "User-Agent", "ESP32 HTTP Client/1.0");
+#endif
+    }
     k->hdr_n = 0;
 }
 
@@ -128,6 +143,42 @@ void tr_http_suspend(void) {
         s_conn[i].keep_live = false;
     }
 }
+
+#ifdef TREADER_FANQIE
+// 正在发的登录类请求（tr_net_req_t.site 非空），其余时候是 NULL。/ The website request in flight (tr_net_req_t.site set),
+// NULL otherwise.
+static const tr_net_req_t* s_web;
+
+// 客户端现在的地址是不是 site 的 HTTPS。/ Whether the client's current address is site over HTTPS.
+static bool at_site(esp_http_client_handle_t c) {
+    char url[TR_NET_URL_MAX];
+    if (!s_web || esp_http_client_get_url(c, url, sizeof(url)) != ESP_OK || strncasecmp(url, "https://", 8)) return false;
+    char* host = url + 8;
+    host[strcspn(host, "/?#")] = 0;
+    if (strchr(host, '@')) return false;
+    host[strcspn(host, ":")] = 0;
+    const size_t n = strlen(host), want = strlen(s_web->site);
+    return n >= want && !strcasecmp(host + n - want, s_web->site) && (n == want || host[n - want - 1] == '.');
+}
+
+static void web_headers(esp_http_client_handle_t c) {
+    if (!s_web) return;
+    const bool ours = at_site(c);
+    for (const char* const* h = s_web->headers; h && h[0]; h += 2) {
+        if (ours) tr_http_header(c, h[0], h[1]);
+        else esp_http_client_delete_header(c, h[0]);
+    }
+    if (ours && s_web->cookie && s_web->cookie[0]) tr_http_header(c, "Cookie", s_web->cookie);
+    else esp_http_client_delete_header(c, "Cookie");
+}
+
+static esp_err_t on_event(esp_http_client_event_t* e) {
+    if (e->event_id == HTTP_EVENT_ON_HEADER && s_web && s_web->on_cookie && e->header_key && e->header_value &&
+        !strcasecmp(e->header_key, "Set-Cookie") && at_site(e->client))
+        s_web->on_cookie(s_web->arg, e->header_value);
+    return ESP_OK;
+}
+#endif
 
 esp_http_client_handle_t tr_http_take(const char* url, int timeout_ms, esp_http_client_method_t method,
                                           int tx_size) {
@@ -159,6 +210,9 @@ esp_http_client_handle_t tr_http_take(const char* url, int timeout_ms, esp_http_
         .buffer_size_tx = tx_size,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .method = method,
+#ifdef TREADER_FANQIE
+        .event_handler = on_event,
+#endif
 #if CONFIG_ESP_TLS_CLIENT_SESSION_TICKETS
         // 记住 TLS 会话：同一个句柄重连时走简化握手，省掉证书验证和密钥交换。/ Remember the TLS session: reconnecting
         // on the same handle takes the short handshake, skipping certificate checks and key exchange.
@@ -219,6 +273,9 @@ void tr_http_give(esp_http_client_handle_t c, bool done) {
     if (esp_http_client_get_url(c, url, sizeof(url)) != ESP_OK) url[0] = 0;
     const char* path = strstr(url, "://");
     path = path ? strchr(path + 3, '/') : NULL;
+#ifdef TREADER_FANQIE
+    if (s_web && path) url[strcspn(url, "?")] = 0;   // 登录口令在 ? 后面 / Login tokens follow the ?
+#endif
     // 总耗时、建连、等响应头、状态码、哪条连接和路径。/ Total, open, header wait, status, which connection and path.
     ESP_LOGI(TAG, "req %s %lld ms (open %lld, wait %lld) http=%d %s#%d %s", done ? "ok" : "fail",
              (long long)((esp_timer_get_time() - k->t0) / 1000), (long long)k->open_ms, (long long)k->wait_ms,
@@ -360,6 +417,9 @@ static esp_err_t auth_begin(esp_http_client_handle_t c, const char* name, const 
         if (esp_http_client_get_url(c, url, sizeof(url)) == ESP_OK) origin_of(url, here, sizeof(here));
         if (auth && auth[0] && home[0] && !strcasecmp(home, here)) tr_http_header(c, name, auth);
         else esp_http_client_delete_header(c, name);
+#ifdef TREADER_FANQIE
+        web_headers(c);
+#endif
         err = tr_http_begin(c, NULL, 0, length, status);
         if (err != ESP_OK) break;
         if (*status < 300 || *status >= 400) break;
@@ -461,8 +521,14 @@ esp_err_t tr_net_work_request(const tr_net_req_t* req, uint8_t** out, size_t* ou
     if (status) *status = 0;
     const int body_len = req->body ? (int)strlen(req->body) : 0;
     const bool post = req->body != NULL;
-    esp_http_client_handle_t c = tr_http_take(req->url, TIMEOUT_MS, post ? HTTP_METHOD_POST : HTTP_METHOD_GET, TX_BUF);
-    if (!c) return ESP_ERR_NO_MEM;
+    // 登录请求的头和地址都长，另开一条发送缓冲大的连接。/ Website requests have long headers and addresses: use a fresh
+    // connection with a larger send buffer.
+    if (req->site && !conn()->web) tr_http_drop();
+    conn()->web = req->site != NULL;
+    s_web = req->site ? req : NULL;
+    esp_http_client_handle_t c = tr_http_take(req->url, TIMEOUT_MS, post ? HTTP_METHOD_POST : HTTP_METHOD_GET,
+                                              req->site ? 2 * TX_BUF : TX_BUF);
+    if (!c) { s_web = NULL; return ESP_ERR_NO_MEM; }
     esp_err_t err;
     bool cut = false;
     if (post) {
@@ -470,6 +536,7 @@ esp_err_t tr_net_work_request(const tr_net_req_t* req, uint8_t** out, size_t* ou
         // configured address.
         tr_http_header(c, "Content-Type", "application/json");
         if (req->secret && req->secret[0]) tr_http_header(c, req->secret_name, req->secret);
+        web_headers(c);
         err = tr_http_begin(c, req->body, body_len, &length, &code);
         if (err == ESP_OK && (code == 401 || code == 403)) err = ESP_ERR_NOT_ALLOWED;
         else if (err == ESP_OK && (code < 200 || code >= 300)) err = ESP_ERR_NOT_FOUND;
@@ -506,6 +573,7 @@ esp_err_t tr_net_work_request(const tr_net_req_t* req, uint8_t** out, size_t* ou
     note(err, code, c);
     // 只收了开头的连接里还有没读完的内容，不能留着用。/ A connection cut short still holds unread data; do not keep it.
     tr_http_give(c, err == ESP_OK && !cut);
+    s_web = NULL;
     if (status) *status = code;
     if (err != ESP_OK || !out) { heap_caps_free(buf); return err; }
     buf[len] = 0;

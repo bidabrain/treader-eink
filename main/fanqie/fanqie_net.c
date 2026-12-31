@@ -21,7 +21,7 @@
 #include "book_progress.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
-#include "fanqie.h"
+#include "fanqie_sync.h"
 #include "tr_i18n.h"
 #include "treader_net.h"
 
@@ -51,6 +51,7 @@ typedef struct {
     char url[1600];
     char thumb[FQ_COVER_LEN];
     fq_book_t book;
+    fq_acc_work_t* acc;            // 没登录是 NULL / NULL without a login
 } work_t;
 
 static fq_book_t* s_hits;
@@ -486,11 +487,12 @@ static void run_check(work_t* w) {
         pending += fq_pending(&w->shelf[i]) > 0;
         still += w->shelf[i].missing > 0;
     }
-    char msg[96];
+    char msg[96];   // 状态里放得下的长度 / What the status holds
     if (still) snprintf(msg, sizeof(msg), T("%d 本还没下全，过一会儿再检查更新"), still);
     else if (fixed && !pending) snprintf(msg, sizeof(msg), T("补全了 %d 本"), fixed);
     else if (pending) snprintf(msg, sizeof(msg), T("%d 本有新章节"), pending);
     else snprintf(msg, sizeof(msg), "%s", T("都是最新的"));
+    fq_acc_sync_after(w->acc, w->shelf, w->shelf_n, msg, sizeof(msg));   // 登录了才做 / Only with a login
     tr_net_work_phase(TR_NET_DONE, msg);
 }
 
@@ -549,12 +551,14 @@ static void run(void* arg) {
     case FQ_CHECK: run_check(w); break;
     case FQ_UPDATE: run_update(w); break;
     case FQ_RANK: run_rank(w); break;
+    default: fq_acc_run(w->acc, w->op, w->text, w->shelf, w->shelf_n); break;
     }
 }
 
 static void done(void* arg) {
     work_t* w = arg;
     fq_wipe(&w->server, sizeof(w->server));
+    fq_acc_close(w->acc);
     heap_caps_free(w);
 }
 
@@ -566,11 +570,16 @@ esp_err_t fq_start(const fq_req_t* req) {
     if (req->book) w->book = *req->book;
     if (req->text) fq_copy(w->text, sizeof(w->text), req->text);
     if (req->cat) { w->cat = *req->cat; w->has_cat = true; }
+    const bool account = req->op >= FQ_LOGIN;
+    if (account || (req->op == FQ_CHECK && req->account && req->account->cookie[0])) {
+        w->acc = fq_acc_open(req->account, req->diffs, req->diff_n);
+        if (!w->acc) { heap_caps_free(w); return ESP_ERR_NO_MEM; }
+    }
     const bool server = fq_server_resolve(req->server, &w->server);
-    esp_err_t err = server || req->op == FQ_RANK ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
+    esp_err_t err = server || req->op == FQ_RANK || account ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
     // 书架在任务开始前读好；任务跑着的时候页面不动它。/ The shelf is read before the job starts; the page leaves it alone
     // while the job runs.
-    if (err == ESP_OK && (w->op == FQ_DOWNLOAD || w->op == FQ_CHECK || w->op == FQ_UPDATE)) {
+    if (err == ESP_OK && (w->op == FQ_DOWNLOAD || w->op == FQ_CHECK || w->op == FQ_UPDATE || account)) {
         tr_net_json_use_psram();
         w->shelf_n = fq_shelf_load(w->shelf, FQ_SHELF_MAX);
     }

@@ -1,3 +1,4 @@
 @SRC@/components/hangul_ime/hangul_ime.c
 @SRC@/main/ui/tr_kbd.c
 @SRC@/main/fanqie/fanqie_store.c
+@SRC@/main/fanqie/fanqie_sync.c
