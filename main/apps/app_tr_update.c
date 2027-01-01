@@ -69,8 +69,15 @@
 // the name) to leave room for the two sections below; at larger sizes TF file rows are a little tighter so one more
 // fits.
 #define INFO_H TR_S(76)
-#define ONLINE_Y (TR_HEAD_BOTTOM + 3 * INFO_H + TR_S(56))
-#define TF_TITLE_Y (ONLINE_Y + TR_S(180))
+// 大字时多出“更新内容”一行，就省掉“运行位置”，给 TF 卡文件留一行。/ At large sizes the "What's new" row takes the place of
+// "Running from", which keeps a TF card file on screen.
+#define INFO_ROWS (s_notes && ui_scale_pct >= 130 ? 2 : 3)
+#define ONLINE_Y (TR_HEAD_BOTTOM + INFO_ROWS * INFO_H + TR_S(56))
+// 读到更新内容时，在线那一段下面多一行“更新内容 ›”，TF 卡那一段往下让。/ With the changes read, the online section gains a
+// "What's new ›" row and the TF card section moves down.
+#define NOTES_ROW_Y (ONLINE_Y + TR_S(170))
+#define NOTES_ROW_H (s_notes ? TR_S(66) : 0)
+#define TF_TITLE_Y (ONLINE_Y + TR_S(180) + NOTES_ROW_H)
 #define LIST_TOP (TF_TITLE_Y + TR_S(54))
 #define ROW_H (ui_scale_pct == 100 ? 120 : TR_S(108))
 #define SHA_KEEP 8   // NVS 里记升级包 ELF 摘要的前几个字节 / Leading ELF digest bytes kept in NVS
@@ -78,7 +85,7 @@
 
 extern const app_desc_t app_tr_settings;
 
-typedef enum { V_LIST, V_CONFIRM, V_OTA_CONFIRM, V_WRITING, V_DONE } view_t;
+typedef enum { V_LIST, V_NOTES, V_CONFIRM, V_OTA_CONFIRM, V_WRITING, V_DONE } view_t;
 typedef enum { O_IDLE, O_CHECKING, O_LATEST, O_LOCAL_NEWER, O_AVAILABLE, O_DOWNLOADING, O_FAILED } online_t;
 
 typedef struct {
@@ -94,6 +101,8 @@ typedef struct {
 } fw_file_t;
 
 #define ONLINE_BTN ((EpdRect){TR_W - TR_MARGIN - TR_S(250), ONLINE_Y - TR_S(6), TR_S(250), TR_S(72)})
+
+static char* s_notes;           // 最新版的更新内容，PSRAM / The newest version's changes, PSRAM
 
 // 第 i 个文件行是否完整在屏幕里。/ Whether file row i fits on screen.
 static bool row_fits(int i) { return LIST_TOP + (i + 1) * ROW_H <= TR_H - 20; }
@@ -119,6 +128,7 @@ static int64_t s_done_ms;
 static online_t s_on;
 static tr_net_ota_info_t s_info;
 static bool s_has_info;
+static int s_notes_lang, s_notes_page;
 static bool s_reinstall;        // 线上与当前版本号相同 / Online and current versions match
 static uint32_t s_part;         // 卡上已下载的字节 / Bytes already on the card
 static char s_on_msg[256];
@@ -440,7 +450,13 @@ static void flash_download(void) {
 // 后台任务结束后收结果。/ Collect the result once the background job ends.
 static void finish_job(const tr_net_status_t* st) {
     if (!s_job_dl) {
-        if (st->phase == TR_NET_DONE && tr_net_ota_info(&s_info)) evaluate_check();
+        if (st->phase == TR_NET_DONE && tr_net_ota_info(&s_info)) {
+            heap_caps_free(s_notes);
+            s_notes = tr_net_ota_take_notes();
+            s_notes_lang = tr_lang();
+            if (s_view == V_NOTES) s_view = V_LIST;   // 正在看的旧内容已换掉 / The text on screen was replaced
+            evaluate_check();
+        }
         else fail_online(st->message[0] ? st->message : T("检查失败"));
         return;
     }
@@ -577,6 +593,37 @@ static void draw_online(uint8_t* fb) {
     if (note) tr_wrap(fb, TR_MARGIN, ONLINE_Y + TR_S(106), TR_W - 2 * TR_MARGIN, TR_S(24), TR_S(30), note, 2);
 }
 
+// 更新内容页：一条接一条，放不下就分页。/ The changes, one entry after another, paged when they do not fit.
+#define NOTES_PX TR_S(28)
+#define NOTES_LH TR_S(44)
+#define NOTES_TOP (TR_HEAD_BOTTOM + TR_S(10))
+#define NOTES_PAGER_Y (TR_H - TR_S(90))
+// 画第 page 页（fb 为 NULL 时只数），返回总页数。/ Draw a page (only count with a NULL fb); returns the page total.
+static int draw_notes_page(uint8_t* fb, int page) {
+    const int lines = (NOTES_PAGER_Y - TR_S(20) - NOTES_TOP) / NOTES_LH;
+    int n = 0;
+    for (const char* p = s_notes; p && *p; ++n) {
+        while (*p == '\n') ++p;   // 页首不留空行 / No blank lines at a page top
+        if (!*p) break;
+        p = tr_wrap_page(n == page ? fb : NULL, TR_MARGIN, NOTES_TOP, TR_W - 2 * TR_MARGIN, NOTES_PX, NOTES_LH, p, lines);
+    }
+    return n;
+}
+static void draw_notes(uint8_t* fb) {
+    char title[64];
+    tr_status_bar(fb);
+    snprintf(title, sizeof(title), T("%s 更新内容"), s_info.version);
+    tr_header(fb, T("系统升级"), title);
+    const int pages = draw_notes_page(fb, s_notes_page);
+    if (pages > 1) tr_pager(fb, NOTES_PAGER_Y, s_notes_page, pages);
+}
+static app_redraw_t turn_notes(int dir) {
+    const int next = s_notes_page + dir;
+    if (next < 0 || next >= draw_notes_page(NULL, -1)) return APP_REDRAW_NONE;
+    s_notes_page = next;
+    return APP_REDRAW_PAGE;
+}
+
 static void draw_list(uint8_t* fb) {
     draw_header(fb, true);
     const esp_app_desc_t* app = esp_app_get_description();
@@ -584,16 +631,20 @@ static void draw_list(uint8_t* fb) {
     char line[96];
     snprintf(line, sizeof(line), T("%s（%s %s）"), app->version, app->date, app->time);
     tr_surface(fb, (EpdRect){TR_MARGIN - TR_S(16), TR_HEAD_BOTTOM - TR_S(6), TR_W - 2 * TR_MARGIN + 2 * TR_S(16),
-                             3 * INFO_H + TR_S(8)});
+                             INFO_ROWS * INFO_H + TR_S(8)});
     info_row(fb, TR_HEAD_BOTTOM, T("当前版本"), line);
-    info_row(fb, TR_HEAD_BOTTOM + INFO_H, T("运行位置"), running ? running->label : "—");
+    if (INFO_ROWS == 3) info_row(fb, TR_HEAD_BOTTOM + INFO_H, T("运行位置"), running ? running->label : "—");
     int pct;
     bool ok = battery_ok(&pct);
     if (pct >= 0) snprintf(line, sizeof(line), "%d%%%s", pct, ok ? "" : T(" · 低于 30%，请先充电"));
     else snprintf(line, sizeof(line), T("未知"));
-    info_row(fb, TR_HEAD_BOTTOM + 2 * INFO_H, T("电量"), line);
-    if (s_msg[0]) tr_text(fb, TR_MARGIN, TR_HEAD_BOTTOM + 3 * INFO_H + TR_S(14), TR_S(28), s_msg, EPD_DRAW_ALIGN_LEFT, true);
+    info_row(fb, TR_HEAD_BOTTOM + (INFO_ROWS - 1) * INFO_H, T("电量"), line);
+    if (s_msg[0]) tr_text(fb, TR_MARGIN, TR_HEAD_BOTTOM + INFO_ROWS * INFO_H + TR_S(14), TR_S(28), s_msg, EPD_DRAW_ALIGN_LEFT, true);
     draw_online(fb);
+    if (s_notes) {
+        tr_text(fb, TR_MARGIN, NOTES_ROW_Y + TR_S(14), TR_S(28), T("这一版更新了什么"), EPD_DRAW_ALIGN_LEFT, true);
+        tr_text(fb, TR_W - TR_MARGIN, NOTES_ROW_Y + TR_S(14), TR_S(28), "›", EPD_DRAW_ALIGN_RIGHT, true);
+    }
     // 浅色细线隔开在线和本地两块。/ A light hairline between the online and local blocks.
     tr_hline(fb, TF_TITLE_Y - TR_S(14), TR_MARGIN, TR_W - 2 * TR_MARGIN, true);
     caption(fb, TF_TITLE_Y, T("TF 卡升级"));
@@ -699,6 +750,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     ui_clear_page(fb);
     switch (s_view) {
     case V_LIST: draw_list(fb); break;
+    case V_NOTES: draw_notes(fb); break;
     case V_CONFIRM:
     case V_OTA_CONFIRM:
         draw_list(fb);
@@ -734,6 +786,11 @@ static app_redraw_t touch_online(void) {
 static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const int x = touch->x, y = touch->y;
     if (s_view == V_WRITING || s_view == V_DONE) return APP_REDRAW_NONE;
+    if (s_view == V_NOTES) {
+        if (tr_header_hit((uint16_t)x, (uint16_t)y)) { s_view = V_LIST; return APP_REDRAW_PAGE; }
+        const int dir = tr_pager_hit(NOTES_PAGER_Y, (uint16_t)x, (uint16_t)y);
+        return dir ? turn_notes(dir) : APP_REDRAW_NONE;
+    }
     if (s_view == V_LIST && tr_header_hit((uint16_t)x, (uint16_t)y)) {
         ctx->request_app = &app_tr_settings;
         return APP_REDRAW_NONE;
@@ -762,6 +819,11 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
     const EpdRect btn = ONLINE_BTN;
     const EpdRect hit = {btn.x - TR_S(20), btn.y - TR_S(16), btn.width + TR_S(20), btn.height + TR_S(32)};
     if (ui_rect_hit(hit, (uint16_t)x, (uint16_t)y)) return touch_online();
+    if (s_notes && y >= NOTES_ROW_Y && y < NOTES_ROW_Y + NOTES_ROW_H) {
+        s_notes_page = 0;
+        s_view = V_NOTES;
+        return APP_REDRAW_PAGE;
+    }
     if (!s_target || y < LIST_TOP) return APP_REDRAW_NONE;
     // 在线升级在跑时不碰 TF 卡列表。/ Leave the TF list alone while the online upgrade runs.
     if (s_on == O_CHECKING || s_on == O_DOWNLOADING) return APP_REDRAW_NONE;
@@ -775,9 +837,14 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
 
 static app_redraw_t on_key(app_ctx_t* ctx, int key) {
     if (key != UI_KEY_1 || s_view == V_WRITING || s_view == V_DONE) return APP_REDRAW_NONE;
-    if (s_view == V_CONFIRM || s_view == V_OTA_CONFIRM) { s_view = V_LIST; return APP_REDRAW_PAGE; }
+    if (s_view == V_CONFIRM || s_view == V_OTA_CONFIRM || s_view == V_NOTES) { s_view = V_LIST; return APP_REDRAW_PAGE; }
     ctx->request_app = &app_tr_settings;
     return APP_REDRAW_NONE;
+}
+
+static app_redraw_t on_page(app_ctx_t* ctx, int dir) {
+    (void)ctx;
+    return s_view == V_NOTES ? turn_notes(dir) : APP_REDRAW_NONE;
 }
 
 static EpdRect area_hint(app_ctx_t* ctx) {
@@ -809,6 +876,8 @@ static app_redraw_t tick_online(app_ctx_t* ctx) {
         // 每 2% 局部刷一次。/ Partial refresh every 2%.
         if (!phase_changed && pct / 2 == s_dl_drawn / 2) return APP_REDRAW_NONE;
         s_dl_drawn = pct;
+        // 看更新内容时不为进度刷屏。/ Reading the changes, the progress does not refresh the screen.
+        if (s_view == V_NOTES) return APP_REDRAW_NONE;
         render(ctx, ctx->fb);
         return phase_changed ? APP_REDRAW_PAGE : APP_REDRAW_AREA;
     }
@@ -862,6 +931,8 @@ static void on_enter(app_ctx_t* ctx) {
     // 上次离开时停下的检查或下载，回来显示可以接着做的状态。/ A job stopped on the last exit shows as resumable.
     if (s_on == O_CHECKING || s_on == O_DOWNLOADING) stop_online();
     if (s_has_info && card_mounted()) refresh_part();
+    // 换了界面语言，旧语言的内容不要，下次检查再读。/ After a language change drop the old text; the next check reads it again.
+    if (s_notes && s_notes_lang != (int)tr_lang()) { heap_caps_free(s_notes); s_notes = NULL; }
     scan();
 }
 
@@ -902,6 +973,7 @@ const app_desc_t app_tr_update = {
     .on_media_lost = on_media_lost,
     .on_touch = on_touch,
     .on_key = on_key,
+    .on_page = on_page,
     .on_tick = on_tick,
     .area_hint = area_hint,
 };

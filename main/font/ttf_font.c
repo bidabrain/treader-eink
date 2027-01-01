@@ -1861,6 +1861,50 @@ static void load_narrow_quotes(const uint8_t* header, size_t header_len) {
     }
 }
 
+/* ---- 全角标点的空白 / Blanks in full-width marks ---- */
+
+// 前 MARK_OPENING 个是左标点，空白在左边；其余在右边。/ The first MARK_OPENING are opening marks with the blank on the left;
+// the rest have it on the right.
+#define MARK_OPENING 11
+static const uint16_t MARK_CP[] = {
+    0x2018, 0x201C, 0x3008, 0x300A, 0x300C, 0x300E, 0x3010, 0x3014, 0xFF08, 0xFF3B, 0xFF5B,
+    0x2019, 0x201D, 0x3001, 0x3002, 0x3009, 0x300B, 0x300D, 0x300F, 0x3011, 0x3015, 0xFF01, 0xFF09, 0xFF0C, 0xFF0E, 0xFF1A,
+    0xFF1B, 0xFF1F, 0xFF3D, 0xFF5D,
+};
+#define MARK_COUNT (sizeof(MARK_CP) / sizeof(MARK_CP[0]))
+static uint16_t s_mark_trim[MARK_COUNT];   // 字体单位 / Font units
+
+// 打开字体后量一遍：只读字形头里的外框，不取轮廓。留 6% 字宽的边，至少能收八分之一字才算。
+// Measured once after a font opens, reading only the box in the glyph header and no outlines. A 6% side stays, and a blank
+// under an eighth of a character does not count.
+static void load_mark_trims(void) {
+    const int em = be16(font_info.data + font_info.head + 18);
+    memset(s_mark_trim, 0, sizeof(s_mark_trim));
+    for (size_t i = 0; i < MARK_COUNT; i++) {
+        const int gid = stbtt_FindGlyphIndex(&font_info, MARK_CP[i]);
+        uint8_t box[10];
+        int advance = 0, lsb = 0;
+        if (gid <= 0 || gid >= num_glyphs || file_glyph_len(gid) < sizeof(box) ||
+            !file_read_at(file_glyf_off + file_glyph_off(gid), box, sizeof(box))) continue;
+        stbtt_GetGlyphHMetrics(&font_info, gid, &advance, &lsb);
+        if (advance * 10 <= em * 7) continue;   // 本来就窄 / Already narrow
+        const int blank = i < MARK_OPENING ? (int16_t)be16(box + 2) : advance - (int16_t)be16(box + 6);
+        int trim = blank - em * 6 / 100;
+        if (trim > em / 2) trim = em / 2;
+        if (trim >= em / 8) s_mark_trim[i] = (uint16_t)trim;
+    }
+}
+
+int ttf_punct_trim_px(int pixel_height, uint32_t codepoint, bool* opening) {
+    if (!font_ready) return 0;
+    for (size_t i = 0; i < MARK_COUNT; i++) {
+        if (MARK_CP[i] != codepoint) continue;
+        if (opening) *opening = i < MARK_OPENING;
+        return (int)(s_mark_trim[i] * stbtt_ScaleForPixelHeight(&font_info, (float)clamp_px(pixel_height)));
+    }
+    return 0;
+}
+
 static int glyph_index(uint32_t codepoint) {
     if (codepoint >= TTF_NARROW_BASE) {
         const narrow_quote_t* q = narrow_quote(codepoint);
@@ -2304,6 +2348,7 @@ static esp_err_t load_opened_font(void) {
     }
 
     load_narrow_quotes(header, sizeof(header));
+    load_mark_trims();
     font_ready = true;
     ESP_LOGI(
         TAG, "%s %s, %d glyphs, glyf %u KB%s, gvar %u KB%s, working %u KB",

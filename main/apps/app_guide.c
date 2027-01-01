@@ -2,11 +2,11 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 中文：使用指南：欢迎、显示大小、按键、四个标签、看书操作、放书的办法、其他功能、收尾，一屏一页。第一次开机选完语言
+ * 中文：使用指南：欢迎、显示大小、按键、四个标签、看书操作、排版预设、放书的办法、其他功能、收尾，一屏一页。第一次开机选完语言
  * 接着放（没看完就断电，下次开机从头再放），看完或跳过后进阅读首页，最后一页能先去连 Wi-Fi；之后从 设置 › 电源与设备
  * › 使用指南 再看，看完回设置。翻页用底部按钮、左右滑、返回键和下一个键或实体翻页键。按键那一页的左中右照板子实际的位置写。
  *
- * English: The guide: welcome, display size, keys, the four tabs, reading gestures, ways to add books, more features and
+ * English: The guide: welcome, display size, keys, the four tabs, reading gestures, layout presets, ways to add books, more features and
  * a last page, one screen each. The first boot plays it after the language choice (a power cut before the end replays
  * it next boot) and goes on to the reading home when finished or skipped, with a Wi-Fi shortcut on the last page; later
  * it opens from Settings › Power & device › Guide and returns there. Turn pages with the bottom buttons, swipes, the
@@ -34,7 +34,7 @@
 extern const app_desc_t app_transfer;
 void app_transfer_open_wifi(void);
 
-typedef enum { G_WELCOME, G_SIZE, G_KEYS, G_TABS, G_READ, G_BOOKS, G_MORE, G_DONE, G_COUNT } guide_page_t;
+typedef enum { G_WELCOME, G_SIZE, G_KEYS, G_TABS, G_READ, G_LAYOUT, G_BOOKS, G_MORE, G_DONE, G_COUNT } guide_page_t;
 
 static int s_page;
 static bool s_first;      // 第一次开机，看完进首页 / First boot: ends at the reading home
@@ -58,7 +58,7 @@ typedef struct {
     const char* text;    ///< 已翻译 / Already translated
 } entry_t;
 
-enum { MARK_BACK = 1000, MARK_NEXT, MARK_VOLUME, MARK_BOOT, MARK_SWIPE, MARK_HOLD };
+enum { MARK_BACK = 1000, MARK_NEXT, MARK_VOLUME, MARK_BOOT, MARK_SWIPE, MARK_HOLD, MARK_DENSE, MARK_BOOK, MARK_AIRY };
 
 #define ENTRY_MAX 7
 #define ENTRY_LINES 3
@@ -67,6 +67,28 @@ enum { MARK_BACK = 1000, MARK_NEXT, MARK_VOLUME, MARK_BOOT, MARK_SWIPE, MARK_HOL
 static int entry_height(const entry_t* e, int pct) {
     const int px = TR_S(26) * pct / 100, lines = tr_wrap(NULL, 0, 0, TEXT_W - ICON_COL, px, px * 7 / 5, e->text, ENTRY_LINES);
     return TR_S(32) * pct / 100 + TR_S(10) + lines * (px * 7 / 5);
+}
+
+// 一张缩小的书页，画出三套预设的样子：密排满页细线，纸书有居中的章名和首字，疏朗行少、边宽、段落分开。/ A tiny page for each
+// preset: Dense full of lines, Book with a centered title and a drop cap, Airy with few lines, wide margins and a gap.
+static void draw_mini_page(uint8_t* fb, int mark, int cx, int cy) {
+    const int w = TR_S(44), h = TR_S(58), t = TR_S(2), x = cx - w / 2, y = cy - TR_S(18);
+    const int m = mark == MARK_DENSE ? TR_S(5) : mark == MARK_BOOK ? TR_S(8) : TR_S(11), lw = w - 2 * m;
+    epd_draw_rect((EpdRect){x, y, w, h}, UI_GRAY_BLACK, fb);
+#define MINI(px, py, pw) epd_fill_rect((EpdRect){x + m + (px), y + (py), (pw), t}, UI_GRAY_BLACK, fb)
+    if (mark == MARK_DENSE) {
+        for (int i = 0; i < 9; i++) MINI(0, TR_S(6) + i * TR_S(5), i == 4 || i == 8 ? lw / 2 : lw);
+    } else if (mark == MARK_AIRY) {
+        static const int Y[4] = {10, 19, 34, 43};
+        for (int i = 0; i < 4; i++) MINI(0, TR_S(Y[i]), i & 1 ? lw * 2 / 3 : lw);
+    } else {
+        const int cap = TR_S(8);
+        epd_fill_rect((EpdRect){cx - TR_S(8), y + TR_S(9), TR_S(16), TR_S(3)}, UI_GRAY_BLACK, fb);
+        epd_fill_rect((EpdRect){x + m, y + TR_S(20), cap, cap}, UI_GRAY_BLACK, fb);
+        for (int i = 0; i < 2; i++) MINI(cap + TR_S(3), TR_S(20) + i * TR_S(6), lw - cap - TR_S(3));
+        for (int i = 2; i < 5; i++) MINI(i == 3 ? TR_S(5) : 0, TR_S(20) + i * TR_S(6) + TR_S(2), i == 3 ? lw - TR_S(5) : i == 4 ? lw * 2 / 3 : lw);
+    }
+#undef MINI
 }
 
 static void draw_mark(uint8_t* fb, int mark, int cx, int cy) {
@@ -79,6 +101,9 @@ static void draw_mark(uint8_t* fb, int mark, int cx, int cy) {
         break;
     case MARK_VOLUME: tr_text(fb, cx, cy - TR_S(20), TR_S(30), "+ -", EPD_DRAW_ALIGN_CENTER, true); break;
     case MARK_BOOT: tr_text(fb, cx, cy - TR_S(12), TR_S(17), "BOOT", EPD_DRAW_ALIGN_CENTER, true); break;
+    case MARK_DENSE:
+    case MARK_BOOK:
+    case MARK_AIRY: draw_mini_page(fb, mark, cx, cy); break;
     case MARK_HOLD:
         tr_radio(fb, cx, cy, true);
         break;
@@ -217,6 +242,16 @@ static void draw_read(uint8_t* fb) {
     draw_entries(fb, box.y + box.height + TR_S(12), e, 3);
 }
 
+static void draw_layout(uint8_t* fb) {
+    const entry_t e[] = {
+        {MARK_DENSE, T("密排"), T("行距和页边距都小，一页放的字最多")},
+        {MARK_BOOK, T("纸书"), T("像正式出版的书：章名居中、首行缩进、章首大字。新装默认用这套")},
+        {MARK_AIRY, T("疏朗"), T("行距和页边距都大，段落分得开，看着轻松")},
+        {TR_ICON_FONT, T("自己调"), T("字体、行距、页边距、章节标题这些，也能一项一项改")},
+    };
+    draw_entries(fb, draw_intro(fb, T("有三套排版可以选：看书时点中间打开工具条，点“排版”，第一行就是。")), e, 4);
+}
+
 static void draw_books(uint8_t* fb) {
     entry_t e[ENTRY_MAX];
     int n = 0;
@@ -250,7 +285,7 @@ static void draw_done(uint8_t* fb) {
 
 static const char* page_title(int page) {
     static const char* const TITLES[G_COUNT] = {
-        "", N_("显示大小"), N_("认识按键"), N_("四个标签"), N_("翻页和工具条"), N_("把书放进来"), N_("还能做这些"), N_("准备好了"),
+        "", N_("显示大小"), N_("认识按键"), N_("四个标签"), N_("翻页和工具条"), N_("选一套排版"), N_("把书放进来"), N_("还能做这些"), N_("准备好了"),
     };
     return T(TITLES[page]);
 }
@@ -294,6 +329,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     case G_KEYS: draw_keys(fb); break;
     case G_TABS: draw_tabs(fb); break;
     case G_READ: draw_read(fb); break;
+    case G_LAYOUT: draw_layout(fb); break;
     case G_BOOKS: draw_books(fb); break;
     case G_MORE: draw_more(fb); break;
     default: draw_done(fb); break;

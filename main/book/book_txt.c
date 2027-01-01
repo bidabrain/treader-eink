@@ -70,7 +70,7 @@ static esp_err_t reset(reader_t *r, book_txt_t *b, uint32_t offset) {
 }
 // 章节标题：“Chapter 12”，或“第”+ 数字 + 章节卷回集部篇；“第”、数字和“章”之间可以有空格（“第 12 章”）。
 // A chapter title: "Chapter 12", or 第 + a number + one of 章节卷回集部篇; blanks may separate the three ("第 12 章").
-static bool heading(const char *s) {
+bool book_txt_is_title(const char *s) {
     if (!strncmp(s, "Chapter", 7)) {
         s += 7; while (*s == ' ' || *s == '\t') ++s;
         return isdigit((unsigned char)*s) != 0;
@@ -103,7 +103,7 @@ static esp_err_t index_book(reader_t *r, book_txt_t *b) {
     uint32_t start = b->bom, cp;
     while (next(r, &cp)) {
         if (cp == '\n') {
-            if (total <= TITLE_LINE_MAX && heading(line) && !add(b, start, line)) too_many = true;
+            if (total <= TITLE_LINE_MAX && book_txt_is_title(line) && !add(b, start, line)) too_many = true;
             start = r->offset; len = 0; total = 0; line[0] = 0; full = false;
         } else if (cp != '\r' && !(total == 0 && (cp == ' ' || cp == '\t' || cp == 0x3000))) {
             char bytes[4]; size_t n = encode(cp, bytes);
@@ -113,7 +113,7 @@ static esp_err_t index_book(reader_t *r, book_txt_t *b) {
         }
     }
     if (ferror(b->file)) return ESP_FAIL;
-    if (total <= TITLE_LINE_MAX && heading(line) && !add(b, start, line)) too_many = true;
+    if (total <= TITLE_LINE_MAX && book_txt_is_title(line) && !add(b, start, line)) too_many = true;
     bool fallback = b->count < 2 || too_many;
     if (b->count) b->entries[0].offset = 0;
     for (size_t i = 0; i < b->count; ++i) {

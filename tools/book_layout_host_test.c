@@ -33,6 +33,12 @@ int ttf_text_width_px(int px, const char* text) {
     measure_calls++;
     return width;
 }
+// 假标点：“，。」”右边、“「“”左边各有半个字空白。/ Fake marks: half a character blank on the right of ，。」 and the left of
+// 「 and the opening quote.
+int ttf_punct_trim_px(int px, uint32_t cp, bool* opening) {
+    *opening = cp == 0x300C || cp == 0x201C;
+    return *opening || cp == 0xFF0C || cp == 0x3002 || cp == 0x300D ? px / 2 : 0;
+}
 int ttf_ascender_px(int px) { return px; }
 static int weight = 400, slant;
 static size_t bold_draws, italic_draws;
@@ -283,6 +289,159 @@ static void hyphen_tests(void) {
     assert(book_layout_build_blocks(text, strlen(text), &heading, 1, r, 10));
     draw_all(r);
     assert(!strchr(drawn, '-'));
+    book_layout_free();
+}
+
+// 中文行的疏密：标点挨着收半字，行首行尾也收；段末一行沿用上一行字距。/ Chinese line density: marks give up half a
+// character next to each other and at line edges; a paragraph's last line repeats the spacing above.
+// 章节标题样式和首字下沉。/ Chapter title styles and the drop cap.
+static void decor_tests(void) {
+    uint8_t fb = 0;
+    const EpdRect r = {0, 0, 100, 300};
+    const char text[] = "第一章\n甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥甲乙丙丁戊己庚辛壬癸\n短段";
+    const size_t body = strlen("第一章\n");
+    const blk_t b[2] = {{.len = body - 1, .title = true}, {.offset = body, .len = strlen(text) - body}};
+    book_layout_set_style(150, 0, true, false, false);
+    // 都关着：和没有标记时一模一样。/ Both off: exactly as without the mark.
+    assert(book_layout_build_blocks(text, strlen(text), b, 2, r, 10));
+    const uint64_t plain = book_layout_key(1);
+    draw_n = 0; drawn[0] = 0;
+    book_layout_draw_page(&fb, 0, r, 10);
+    assert(!strncmp(drawn, "第一章", 9) && draw_x[0] == 20);
+    // TXT 多出来的标题块在“原样”下不能改变任何排版。/ The title block TXT gains changes nothing under "plain".
+    for (int k = 0; k < 24; ++k) {
+        book_layout_set_style(150, k % 3, k & 4, k & 8, k / 16);
+        const EpdRect q = {0, 0, 87, 97};
+        static uint32_t starts[64];
+        static char old[sizeof(drawn)];
+        assert(book_layout_build(text, strlen(text), q, 10));
+        const size_t n = book_layout_page_count();
+        assert(n < 64 && book_layout_copy_pages(starts, 64) == n);
+        draw_n = 0; drawn[0] = 0;
+        book_layout_draw_page(&fb, 0, q, 10);
+        strcpy(old, drawn);
+        const int old_n = draw_n, x1 = draw_x[1];
+        assert(book_layout_build_blocks(text, strlen(text), b, 2, q, 10) && book_layout_page_count() == n);
+        for (size_t i = 0; i < n; ++i) assert(book_layout_page_start_offset(i) == starts[i]);
+        draw_n = 0; drawn[0] = 0;
+        book_layout_draw_page(&fb, 0, q, 10);
+        assert(!strcmp(old, drawn) && draw_n == old_n && draw_x[1] == x1);
+    }
+    book_layout_set_style(150, 0, true, false, false);
+    // 居中：标题 13 像素一个字，39 宽，从 30 起；首字单独画在最左，后两行让开它，第三行回到左边。
+    // Centered: the title is 13 px a character, 39 wide from x=30; the cap is drawn alone at the left, two rows step aside
+    // and the third returns.
+    book_layout_set_decor(BOOK_TITLE_CENTER, true);
+    assert(book_layout_build_blocks(text, strlen(text), b, 2, r, 10));
+    assert(book_layout_key(1) != plain);
+    draw_n = 0; drawn[0] = 0;
+    book_layout_draw_page(&fb, 0, r, 10);
+    assert(draw_x[0] >= 29 && draw_x[0] <= 31 && draw_x[1] == 0);
+    assert(!strncmp(drawn, "第一章甲乙丙丁", 21));
+    // 首字、后两行合起来文字一个不少。/ The cap and the rows together lose no text.
+    size_t shown = strlen(drawn), breaks = 0;
+    for (const char* p = text; *p; ++p) breaks += *p == '\n';
+    assert(shown == strlen(text) - breaks);
+    // 引号开头、太短的段不放大字。/ No cap for paragraphs opening with a quote or too short.
+    const char quote[] = "第一章\n“乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥甲乙丙丁戊己庚辛壬癸", brief[] = "第一章\n甲乙丙";
+    const char* const none[2] = {quote, brief};
+    for (int i = 0; i < 2; ++i) {
+        const size_t n = strlen(none[i]);
+        const blk_t c[2] = {{.len = body - 1, .title = true}, {.offset = body, .len = n - body}};
+        assert(book_layout_build_blocks(none[i], n, c, 2, r, 10));
+        draw_n = 0; drawn[0] = 0;
+        book_layout_draw_page(&fb, 0, r, 10);
+        assert(draw_x[1] == 20);
+    }
+    // 各种样式、宽高都能排完，页首递增；两行放不下时也不卡住。/ Every style, width and height paginates to the end with
+    // increasing page starts, even when the cap's two rows do not fit.
+    for (int s = BOOK_TITLE_PLAIN; s <= BOOK_TITLE_LINE; ++s)
+        for (int w = 40; w <= 130; w += 15) for (int h = 15; h <= 200; h += 13) {
+            book_layout_set_decor((book_title_t)s, true);
+            assert(book_layout_build_blocks(text, strlen(text), b, 2, (EpdRect){0, 0, w, h}, 10));
+            assert(book_layout_complete());
+            for (size_t k = 1; k < book_layout_page_count(); ++k)
+                assert(book_layout_page_start_offset(k) > book_layout_page_start_offset(k - 1));
+        }
+    book_layout_set_decor(BOOK_TITLE_PLAIN, false);
+    book_layout_free();
+}
+
+static void mark_tests(void) {
+    uint8_t fb = 0;
+    book_layout_set_style(150, 0, false, false, false);
+    EpdRect r = {0, 0, 50, 300};
+    // 甲。」乙 是 40 - 5 = 35，“」乙”从 15 画起。/ The four take 40 - 5 = 35, the last two drawing from 15.
+    const char pair[] = "甲。」乙";
+    assert(book_layout_build(pair, strlen(pair), r, 10));
+    draw_n = 0; drawn[0] = 0;
+    book_layout_draw_page(&fb, 0, r, 10);
+    assert(!strcmp(drawn, pair) && draw_n == 2 && draw_x[1] == 15);
+    // 行尾的逗号只占半格：45 宽放得下“甲乙丙丁，”，44 放不下，“丁，”一起到下一行。/ A comma at the line end takes half a
+    // cell: five fit in 45 but not in 44, where the comma takes the character before it down.
+    const char tail[] = "甲乙丙丁，戊己";
+    assert(book_layout_build(tail, strlen(tail), (EpdRect){0, 0, 45, 15}, 10) && book_layout_page_start_offset(1) == 15);
+    assert(book_layout_build(tail, strlen(tail), (EpdRect){0, 0, 44, 15}, 10) && book_layout_page_start_offset(1) == 9);
+    // 折到行首的左括号往左收半字（正文从 x=20 起），段首的不收。/ An opening mark wrapped to a line start moves half a
+    // character left (the body starts at x=20); one at a paragraph start does not.
+    const char open[] = "「甲乙丙丁「戊己";
+    r = (EpdRect){20, 0, 50, 300};
+    assert(book_layout_build(open, strlen(open), r, 10));
+    draw_n = 0;
+    book_layout_draw_page(&fb, 0, r, 10);
+    assert(draw_n == 2 && draw_x[0] == 20 && draw_x[1] == 15);
+    // 预排格式不收。/ Preformatted text keeps full cells.
+    const blk_t pre = {.offset = 0, .len = (uint32_t)strlen(pair), .pre = true};
+    assert(book_layout_build_blocks(pair, strlen(pair), &pre, 1, r, 10));
+    draw_n = 0;
+    book_layout_draw_page(&fb, 0, r, 10);
+    assert(draw_n == 1);
+    // 54 宽放 5 字余 4，四处各加 1；段末两个字之间也加 1。/ Five characters in 54 leave 4, one per gap; the last line's two
+    // characters get the same one pixel.
+    const char para[] = "甲乙丙丁戊己庚";
+    r = (EpdRect){0, 0, 54, 300};
+    assert(book_layout_build(para, strlen(para), r, 10));
+    draw_n = 0;
+    book_layout_draw_page(&fb, 0, r, 10);
+    assert(draw_n == 7 && draw_x[4] == 44 && draw_x[5] == 0 && draw_x[6] == 11);
+    // 新的一段从头算，不沿用。/ A new paragraph does not inherit it.
+    const char two[] = "甲乙丙丁戊己庚\n辛壬";
+    assert(book_layout_build(two, strlen(two), r, 10));
+    draw_n = 0;
+    book_layout_draw_page(&fb, 0, r, 10);
+    assert(draw_n == 8 && draw_x[7] == 0);
+    book_layout_free();
+}
+
+// 换页：页高 10 行、每行 2 字。/ Page breaks: ten rows a page, two characters a row.
+static void keep_tests(void) {
+    book_layout_set_style(150, 0, false, false, false);
+    const EpdRect r = {0, 0, 20, 150};
+    char text[400];
+    // n 个一行的段，后面接一段 m 行。/ n one-row paragraphs, then one of m rows.
+#define FILL(n, m) do { text[0] = 0; for (int i = 0; i < (n); ++i) strcat(text, "a\n"); \
+                        for (int i = 0; i < (m); ++i) strcat(text, "甲乙"); } while (0)
+#define SECOND() (assert(book_layout_build(text, strlen(text), r, 10)), book_layout_page_start_offset(1))
+    FILL(9, 4); assert(SECOND() == 18);            // 只剩段首一行：整段下去 / Lone first line: the paragraph moves
+    FILL(8, 4); assert(SECOND() == 16 + 12);       // 两行加两行：不动 / Two and two: unchanged
+    FILL(7, 4); assert(SECOND() == 14 + 12);       // 段末一行：带一行陪它 / Lone last line: one more goes along
+    FILL(8, 3); assert(SECOND() == 16 + 6);        // 三行拆成一加二，只让一行 / Three split one and two, giving up one row
+    FILL(10, 2); assert(SECOND() == 20);           // 段界处换页不动 / A break between paragraphs stays
+    // 标题在页底跟着正文走；分批排和一次排完结果一样。/ A heading at the page bottom follows its text; laying out in batches
+    // gives the same pages.
+    FILL(9, 3);
+    blk_t b[11];
+    for (int i = 0; i < 10; ++i) b[i] = (blk_t){.offset = (uint32_t)i * 2, .len = i < 9 ? 1 : 18};
+    b[8].level = 2;
+    assert(book_layout_build_blocks(text, strlen(text), b, 10, r, 10) && book_layout_page_start_offset(1) == 16);
+    assert(book_layout_begin_blocks(text, strlen(text), b, 10, r, 10));
+    while (!book_layout_complete()) assert(book_layout_extend(1));
+    assert(book_layout_page_count() == 2 && book_layout_page_start_offset(1) == 16);
+    // 前面都是标题时不让出大半页。/ Mostly headings: the page is not given up.
+    for (int i = 0; i < 9; ++i) b[i].level = 2;
+    assert(book_layout_build_blocks(text, strlen(text), b, 10, r, 10) && book_layout_page_start_offset(1) >= 12);
+#undef FILL
+#undef SECOND
     book_layout_free();
 }
 
@@ -546,6 +705,9 @@ int main(void) {
     assert(draw_n == 2 && draw_x[0] == 0);
     style_tests();
     object_tests();
+    mark_tests();
+    decor_tests();
+    keep_tests();
     cache_tests();
     hyphen_tests();
     density_tests();

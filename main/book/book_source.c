@@ -12,6 +12,7 @@
 #include "book_source_internal.h"
 #include "book_epub.h"
 #include "book_mobi.h"
+#include "esp_heap_caps.h"
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -83,12 +84,50 @@ esp_err_t book_chapter_load(size_t i, char **utf8, size_t *len) {
     if (!s_book.file || i >= s_book.count) return ESP_ERR_INVALID_ARG;
     return book_txt_load(&s_book, i, utf8, len);
 }
+// 章节第一段有字的文字读起来是标题就记下来，给标题样式用。TXT 没有块表，是标题时才建两块：标题行和其余正文；内存不够就
+// 不建，照旧按正文排。
+// Mark the chapter's first paragraph with text when it reads like a title, for the title styles. TXT has no block table, so
+// one of two blocks (the title line and the rest) is made only for a title; without memory the text lays out as before.
+#define TITLE_BYTES_MAX 120
+static bool reads_like_title(const char *s, size_t len) {
+    while (len && (*s == ' ' || *s == '\t' || *s == '\r')) { ++s; --len; }
+    while (len >= 3 && !memcmp(s, "\xe3\x80\x80", 3)) { s += 3; len -= 3; }
+    if (!len || len > TITLE_BYTES_MAX) return false;
+    char line[TITLE_BYTES_MAX + 1];
+    memcpy(line, s, len);
+    line[len] = 0;
+    return book_txt_is_title(line);
+}
+static void mark_title(html_text_t *t) {
+    if (!t->utf8 || !t->len) return;
+    if (t->blocks) {
+        for (size_t i = 0; i < t->count; ++i) {
+            blk_t *b = &t->blocks[i];
+            if (b->image_src || b->len < 4) continue;
+            b->title = !b->level && !b->heading && reads_like_title(t->utf8 + b->offset, b->len);
+            return;
+        }
+        return;
+    }
+    const char *nl = memchr(t->utf8, '\n', t->len);
+    const size_t first = nl ? (size_t)(nl - t->utf8) : t->len;
+    if (!first || !reads_like_title(t->utf8, first)) return;
+    const size_t n = first + 1 < t->len ? 2 : 1;
+    blk_t *b = heap_caps_calloc(n, sizeof(*b), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!b) return;
+    b[0].len = n == 2 ? first : t->len;
+    b[0].title = true;
+    if (n == 2) { b[1].offset = first + 1; b[1].len = t->len - first - 1; }
+    t->blocks = b;
+    t->count = n;
+}
 esp_err_t book_chapter_load_blocks(size_t i, html_text_t *out) {
     if (!out) return ESP_ERR_INVALID_ARG;
     memset(out, 0, sizeof(*out));
-    if (s_epub) return book_epub_load(s_epub, i, out);
-    if (s_mobi) return book_mobi_load(s_mobi, i, out);
-    return book_chapter_load(i, &out->utf8, &out->len);
+    const esp_err_t err = s_epub ? book_epub_load(s_epub, i, out) : s_mobi ? book_mobi_load(s_mobi, i, out)
+                                 : book_chapter_load(i, &out->utf8, &out->len);
+    if (err == ESP_OK) mark_title(out);
+    return err;
 }
 esp_err_t book_chapter_load_image(size_t i, const char *reference, uint8_t **pixels, uint16_t *width, uint16_t *height) {
     if (!pixels || !width || !height) return ESP_ERR_INVALID_ARG;

@@ -32,8 +32,8 @@ static void shot(const char* name) {
 }
 
 void hr_scenes(void) {
-    static const char* const NAMES[G_COUNT] = {"1_welcome", "2_size", "3_keys", "4_tabs", "5_read", "6_books", "7_more",
-                                               "8_done"};
+    static const char* const NAMES[G_COUNT] = {"1_welcome", "2_size", "3_keys", "4_tabs", "5_read", "6_layout", "7_books",
+                                               "8_more", "9_done"};
     s_metalio = false;
     find_keys();
     s_first = true;

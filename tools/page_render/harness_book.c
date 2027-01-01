@@ -42,6 +42,22 @@ void book_layout_draw_page(uint8_t* fb, size_t page, EpdRect rect, int px) {
     (void)page; (void)px;
     epd_fill_rect(rect, 0xE0, fb);
 }
+#ifndef HR_BASELINE
+// 点排版面板会重排，这里都算成功。/ Tapping the layout panel re-paginates; here that always succeeds.
+bool book_layout_begin_blocks(const char* t, size_t n, const blk_t* b, size_t c, EpdRect r, int px) { return true; }
+bool book_layout_build_blocks(const char* t, size_t n, const blk_t* b, size_t c, EpdRect r, int px) { return true; }
+void book_layout_set_style(int line, int para, bool indent, bool underline, bool clean) {}
+void book_layout_set_hyphenate(bool on) {}
+void book_layout_set_decor(book_title_t title, bool drop) {}
+size_t book_layout_page_for_offset(size_t off) { return off / 100; }
+uint64_t book_layout_key(uint64_t salt) { return 1; }
+bool page_cache_load(const char* p, size_t c, uint64_t k, uint32_t** s, size_t* n) { return false; }
+size_t book_layout_copy_pages(uint32_t* out, size_t cap) { return 0; }
+void app_font_pick_return_to(const char* book) { (void)book; }
+#ifdef TREADER_FANQIE
+void fq_time_mark(const char* path, uint32_t when) { (void)path; (void)when; }
+#endif
+#endif
 // 键盘画成浅灰块（键盘自己有测试）。/ The keyboard is a light gray block (it has its own bench).
 void tr_kbd_draw(uint8_t* fb, const tr_kbd_t* kbd) {
     (void)kbd;
@@ -290,6 +306,7 @@ void hr_scenes(void) {
     snprintf(s_title, sizeof(s_title), "第6章 一个非常长的章节名字，看看页脚怎么截断");
     render(&ctx, hr_fb);
     hr_no_bar_check();
+    hr_allow_fit();   // 长章名带省略号 / The long chapter name ends in an ellipsis
     hr_shot("reader");
     s_toolbar = true;
     s_auto_level = 3;
@@ -330,10 +347,47 @@ void hr_scenes(void) {
 #endif
     s_pressed_control = -1;
     s_typeset = true;
+#ifndef HR_BASELINE
+    // 真的点一遍：页签、标题、预设（留着空行也要关掉）、字体。/ Really tap through: tabs, titles, a preset (which must also
+    // drop kept blank lines) and the font row.
+    {
+        const app_book_style_t keep = s_style;
+#define HR_TAP(r) do { const EpdRect t = (r); action_at(&ctx, t.x + t.width / 2, t.y + t.height / 2); } while (0)
+#define HR_WANT(c) do { if (!(c)) { printf("TAP FAIL: %s\n", #c); exit(1); } } while (0)
+        HR_TAP(typeset_tab_rect(1));
+        HR_WANT(s_typeset_more);
+        HR_TAP(typeset_rect(TS_TITLE, BOOK_TITLE_LINE));
+        HR_WANT(s_style.title == BOOK_TITLE_LINE);
+        HR_TAP(typeset_rect(TS_BLANK, 1));
+        HR_WANT(s_style.keep_blank);
+        HR_TAP(typeset_tab_rect(0));
+        HR_WANT(!s_typeset_more && typeset_value(TS_PRESET) == -1);
+        for (int i = 0; i < 3; ++i) {
+            HR_TAP(typeset_rect(TS_PRESET, i));
+            HR_WANT(typeset_value(TS_PRESET) == i && !s_style.keep_blank);
+        }
+        HR_TAP(typeset_rect(TS_LINE, 0));
+        HR_WANT(s_style.line == 3 && typeset_value(TS_PRESET) == -1);
+        HR_TAP(typeset_rect(TS_FONT, 0));
+        HR_WANT(ctx.request_app == &app_font_pick);
+        ctx.request_app = NULL;
+        s_style = keep;
+        apply_style();
+        s_toolbar = s_typeset = true;
+    }
+#endif
     render(&ctx, hr_fb);
     HR_LAYER(draw_typeset);
     hr_no_bar_check();
     hr_shot("reader_typeset");
+#ifndef HR_BASELINE
+    s_typeset_more = true;
+    render(&ctx, hr_fb);
+    HR_LAYER(draw_typeset);
+    hr_no_bar_check();
+    hr_shot("reader_typeset_more");
+    s_typeset_more = false;
+#endif
     s_typeset = false;
     s_toolbar = false;
     s_save_failed = true;

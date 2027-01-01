@@ -83,19 +83,24 @@ bool app_settings_book_shake(void);
 
 /// 阅读排版。/ Reading layout.
 typedef struct {
-    uint8_t line;      ///< 行距：0 紧凑 1 标准 2 宽松 / Line spacing: compact, standard, loose
+    uint8_t line;      ///< 行距：0 紧凑 1 标准 2 宽松 3 更紧 / Line spacing: compact, standard, loose, tightest
     uint8_t para;      ///< 段距：0 无 1 小 2 大 / Paragraph spacing: none, small, large
     uint8_t margin;    ///< 页边距：0 窄 1 中 2 宽 / Page margins: narrow, medium, wide
     bool indent;       ///< 首行自动缩进两字（否则按原文）/ Indent first lines by two characters (else as written)
     bool underline;    ///< 每行下面画虚线 / Draw a dashed rule under each line
     bool keep_blank;   ///< 保留原文空行（默认忽略，空行不占高度）/ Keep blank lines (skipped by default, taking no height)
+    uint8_t title;     ///< 章节标题：0 原样 1 居中 2 竖线 3 横线 / Chapter titles: as is, centered, bar, line
+    bool drop_cap;     ///< 首字下沉 / Drop caps
     bool no_hyphen;    ///< 英文单词不在词里断行（默认会断）/ Never split English words at line ends (split by default)
 } app_book_style_t;
 
-/// 读写阅读排版，存 NVS（样式一个字节，空行、英文断词各一个字节）。/ Get or set the reading layout, stored in NVS (one
-/// byte for the style, one each for blank lines and hyphenation).
+/// 读写阅读排版，存 NVS（样式一个字节，标题和首字下沉一个，空行、英文断词各一个）。/ Get or set the reading layout, stored in NVS (one
+/// byte for the style, one for titles and drop caps, one each for blank lines and hyphenation).
 app_book_style_t app_settings_book_style(void);
 void app_settings_set_book_style(const app_book_style_t* style);
+/// 全新安装而且还没改过排版：阅读用“纸书”预设（行距随字体挑）。存过一次排版就变回 false。/ A new install whose layout was never
+/// changed: reading uses the Book preset (its line spacing follows the font). False once a layout has been saved.
+bool app_settings_book_paper(void);
 
 /// 自动翻页档位（0 关，1～10 对应 3～30 秒），阅读和漫画各存一份。/ Auto-turn level (0 off, 1-10 = 3-30 s), kept
 /// separately for the reader and comics.

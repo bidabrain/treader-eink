@@ -25,6 +25,15 @@ void book_layout_set_style(int line_pct, int para, bool indent, bool underline, 
 /// Whether an English word that does not fit at a line end may split with a hyphen, on by default; off moves the whole
 /// word to the next line. Re-paginate after changing it.
 void book_layout_set_hyphenate(bool on);
+/// 章节标题样式：照书里的样子、居中、左边竖线、下面横线。/ Chapter title styles: as the book has it, centered, a bar on the
+/// left, a line below.
+typedef enum { BOOK_TITLE_PLAIN, BOOK_TITLE_CENTER, BOOK_TITLE_BAR, BOOK_TITLE_LINE } book_title_t;
+/// 标题样式（管 h1–h3 和文字像章节标题的第一段）和首字下沉（标题后第一段的首字放大占两行；段不到三行、以引号开头或
+/// 章首没有标题时不放）。改了要重新排版。
+/// The title style (for h1-h3 and a first paragraph that reads like a chapter title) and the drop cap (the first character
+/// of the paragraph after the title grows to two lines; not for paragraphs under three lines, ones opening with a quote, or
+/// chapters without a title). Re-paginate after changing them.
+void book_layout_set_decor(book_title_t title, bool drop_cap);
 /// 重排借用文本；空文一页，失败清空布局，超过 4096 页返回 false。/ Borrow and paginate; empty text has one page, failure clears layout, over 4096 pages fails.
 bool book_layout_build(const char* utf8, size_t len, EpdRect rect, int px);
 /// 借用块表；标题字号加8，块间单换行；原文与块表须存活至free。/ Borrow blocks; headings add 8 px, with one newline between blocks; text and blocks must outlive layout.

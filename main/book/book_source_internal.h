@@ -13,6 +13,9 @@
 #include <stdbool.h>
 #include <stdio.h>
 #define BOOK_CHAPTER_MAX 2048
+/// 一行字是不是“第 12 章”“Chapter 12”这样开头的章节标题；s 去掉行首空白、以零结尾。
+/// Whether a line opens like a chapter title ("第 12 章", "Chapter 12"); s has no leading blanks and ends with a NUL.
+bool book_txt_is_title(const char *s);
 #define BOOK_CHAPTER_BYTES_MAX (96 * 1024)
 typedef struct {
     uint32_t offset; ///< 原文件偏移 / Original file offset

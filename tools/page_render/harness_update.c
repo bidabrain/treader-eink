@@ -71,6 +71,25 @@ void hr_scenes(void) {
     hr_allow_fit();
     shot("available");
     s_msg[0] = 0;
+#ifndef HR_BASELINE
+    // 有更新内容：列表多一行，点进去分页看。/ With the changes read: an extra row, opening pages of them.
+    static char notes[6000];
+    FILE* f = fopen(tr_lang() == TR_LANG_ZH ? "build/release-notes-test/zh.txt" : "build/release-notes-test/en.txt", "rb");
+    if (f) { notes[fread(notes, 1, sizeof(notes) - 1, f)] = 0; fclose(f); }
+    else for (int i = 0; i < 12; ++i) strcat(notes, "Reading: three layout presets, Dense, Book and Airy.\n\n");
+    s_notes = notes;
+    hr_allow_fit();
+    shot("available_notes");
+    app_ctx_t tap = {.fb = hr_fb};
+    const tr_touch_t row = {.touched = true, .x = TR_W / 2, .y = NOTES_ROW_Y + NOTES_ROW_H / 2};
+    on_touch(&tap, &row);
+    if (s_view != V_NOTES) { printf("TAP FAIL: notes\n"); exit(1); }
+    shot("notes");
+    while (on_page(&tap, 1) != APP_REDRAW_NONE) {}
+    shot("notes_last");
+    if (on_key(&tap, UI_KEY_1) != APP_REDRAW_PAGE || s_view != V_LIST) { printf("TAP FAIL: notes back\n"); exit(1); }
+    s_notes = NULL;
+#endif
     s_on = O_DOWNLOADING;
     s_dl_phase = HR_NET(DOWNLOADING);
     s_dl_done = 1500000;

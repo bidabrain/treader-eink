@@ -102,6 +102,10 @@ typedef struct {
 esp_err_t tr_net_start_ota_check(void);
 /// 最近一次成功检查的结果；还没有返回 false。/ The last successful check; false if none yet.
 bool tr_net_ota_info(tr_net_ota_info_t* out);
+/// 取走检查时一起读到的最新版更新内容（中文界面是中文，其他是英文；条目之间空一行），调用方用 heap_caps_free 释放；没有
+/// 或已取走返回 NULL。/ Takes the newest version's changes read by the check (Chinese under the Chinese UI, English otherwise;
+/// a blank line between entries); the caller frees them with heap_caps_free. NULL when there are none or they were taken.
+char* tr_net_ota_take_notes(void);
 /// 把升级包下载到 TR_NET_OTA_DIR/<name>：先写 <name>.part，已有就断点续传；大小和 SHA-256 都对上才改名成正式文件，
 /// 校验不对就删掉。进度在状态的 current / total（字节）。
 /// Download the package to TR_NET_OTA_DIR/<name>: write <name>.part, resuming one that exists; only a matching size and

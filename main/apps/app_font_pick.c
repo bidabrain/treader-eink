@@ -23,6 +23,7 @@
 #include <string.h>
 
 #include "app.h"
+#include "book_store.h"
 #include "display.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -255,6 +256,16 @@ static int draw_sample_lines(uint8_t* fb, int y, int spec_w, int n) {
 
 // 字体列表：名字，下面灰字写来源；在用的粗黑并写“使用中”，其余灰色。/ The font list: the name with its source
 // in gray below; the font in use is bold black and says "in use", the others gray.
+// 从书里进来时是那本书的路径：返回时请书库再打开它；从设置进来是空的。/ The book's path when opened from a book, which the
+// library is asked to reopen on the way back; empty when opened from the settings.
+static char s_return_book[BOOK_STORE_PATH_MAX];
+void app_font_pick_return_to(const char* book) { snprintf(s_return_book, sizeof(s_return_book), "%s", book ? book : ""); }
+static const char* parent_title(void) { return s_return_book[0] ? T("返回阅读") : T("显示与阅读"); }
+static void go_back(app_ctx_t* ctx) {
+    if (s_return_book[0]) app_book_request_open(s_return_book);
+    ctx->request_return = true;
+}
+
 static void draw_fonts(uint8_t* fb, const font_geom_t* g, int leaf) {
     const int n = font_total();
     const int first = leaf * g->per_page;
@@ -297,12 +308,12 @@ static void draw_page(uint8_t* fb, int leaf, bool time_samples) {
 
     ui_clear_page(fb);
     tr_status_bar(fb);
-    tr_header(fb, T("显示与阅读"), FONT_TITLE);
+    tr_header(fb, parent_title(), FONT_TITLE);
     // 当前字体写在页头小字那一行的右边（列表翻到别页时也看得到）。/ The current font sits right on the header's small
     // line, visible even when the list shows another page.
     char sub[80];
     font_sub(sub, sizeof(sub));
-    const int crumb_w = ttf_text_width_px(TR_S(24), T("显示与阅读")) + TR_S(80);
+    const int crumb_w = ttf_text_width_px(TR_S(24), parent_title()) + TR_S(80);
     const int sub_px = tr_fit_shrink(sub, TR_S(24), TR_W - 2 * TR_MARGIN - crumb_w);
     tr_text_dim(fb, TR_W - TR_MARGIN, TR_HEAD_CRUMB_Y + (TR_S(24) - sub_px) / 2, sub_px, sub, EPD_DRAW_ALIGN_RIGHT);
     tr_wrap(fb, TR_MARGIN, TR_HEAD_BOTTOM, TR_W - 2 * TR_MARGIN, TR_S(26), FONT_NOTE_LH,
@@ -391,6 +402,7 @@ static void on_enter(app_ctx_t* ctx) {
 
 static void font_on_exit(app_ctx_t* ctx) {
     (void)ctx;
+    s_return_book[0] = 0;
     ttf_set_weight(ttf_base_weight());
 }
 
@@ -420,7 +432,7 @@ static app_redraw_t on_touch(app_ctx_t* ctx, const tr_touch_t* touch) {
         return APP_REDRAW_FULL;
     }
     // 点页头回设置（原来底栏的“返回设置”）。/ The header goes back to Settings (the old "Back to Settings" bar).
-    if (hit == FONT_HIT_BACK) { ctx->request_return = true; return APP_REDRAW_NONE; }
+    if (hit == FONT_HIT_BACK) { go_back(ctx); return APP_REDRAW_NONE; }
     if (hit < 0) return APP_REDRAW_NONE;
     return pick(hit);
 }
@@ -432,7 +444,7 @@ static app_redraw_t on_key(app_ctx_t* ctx, int key) {
         ctx->leaf--;
         return APP_REDRAW_PAGE;
     }
-    ctx->request_return = true;
+    go_back(ctx);
     return APP_REDRAW_NONE;
 }
 

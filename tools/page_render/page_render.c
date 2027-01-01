@@ -301,11 +301,23 @@ static void add_box(int x0, int y0, int x1, int y1, const char* what) {
     *b = (box_t){x0, y0, x1, y1, ""};
     snprintf(b->what, sizeof(b->what), "%s", what);
 }
+// 全角标点能收掉的空白不算外框，正文排版会让相邻标点的空白叠在一起。老源码（基线）没有这个函数，弱引用跳过。
+// Blanks a full-width mark can give up stay outside the box: body layout lets neighbouring marks share them. Older sources
+// (the baseline) lack the function, so it is a weak reference.
+extern int ttf_punct_trim_px(int pixel_height, uint32_t codepoint, bool* opening) __attribute__((weak));
+static int edge_blank(int px, const char* p, bool left) {
+    const unsigned char* u = (const unsigned char*)p;
+    if (!ttf_punct_trim_px || (u[0] & 0xF0) != 0xE0) return 0;
+    bool opening = false;
+    const int trim = ttf_punct_trim_px(px, (uint32_t)(u[0] & 15) << 12 | (uint32_t)(u[1] & 63) << 6 | (u[2] & 63), &opening);
+    return opening == left ? trim : 0;
+}
 static void text_box(int x, int y, int px, const char* text, enum EpdFontFlags align) {
     if (!text || !text[0]) return;
     const int w = ttf_text_width_px(px, text), top = y - ttf_ascender_px(px);
     const int x0 = align & EPD_DRAW_ALIGN_CENTER ? x - w / 2 : align & EPD_DRAW_ALIGN_RIGHT ? x - w : x;
-    add_box(x0, top, x0 + w, top + px, text);
+    const size_t n = strlen(text);
+    add_box(x0 + edge_blank(px, text, true), top, x0 + w - (n >= 3 ? edge_blank(px, text + n - 3, false) : 0), top + px, text);
 }
 void __real_ttf_draw_text_px(uint8_t* fb, int x, int y, int px, const char* text, enum EpdFontFlags align,
                              uint8_t fg, uint8_t bg);

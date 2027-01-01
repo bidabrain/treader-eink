@@ -96,6 +96,9 @@ const char* tr_tail_fit(const char* text, int px, int w);
 /// 自动换行，最多 max_lines 行，超出加省略号；返回实际行数。fb 为 NULL 时只数行不画。/ Wrap into at most max_lines;
 /// returns lines drawn. With a NULL fb it only counts lines.
 int tr_wrap(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char* text, int max_lines);
+/// 同 tr_wrap，放不完不加省略号，返回没画的那部分（画完时指向结尾 0），用来分页。/ Like tr_wrap without the ellipsis:
+/// returns the part not drawn (the final NUL when all of it was), for paging.
+const char* tr_wrap_page(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char* text, int max_lines);
 
 /// 细线；soft 用浅灰。/ Hairline; soft uses light gray.
 void tr_hline(uint8_t* fb, int y, int x, int w, bool soft);
@@ -117,6 +120,12 @@ int tr_logo_lock(uint8_t* fb, int x, int y, bool floating, uint8_t ink, uint8_t 
 int tr_logo_small(uint8_t* fb, int x, int y, int h, bool floating, uint8_t ink, uint8_t halo);
 /// 顶部状态栏：时间（未对时则不显示）与电量。/ Status bar: time (hidden until set) and battery.
 void tr_status_bar(uint8_t* fb);
+/// 小一号的电池图标（阅读页顶上用），(x, y) 是左上角，占 TR_BATTERY_SMALL_W × TR_BATTERY_SMALL_H。不算状态栏，不影响
+/// tr_status_charging()。/ The battery icon one size down (the top of the reader), (x, y) its top left,
+/// TR_BATTERY_SMALL_W x TR_BATTERY_SMALL_H. Not a status bar: tr_status_charging() is unaffected.
+#define TR_BATTERY_SMALL_H TR_S(18)
+#define TR_BATTERY_SMALL_W (TR_S(44) + TR_S(4))
+void tr_battery_small(uint8_t* fb, int x, int y, int pct, bool charging);
 /// 屏上的状态栏画的是不是充电：1 是，0 不是，-1 这一屏没画状态栏。主循环整页重画前先 tr_status_forget()，充电状态变了
 /// 而屏上还是旧的就重画。/ Whether the status bar on screen shows charging: 1 yes, 0 no, -1 no status bar on this screen. The
 /// loop calls tr_status_forget() before repainting a page, and repaints when the charge state has changed since.

@@ -3,6 +3,18 @@
 按日期和作者简述对用户可见的功能变化；详细实现历史见 Git。使用方法见 [README](../README.md)。
 User-visible changes by date and author; Git retains implementation history. See [README](../README.md) for usage.
 
+## Treader 2.0.16
+
+- 看书时页面顶上显示时间（左）和电量（右），翻页时更新。/ The reading page shows the time (left) and battery (right) at the top, updated on page turns.
+- 系统升级页检查更新后，可以点开看最新版更新了什么：中文界面显示中文，其他语言显示英文。/ After checking for updates, the system upgrade page can show what changed in the newest version: in Chinese under the Chinese UI, in English otherwise.
+- 中文排版更整齐：相邻的全角标点不再空出一大块，行首的左引号和行尾的逗号句号贴齐页边，段末一行的字距和上一行一致。/ Tidier Chinese layout: neighbouring full-width marks no longer leave a wide gap, opening quotes at a line start and commas or full stops at a line end reach the margin, and a paragraph's last line keeps the spacing of the line above.
+- 标题不再单独留在页底，一段的最后一行也不再单独落到下一页页首。/ Headings no longer end a page alone, and a paragraph's last line no longer starts the next page alone.
+- 阅读的排版面板，行距多了“更紧”一档。/ The reader's layout panel has a new "Tight" line spacing.
+- 阅读多了三套排版预设：密排、纸书、疏朗。“纸书”像正式出版的书：章名居中、上面留白，正文缩进两字、段间不空行，章首大字下沉两行。也可以单独选章节标题的样式（原样、居中、竖线、横线）和首字下沉，TXT 里“第几章”这样的章名也管用。全新安装默认用“纸书”，升级上来的设备排版不变。/ Three layout presets for reading: Dense, Book and Airy. "Book" follows printed books: a centered chapter title with space above, two-character indents without gaps between paragraphs, and a two-line drop cap. Chapter title styles (as is, centered, bar, line) and drop caps can also be set on their own, and work for chapter titles in TXT books. New installs start with "Book"; upgraded devices keep their layout.
+- 使用指南多了一页，介绍三套排版预设和在哪里选。/ The guide has a new page on the three layout presets and where to choose them.
+- 排版面板分成“排版”和“细节”两页，在书里就能换字体，返回时回到那本书；字号仍在工具条上。/ The layout panel now has two pages, "Layout" and "Details". The font can be changed from inside a book, and going back returns to it; the text size stays on the toolbar.
+- 升级后每章第一次打开会重新分页，页码会变，阅读位置不变。/ After upgrading, each chapter is paginated again on first open; page numbers change, your place does not.
+
 ## Treader 2.0.15
 
 - 番茄版：下载器没抓到的章节（书里写着“[本章下载失败]”）会标出“几章没下到”。点“检查更新”会让下载器再抓一次，抓到了就换掉设备上的，阅读进度不变；以前下载的书也认得出来。/ Fanqie edition: chapters the downloader could not fetch (shown in the book as "[本章下载失败]") are now counted in the list. "Check for updates" has the downloader fetch them again and replaces the copy on the device, keeping your place; books downloaded earlier are recognized too.

@@ -200,7 +200,8 @@ static bool closing_punct(const char* p) {
     return false;
 }
 
-int tr_wrap(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char* text, int max_lines) {
+static int wrap_impl(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char* text, int max_lines,
+                     const char** rest) {
     char line[256];
     int lines = 0;
     const char* p = text;
@@ -225,7 +226,7 @@ int tr_wrap(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char
         if (*p == '\n') p++;
         // 折到下一行的空格不画在行首。/ Spaces carried to the next line are not drawn at its start.
         else while (*p == ' ') p++;
-        if (lines == max_lines - 1 && *p) {
+        if (!rest && lines == max_lines - 1 && *p) {
             // 最后一行还没放完：截断并强制加省略号。/ Last line overflows: truncate and force an ellipsis.
             size_t n = strlen(line);
             if (n + 4 <= sizeof(line)) { memcpy(line + n, "  ", 3); }
@@ -234,7 +235,16 @@ int tr_wrap(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char
         if (fb) tr_text(fb, x, y_top + lines * line_h, px, line, EPD_DRAW_ALIGN_LEFT, false);
         lines++;
     }
+    if (rest) *rest = p;
     return lines;
+}
+int tr_wrap(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char* text, int max_lines) {
+    return wrap_impl(fb, x, y_top, w, px, line_h, text, max_lines, NULL);
+}
+const char* tr_wrap_page(uint8_t* fb, int x, int y_top, int w, int px, int line_h, const char* text, int max_lines) {
+    const char* rest = text;
+    wrap_impl(fb, x, y_top, w, px, line_h, text, max_lines, &rest);
+    return rest;
 }
 
 /* ---- 线与栏 / Lines and bars ---- */
@@ -550,12 +560,13 @@ static void soft_rect(uint8_t* fb, EpdRect r, int left, int right, uint8_t ink, 
 #define BATTERY_W TR_S(64)
 #define BATTERY_H TR_S(24)
 #define BATTERY_CAP_W TR_S(5)
-static void draw_battery(uint8_t* fb, int x, int y, int pct, bool charging) {
-    const int w = BATTERY_W, h = BATTERY_H, cap_h = TR_S(11), line = TR_S(2), pad = 2 * line, bolt = h - 2 * pad - 2;
-    const int radius = TR_S(5);
+static void draw_battery_sized(uint8_t* fb, int x, int y, int w, int h, int pct, bool charging) {
+    const bool small = h < BATTERY_H;
+    const int cap_h = TR_S(small ? 8 : 11), line = small ? (TR_S(3) + 1) / 2 : TR_S(2), pad = 2 * line, bolt = h - 2 * pad - 2;
+    const int radius = TR_S(small ? 4 : 5), cap_w = small ? TR_S(4) : BATTERY_CAP_W;
     soft_rect(fb, (EpdRect){x, y, w, h}, radius, radius, UI_GRAY_BLACK, UI_GRAY_WHITE);
     soft_rect(fb, ui_inset_rect((EpdRect){x, y, w, h}, line), radius - line, radius - line, UI_GRAY_WHITE, UI_GRAY_BLACK);
-    soft_rect(fb, (EpdRect){x + w, y + (h - cap_h) / 2, BATTERY_CAP_W, cap_h}, 0, TR_S(2), UI_GRAY_BLACK, UI_GRAY_WHITE);
+    soft_rect(fb, (EpdRect){x + w, y + (h - cap_h) / 2, cap_w, cap_h}, 0, TR_S(2), UI_GRAY_BLACK, UI_GRAY_WHITE);
     const int room = w - 2 * pad, fill = pct >= 100 ? room : pct > 0 && room * pct / 100 < 2 ? 2 : room * pct / 100;
     // 填充左边圆、右边直，充满时两边都圆。/ The fill is rounded on the left and straight on the right, rounded on both when full.
     if (fill > 0)
@@ -564,6 +575,13 @@ static void draw_battery(uint8_t* fb, int x, int y, int pct, bool charging) {
     if (!charging) return;
     if (fill >= bolt + TR_S(6)) draw_bolt(fb, x + pad + fill / 2, y + h / 2, bolt, UI_GRAY_WHITE, UI_GRAY_BLACK);
     else draw_bolt(fb, x + pad + fill + (room - fill) / 2, y + h / 2, bolt, UI_GRAY_BLACK, UI_GRAY_WHITE);
+}
+
+static void draw_battery(uint8_t* fb, int x, int y, int pct, bool charging) {
+    draw_battery_sized(fb, x, y, BATTERY_W, BATTERY_H, pct, charging);
+}
+void tr_battery_small(uint8_t* fb, int x, int y, int pct, bool charging) {
+    draw_battery_sized(fb, x, y, TR_S(44), TR_BATTERY_SMALL_H, pct, charging);
 }
 
 static int s_status_charging = -1;

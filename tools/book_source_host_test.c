@@ -88,6 +88,15 @@ static void encoding_tests(void) {
     write_bytes((const char *)wide, w); assert(book_open(path) == ESP_OK); assert(book_chapter_count() == 2);
     char title[41]; assert(book_chapter_title(1, title, sizeof(title)) == ESP_OK && !strcmp(title, "第2章 结束"));
     assert(book_chapter_load(0, &out, &len) == ESP_OK && !strcmp(out, "第1章 开始\n你好\n")); free(out);
+    // TXT 的标题行单独成块，两块正好盖住全文；没有标题的章节没有块。/ A TXT title line is its own block and the two cover the
+    // whole text; chapters without one have no blocks.
+    {
+        html_text_t t = {0};
+        assert(book_chapter_load_blocks(0, &t) == ESP_OK && t.count == 2 && t.blocks[0].title && !t.blocks[1].title);
+        assert(t.blocks[0].len == strlen("第1章 开始") && t.blocks[1].offset == t.blocks[0].len + 1 &&
+               t.blocks[1].offset + t.blocks[1].len == t.len);
+        html_text_free(&t);
+    }
     assert(book_chapter_load(1, &out, &len) == ESP_OK && !strcmp(out, "第2章 结束\n再见\n")); free(out);
     book_close();
 }
@@ -145,7 +154,7 @@ int main(int argc, char **argv) {
             assert(book_chapter_load(i, &out, &len) == ESP_OK); assert(out[len] == 0);
             html_text_t blocks = {0}; assert(book_chapter_load_blocks(i, &blocks) == ESP_OK);
             assert(blocks.len == len && !memcmp(blocks.utf8, out, len));
-            assert(epub ? blocks.blocks != NULL && blocks.count > 0 : blocks.blocks == NULL && blocks.count == 0);
+            assert(epub ? blocks.blocks != NULL && blocks.count > 0 : blocks.count == 0 || (blocks.count <= 2 && blocks.blocks[0].title));
             html_text_free(&blocks);
             assert(book_chapter_title(i, title, sizeof(title)) == ESP_OK);
             sum += len; free(out);

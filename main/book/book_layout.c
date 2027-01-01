@@ -71,6 +71,21 @@
  * apostrophes use the font's narrow glyphs and don’t never breaks at its apostrophe; spaces may shrink to 75% so a word
  * that nearly fits stays; a word splits only when moving it whole would leave over 5% of the line empty, or never when
  * book_layout_set_hyphenate turns it off. The behaviour follows KOReader; the code is our own.
+ * Treader 2.0 修订（中文行的疏密）：全角标点挨着时收掉中间半个字的空白，行首的左括号左引号、行尾的逗号句号和右括号
+ * 右引号也收，版心两边对齐；收多少按字形实际的空白算（ttf_punct_trim_px）。段首不收，缩进不变。段末一行沿用上一行的字距。
+ * 标题不单独留在页底；一段的最后一行不单独落到下一页页首，
+ * 第一行不单独留在页底，正文最多让出页底一行（三行的段拆成一行加两行）；页面不到六行高时不管。
+ * Treader 2.0 revision (Chinese line density): neighbouring full-width punctuation loses the half-character blank between
+ * it, and so do opening marks at a line start and closing marks at a line end, so both edges line up; the amount comes from
+ * the glyph's real blank (ttf_punct_trim_px). Paragraph starts keep theirs, leaving the indent alone. A paragraph's last
+ * line repeats the spacing of the line above. Headings never end a page alone. A paragraph's last
+ * line never starts a page alone, nor does its first line end one; body text gives up at most one line at the page bottom
+ * (a three-line paragraph splits one and two). Pages under six lines tall are left alone.
+ * Treader 2.0 修订（版式）：book_layout_set_decor 给章节标题换样式（加粗、至少 130%，上下多留白，居中、左竖线或下横线），
+ * 标题后第一段可以首字下沉两行，第二行按浮动图的办法变窄。标题自己的边距和对齐让位给样式；“原样”时什么都不变。
+ * Treader 2.0 revision (decor): book_layout_set_decor restyles chapter titles (bold, at least 130%, more space around,
+ * centered, with a bar on the left or a line below), and the paragraph after one may open with a two-line drop cap, the
+ * second row narrowing as beside a float. The title's own margins and alignment yield to the style; "plain" changes nothing.
  */
 #include "book_layout.h"
 #include <limits.h>
@@ -106,6 +121,13 @@ static bool s_indent;
 static bool s_underline;
 static bool s_skip_blank;
 static bool s_hyphenate = true;
+static book_title_t s_title;
+static bool s_drop;
+
+// 首字下沉：段的起点（SIZE_MAX 是没有）、那个字的位置和字节数、字号和占的宽（含间隙）。排版开头时算好。
+// The drop cap: its paragraph's start (SIZE_MAX for none), the character's position and bytes, its size and width with the
+// gap. Worked out when layout begins.
+static struct { size_t para, at; uint8_t n; bool latin; int px, w; } s_cap = {.para = SIZE_MAX};
 
 void book_layout_set_style(int line_pct, int para, bool indent, bool underline, bool skip_blank) {
     s_line_pct = line_pct < 110 ? 110 : line_pct > 220 ? 220 : line_pct;
@@ -116,6 +138,11 @@ void book_layout_set_style(int line_pct, int para, bool indent, bool underline, 
 }
 
 void book_layout_set_hyphenate(bool on) { s_hyphenate = on; }
+
+void book_layout_set_decor(book_title_t title, bool drop_cap) {
+    s_title = title > BOOK_TITLE_LINE ? BOOK_TITLE_PLAIN : title;
+    s_drop = drop_cap;
+}
 
 static int text_line_height(int px) { return px * s_line_pct / 100; }
 
@@ -349,7 +376,12 @@ typedef struct {
     style_t cur;
 } style_iter_t;
 
-static bool is_heading(const blk_t* block) { return block && (block->level || block->heading); }
+// 换了样式的章节标题。/ A chapter title under a title style.
+static bool is_titled(const blk_t* b) {
+    return s_title != BOOK_TITLE_PLAIN && b && !b->image && !b->image_src &&
+           (b->title || b->heading || (b->level && b->level <= 3));
+}
+static bool is_heading(const blk_t* block) { return block && (block->level || block->heading || is_titled(block)); }
 
 static void style_begin(style_iter_t* it, const blk_t* block) {
     it->block = block;
@@ -368,6 +400,13 @@ static style_t style_at(style_iter_t* it, size_t off) {
                                 run->flags & HTML_RUN_LINK ? run->obj : NULL};
             it->next++;
         }
+    if (is_titled(b) && !it->cur.obj) {
+        style_t st = it->cur;
+        const int least = b->level == 3 ? 115 : 130;
+        if (st.size < least && !(st.flags & (HTML_RUN_SUP | HTML_RUN_SUB))) st.size = (uint16_t)least;
+        st.flags |= HTML_RUN_BOLD;
+        return st;
+    }
     return it->cur;
 }
 
@@ -398,6 +437,27 @@ static void use_weight(style_t st) {
 static int glyph_width(style_t st, const char* glyph) {
     use_weight(st);
     return ttf_text_width_px(glyph_px(st), glyph);
+}
+
+// 全角标点能收掉的空白：右括号、逗号这类在右边（CLOSE），左括号这类在左边（OPEN）；别的字是 0。
+// The blank a full-width mark can give up: on the right for commas and closing marks (CLOSE), on the left for opening
+// ones (OPEN); 0 for anything else.
+typedef enum { MARK_NONE, MARK_OPEN, MARK_CLOSE } mark_t;
+static int mark_trim(style_t st, uint32_t cp, mark_t* kind) {
+    *kind = MARK_NONE;
+    if (!((cp >= 0x2018 && cp <= 0x201D) || (cp >= 0x3001 && cp <= 0x3015) || (cp >= 0xFF01 && cp <= 0xFF5D))) return 0;
+    bool opening = false;
+    const int trim = ttf_punct_trim_px(glyph_px(st), cp, &opening);
+    if (trim > 0) *kind = opening ? MARK_OPEN : MARK_CLOSE;
+    return trim;
+}
+
+// 前后两个标点之间收掉多少：右标点后面跟着标点收前一个的，两个左标点连着收后一个的。分页和画字都用它。
+// How much goes between two marks: a closing mark before any mark gives up its own, two opening marks give up the second's.
+// Pagination and drawing share it.
+static int mark_kern(mark_t a, int a_trim, mark_t b, int b_trim) {
+    if (a == MARK_CLOSE && b != MARK_NONE) return a_trim;
+    return a == MARK_OPEN && b == MARK_OPEN ? b_trim : 0;
 }
 
 static int tenths_px(int tenths) { return tenths * s_px / 10; }
@@ -526,6 +586,11 @@ typedef struct {
     size_t text_from, end;  // 要画的字节区间（去掉段首空白）/ Bytes to draw (leading blanks dropped)
     const blk_t* block;
     bool paragraph_end, first, image;
+    bool para;              // 段的第一行 / First line of a paragraph
+    int lead;               // 行首左标点收掉的空白 / Blank trimmed from an opening mark at the line start
+    int pad;                // 章节标题上面的留白，算在行高里 / Space above a chapter title, part of the row height
+    bool cap;               // 这一行开头是下沉的首字 / The row opens with the drop cap
+    int slack;              // 段末一行右边空着的宽 / Width left empty on a paragraph's last line
     int px;                 // 行的字号 / Line size
     int height;             // 行高 / Row height
     int before;             // 行前空白（边距、分隔线），在页首时不算 / Space before the row, dropped at a page top
@@ -550,13 +615,15 @@ static int cap_gap(int px, int line_height) { return px < 0 ? 0 : px > 3 * line_
 // (collapsed with the previous paragraph gap, larger wins) plus the rule.
 static void block_before(const blk_t* block, int last_after, row_t* r) {
     const int body = text_line_height(s_px);
-    const int mt = cap_gap(tenths_px(block->margin_top), body);
+    const int mt = is_titled(block) ? 0 : cap_gap(tenths_px(block->margin_top), body);
     r->before = mt > last_after ? mt - last_after : 0;
     if (block->rule_before) { r->rule = body; r->before += body; }
     r->page_break = block->page_break;
 }
 
 static int float_gap(void) { return s_px / 2; }
+
+static bool titled_next(const blk_t* b) { return (size_t)(b - s_blocks) + 1 < s_block_count && is_titled(b + 1); }
 
 // 让开还在起作用的浮动图，把行推到它下面。/ Clear the float still in effect, pushing the row below it.
 static void clear_float(const flow_t* f, row_t* r, int64_t* top, bool* active) {
@@ -602,13 +669,17 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
         return r->next > off;
     }
     const bool para_start = off == 0 || s_text[off - 1] == '\n' || s_text[off - 1] == '\r' || r->first;
+    r->para = para_start;
     const bool heading = is_heading(block);
-    const uint8_t align = block ? block->align : HTML_ALIGN_AUTO;
-    const bool pre = block && block->pre;
+    const bool titled = is_titled(block), cap = off == s_cap.para && !active &&
+                                                top + 2 * text_line_height(s_px) <= s_rect.height;
+    const uint8_t align = titled ? (s_title == BOOK_TITLE_CENTER ? HTML_ALIGN_CENTER : HTML_ALIGN_LEFT)
+                                 : block ? block->align : HTML_ALIGN_AUTO;
+    const bool pre = block && block->pre && !titled;
     const bool centered = align == HTML_ALIGN_CENTER || align == HTML_ALIGN_RIGHT;
     style_iter_t it;
     style_begin(&it, block);
-    int inset = block ? tenths_px(block->margin_left) : 0;
+    int inset = titled ? (s_title == BOOK_TITLE_BAR ? s_px / 2 : 0) : block ? tenths_px(block->margin_left) : 0;
     if (inset > s_rect.width / 2) inset = s_rect.width / 2;
     if (inset < 0) inset = 0;
     size_t end = off;
@@ -622,12 +693,18 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
             indent = tenths_px(block->indent);
         }
     }
+    if (titled && para_start) for (size_t n; end < limit && (n = blank_size(end));) end += n;
+    if (titled && r->first && s_rect.height >= 8 * text_line_height(s_px) && !(block > s_blocks && is_titled(block - 1)))
+        // 章首的居中标题再往下沉一行，像印刷的书。/ A centered title opening a chapter sinks one more line, as in print.
+        r->pad = off ? text_line_height(s_px) / 2 : text_line_height(s_px) * (s_title == BOOK_TITLE_CENTER ? 2 : 1);
+    if (cap) { r->cap = true; end = s_cap.at + s_cap.n; indent = 0; }
     int left = inset + indent;
     if (left < 0) left = 0;
     if (left * 2 > s_rect.width) left = inset;
     int lo = left, hi = s_rect.width;
     // 旁边有浮动图时这一行变窄。/ A float alongside narrows the row.
     if (active) { if (f->fside == HTML_OBJ_LEFT) lo += f->fw; else hi -= f->fw; }
+    if (cap) lo += s_cap.w;
     if (hi - lo < s_px) { clear_float(f, r, &top, &active); lo = left; hi = s_rect.width; }
     r->text_from = end;
     const int saved = ttf_get_weight();
@@ -652,6 +729,10 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
     bool hung = false;
     size_t wstart = SIZE_MAX, wn = 0;
     int64_t wcum[HYPHEN_EN_WORD_MAX + 1];
+    // 全角标点的空白：kind / ptrim 是紧挨着的前一个标点，tail 是最后一个字在行尾能收掉的。/ Full-width mark blanks: kind
+    // and ptrim describe the mark right before, tail is what the last glyph gives up at a line end.
+    mark_t kind = MARK_NONE;
+    int ptrim = 0, tail = 0;
     while (end < limit && s_text[end] != '\r' && s_text[end] != '\n') {
         size_t n = codepoint_size(s_text + end, s_len - end);
         if (!n) { bad = true; break; }
@@ -710,7 +791,12 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
             shown_utf8(end, n, cp, g);
             glyph = glyph_width(st, g);
         }
-        if (end > r->text_from && can_break(prev, cp)) { brk = end; brk_w = trimmed; }
+        if (end > r->text_from && can_break(prev, cp)) { brk = end; brk_w = trimmed - tail; }
+        mark_t mark = MARK_NONE;
+        const int trim = pre || (cp == 0xFFFC && st.obj) ? 0 : mark_trim(st, cp, &mark);
+        int kern = mark_kern(kind, ptrim, mark, trim);
+        if (!ink && !para_start && end == r->text_from && mark == MARK_OPEN) kern = r->lead = trim;
+        const int close = mark == MARK_CLOSE ? trim : 0;
         const bool letter = ascii_letter(cp);
         if (!letter) wstart = SIZE_MAX;
         else if (!ascii_letter(prev)) {
@@ -725,10 +811,10 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
             if (wn <= HYPHEN_EN_WORD_MAX) wcum[wn] = width;
             wn++;
         }
-        int64_t candidate = width + glyph;
+        int64_t candidate = width + glyph - kern;
         if (candidate < 0) { bad = true; break; }
         const int64_t give = condense && ink ? squeeze + blank_w / 4 : 0;
-        if ((candidate - give > room || (hung && condense)) && !is_space_cp(cp)) {
+        if ((candidate - close - give > room || (hung && condense)) && !is_space_cp(cp)) {
             if (end == r->text_from) { bad = true; break; }
             const int64_t unused = room - (brk > r->text_from ? brk_w : 0);
             if (hyphenate && unused * 100 > room * HYPHEN_UNUSED_PCT && letter && wstart != SIZE_MAX && wn <= HYPHEN_EN_WORD_MAX) {
@@ -737,6 +823,7 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
                     overflow = true;
                     end = wstart + cut;
                     trimmed = wcum[cut] + glyph_width(st, "-");
+                    tail = 0;
                     r->hyphen = true;
                     break;
                 }
@@ -744,7 +831,7 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
             overflow = true;
             // 能在词间断就退回去；一个词就放不下才按字切。/ Back off to a word break; split inside a word only when
             // one word cannot fit.
-            if (brk > r->text_from) { end = brk; trimmed = brk_w; }
+            if (brk > r->text_from) { end = brk; trimmed = brk_w; tail = 0; }
             break;
         }
         // 放不下的空格挂在行外，不占宽。/ A space that does not fit hangs outside the line.
@@ -756,7 +843,10 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
             squeeze = give;
             blank_w = 0;
             ink = true;
+            tail = close;
         }
+        kind = mark;
+        ptrim = trim;
         if (style_px(st) > line_px) line_px = style_px(st);
         end += n;
         prev = cp;
@@ -764,6 +854,7 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
     ttf_set_weight(saved);
     s_weight_now = -1;
     if (bad) return false;
+    trimmed -= tail;
     // 退回断点后，行字号只看留下来的字。/ After backing off to a break, the line size counts only the kept glyphs.
     if (overflow) {
         style_iter_t again;
@@ -785,7 +876,9 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
         r->paragraph_end = true;
     }
     r->px = line_px;
-    r->height = text_line_height(line_px);
+    r->height = text_line_height(line_px) + r->pad;
+    // 折成几行的标题不跟着宽行距散开。/ A title wrapping onto several rows does not spread with wide line spacing.
+    if (titled && r->height - r->pad > line_px * 6 / 5) r->height = line_px * 6 / 5 + r->pad;
     r->width = (int)trimmed;
     r->x = lo;
     r->room = hi - lo;
@@ -793,15 +886,19 @@ static bool take_row(size_t off, const flow_t* f, row_t* r) {
     if (align == HTML_ALIGN_CENTER) r->x += spare / 2;
     else if (align == HTML_ALIGN_RIGHT) r->x += spare;
     else if (justified && (overflow || spare < 0)) r->extra = spare;
+    else if (justified) r->slack = spare;
+    r->x -= r->lead;
     if (r->fobj && !ink) {
         // 只放了一张浮动图、没有字的一行不占高度。/ A row holding only a float and no text takes no height.
         r->height = 0;
         return r->next > off;
     }
     if (r->paragraph_end) {
-        r->after = para_gap(r->height, heading);
+        r->after = para_gap(r->height - r->pad, heading);
         const bool last = !block || r->next >= limit;
-        if (block && last) {
+        // 连着的标题（“第一章”“雪夜”）之间挨近些，最后一个下面空一行。/ Titles in a row sit close; the last leaves a line.
+        if (titled) r->after = last && !titled_next(block) ? text_line_height(s_px) : text_line_height(s_px) / 6;
+        else if (block && last) {
             const int mb = cap_gap(tenths_px(block->margin_bottom), r->height);
             if (mb > r->after) r->after = mb;
             // 预排格式的连续行之间不加段距。/ No gap between consecutive preformatted lines.
@@ -832,12 +929,46 @@ static void flow_commit(flow_t* f, const row_t* r, int before) {
         f->fside = r->fplace;
         f->fw = r->fw + float_gap();
         f->fbottom = top + r->fh + s_px / 3;
+    } else if (r->cap) {
+        // 只让第二行变窄：底边停在第二行中间。/ Only the second row narrows: the bottom stops halfway down it.
+        f->fside = HTML_OBJ_LEFT;
+        f->fw = s_cap.w;
+        f->fbottom = top + r->height * 3 / 2;
     }
     f->used = top + r->height + r->after;
     f->last_after = r->after;
 }
 
 static flow_t s_flow;
+
+// 本页刚放下的几行，换页时看要不要把最后一两行或标题带到下一页。/ The latest rows on the page, used at a page break to
+// decide whether the last lines or a heading move along.
+#define KEEP_ROWS 8
+typedef struct {
+    size_t off;
+    int64_t used;                 // 放这行之前的高度 / Height used before this row
+    bool para, heading, text;     // text：能按段拆开的正文 / Body text that may be split
+} placed_t;
+
+static bool plain_text(const row_t* r) { return !r->image && !r->robj && !is_heading(r->block) && !(r->block && r->block->pre); }
+
+static void keep_add(placed_t* h, int* n, const row_t* r, size_t off) {
+    if (*n == KEEP_ROWS) memmove(h, h + 1, (size_t)--*n * sizeof(*h));
+    h[(*n)++] = (placed_t){off, s_flow.used, r->para, is_heading(r->block), plain_text(r)};
+}
+
+// r 放不下、要从 off 换页：返回真正的换页处。让出来的地方不能超过页高的四成。/ Row r at off does not fit: return where the
+// page really breaks. Giving up more than 40% of the page height is not allowed.
+static size_t keep_break(const placed_t* h, int n, const row_t* r, size_t off) {
+    if (s_rect.height < 6 * text_line_height(s_px)) return off;
+    int cut = n;
+    if (plain_text(r) && !r->para && n && h[n - 1].text) {
+        if (r->paragraph_end || r->next >= s_len) cut--;   // 全文最后一行后面没有换行 / The text may end without a newline
+        else if (h[n - 1].para) cut--;
+    }
+    while (cut > 0 && h[cut - 1].heading) cut--;
+    return cut == n || cut == 0 || h[cut].used * 5 < (int64_t)s_rect.height * 3 ? off : h[cut].off;
+}
 
 /* ---- 分页 / Pagination ---- */
 
@@ -849,11 +980,76 @@ void book_layout_free(void) {
     s_para_to = 0;
     s_count = s_capacity = s_len = 0;
     s_px = 0;
+    s_cap.para = SIZE_MAX;
     s_scan = 0;
     s_flow = (flow_t){0};
     s_complete = false;
     s_blocks = NULL;
     s_block_count = 0;
+}
+
+// 找标题后面第一段正文，定下沉的首字。/ Find the first body paragraph after the title and set up the drop cap.
+static void find_cap(void) {
+    s_cap.para = SIZE_MAX;
+    if (!s_drop || !s_block_count) return;
+    size_t i = 0, off = 0;
+    bool seen = false;
+    for (; i < s_block_count; ++i) {
+        const blk_t* b = &s_blocks[i];
+        if (b->title || is_heading(b)) { seen = true; continue; }
+        if (b->image || b->image_src) continue;
+        // 跳过只有空白的段。/ Skip paragraphs of only blanks.
+        const size_t end = b->offset + b->len;
+        for (off = b->offset; off < end;) {
+            size_t at = off;
+            for (size_t n; at < end && (n = blank_size(at));) at += n;
+            if (at < end && s_text[at] != '\r' && s_text[at] != '\n') { s_cap.at = at; break; }
+            while (at < end && s_text[at] != '\n') at++;
+            off = at + 1;
+        }
+        if (off < end) break;
+    }
+    if (!seen || i == s_block_count) return;
+    const blk_t* b = &s_blocks[i];
+    if (b->pre || b->list || b->margin_left || b->align == HTML_ALIGN_CENTER || b->align == HTML_ALIGN_RIGHT) return;
+    const size_t end = b->offset + b->len, n = codepoint_size(s_text + s_cap.at, s_len - s_cap.at);
+    const uint32_t cp = decode(s_text + s_cap.at, n);
+    const bool latin = ascii_letter(cp) || (cp >= 0xC0 && cp < 0x250);
+    if (!latin && !(cp >= 0x3041 && cp <= 0x9FFF && cp != 0x30FB && cp != 0x30FC) && !(cp >= 0xAC00 && cp <= 0xD7A3)) return;
+    // 至少要排满两行多，不然大字旁边会空着。/ The paragraph must fill over two rows, or the cap would stand beside nothing.
+    const int saved = ttf_get_weight();
+    s_weight_now = -1;
+    const style_t body = {100, 0, NULL, NULL};
+    int64_t width = 0;
+    const int64_t need = (int64_t)s_rect.width * 23 / 10;
+    for (size_t at = s_cap.at; at < end && width < need && s_text[at] != '\n';) {
+        const size_t k = codepoint_size(s_text + at, end - at);
+        if (!k) break;
+        char g[5] = {0};
+        memcpy(g, s_text + at, k);
+        width += glyph_width(body, g);
+        at += k;
+    }
+    if (width >= need) {
+        // 大字从第一行字的顶排到第二行字的底：汉字按字宽，西文按大写字母的高（约字宽的四分之三）。
+        // The cap runs from the top of the first row's characters to the bottom of the second's: by the character width for
+        // CJK and by the capital height (about three quarters of it) for Latin.
+        const int em = glyph_width(body, "中"), tall = latin ? em * 3 / 4 : em, line = text_line_height(s_px);
+        int px = tall > 0 ? (int)((int64_t)s_px * (line + tall) / tall) : 0;
+        if (px > 240) px = 240;   // 字体一个字最高 240 像素 / The font draws at most 240 px tall
+        char g[5] = {0};
+        memcpy(g, s_text + s_cap.at, n);
+        const int w = ttf_text_width_px(px, g) + em / 4;
+        if (px && w * 3 < s_rect.width) {
+            s_cap.para = off;
+            s_cap.n = (uint8_t)n;
+            s_cap.latin = latin;
+            s_cap.px = px;
+            s_cap.w = w;
+        }
+    }
+    ttf_set_weight(saved);
+    s_weight_now = -1;
 }
 
 static bool append_page(size_t off) {
@@ -913,6 +1109,7 @@ bool book_layout_begin_blocks(const char* utf8, size_t len, const blk_t* blocks,
     s_len = len;
     s_px = px;
     s_rect = rect;
+    find_cap();
     if (!append_page(0)) goto fail;
     return book_layout_extend(2);
 fail:
@@ -924,6 +1121,8 @@ bool book_layout_extend(size_t pages) {
     if (!s_count) return false;
     if (!pages || s_complete) return true;
     size_t target = pages > PAGE_MAX - book_layout_page_count() ? PAGE_MAX : book_layout_page_count() + pages;
+    placed_t rows[KEEP_ROWS];
+    int placed = 0;   // 每次进来都在新页页首 / Every call starts at a page top
     while (s_scan < s_len) {
         row_t r;
         if (!take_row(s_scan, &s_flow, &r)) goto fail;
@@ -931,14 +1130,17 @@ bool book_layout_extend(size_t pages) {
         if (r.height > s_rect.height) goto fail;
         int before = s_flow.used ? r.before : 0;
         if (s_flow.used && (r.page_break || s_flow.used + before + r.height > s_rect.height)) {
+            if (!r.page_break) s_scan = keep_break(rows, placed, &r, s_scan);
             if (!append_page(s_scan)) goto fail;
             s_flow = (flow_t){0};
+            placed = 0;
             before = 0;
             if (book_layout_page_count() >= target) return true;
             // 换页后在页首重新取这一行：浮动图和行宽可能不同。/ Take the row again at the new page top: floats and
             // widths may differ.
             if (!take_row(s_scan, &s_flow, &r) || r.height > s_rect.height) goto fail;
         }
+        keep_add(rows, &placed, &r, s_scan);
         flow_commit(&s_flow, &r, before);
         s_scan = r.next;
     }
@@ -952,7 +1154,7 @@ fail:
 /* ---- 分页缓存 / Page cache ---- */
 
 // 排版算法变了就改这个数，旧缓存全部作废。/ Bump when the layout algorithm changes; every old cache goes stale.
-#define LAYOUT_VERSION 3u
+#define LAYOUT_VERSION 4u
 
 static uint64_t fnv(uint64_t h, const void* data, size_t n) {
     const uint8_t* p = data;
@@ -965,7 +1167,7 @@ uint64_t book_layout_key(uint64_t salt) {
     if (!s_count) return 0;
     uint64_t h = 0xcbf29ce484222325ull;
     const int64_t head[] = {LAYOUT_VERSION, s_rect.width, s_rect.height, s_px, s_line_pct, s_para, s_indent,
-                            s_underline, s_skip_blank, s_hyphenate, ttf_base_weight(), (int64_t)salt, (int64_t)s_len,
+                            s_underline, s_skip_blank, s_hyphenate, s_title, s_drop, ttf_base_weight(), (int64_t)salt, (int64_t)s_len,
                             (int64_t)s_block_count};
     for (size_t i = 0; i < sizeof(head) / sizeof(head[0]); ++i) h = fnv_int(h, head[i]);
     h = fnv(h, s_text, s_len);
@@ -973,7 +1175,7 @@ uint64_t book_layout_key(uint64_t salt) {
     // do not count.
     for (size_t i = 0; i < s_block_count; ++i) {
         const blk_t* b = &s_blocks[i];
-        const int64_t f[] = {b->heading, b->level, b->align, b->indent, b->margin_left, b->margin_top, b->margin_bottom,
+        const int64_t f[] = {b->heading, b->title, b->level, b->align, b->indent, b->margin_left, b->margin_top, b->margin_bottom,
                              b->list, b->list_number, b->pre, b->page_break, b->rule_before, b->image != NULL,
                              b->image_src != NULL, b->image_width, b->image_height, b->run_count};
         for (size_t k = 0; k < sizeof(f) / sizeof(f[0]); ++k) h = fnv_int(h, f[k]);
@@ -1072,6 +1274,10 @@ static void draw_marker(uint8_t* fb, const blk_t* block, int text_x, int baselin
     if (x >= s_rect_draw_x) ttf_draw_text_px(fb, x, baseline, s_px, marker, EPD_DRAW_ALIGN_LEFT, 0, 15);
 }
 
+// 同一段上一行每处加宽多少、头几处多一像素，段末一行照着用。/ How much each gap of the paragraph's previous line widened,
+// and how many first gaps took one more pixel; the last line repeats it.
+static int s_row_share, s_row_rem;
+
 static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
     size_t len = r->end;
     while (len > r->text_from && (s_text[len - 1] == ' ' || s_text[len - 1] == '\t')) len--;   // 行尾空格不画 / No trailing spaces
@@ -1086,7 +1292,8 @@ static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
     // half a character per space. Beyond that the line stays ragged.
     int gaps = 0, share = 0, rem = 0;
     bool square = false;
-    if (r->extra > 0) {
+    const bool repeat = !r->extra && r->slack > 0 && (s_row_share || s_row_rem);
+    if (r->extra > 0 || repeat) {
         bool han = false, hangul = false, spaced = false;
         for (size_t i = r->text_from; i < len;) {
             const size_t n = codepoint_size(s_text + i, len - i);
@@ -1108,7 +1315,11 @@ static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
             prev = cp;
             i += n;
         }
-        if (gaps && r->extra <= gaps * limit) { share = r->extra / gaps; rem = r->extra % gaps; }
+        if (repeat) {
+            share = s_row_share;
+            rem = s_row_rem < gaps ? s_row_rem : gaps;
+            if (!square || share * gaps + rem > r->slack) gaps = share = rem = 0;
+        } else if (gaps && r->extra <= gaps * limit) { share = r->extra / gaps; rem = r->extra % gaps; }
         else gaps = 0;
     } else if (r->extra < 0) {
         // 压窄：少掉的宽度平均分到各个词间空格上。/ Shrinking: the missing width is shared by the spaces between words.
@@ -1123,10 +1334,17 @@ static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
         }
         if (gaps) { share = r->extra / gaps; rem = r->extra % gaps; }
     }
+    // 拉得太开的行（比如挨着图）不带给下一行。/ A line stretched too far (say beside an image) is not repeated.
+    const bool carry = square && gaps && share <= r->px / 4;
+    s_row_share = carry ? share : 0;
+    s_row_rem = carry ? rem : 0;
     seg_t seg = {.fb = fb, .x = rect.x + r->x, .baseline = baseline, .line_px = r->px};
     style_iter_t it;
     style_begin(&it, r->block);
     uint32_t prev = 0;
+    const bool pre = r->block && r->block->pre;
+    mark_t kind = MARK_NONE;
+    int ptrim = 0;
     for (size_t i = r->text_from; i < len;) {
         const size_t n = codepoint_size(s_text + i, len - i);
         if (!n) break;
@@ -1134,7 +1352,12 @@ static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
         const style_t st = style_at(&it, i);
         const bool widen = gaps && i > r->text_from && stretch_gap(prev, cp, square);
         const bool object = cp == 0xFFFC && st.obj;
-        if (widen || object || st.size != seg.st.size || st.flags != seg.st.flags || seg.len + 5 >= sizeof(seg.buf)) {
+        mark_t mark = MARK_NONE;
+        const int trim = pre || object ? 0 : mark_trim(st, cp, &mark);
+        const int kern = mark_kern(kind, ptrim, mark, trim);
+        kind = mark;
+        ptrim = trim;
+        if (widen || kern || object || st.size != seg.st.size || st.flags != seg.st.flags || seg.len + 5 >= sizeof(seg.buf)) {
             seg_flush(&seg);
             seg.st = st;
         }
@@ -1143,6 +1366,7 @@ static void draw_text_row(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
             seg.x += share + one;
             rem -= one;
         }
+        seg.x -= kern;
         if (object) {
             // 行内图：一个字高，底边落在基线略下。/ Inline image: one character tall, bottom just below the baseline.
             if (obj_kind(st.obj, st) == OBJ_GLYPH) {
@@ -1189,6 +1413,37 @@ static void draw_rule(uint8_t* fb, EpdRect rect, int top, int height) {
     for (int x = x0; x < x0 + w; ++x) epd_draw_pixel(x, y, 0x80, fb);
 }
 
+// 下沉的首字。汉字的笔画比基线低一点（约字宽的十分之一），放大后往上提，底边和第二行对齐。
+// The drop cap. CJK ink dips a little below the baseline (about a tenth of the width), so the large one is raised to line its
+// bottom up with the second row.
+static void draw_cap(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
+    const int x = rect.x + r->x + r->lead - s_cap.w;
+    if (!fb) {
+        if (s_probe.text) probe_text(s_cap.at, x, top, s_cap.w, s_probe.rects ? r->px : 2 * r->height, s_px / 2);
+        return;
+    }
+    char g[5] = {0};
+    memcpy(g, s_text + s_cap.at, s_cap.n);
+    int y = top + r->height + ttf_ascender_px(s_px);
+    if (!s_cap.latin) y -= (ttf_text_width_px(s_cap.px, "中") - ttf_text_width_px(s_px, "中")) / 10;
+    ttf_draw_text_px(fb, x, y, s_cap.px, g, EPD_DRAW_ALIGN_LEFT, 0, 15);
+}
+
+// 标题的竖线或横线；top 是字的顶。竖线在几行、几个连着的标题之间不断开。/ A title's bar or line; top is the top of the
+// glyphs. The bar runs unbroken through several rows and titles in a row.
+static void draw_title_mark(uint8_t* fb, EpdRect rect, const row_t* r, int top) {
+    const bool last = (r->paragraph_end || r->next >= s_len) && !titled_next(r->block);
+    const int height = r->height - r->pad, thick = s_px / 10 < 3 ? 3 : s_px / 10;
+    if (s_title == BOOK_TITLE_BAR)
+        for (int y = top; y < top + (last ? r->px : height + r->after) && y < rect.y + rect.height; ++y)
+            for (int x = rect.x; x < rect.x + thick; ++x) epd_draw_pixel(x, y, 0, fb);
+    if (s_title == BOOK_TITLE_LINE && last) {
+        const int y = top + r->px + s_px / 4;
+        for (int k = 0; k < 2 && y + k < rect.y + rect.height; ++k)
+            for (int x = rect.x; x < rect.x + rect.width; ++x) epd_draw_pixel(x, y + k, 0, fb);
+    }
+}
+
 static bool page_args_ok(size_t page, EpdRect rect) {
     return page < book_layout_page_count() && rect.width == s_rect.width && rect.height == s_rect.height &&
            rect.x >= 0 && rect.y >= 0 && rect.x <= INT_MAX - rect.width && rect.y <= INT_MAX - rect.height;
@@ -1200,6 +1455,7 @@ static void paint_page(uint8_t* fb, size_t page, EpdRect rect) {
     const size_t end = page + 1 < s_count ? s_pages[page + 1] : s_len;
     flow_t f = {0};
     s_rect_draw_x = rect.x;
+    s_row_share = s_row_rem = 0;
     while (off < end) {
         row_t r;
         if (!take_row(off, &f, &r)) return;
@@ -1227,8 +1483,11 @@ static void paint_page(uint8_t* fb, size_t page, EpdRect rect) {
         } else if (r.image) {
             draw_placeholder(fb, block, placeholder_rect(rect, top - rect.y, r.height));
         } else if (r.end > r.text_from) {
-            draw_text_row(fb, rect, &r, top);
+            if (r.cap) draw_cap(fb, rect, &r, top);
+            draw_text_row(fb, rect, &r, top + r.pad);
+            if (fb && is_titled(block)) draw_title_mark(fb, rect, &r, top + r.pad);
         }
+        if (r.paragraph_end) s_row_share = s_row_rem = 0;
         flow_commit(&f, &r, before);
         off = r.next;
     }

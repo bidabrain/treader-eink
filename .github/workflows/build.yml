@@ -205,6 +205,16 @@ jobs:
               print(f"new_version={'true' if code == 404 else 'false'}", file=out)
           PY
 
+      # 更新内容取自 CHANGELOG 最上面一段，设备的系统升级页也从发布说明里读它。/ What changed comes from the top CHANGELOG
+      # section; the device's system upgrade page reads it from the release notes too.
+      - name: release notes
+        id: notes
+        shell: bash
+        env:
+          VER: ${{ steps.pkg.outputs.version }}
+        run: |
+          { echo 'text<<TREADER_NOTES_EOF'; python3 tools/release_notes.py "$VER"; echo 'TREADER_NOTES_EOF'; } >> "$GITHUB_OUTPUT"
+
       - name: Publish latest build
         uses: softprops/action-gh-release@v2
         with:
@@ -232,6 +242,8 @@ jobs:
             One firmware with a Chinese, English and Korean UI: pick one on first boot, change it later in Settings › Display & reading › Language. Read Pico: `treader-*-full.bin` is the first flash and `treader-*-upgrade.bin` the upgrade. Metalio E-Ink4-Plus: `treader-metalio-*`; back up the whole flash with the web flasher before the first flash and never erase the whole chip. Files with `fanqie-` are the Fanqie edition (everything in the regular one plus Fanqie novels); each edition updates only to itself. `-sdcard.zip` (shared by all) goes to the root of a FAT32 SD card on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/flash.html · Changes: docs/CHANGELOG.md.
 
             网页刷机：https://bidabrain.github.io/treader-eink/flash.html 。改了什么见 docs/CHANGELOG.md。
+
+            ${{ steps.notes.outputs.text }}
           files: out/*
           make_latest: true
 
@@ -246,5 +258,7 @@ jobs:
             Treader ${{ steps.pkg.outputs.version }} 第一次构建。之后同一版本号上的修改只更新“最新构建”（treader2-latest）。
             小纸 Pico 用 `treader-*`，Metalio E-Ink4-Plus 用 `treader-metalio-*`；带 `fanqie-` 的是番茄版。第一次刷机还要把 `-sdcard.zip` 解压到 TF 卡根目录。刷机见 https://bidabrain.github.io/treader-eink/flash.html 。界面有中文、English、한국어。
             First build of Treader ${{ steps.pkg.outputs.version }}, with a Chinese, English and Korean UI. Read Pico uses `treader-*`, the Metalio E-Ink4-Plus `treader-metalio-*`; `fanqie-` marks the Fanqie edition. Unzip `-sdcard.zip` to the SD card root on first flash. Web flasher: https://bidabrain.github.io/treader-eink/en/flash.html
+
+            ${{ steps.notes.outputs.text }}
           files: out/*
           make_latest: false

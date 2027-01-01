@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # 联网：Wi-Fi、HTTPS、局域网代理、在线升级、后台任务。/ Networking: Wi-Fi, HTTPS, LAN proxy, online upgrade, background job.
 idf_component_register(
-    SRCS "net.c" "http.c" "proxy.c" "ota.c" "job.c"
+    SRCS "net.c" "http.c" "proxy.c" "ota.c" "notes.c" "job.c"
     INCLUDE_DIRS "include"
     PRIV_REQUIRES tr_i18n espressif__cjson read_pico_transfer esp_wifi esp_netif lwip esp_event esp_http_client esp-tls mbedtls
                   heap fatfs nvs_flash esp_timer

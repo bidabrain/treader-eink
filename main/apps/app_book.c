@@ -216,15 +216,24 @@ static bool s_pending_invalidated;
 // 阅读排版：设置里存的样式，和排版面板是否打开。/ Reading layout: the stored style and whether the panel is open.
 static app_book_style_t s_style = {.line = 1, .para = 1, .margin = 1};
 static bool s_typeset;
-static const int LINE_PCT[3] = {130, 150, 180};
+static bool s_typeset_more;   // 面板停在“细节”这一页 / The panel shows its "Details" page
+static const int LINE_PCT[4] = {130, 150, 180, 110};
 static const int MARGIN_PX[3] = {24, 40, 64};
-#define TYPESET_Y (UI_BAR_TOP - TR_S(628))
-#define TYPESET_ROWS 7
+#define TYPESET_Y (UI_BAR_TOP - TR_S(552))
+// 一行一个选项，编号不随位置变；TYPESET_PAGES 定哪一行在哪一页的第几行。
+// One option per row with ids independent of position; TYPESET_PAGES says which page and place each row has.
+enum { TS_LINE, TS_PARA, TS_MARGIN, TS_INDENT, TS_UNDERLINE, TS_BLANK, TS_HYPHEN, TS_PRESET, TS_TITLE, TS_DROP, TS_FONT, TYPESET_ALL };
+#define TYPESET_ROWS 6
+static const int8_t TYPESET_PAGES[2][TYPESET_ROWS] = {
+    {TS_PRESET, TS_FONT, TS_LINE, TS_PARA, TS_MARGIN, TS_INDENT},
+    {TS_TITLE, TS_DROP, TS_UNDERLINE, TS_BLANK, TS_HYPHEN, -1},
+};
 #define TYPESET_ROW0 (TYPESET_Y + TR_S(84))
 #define TYPESET_ROW_H TR_S(76)
 static void apply_style(void) {
     book_layout_set_style(LINE_PCT[s_style.line], s_style.para, s_style.indent, s_style.underline, !s_style.keep_blank);
     book_layout_set_hyphenate(!s_style.no_hyphen);
+    book_layout_set_decor((book_title_t)s_style.title, s_style.drop_cap);
 }
 static int64_t s_save_retry_ms;
 static unsigned s_store_revision;
@@ -405,10 +414,13 @@ static size_t fb_bytes(void) { return (size_t)epd_width() * epd_height() / 2; }
 // / Footer (toolbar closed): a capsule track above one small line (chapter, page and percent). The body and the
 // page-turn refresh area stop at its top edge.
 #define FOOTER_H TR_S(52)
+// 正文上面留给时间和电量的一条。/ The strip above the body for the time and battery.
+#define TOP_Y TR_S(18)
+#define TOP_H TR_S(56)
 static int footer_top(void) { return UI_LOCK_HEIGHT - FOOTER_H; }
 static EpdRect reader_area(void) { return (EpdRect){0, 0, UI_LOCK_WIDTH, (footer_top() / 32) * 32}; }
 static EpdRect body_rect(void) {
-    int top = ttf_font_is_builtin() ? TR_S(140) : 24;
+    int top = ttf_font_is_builtin() ? TR_S(140) : TOP_H;
     const int m = MARGIN_PX[s_style.margin];
     // 底边不超过翻页局刷区（按 32 对齐）：放大后页脚变高，否则最后一行落在局刷区外、翻页留残影。
     // Keep the bottom inside the 32-aligned page-turn refresh area: with a taller scaled footer the last line would
@@ -416,14 +428,24 @@ static EpdRect body_rect(void) {
     const int bottom = footer_top() - 8 < reader_area().height ? footer_top() - 8 : reader_area().height;
     return (EpdRect){m, top, UI_LOCK_WIDTH - 2 * m, bottom - top};
 }
-// 排版面板：七行选项，前三行三选一，后四行二选一。/ Layout panel: seven rows; three choices each for the first three, two
-// for the rest.
-static int typeset_choices(int row) { return row < 3 ? 3 : 2; }
+// 排版面板两页：“排版”是预设、字体和间距，“细节”是标题、首字下沉、下划线、空行和断词。字号在工具条上，不重复放；字体
+// 那行打开字体页，和设置里的是同一页、同一个设置。
+// The layout panel has two pages: "Layout" with presets, the font and spacing, and "Details" with titles, drop caps,
+// underlines, blank lines and hyphenation. The size stays on the toolbar only; the font row opens the same font page and
+// setting as the settings do.
+static int typeset_choices(int row) {
+    return row == TS_LINE || row == TS_TITLE ? 4 : row == TS_PARA || row == TS_MARGIN || row == TS_PRESET ? 3 : row == TS_FONT ? 1 : 2;
+}
+static int typeset_at(int i) { return TYPESET_PAGES[s_typeset_more][i]; }
+static int typeset_place(int row) {
+    for (int p = 0; p < 2; ++p) for (int i = 0; i < TYPESET_ROWS; ++i) if (TYPESET_PAGES[p][i] == row) return i;
+    return 0;
+}
 // 每行的选项是一排 Metro 选项（tr_segment），格子首尾相接，热区和画出来的格子一致。/ Each row is a Metro option row
 // (tr_segment); cells touch end to end so the hit areas match the drawn cells.
 static EpdRect typeset_row_rect(int row) {
     const int x0 = 224;
-    return (EpdRect){x0, TYPESET_ROW0 + row * TYPESET_ROW_H, UI_LOCK_WIDTH - UI_MARGIN - x0, TR_S(56)};
+    return (EpdRect){x0, TYPESET_ROW0 + typeset_place(row) * TYPESET_ROW_H, UI_LOCK_WIDTH - UI_MARGIN - x0, TR_S(56)};
 }
 static EpdRect typeset_rect(int row, int opt) {
     const EpdRect r = typeset_row_rect(row);
@@ -433,19 +455,68 @@ static EpdRect typeset_rect(int row, int opt) {
 static EpdRect typeset_done_rect(void) {
     return (EpdRect){UI_LOCK_WIDTH - UI_MARGIN - TR_S(140), TYPESET_Y + TR_S(14), TR_S(140), TR_S(56)};
 }
+// 标题处的两个页签：“排版”“细节”。/ The two tabs in the heading: "Layout" and "Details".
+static EpdRect typeset_tab_rect(int tab) {
+    const int w = TR_S(150);
+    return (EpdRect){UI_MARGIN + tab * w, TYPESET_Y + TR_S(10), w, TR_S(64)};
+}
+// 预设一次设好行距、段距、页边距、缩进、标题、首字下沉和空行（留着空行会把段距撑开，和预设冲突）；下划线和断词不动。
+// 预设不另存，面板按当前各项的值认出是哪一套。
+// A preset sets line and paragraph spacing, margins, indent, titles, the drop cap and blank lines at once (kept blank lines
+// would undo its paragraph spacing); underlines and hyphenation stay. Presets are not stored: the panel recognizes one from
+// the current values.
+static app_book_style_t with_preset(app_book_style_t s, int preset) {
+    static const struct { uint8_t leading, para, margin, title; bool drop; } P[3] = {
+        {150, 0, 0, BOOK_TITLE_PLAIN, false},   // 密排 / Dense
+        {165, 0, 1, BOOK_TITLE_CENTER, true},   // 纸书：出版物常见的行距 / Book: a common printed leading
+        {220, 2, 2, BOOK_TITLE_BAR, false},     // 疏朗 / Airy
+    };
+    // leading 是行高占字宽的百分之几。同样的行距档在不同字体上疏密差很多，所以按当前字体挑最接近的一档。
+    // leading is the line height as a percent of the character width. The same spacing step looks very different between
+    // fonts, so the nearest step for the current one is picked.
+    const int em = ttf_text_width_px(200, "中");
+    int best = INT_MAX;
+    for (int i = 0; i < 4; ++i) {
+        const int off = abs(LINE_PCT[i] * 200 / (em > 0 ? em : 200) - P[preset].leading);
+        if (off < best) { best = off; s.line = (uint8_t)i; }
+    }
+    s.para = P[preset].para;
+    s.margin = P[preset].margin;
+    s.title = P[preset].title;
+    s.drop_cap = P[preset].drop;
+    s.indent = true;
+    s.keep_blank = false;
+    return s;
+}
+static bool same_style(const app_book_style_t* a, const app_book_style_t* b) {
+    return a->line == b->line && a->para == b->para && a->margin == b->margin && a->indent == b->indent &&
+           a->underline == b->underline && a->keep_blank == b->keep_blank && a->no_hyphen == b->no_hyphen &&
+           a->title == b->title && a->drop_cap == b->drop_cap;
+}
+// 行距的第一格是后加的“更紧”，存的值是 3，其余往后挪一格。/ The first line spacing cell is the later "tightest", stored as 3;
+// the others sit one cell further on.
 static int typeset_value(int row) {
-    return row == 0 ? s_style.line : row == 1 ? s_style.para : row == 2 ? s_style.margin : row == 3 ? s_style.indent :
+    if (row == TS_PRESET) {
+        for (int i = 0; i < 3; ++i) {
+            const app_book_style_t p = with_preset(s_style, i);
+            if (same_style(&p, &s_style)) return i;
+        }
+        return -1;   // 自己调过，不是任何一套 / Adjusted by hand, none of them
+    }
+    if (row == TS_TITLE) return s_style.title;
+    if (row == TS_DROP) return s_style.drop_cap;
+    return row == 0 ? (s_style.line + 1) & 3 : row == 1 ? s_style.para : row == 2 ? s_style.margin : row == 3 ? s_style.indent :
            row == 4 ? s_style.underline : row == 5 ? s_style.keep_blank : !s_style.no_hyphen;
 }
-// 排版前三行的线条预览：行距是三条间隔 4 / 7 / 10 的横线，段距是两组短线、组间 3 / 7 / 12，页边距是三条居中的等长
+// 排版前三行的线条预览：行距是三条间隔 2 / 4 / 7 / 10 的横线，段距是两组短线、组间 3 / 7 / 12，页边距是三条居中的等长
 // 横线、宽度 32 / 24 / 16（页边越宽正文越窄）。颜色跟着选中与否。/ Line previews for the first three layout rows: line
-// spacing is three lines 4 / 7 / 10 apart, paragraph spacing two pairs of short lines 3 / 7 / 12 apart, margins three
+// spacing is three lines 2 / 4 / 7 / 10 apart, paragraph spacing two pairs of short lines 3 / 7 / 12 apart, margins three
 // centered lines 32 / 24 / 16 wide (wider margins, narrower text). The color follows the selection.
 #define TYPESET_PREVIEW_W 32
 static void typeset_preview(uint8_t* fb, int x, int cy, int row, int opt, uint8_t c) {
     const int w = TR_S(TYPESET_PREVIEW_W);
     if (row == 0) {
-        static const int GAP[3] = {4, 7, 10};
+        static const int GAP[4] = {2, 4, 7, 10};
         const int g = TR_S(GAP[opt]) + 2;
         for (int k = -1; k <= 1; ++k) epd_fill_rect((EpdRect){x, cy + k * g - 1, w * 4 / 5, 2}, c, fb);
     } else if (row == 1) {
@@ -469,7 +540,7 @@ static void typeset_preview(uint8_t* fb, int x, int cy, int row, int opt, uint8_
 // preview, the whole row goes without, so a row never mixes cells with and without one.
 static bool typeset_previews_fit(int row, const char* const* labels) {
     const int pw = TR_S(TYPESET_PREVIEW_W) * 4 / 5, gap = TR_S(8);
-    for (int opt = 0; opt < 3; ++opt)
+    for (int opt = 0; opt < typeset_choices(row); ++opt)
         if (pw + gap + ttf_text_width_px(TR_S(30), labels[opt]) > typeset_rect(row, opt).width - TR_S(12)) return false;
     return true;
 }
@@ -488,29 +559,56 @@ static void typeset_option(uint8_t* fb, EpdRect r, int row, int opt, const char*
         epd_fill_rect((EpdRect){r.x + (r.width - uw) / 2, ty + px + TR_S(10), uw, TR_S(4)}, UI_GRAY_BLACK, fb);
     }
 }
+static void copy_text(char* dst, size_t cap, const char* src);
+static void fit_text(char* text, int px, int width);
 static void draw_typeset(uint8_t* fb) {
-    static const char* const NAMES[TYPESET_ROWS] = {N_("行距"), N_("段距"), N_("页边距"), N_("首行缩进"), N_("下划线"), N_("空行"),
-                                                     N_("英文断词")};
-    static const char* const CHOICES[TYPESET_ROWS][3] = {
-        {N_("紧凑"), N_("标准"), N_("宽松")}, {N_("无"), N_("小"), N_("大")}, {N_("窄"), N_("中"), N_("宽")}, {N_("按原文"), N_("缩进两字"), ""}, {N_("无"), N_("有"), ""},
+    static const char* const NAMES[TYPESET_ALL] = {N_("行距"), N_("段距"), N_("页边距"), N_("首行缩进"), N_("下划线"), N_("空行"),
+                                                     N_("英文断词"), N_("预设"), N_("章节标题"), N_("首字下沉"), N_("字体")};
+    static const char* const CHOICES[TYPESET_ALL][4] = {
+        {N_("更紧"), N_("紧凑"), N_("标准"), N_("宽松")}, {N_("无"), N_("小"), N_("大")}, {N_("窄"), N_("中"), N_("宽")}, {N_("按原文"), N_("缩进两字"), ""}, {N_("无"), N_("有"), ""},
         {N_("忽略"), N_("保留"), ""}, {N_("关"), N_("开"), ""},
+        {N_("密排"), N_("纸书"), N_("疏朗")}, {N_("原样"), N_("居中"), N_("竖线"), N_("横线")}, {N_("关"), N_("开"), ""}, {""},
     };
     epd_fill_rect((EpdRect){0, TYPESET_Y, UI_LOCK_WIDTH, UI_BAR_TOP - TYPESET_Y}, UI_GRAY_WHITE, fb);
     sheet_edge(fb, TYPESET_Y);
-    tr_text(fb, UI_MARGIN, TYPESET_Y + TR_S(24), TR_S(32), T("排版"), EPD_DRAW_ALIGN_LEFT, true);
+    const char* const tabs[2] = {T("排版"), T("细节")};
+    for (int i = 0; i < 2; ++i) {
+        const EpdRect t = typeset_tab_rect(i);
+        const bool on = s_typeset_more == (i == 1);
+        int px = TR_S(32);
+        while (px > 18 && ttf_text_width_px(px, tabs[i]) > t.width - TR_S(16)) px--;
+        tr_text_on(fb, t.x, TYPESET_Y + TR_S(24) + (TR_S(32) - px) / 2, px, tabs[i], EPD_DRAW_ALIGN_LEFT, on,
+                   on ? UI_GRAY_BLACK : TR_GRAY_UNSELECTED, UI_GRAY_WHITE);
+    }
     tr_pill(fb, typeset_done_rect(), T("完成"), false, TR_S(28));
-    for (int row = 0; row < TYPESET_ROWS; ++row) {
+    for (int i = 0; i < TYPESET_ROWS; ++i) {
+        const int row = typeset_at(i);
+        if (row < 0) continue;
         // 名字放不下选项排左边的空就缩小。/ A name that does not fit left of the options shrinks.
         int px = TR_S(28);
         while (px > 18 && ttf_text_width_px(px, T(NAMES[row])) > typeset_row_rect(row).x - UI_MARGIN - TR_S(12)) px -= 2;
-        tr_text(fb, UI_MARGIN, TYPESET_ROW0 + row * TYPESET_ROW_H + TR_S(14) + (TR_S(28) - px) / 2, px, T(NAMES[row]),
+        tr_text(fb, UI_MARGIN, typeset_row_rect(row).y + TR_S(14) + (TR_S(28) - px) / 2, px, T(NAMES[row]),
                 EPD_DRAW_ALIGN_LEFT, false);
-        const char* labels[3];
+        if (row == TS_FONT) {
+            // 现在的字体名，靠右，点了去字体页。/ The font in use, right-aligned; a tap opens the font page.
+            const EpdRect r = typeset_row_rect(row);
+            const int arrow = ttf_text_width_px(TR_S(28), " ›");
+            char name[96];
+            copy_text(name, sizeof(name), ttf_font_is_builtin() ? T("内置字体") : ttf_font_display_name());
+            fit_text(name, TR_S(28), r.width - arrow);
+            tr_text(fb, r.x + r.width - arrow, r.y + TR_S(14), TR_S(28), name, EPD_DRAW_ALIGN_RIGHT, false);
+            tr_text(fb, r.x + r.width, r.y + TR_S(14), TR_S(28), " ›", EPD_DRAW_ALIGN_RIGHT, false);
+            continue;
+        }
+        const char* labels[4];
         for (int opt = 0; opt < typeset_choices(row); ++opt) labels[opt] = T(CHOICES[row][opt]);
         if (row < 3) {
             const bool preview = typeset_previews_fit(row, labels);
-            for (int opt = 0; opt < 3; ++opt)
+            for (int opt = 0; opt < typeset_choices(row); ++opt)
                 typeset_option(fb, typeset_rect(row, opt), row, opt, labels[opt], opt == typeset_value(row), preview);
+        } else if (row == TS_PRESET || row == TS_TITLE) {
+            for (int opt = 0; opt < typeset_choices(row); ++opt)
+                typeset_option(fb, typeset_rect(row, opt), row, opt, labels[opt], opt == typeset_value(row), false);
         } else {
             tr_segment_check(fb, typeset_row_rect(row), labels, typeset_choices(row), typeset_value(row));
         }
@@ -1126,6 +1224,34 @@ static EpdRect footer_rect(void) {
     const int top = reader_area().height;
     return (EpdRect){0, top, UI_LOCK_WIDTH, UI_LOCK_HEIGHT - top};
 }
+// 页面顶上的时间（左）和电量（右），和别的页的状态栏一个样子，小一号。只在主循环里取（读电量要走 I2C，预画任务不能碰），翻页和重画
+// 时更新；停在一页上不为它单独刷屏。
+// The time (left) and battery (right) at the page top, like the other pages' status bar one size down. Read on the main loop
+// only (the battery is on I2C, off limits to the drawing task) and updated on page turns and redraws; a page being read is
+// never refreshed just for them.
+static struct { char clock[8]; int pct; bool charging; } s_top = {.pct = -1};
+static void top_sample(void) {
+    s_top.clock[0] = 0;
+    const time_t now = time(NULL);
+    if (now > 1735689600) {
+        struct tm tm;
+        localtime_r(&now, &tm);
+        snprintf(s_top.clock, sizeof(s_top.clock), "%02d:%02d", tm.tm_hour, tm.tm_min);
+    }
+    if (!tr_board_battery(&s_top.pct, &s_top.charging)) s_top.pct = -1;
+}
+// 内建字体时这里是换字体的提示，不画。/ With the built-in font this space holds the font notice, so nothing is drawn.
+static void draw_top(uint8_t* fb) {
+    if (ttf_font_is_builtin()) return;
+    const int px = TR_S(22), y = TOP_Y;
+    if (s_top.clock[0]) tr_text(fb, UI_MARGIN, y, px, s_top.clock, EPD_DRAW_ALIGN_LEFT, false);
+    if (s_top.pct < 0) return;
+    char level[16];
+    snprintf(level, sizeof(level), "%d%%", s_top.pct);
+    const int bx = UI_LOCK_WIDTH - UI_MARGIN - TR_BATTERY_SMALL_W;
+    tr_battery_small(fb, bx, y + TR_S(4), s_top.pct, s_top.charging);
+    tr_text(fb, bx - TR_S(8), y, px, level, EPD_DRAW_ALIGN_RIGHT, false);
+}
 static void draw_footer(uint8_t* fb, size_t page) {
     const int top = footer_top(), x0 = UI_MARGIN, x1 = UI_LOCK_WIDTH - UI_MARGIN, px = TR_S(22), h = TR_S(8);
     char pages[48], name[96];
@@ -1156,7 +1282,10 @@ static void draw_reader(uint8_t* fb, size_t page) {
         ui_draw_button(fb, (EpdRect){UI_MARGIN, TR_S(52), ui_content_width(), TR_S(72)},
                        T("打开字体页 / 无卡正文可能缺字"), false);
     }
-    if (!s_toolbar) draw_footer(fb, page);
+    if (!s_toolbar) {
+        draw_top(fb);
+        draw_footer(fb, page);
+    }
     else draw_toolbar(fb, page);
 }
 // 工具条（盖在正文上的一层）：顶部返回和书名、底部面板、带章节按钮的页脚。/ The toolbar, a layer over the body: back
@@ -1554,6 +1683,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     if (s_image_open) { draw_image(fb); unlock_draw(); return; }
     if (s_view == SEARCH) { draw_search(fb); unlock_draw(); return; }
     if (s_view == READING && s_text) {
+        top_sample();
         draw_reader(fb, s_page);
         if (s_note_open) draw_note(fb);
         if (tr_dict_is_open()) draw_lookup(fb);
@@ -1650,8 +1780,13 @@ static app_redraw_t paint_reading(app_ctx_t* ctx, enum EpdDrawMode mode) {
     int64_t started = esp_timer_get_time();
     lock_draw();
     bool cached = !s_toolbar && !s_clear_confirm && s_next_fb && s_next_page == (int)s_page;
-    if (cached)
+    top_sample();
+    if (cached) {
         memcpy(ctx->fb, s_next_fb, fb_bytes());
+        // 预画时的时间可能是几分钟前的，顶上那一条重画。/ The page may have been drawn minutes ago: redraw its top strip.
+        if (!ttf_font_is_builtin()) epd_fill_rect((EpdRect){0, 0, UI_LOCK_WIDTH, TOP_H - TR_S(10)}, UI_GRAY_WHITE, ctx->fb);
+        draw_top(ctx->fb);
+    }
     else draw_reader(ctx->fb, s_page);
     unlock_draw();
     ESP_LOGI(TAG, "paint cached=%d ms=%lld", cached, (esp_timer_get_time() - started) / 1000);
@@ -2408,14 +2543,17 @@ static app_redraw_t resize_text(app_ctx_t* ctx, int dir) {
 // 换排版样式：按当前位置重排；失败就退回原样式。/ Change the style: re-paginate at the current position, or roll back.
 static app_redraw_t restyle(app_ctx_t* ctx, int row, int opt) {
     app_book_style_t next = s_style;
-    if (row == 0) next.line = (uint8_t)opt;
+    if (row == 0) next.line = (uint8_t)((opt + 3) & 3);
     else if (row == 1) next.para = (uint8_t)opt;
     else if (row == 2) next.margin = (uint8_t)opt;
     else if (row == 3) next.indent = opt != 0;
     else if (row == 4) next.underline = opt != 0;
     else if (row == 5) next.keep_blank = opt != 0;
-    else next.no_hyphen = opt == 0;
-    if (!memcmp(&next, &s_style, sizeof(next))) return APP_REDRAW_NONE;
+    else if (row == TS_HYPHEN) next.no_hyphen = opt == 0;
+    else if (row == TS_PRESET) next = with_preset(next, opt);
+    else if (row == TS_TITLE) next.title = (uint8_t)opt;
+    else next.drop_cap = opt != 0;
+    if (same_style(&next, &s_style)) return APP_REDRAW_NONE;
     size_t off = book_layout_page_start_offset(s_page);
     save_progress();
     lock_draw();
@@ -2444,8 +2582,11 @@ static app_redraw_t restyle(app_ctx_t* ctx, int row, int opt) {
 }
 // Treader：字体页不在菜单里了，直接引用。/ Treader: the font page left the menu, so reference it directly.
 extern const app_desc_t app_font_pick;
+void app_font_pick_return_to(const char* book);
 static void goto_font(app_ctx_t* ctx) {
     save_progress();
+    // 从字体页返回时再打开这本书。/ Coming back from the font page opens this book again.
+    app_font_pick_return_to(s_path);
     ctx->request_app = &app_font_pick;
 }
 static app_redraw_t manage_action(app_ctx_t* ctx, uint16_t x, uint16_t y) {
@@ -2541,9 +2682,20 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
         if (s_toolbar && s_typeset) {
             if (y >= TYPESET_Y) {
                 if (ui_rect_hit(typeset_done_rect(), x, y)) { s_typeset = false; return APP_REDRAW_PAGE; }
-                for (int row = 0; row < TYPESET_ROWS; ++row)
-                    for (int opt = 0; opt < typeset_choices(row); ++opt)
-                        if (ui_rect_hit(typeset_rect(row, opt), x, y)) return restyle(ctx, row, opt);
+                for (int i = 0; i < 2; ++i)
+                    if (ui_rect_hit(typeset_tab_rect(i), x, y)) {
+                        if (s_typeset_more == (i == 1)) return APP_REDRAW_NONE;
+                        s_typeset_more = i == 1;
+                        return APP_REDRAW_PAGE;
+                    }
+                for (int i = 0; i < TYPESET_ROWS; ++i) {
+                    const int row = typeset_at(i);
+                    for (int opt = 0; row >= 0 && opt < typeset_choices(row); ++opt)
+                        if (ui_rect_hit(typeset_rect(row, opt), x, y)) {
+                            if (row == TS_FONT) { goto_font(ctx); return APP_REDRAW_NONE; }
+                            return restyle(ctx, row, opt);
+                        }
+                }
                 return APP_REDRAW_NONE;
             }
             // 点正文区：收起面板和工具条，看效果。/ Tapping the page closes the panel and toolbar to show the result.
@@ -2562,7 +2714,7 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
                     ctx->request_app = tr_nav_tab_app(TR_TAB_HOME);
                     return APP_REDRAW_NONE;
                 }
-                else if (i == 4) { s_typeset = true; return APP_REDRAW_PAGE; }
+                else if (i == 4) { s_typeset = true; s_typeset_more = false; return APP_REDRAW_PAGE; }
                 else if (i == 7 || i == 8) {
                     s_auto_level = auto_turn_step(s_auto_level, i == 7 ? -1 : 1);
                     app_settings_set_auto_turn(false, (uint8_t)s_auto_level);
@@ -2738,6 +2890,7 @@ static void on_enter(app_ctx_t* ctx) {
     s_auto_done = false;
     // 排版样式每次进书库读一次，排版前生效。/ Load the layout style on entry so it applies before any pagination.
     s_style = app_settings_book_style();
+    if (app_settings_book_paper()) s_style = with_preset(s_style, 1);
     s_typeset = false;
     apply_style();
     s_scan_pending = true;
@@ -2879,9 +3032,13 @@ static int control_at(app_ctx_t* ctx, uint16_t x, uint16_t y, EpdRect* rect) {
     if (s_view == READING) {
         if (s_toolbar && s_typeset && y >= TYPESET_Y) {
             *rect = typeset_done_rect();
-            if (ui_rect_hit(*rect, x, y)) return 840;
-            for (int row = 0; row < TYPESET_ROWS; ++row)
-                for (int opt = 0; opt < typeset_choices(row); ++opt) {
+            if (ui_rect_hit(*rect, x, y)) return 860;
+            for (int i = 0; i < 2; ++i) {
+                *rect = typeset_tab_rect(i);
+                if (ui_rect_hit(*rect, x, y)) return 861 + i;
+            }
+            for (int i = 0, row; i < TYPESET_ROWS; ++i)
+                for (int opt = 0; (row = typeset_at(i)) >= 0 && opt < typeset_choices(row); ++opt) {
                     *rect = typeset_rect(row, opt);
                     if (ui_rect_hit(*rect, x, y)) return 800 + row * 4 + opt;
                 }

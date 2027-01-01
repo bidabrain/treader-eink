@@ -40,6 +40,7 @@
 #include "freertos/task.h"
 #include "psa/crypto.h"
 #include "net_internal.h"
+#include "notes.h"
 #include "tr_i18n.h"
 
 #define TAG "tr_ota"
@@ -95,8 +96,24 @@ static bool parse_digest(const char* text, uint8_t out[32]) {
     return true;
 }
 
-esp_err_t tr_net_ota_check(tr_net_ota_info_t* out, const volatile bool* cancel, char* msg, size_t cap) {
+// 发布说明里最新版的更新内容，放 PSRAM，按实际长度；没有或内存不够返回 NULL，不影响升级。/ The newest version's changes from
+// the release notes, in PSRAM at their real length; NULL without them or without memory, which never blocks the upgrade.
+#define NOTES_MAX 8192
+static char* read_notes(const cJSON* root) {
+    const cJSON* body = cJSON_GetObjectItemCaseSensitive(root, "body");
+    if (!cJSON_IsString(body)) return NULL;
+    char* buf = heap_caps_malloc(NOTES_MAX, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) return NULL;
+    const size_t n = tr_net_notes_pick(body->valuestring, tr_lang() == TR_LANG_ZH ? "zh" : "en", buf, NOTES_MAX);
+    char* fit = n ? heap_caps_malloc(n + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : NULL;
+    if (fit) memcpy(fit, buf, n + 1);
+    heap_caps_free(buf);
+    return fit;
+}
+
+esp_err_t tr_net_ota_check(tr_net_ota_info_t* out, char** notes, const volatile bool* cancel, char* msg, size_t cap) {
     memset(out, 0, sizeof(*out));
+    *notes = NULL;
     uint8_t* body = NULL;
     size_t len = 0;
     esp_err_t err = tr_http_get(RELEASE_URL, RELEASE_MAX, false, &body, &len, cancel);
@@ -126,6 +143,7 @@ esp_err_t tr_net_ota_check(tr_net_ota_info_t* out, const volatile bool* cancel, 
         break;
     }
     const bool parsed = root != NULL;
+    if (err == ESP_OK) *notes = read_notes(root);
     cJSON_Delete(root);
     if (err != ESP_OK) {
         snprintf(msg, cap, parsed ? T("线上没有找到升级包") : T("线上版本信息格式不对"));

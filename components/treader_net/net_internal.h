@@ -77,7 +77,7 @@ esp_err_t tr_net_fetch_file(const char* url, const char* auth, const char* path,
 void tr_net_copy_utf8(char* out, size_t cap, const char* in);
 
 /// 读 GitHub 上 treader2-latest 的升级包信息。/ Read the treader2-latest package info from GitHub.
-esp_err_t tr_net_ota_check(tr_net_ota_info_t* out, const volatile bool* cancel, char* msg, size_t cap);
+esp_err_t tr_net_ota_check(tr_net_ota_info_t* out, char** notes, const volatile bool* cancel, char* msg, size_t cap);
 /// 下载并校验升级包，规则见 tr_net_start_ota_download。/ Download and verify; see tr_net_start_ota_download.
 esp_err_t tr_net_ota_download(const tr_net_ota_info_t* info, const volatile bool* cancel,
                               void (*progress)(int done, int total), char* msg, size_t cap);

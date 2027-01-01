@@ -78,6 +78,7 @@ typedef struct {
     size_t offset; ///< UTF-8 字节起点 / UTF-8 byte start
     size_t len; ///< 不含段间换行的字节数 / Bytes excluding the block separator
     bool heading; ///< h1–h3 标题块 / h1-h3 heading block
+    bool title; ///< 文字像章节标题的普通段，只在选了标题样式时按标题排 / A plain paragraph reading like a chapter title, laid out as one only with a title style on
     char* image_src; ///< 图片引用，块表持有；缺失时保持文字占位 / Owned image reference; absent references retain text placeholders
     uint8_t* image; ///< 模块持有的八位灰度图，NULL 时绘制占位 / Owned 8-bit grayscale pixels; NULL renders the placeholder
     uint16_t image_width, image_height; ///< 已缩放图像尺寸 / Resized image dimensions

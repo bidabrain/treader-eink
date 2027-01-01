@@ -96,6 +96,12 @@ bool ttf_font_has_glyph(uint32_t codepoint);
 #define TTF_NARROW_BASE 0x10FF00u
 #define TTF_NARROW_QUOTE(cp) (TTF_NARROW_BASE + ((cp) - 0x2018u))
 int ttf_text_width_px(int pixel_height, const char* text);
+/// 全角标点能收掉的空白（像素，最多半个字）：逗号、句号、右括号这类是右边，*opening 为假；左括号、左引号是左边，
+/// *opening 为真。按字形实际的空白算，不是全角标点或没有空白返回 0。
+/// The blank a full-width mark can give up, in pixels and at most half a character: on the right for commas, full stops and
+/// closing marks (*opening false), on the left for opening ones (*opening true). Taken from the glyph's real blank; 0 for
+/// other characters or marks without one.
+int ttf_punct_trim_px(int pixel_height, uint32_t codepoint, bool* opening);
 void ttf_set_weight(int wght);
 int ttf_get_weight(void);
 /// 基础字重：加载字体时和各页用完粗体后恢复到它（设置 › 文字深浅）。/ Base weight: applied when a font loads and

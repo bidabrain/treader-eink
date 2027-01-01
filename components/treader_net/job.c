@@ -35,6 +35,7 @@ static volatile bool s_busy;
 static op_t s_op;
 static tr_net_ota_info_t s_ota;   // 检查结果，也是下载目标 / Check result, also the download target
 static bool s_ota_valid;
+static char* s_ota_notes;   // 更新内容，等页面取走 / The changes, until the page takes them
 // 书源请求和结果：地址、认证头、存到哪、上限；取回的内容和跳转后的地址。/ Book-source request and result: address,
 // auth header, target path and limit; the fetched body and the address after redirects.
 static char s_url[TR_NET_URL_MAX];
@@ -132,9 +133,12 @@ static void job_task(void* arg) {
         set_phase(TR_NET_CHECKING, T("正在检查"));
         char msg[96] = "";
         tr_net_ota_info_t info;
-        err = tr_net_ota_check(&info, &s_cancel, msg, sizeof(msg));
+        char* notes = NULL;
+        err = tr_net_ota_check(&info, &notes, &s_cancel, msg, sizeof(msg));
         if (err == ESP_OK) {
+            heap_caps_free(tr_net_ota_take_notes());
             portENTER_CRITICAL(&s_lock);
+            s_ota_notes = notes;
             s_ota = info;
             s_ota_valid = true;
             portEXIT_CRITICAL(&s_lock);
@@ -310,6 +314,14 @@ bool tr_net_ota_info(tr_net_ota_info_t* out) {
     if (ok) *out = s_ota;
     portEXIT_CRITICAL(&s_lock);
     return ok;
+}
+
+char* tr_net_ota_take_notes(void) {
+    portENTER_CRITICAL(&s_lock);
+    char* notes = s_ota_notes;
+    s_ota_notes = NULL;
+    portEXIT_CRITICAL(&s_lock);
+    return notes;
 }
 
 esp_err_t tr_net_start_ota_download(const tr_net_ota_info_t* info) {

@@ -6,6 +6,7 @@
  */
 #pragma once
 #include <stdbool.h>
+#include <stdint.h>
 #include "epdiy.h"
 /// 弯引号的窄字形：ttf_* 遇到这几个专用码位就画字体里给西文用的窄版 ‘ ’ “ ”（cp 只能是这四个）。中文字体的弯引号默认
 /// 一个汉字宽，排版在西文里换成这些码位。
@@ -14,6 +15,7 @@
 #define TTF_NARROW_BASE 0x10FF00u
 #define TTF_NARROW_QUOTE(cp) (TTF_NARROW_BASE + ((cp) - 0x2018u))
 int ttf_text_width_px(int px, const char* text);
+int ttf_punct_trim_px(int px, uint32_t codepoint, bool* opening);
 void ttf_set_weight(int wght);
 int ttf_get_weight(void);
 int ttf_base_weight(void);

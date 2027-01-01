@@ -41,6 +41,8 @@ static const char* const NVS_KEY_DICT_TO[3] = {"dict_en", "dict_zh", "dict_ko"};
 #define NVS_KEY_BOOK_SHAKE "bk_shake"
 #define NVS_KEY_BOOK_STYLE "bk_style"
 #define NVS_KEY_BOOK_BLANK "bk_blank" // 1 = 保留空行 / Keep blank lines
+#define NVS_KEY_BOOK_DECOR "bk_decor" // 低两位是标题样式，第 2 位是首字下沉 / Title style in the low two bits, drop cap in bit 2
+#define NVS_KEY_BOOK_PAPER "bk_paper" // 1 = 全新安装，排版还没动过，用纸书预设 / New install, layout untouched: the Book preset
 #define NVS_KEY_BOOK_NOHYPH "bk_nohyph" // 1 = 英文不断词 / No English hyphenation
 // 隐藏功能、底部常用、虎扑和微信读书的旧键（hide_hupu、tabs_off、tabs_off16、tabs_x、tab_pins、hupu_img、hupu_pg、
 // weread_on、weread_fmt）不再读写，也不擦掉：Treader 2.0 去掉了这些功能，降级回旧固件时设置还在。
@@ -86,6 +88,8 @@ static bool s_book_shake;
 static uint8_t s_book_style = 0x15;
 static bool s_book_keep_blank;
 static bool s_book_no_hyphen;
+static uint8_t s_book_decor;
+static bool s_book_paper;
 static uint8_t s_book_auto, s_comic_auto;
 static uint8_t s_lock_idle = 1;
 static uint8_t s_display;
@@ -125,7 +129,6 @@ static const struct { const char* name; const char* offset; const char* posix; }
 static app_book_style_t unpack_style(uint8_t v) {
     app_book_style_t s = {.line = v & 3, .para = (v >> 2) & 3, .margin = (v >> 4) & 3,
                           .indent = (v >> 6) & 1, .underline = (v >> 7) & 1};
-    if (s.line > 2) s.line = 1;
     if (s.para > 2) s.para = 1;
     if (s.margin > 2) s.margin = 1;
     return s;
@@ -140,6 +143,19 @@ static uint8_t valid_book_px(uint8_t px) {
     return px >= 36 && px <= 72 && (px - 36) % 4 == 0 ? px : 48;
 }
 
+static void nvs_put_u8(const char* key, uint8_t value);
+
+// 一项设置都没存过：全新安装，或者重置之后。/ Not a single setting saved: a new install, or after a reset.
+static bool first_start(void) {
+    nvs_handle_t h;
+    const esp_err_t err = nvs_open(NVS_NS, NVS_READONLY, &h);
+    if (err != ESP_OK) return err == ESP_ERR_NVS_NOT_FOUND;
+    size_t used = 1;
+    const bool empty = nvs_get_used_entry_count(h, &used) == ESP_OK && !used;
+    nvs_close(h);
+    return empty;
+}
+
 void app_settings_init(void) {
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -149,6 +165,13 @@ void app_settings_init(void) {
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "nvs init %s, use power off", esp_err_to_name(err));
         return;
+    }
+
+    // 只有全新安装默认用“纸书”；已经在用的设备升级上来，排版不变。/ Only a new install defaults to the Book preset; a device
+    // already in use keeps its layout after an upgrade.
+    if (first_start()) {
+        s_book_paper = true;
+        nvs_put_u8(NVS_KEY_BOOK_PAPER, 1);
     }
 
     nvs_handle_t h;
@@ -197,6 +220,10 @@ void app_settings_init(void) {
     if (nvs_get_u8(h, NVS_KEY_BOOK_BLANK, &keep_blank) == ESP_OK) s_book_keep_blank = keep_blank != 0;
     uint8_t no_hyphen = 0;
     if (nvs_get_u8(h, NVS_KEY_BOOK_NOHYPH, &no_hyphen) == ESP_OK) s_book_no_hyphen = no_hyphen != 0;
+    uint8_t paper = 0;
+    if (nvs_get_u8(h, NVS_KEY_BOOK_PAPER, &paper) == ESP_OK) s_book_paper = paper != 0;
+    uint8_t decor = 0;
+    if (nvs_get_u8(h, NVS_KEY_BOOK_DECOR, &decor) == ESP_OK) s_book_decor = decor & 7;
     uint8_t book_auto = 0, comic_auto = 0;
     if (nvs_get_u8(h, NVS_KEY_BOOK_AUTO, &book_auto) == ESP_OK) s_book_auto = book_auto;
     if (nvs_get_u8(h, NVS_KEY_COMIC_AUTO, &comic_auto) == ESP_OK) s_comic_auto = comic_auto;
@@ -406,8 +433,12 @@ app_book_style_t app_settings_book_style(void) {
     app_book_style_t s = unpack_style(s_book_style);
     s.keep_blank = s_book_keep_blank;
     s.no_hyphen = s_book_no_hyphen;
+    s.title = s_book_decor & 3;
+    s.drop_cap = (s_book_decor >> 2) & 1;
     return s;
 }
+
+bool app_settings_book_paper(void) { return s_book_paper; }
 
 void app_settings_set_book_style(const app_book_style_t* style) {
     if (style->keep_blank != s_book_keep_blank) {
@@ -418,11 +449,23 @@ void app_settings_set_book_style(const app_book_style_t* style) {
         s_book_no_hyphen = style->no_hyphen;
         nvs_put_u8(NVS_KEY_BOOK_NOHYPH, s_book_no_hyphen ? 1 : 0);
     }
+    const uint8_t decor = (uint8_t)((style->title & 3) | (style->drop_cap ? 4 : 0));
+    if (decor != s_book_decor) {
+        s_book_decor = decor;
+        nvs_put_u8(NVS_KEY_BOOK_DECOR, decor);
+    }
     const app_book_style_t clean = unpack_style(pack_style(style));
     const uint8_t v = pack_style(&clean);
-    if (v == s_book_style) return;
-    s_book_style = v;
-    nvs_put_u8(NVS_KEY_BOOK_STYLE, v);
+    if (v != s_book_style) {
+        s_book_style = v;
+        nvs_put_u8(NVS_KEY_BOOK_STYLE, v);
+    }
+    // 各项都存好了再放掉默认预设，中途断电也不会丢成旧默认。/ Drop the default preset after everything is stored, so losing power
+    // midway never falls back to the old defaults.
+    if (s_book_paper) {
+        s_book_paper = false;
+        nvs_put_u8(NVS_KEY_BOOK_PAPER, 0);
+    }
 }
 
 uint8_t app_settings_auto_turn(bool comic) {
